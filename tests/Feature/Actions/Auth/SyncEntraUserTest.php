@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Auth\SyncEntraUser;
+use App\Data\Auth\EntraUserData;
+use App\Models\User;
+
+it('creates a user without permissions on the first login', function (): void {
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br'));
+
+    expect($user->entra_object_id)->toBe('oid-1')
+        ->and($user->name)->toBe('Ana Souza')
+        ->and($user->email)->toBe('ana@promofarma.com.br')
+        ->and($user->is_admin)->toBeFalse()
+        ->and($user->can_create_projects)->toBeFalse()
+        ->and($user->password)->toBeNull();
+});
+
+it('updates name and email of a known Entra user', function (): void {
+    $existing = User::factory()->create(['entra_object_id' => 'oid-1', 'email' => 'old@promofarma.com.br']);
+
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Lima', 'ana@promofarma.com.br'));
+
+    expect($user->id)->toBe($existing->id)
+        ->and($user->name)->toBe('Ana Lima')
+        ->and($user->email)->toBe('ana@promofarma.com.br');
+});
+
+it('links an existing user with the same email that has no Entra id yet', function (): void {
+    $existing = User::factory()->admin()->create(['entra_object_id' => null, 'email' => 'Ana@Promofarma.com.br']);
+
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-9', 'Ana', 'ana@promofarma.com.br'));
+
+    expect($user->id)->toBe($existing->id)
+        ->and($user->entra_object_id)->toBe('oid-9')
+        ->and($user->is_admin)->toBeTrue();
+});

@@ -28,6 +28,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Entra ID (login only; permissions live in the PromoBuilder admin).
+    'azure' => [
+        'client_id' => env('AZURE_CLIENT_ID'),
+        'client_secret' => env('AZURE_CLIENT_SECRET'),
+        'redirect' => env('AZURE_REDIRECT_URI', '/auth/microsoft/callback'),
+        // No default: "common" would accept any Microsoft account, not only Promofarma's tenant.
+        'tenant' => env('AZURE_TENANT_ID'),
+        'proxy' => env('PROXY'),
+    ],
+
     'builder' => [
         'url' => env('BUILDER_URL', 'http://promobuilder_builder:8080'),
         'timeout' => (int) env('BUILDER_TIMEOUT', 180),
