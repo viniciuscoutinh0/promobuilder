@@ -22,7 +22,7 @@ services:
   promobuilder_worker:
     <<: *dev-code
     pull_policy: never
-    command: php artisan queue:listen redis --sleep=3 --tries=3
+    command: php artisan queue:listen redis --sleep=3 --tries=3 --timeout=930
 
   promobuilder_reverb:
     <<: *dev-code

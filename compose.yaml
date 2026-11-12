@@ -16,7 +16,7 @@ services:
       - builder
 
   promobuilder_worker:
-    command: php artisan queue:work redis --sleep=3 --tries=3
+    command: php artisan queue:work redis --sleep=3 --tries=3 --timeout=930
     restart: unless-stopped
     depends_on:
       - promobuilder_php
