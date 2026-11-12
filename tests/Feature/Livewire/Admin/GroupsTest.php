@@ -41,3 +41,12 @@ it('requires a unique name', function (): void {
 it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.groups'))->assertForbidden();
 });
+
+it('stops serving groups to an admin demoted while the page is open', function (): void {
+    $admin = User::factory()->admin()->create();
+    $component = Livewire::actingAs($admin)->test(Groups::class);
+
+    $admin->update(['is_admin' => false]);
+
+    $component->call('create')->assertForbidden();
+});

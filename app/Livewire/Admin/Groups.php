@@ -25,7 +25,15 @@ final class Groups extends Component
 {
     public GroupForm $form;
 
-    public function mount(): void
+    /**
+     * The member picker (every user) is loaded only after the form was opened once.
+     */
+    public bool $formOpened = false;
+
+    /**
+     * Livewire updates skip the route middleware: check on every request, not only in mount().
+     */
+    public function boot(): void
     {
         $this->authorize('admin');
     }
@@ -45,7 +53,11 @@ final class Groups extends Component
     #[Computed]
     public function users(): Collection
     {
-        return User::query()->orderBy('name')->get(['id', 'name', 'email']);
+        if (! $this->formOpened) {
+            return new Collection;
+        }
+
+        return User::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'email']);
     }
 
     public function create(): void
@@ -56,6 +68,7 @@ final class Groups extends Component
 
         $this->form->reset();
         $this->resetValidation();
+        $this->formOpened = true;
         Flux::modal('groups-form')->show();
     }
 
@@ -67,6 +80,7 @@ final class Groups extends Component
 
         $this->resetValidation();
         $this->form->fillFrom(Group::query()->findOrFail($id));
+        $this->formOpened = true;
         Flux::modal('groups-form')->show();
     }
 

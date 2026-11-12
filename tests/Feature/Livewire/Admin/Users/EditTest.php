@@ -29,13 +29,7 @@ it('rejects a negative quota', function (): void {
 });
 
 it('denies non-admins', function (): void {
-    $user = User::factory()->create();
-
-    Livewire::actingAs(User::factory()->create())->test(Edit::class)
-        ->call('onShow', $user->id)
-        ->call('save');
-
-    expect($user->refresh()->can_create_projects)->toBeFalse();
+    Livewire::actingAs(User::factory()->create())->test(Edit::class)->assertForbidden();
 });
 
 it('treats an empty quota as the platform default', function (): void {

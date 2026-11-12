@@ -62,6 +62,15 @@ final class Show extends Component
     }
 
     /**
+     * Livewire updates skip the route middleware: a member removed while the page is open must
+     * stop receiving project data.
+     */
+    public function hydrate(): void
+    {
+        $this->authorize('view', $this->project);
+    }
+
+    /**
      * @return Collection<int, Message>
      */
     #[Computed]

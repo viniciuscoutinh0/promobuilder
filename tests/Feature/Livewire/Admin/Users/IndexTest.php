@@ -20,3 +20,12 @@ it('filters users by search', function (): void {
         ->assertSee('Carla Mendes')
         ->assertDontSee('Diego Ramos');
 });
+
+it('stops serving the list to an admin demoted while the page is open', function (): void {
+    $admin = User::factory()->admin()->create();
+    $component = Livewire::actingAs($admin)->test(Index::class);
+
+    $admin->update(['is_admin' => false]);
+
+    $component->set('filters.search', 'x')->assertForbidden();
+});

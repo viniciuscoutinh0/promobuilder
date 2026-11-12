@@ -95,3 +95,13 @@ it('refreshes the conversation when a generation finishes', function (): void {
     $component->call('onGenerationUpdated', ['message_id' => $answer->id, 'status' => 'completed', 'content' => 'Tudo pronto.', 'activity' => null])
         ->assertSee('Tudo pronto.');
 });
+
+it('stops serving the project to a member removed while the page is open', function (): void {
+    $project = Project::factory()->create();
+    $membership = ProjectMember::factory()->for($project)->create();
+    $component = Livewire::actingAs($membership->user)->test(Show::class, ['project' => $project]);
+
+    $membership->delete();
+
+    $component->call('onVersionUpdated', ['version_id' => 1, 'number' => 1, 'build_status' => 'pending'])->assertForbidden();
+});

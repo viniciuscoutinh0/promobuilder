@@ -24,7 +24,10 @@ final class Index extends Component
     #[Url]
     public array $filters = ['search' => ''];
 
-    public function mount(): void
+    /**
+     * Livewire updates skip the route middleware: check on every request, not only in mount().
+     */
+    public function boot(): void
     {
         $this->authorize('admin');
     }

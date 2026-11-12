@@ -33,6 +33,7 @@ final readonly class UsersForAdminQuery
                 ->whereRaw('lower(name) like ?', [$term])
                 ->orWhereRaw('lower(email) like ?', [$term])))
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate($perPage);
     }
 }
