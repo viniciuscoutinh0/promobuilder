@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
 use App\Livewire\Projects\Index as ProjectsIndex;
+use App\Livewire\Projects\Show as ProjectsShow;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -20,5 +21,6 @@ if (config('promobuilder.dev_login') && app()->environment('local')) {
 Route::middleware('auth')->group(function (): void {
     Route::redirect('/', '/projetos')->name('home');
     Route::livewire('/projetos', ProjectsIndex::class)->name('projects.index');
+    Route::livewire('/projetos/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::post('/sair', [EntraController::class, 'logout'])->name('logout');
 });

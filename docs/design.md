@@ -90,6 +90,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - **Infra (pedido para a equipe de infra):**
   - wildcard DNS + certificado para `*.apps.<domínio>` (apps publicados);
   - wildcard DNS + certificado para `*.preview.<domínio>` (preview).
+  - Plataforma, preview e apps devem ficar sob o mesmo domínio registrável (ex.: `builder.promofarma.com.br` e `*.preview.promofarma.com.br`). Em sites diferentes, o navegador bloqueia o cookie do preview dentro do iframe.
 
 ## Modelo de dados (inicial)
 

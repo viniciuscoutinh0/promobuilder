@@ -25,9 +25,10 @@ return [
     'builds_path' => env('PROMOBUILDER_BUILDS_PATH', storage_path('app/builds')),
 
     /*
-    | Host suffix for previews: {public_id}.{preview_domain}.
+    | Host suffix for previews: {public_id}.{preview_domain}. Must share the platform's registrable
+    | domain (same site), otherwise browsers block the preview cookie inside the iframe.
     */
-    'preview_domain' => env('PROMOBUILDER_PREVIEW_DOMAIN', 'preview.localhost'),
+    'preview_domain' => env('PROMOBUILDER_PREVIEW_DOMAIN', 'preview.promobuilder.localhost'),
 
     /*
     | Largest file the agent or the editor may write, in bytes.

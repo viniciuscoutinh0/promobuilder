@@ -3,8 +3,41 @@
 
 <x-partials.head :title="$title ?? null" />
 
-<x-partials.body>
-    {{ $slot }}
+<x-partials.body class="flex h-screen flex-col">
+    @auth
+        <flux:header class="border-b border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+            <flux:brand :href="route('projects.index')" name="PromoBuilder" wire:navigate />
+
+            <flux:navbar class="ms-4">
+                <flux:navbar.item icon="squares-2x2" :href="route('projects.index')" :current="request()->routeIs('projects.*')" wire:navigate>
+                    Projetos
+                </flux:navbar.item>
+            </flux:navbar>
+
+            <flux:spacer />
+
+            <flux:dropdown position="bottom" align="end">
+                <flux:profile :name="auth()->user()->name" :initials="str(auth()->user()->name)->explode(' ')->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('')" />
+
+                <flux:menu>
+                    <flux:menu.item disabled>{{ auth()->user()->email }}</flux:menu.item>
+                    <flux:menu.separator />
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <flux:menu.item type="submit" icon="arrow-right-start-on-rectangle">Sair</flux:menu.item>
+                    </form>
+                </flux:menu>
+            </flux:dropdown>
+        </flux:header>
+    @endauth
+
+    <main class="min-h-0 flex-1">
+        {{ $slot }}
+    </main>
+
+    @persist('toast')
+        <flux:toast />
+    @endpersist
 </x-partials.body>
 
 </html>

@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\MessageStatus;
+use App\Jobs\GenerateChangeJob;
+use App\Livewire\Projects\Show;
+use App\Models\Message;
+use App\Models\Project;
+use App\Models\ProjectMember;
+use App\Models\TokenUsage;
+use App\Models\User;
+use App\Models\Version;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+it('denies people outside the project', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.show', Project::factory()->create()))
+        ->assertForbidden();
+});
+
+it('shows the conversation and a preview frame on the preview host', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['content' => 'Crie um painel']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Painel criado.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Crie um painel')
+        ->assertSee('Painel criado.')
+        ->assertSeeHtml($project->public_id.'.preview.test/__pb/auth?code=');
+});
+
+it('sends a prompt and clears the input', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Adicione um gráfico')
+        ->call('send')
+        ->assertSet('prompt', '')
+        ->assertSee('Adicione um gráfico');
+
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('tells the user when a generation is already running', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Outra coisa')
+        ->call('send')
+        ->assertSet('prompt', 'Outra coisa');
+
+    Queue::assertNothingPushed();
+});
+
+it('tells the user when the daily quota is spent', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $user = User::factory()->create(['daily_token_limit' => 10]);
+    $project = Project::factory()->for($user, 'owner')->create();
+    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
+
+    Livewire::actingAs($user)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Mais')
+        ->call('send');
+
+    Queue::assertNothingPushed();
+});
+
+it('does not let viewers send prompts or restore versions', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+    $version = Version::factory()->for($project)->create();
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Mudança')
+        ->call('send')
+        ->call('restore', $version->id);
+
+    Queue::assertNothingPushed();
+    expect($project->versions()->count())->toBe(1);
+});
+
+it('refreshes the conversation when a generation finishes', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->pending()->create();
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project]);
+    $answer->update(['status' => MessageStatus::Completed, 'content' => 'Tudo pronto.']);
+
+    $component->call('onGenerationUpdated', ['message_id' => $answer->id, 'status' => 'completed', 'content' => 'Tudo pronto.', 'activity' => null])
+        ->assertSee('Tudo pronto.');
+});

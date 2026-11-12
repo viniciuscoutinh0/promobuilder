@@ -1,0 +1,92 @@
+<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_1fr]">
+    {{-- Chat --}}
+    <section class="flex min-h-0 flex-col border-zinc-200 lg:border-e dark:border-zinc-700">
+        <div class="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+            <flux:heading class="truncate">{{ $project->name }}</flux:heading>
+
+            <flux:dropdown position="bottom" align="end">
+                <flux:button size="sm" variant="ghost" icon="clock">Versões</flux:button>
+
+                <flux:menu class="max-h-96 overflow-y-auto">
+                    @foreach ($this->versions as $version)
+                        <flux:menu.item wire:key="version-{{ $version->id }}"
+                            :disabled="! $this->canEdit || $version->id === $project->current_version_id"
+                            wire:click="restore({{ $version->id }})"
+                            wire:confirm="Restaurar a versão {{ $version->number }}? O código atual continua no histórico.">
+                            <div class="flex w-full items-center justify-between gap-3">
+                                <span class="truncate">v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}</span>
+                                <flux:badge size="sm" :color="$version->build_status->color()">{{ $version->build_status->label() }}</flux:badge>
+                            </div>
+                        </flux:menu.item>
+                    @endforeach
+                </flux:menu>
+            </flux:dropdown>
+        </div>
+
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" id="chat-messages"
+            x-data x-init="$el.scrollTop = $el.scrollHeight"
+            x-effect="$wire.liveContent; $nextTick(() => $el.scrollTop = $el.scrollHeight)">
+            @forelse ($this->messages as $message)
+                <div wire:key="message-{{ $message->id }}" @class([
+                    'flex',
+                    'justify-end' => $message->role === \App\Enums\MessageRole::User,
+                ])>
+                    @if ($message->role === \App\Enums\MessageRole::User)
+                        <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
+                    @elseif ($message->status === \App\Enums\MessageStatus::Failed)
+                        <flux:callout variant="danger" icon="exclamation-triangle" class="max-w-[85%]"
+                            heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
+                    @elseif (! $message->status->isFinal())
+                        <div class="max-w-[85%] space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
+                            @if ($liveMessageId === $message->id && $liveContent !== '')
+                                <p class="whitespace-pre-line">{{ $liveContent }}</p>
+                            @endif
+                            <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+                                <flux:icon.loading variant="mini" />
+                                <span>{{ $liveMessageId === $message->id && $liveActivity ? $liveActivity : $message->status->label() }}…</span>
+                            </div>
+                        </div>
+                    @else
+                        <p class="max-w-[85%] text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                    @endif
+                </div>
+            @empty
+                <div class="py-12 text-center">
+                    <flux:heading>Comece a conversa</flux:heading>
+                    <flux:text class="mt-1">Descreva a tela ou a funcionalidade que você quer.</flux:text>
+                </div>
+            @endforelse
+        </div>
+
+        <div class="border-t border-zinc-200 p-3 dark:border-zinc-700">
+            @if ($this->canEdit)
+                <form wire:submit="send">
+                    <flux:composer wire:model="prompt" rows="2" max-rows="8" submit="enter"
+                        placeholder="Peça uma mudança…" :disabled="$this->isGenerating">
+                        <x-slot name="actionsTrailing">
+                            <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane" :disabled="$this->isGenerating" />
+                        </x-slot>
+                    </flux:composer>
+                    <flux:error name="prompt" />
+                </form>
+            @else
+                <flux:text size="sm" class="text-center">Você tem acesso somente para visualizar este projeto.</flux:text>
+            @endif
+        </div>
+    </section>
+
+    {{-- Preview --}}
+    <section class="hidden min-h-0 flex-col bg-zinc-100 lg:flex dark:bg-zinc-900"
+        x-data="{ base: @js($previewBaseUrl) }"
+        x-on:preview-reload.window="$refs.frame.src = base + '/?t=' + Date.now()">
+        <div class="flex items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
+            <flux:button size="sm" variant="ghost" icon="arrow-path" x-on:click="$refs.frame.src = base + '/?t=' + Date.now()" aria-label="Recarregar preview" />
+            <flux:text size="sm" class="truncate">{{ $previewBaseUrl }}</flux:text>
+        </div>
+        <div class="min-h-0 flex-1 p-3" wire:ignore>
+            <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
+                class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+        </div>
+    </section>
+</div>

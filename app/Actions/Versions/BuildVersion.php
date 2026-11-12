@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Versions;
 
 use App\Enums\BuildStatus;
+use App\Events\VersionUpdated;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 
@@ -27,6 +28,9 @@ final readonly class BuildVersion
             'build_log' => $result->log === '' ? null : $result->log,
             'built_at' => now(),
         ]);
+
+        // Best effort: a WebSocket outage must not turn a finished build into a retried job.
+        rescue(fn () => VersionUpdated::dispatch($version->project_id, $version->id, $version->number, $version->build_status));
 
         return $version;
     }
