@@ -84,3 +84,25 @@ it('rejects files above the size limit', function (): void {
     expect(fn () => $workspace->writeFile($project, 'src/big.ts', str_repeat('a', 11)))
         ->toThrow(InvalidWorkspacePath::class);
 });
+
+it('protects build and dependency manifests from writes and deletes', function (string $path): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    expect(fn () => $workspace->writeFile($project, $path, '{}'))->toThrow(InvalidWorkspacePath::class)
+        ->and(fn () => $workspace->deleteFile($project, $path))->toThrow(InvalidWorkspacePath::class)
+        ->and($workspace->readFile($project, $path))->not->toBe('');
+})->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore']);
+
+it('truncates long files read for the model', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    config()->set('promobuilder.max_file_bytes', 100);
+
+    $excerpt = $workspace->readExcerpt($project, 'package-lock.json');
+
+    expect($excerpt)->toContain('[Truncated: the file has')
+        ->and(strlen($excerpt))->toBeLessThan(200);
+});

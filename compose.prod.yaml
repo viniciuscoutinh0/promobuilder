@@ -20,6 +20,12 @@ services:
   promobuilder_worker:
     <<: *prod-app
 
+  promobuilder_reverb:
+    <<: *prod-app
+
+  promobuilder_scheduler:
+    <<: *prod-app
+
   promobuilder_http:
     image: ghcr.io/promofarma-web/promobuilder-nginx:${TAG:?defina TAG}
     build:

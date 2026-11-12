@@ -25,6 +25,21 @@ final readonly class ProjectWorkspace
      */
     private const array PROTECTED_PREFIXES = ['.git/', 'node_modules/', 'dist/'];
 
+    /**
+     * Build and dependency manifests: the builder executes them, so only the platform changes them.
+     */
+    private const array PROTECTED_FILES = [
+        '.gitignore',
+        '.npmrc',
+        'components.json',
+        'package.json',
+        'package-lock.json',
+        'tsconfig.json',
+        'tsconfig.app.json',
+        'tsconfig.node.json',
+        'vite.config.ts',
+    ];
+
     public function path(Project $project): string
     {
         return rtrim((string) config('promobuilder.workspaces_path'), '/').'/'.$project->public_id;
@@ -51,20 +66,44 @@ final readonly class ProjectWorkspace
      */
     public function listFiles(Project $project): array
     {
-        $output = $this->git($project, ['ls-files', '--cached', '--others', '--exclude-standard']);
+        $present = $this->lines($this->git($project, ['ls-files', '--cached', '--others', '--exclude-standard']));
+        $deleted = $this->lines($this->git($project, ['ls-files', '--deleted']));
 
+        return array_values(array_unique(array_diff($present, $deleted)));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function lines(string $output): array
+    {
         return array_values(array_filter(explode("\n", trim($output)), fn (string $line): bool => $line !== ''));
     }
 
     public function readFile(Project $project, string $relativePath): string
     {
-        $absolute = $this->resolve($project, $relativePath);
+        $absolute = $this->resolve($project, $relativePath, forWriting: false);
 
         if (! File::isFile($absolute)) {
             throw InvalidWorkspacePath::missing($relativePath);
         }
 
         return File::get($absolute);
+    }
+
+    /**
+     * Reads a file for the model, cut at the size limit so one read cannot flood the context.
+     */
+    public function readExcerpt(Project $project, string $relativePath): string
+    {
+        $contents = $this->readFile($project, $relativePath);
+        $limit = (int) config('promobuilder.max_file_bytes');
+
+        if (strlen($contents) <= $limit) {
+            return $contents;
+        }
+
+        return mb_strcut($contents, 0, $limit)."\n\n[Truncated: the file has ".strlen($contents).' bytes.]';
     }
 
     public function writeFile(Project $project, string $relativePath, string $contents): void
@@ -152,7 +191,7 @@ final readonly class ProjectWorkspace
         return $result->output();
     }
 
-    private function resolve(Project $project, string $relativePath): string
+    private function resolve(Project $project, string $relativePath, bool $forWriting = true): string
     {
         $normalized = Str::of($relativePath)->replace('\\', '/')->ltrim('/')->toString();
         $segments = explode('/', $normalized);
@@ -163,6 +202,10 @@ final readonly class ProjectWorkspace
             || str_contains($normalized, "\0");
 
         if ($isUnsafe || Str::startsWith($normalized.'/', self::PROTECTED_PREFIXES)) {
+            throw InvalidWorkspacePath::for($relativePath);
+        }
+
+        if ($forWriting && in_array($normalized, self::PROTECTED_FILES, true)) {
             throw InvalidWorkspacePath::for($relativePath);
         }
 

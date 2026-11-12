@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Chat\GenerateChange;
+use App\Ai\Agents\CodeAgent;
+use App\Enums\MessageStatus;
+use App\Enums\VersionSource;
+use App\Events\GenerationUpdated;
+use App\Jobs\BuildVersionJob;
+use App\Models\Message;
+use App\Models\Project;
+use App\Models\TokenUsage;
+use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Ai\Responses\Data\ToolCall;
+
+beforeEach(function (): void {
+    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
+    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+    Queue::fake([BuildVersionJob::class]);
+    Event::fake([GenerationUpdated::class]);
+
+    $this->project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($this->project);
+    $this->prompt = Message::factory()->for($this->project)->create([
+        'user_id' => $this->project->owner_id,
+        'content' => 'Crie a página Sobre',
+    ]);
+    $this->answer = Message::factory()->for($this->project)->pending()->create();
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->workspacesPath);
+});
+
+it('runs the agent, commits its edits as a new version and stores the answer', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Criei a página Sobre.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $this->answer->refresh();
+    $version = $this->project->versions()->sole();
+    expect($this->answer->status)->toBe(MessageStatus::Completed)
+        ->and($this->answer->content)->toContain('Criei a página Sobre.')
+        ->and($version->source)->toBe(VersionSource::Chat)
+        ->and($version->message_id)->toBe($this->answer->id)
+        ->and($version->summary)->toBe('Crie a página Sobre')
+        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/pages/About.tsx'))->toBe('export default () => null;');
+    Queue::assertPushed(BuildVersionJob::class);
+    Event::assertDispatched(GenerationUpdated::class);
+    CodeAgent::assertPrompted('Crie a página Sobre');
+});
+
+it('answers without a new version when the agent changes no file', function (): void {
+    CodeAgent::fake(['Use o botão de publicar no topo.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Completed)
+        ->and($this->project->versions()->count())->toBe(0);
+});
+
+it('records the token usage for the user and the answer', function (): void {
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $usage = TokenUsage::query()->where('user_id', $this->project->owner_id)->sole();
+    expect($usage->date->toDateString())->toBe(now()->toDateString())
+        ->and($this->answer->refresh()->model)->not->toBeNull();
+});
+
+it('marks the answer as failed and discards half-made edits when the agent fails', function (): void {
+    CodeAgent::fake(function (): never {
+        app(ProjectWorkspace::class)->writeFile(test()->project, 'src/half.tsx', 'broken');
+
+        throw new RuntimeException('provider down');
+    });
+
+    expect(fn () => app(GenerateChange::class)->handle($this->prompt, $this->answer))->toThrow(RuntimeException::class);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Failed)
+        ->and($this->project->versions()->count())->toBe(0)
+        ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/half.tsx');
+});
+
+it('does nothing for an answer that already finished', function (): void {
+    CodeAgent::fake()->preventStrayPrompts();
+    $this->answer->update(['status' => MessageStatus::Completed, 'content' => 'Feito']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertNeverPrompted();
+});
+
+it('discards edits left behind by a crashed run before starting', function (): void {
+    app(ProjectWorkspace::class)->writeFile($this->project, 'src/leftover.tsx', 'junk');
+    CodeAgent::fake(['Nada a mudar.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->project->versions()->count())->toBe(0)
+        ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/leftover.tsx');
+});

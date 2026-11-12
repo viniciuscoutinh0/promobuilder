@@ -25,6 +25,21 @@ services:
       - default
       - builder
 
+  # Laravel scheduler (stale generation reaper).
+  promobuilder_scheduler:
+    command: php artisan schedule:work
+    restart: unless-stopped
+    depends_on:
+      - promobuilder_php
+      - promobuilder_redis
+
+  # WebSocket server for live chat and build updates (proxied by the _http service at /app).
+  promobuilder_reverb:
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    restart: unless-stopped
+    depends_on:
+      - promobuilder_php
+
   # Builds the generated React apps. Runs untrusted code: no secrets, no .env, and only the
   # internal "builder" network, so it cannot reach Redis, the database or the internet.
   promobuilder_builder:

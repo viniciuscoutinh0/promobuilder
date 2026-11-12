@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
 
     /*
+    | Local-only login without Entra ID (/dev/login/{user}). Ignored outside APP_ENV=local.
+    */
+    'dev_login' => (bool) env('PROMOBUILDER_DEV_LOGIN', false),
+
+    /*
     | Template copied into every new project (React + Vite + shadcn/ui).
     */
     'template_path' => resource_path('project-template'),
@@ -32,6 +37,20 @@ return [
     /*
     | Daily token quota per user when the user has no limit of their own.
     */
+    /*
+    | OpenAI models per task (see docs/design.md, Q12).
+    */
+    'models' => [
+        'code' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
+        'smart' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
+        'cheap' => env('PROMOBUILDER_MODEL_CHEAP', 'gpt-6-luna'),
+    ],
+
+    /*
+    | Previous chat messages sent to the model with each prompt.
+    */
+    'history_messages' => (int) env('PROMOBUILDER_HISTORY_MESSAGES', 20),
+
     'default_daily_token_limit' => (int) env('PROMOBUILDER_DAILY_TOKEN_LIMIT', 2_000_000),
 
 ];

@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Chat;
+
+use App\Actions\Versions\RecordVersion;
+use App\Ai\Agents\CodeAgent;
+use App\Enums\MessageRole;
+use App\Enums\MessageStatus;
+use App\Enums\VersionSource;
+use App\Events\GenerationUpdated;
+use App\Models\Message;
+use App\Models\Project;
+use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Str;
+use Laravel\Ai\Messages\AssistantMessage;
+use Laravel\Ai\Messages\Message as AiMessage;
+use Laravel\Ai\Messages\UserMessage;
+use Laravel\Ai\Streaming\Events\StreamStart;
+use Laravel\Ai\Streaming\Events\TextDelta;
+use Laravel\Ai\Streaming\Events\ToolCall;
+use Throwable;
+
+/**
+ * Runs the coding agent for one prompt, commits its edits and records the new version.
+ */
+final readonly class GenerateChange
+{
+    /**
+     * Streamed text is pushed to the browser in chunks, not per token.
+     */
+    private const int BROADCAST_EVERY_CHARS = 40;
+
+    public function __construct(
+        private ProjectWorkspace $workspace,
+        private RecordVersion $recordVersion,
+        private RecordTokenUsage $recordTokenUsage,
+    ) {}
+
+    public function handle(Message $prompt, Message $answer): void
+    {
+        if ($answer->status->isFinal()) {
+            return;
+        }
+
+        $project = $prompt->project()->firstOrFail();
+
+        // A crashed earlier run may have left edits behind; never commit them under this prompt.
+        $this->workspace->discardChanges($project);
+
+        $answer->update(['status' => MessageStatus::Running]);
+        $this->broadcast($answer, '', 'Analisando o pedido');
+
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt));
+        $model = (string) config('promobuilder.models.code');
+        $text = '';
+        $lastBroadcastLength = 0;
+
+        try {
+            $response = $agent->stream($prompt->content, model: $model);
+
+            foreach ($response as $event) {
+                if ($event instanceof StreamStart) {
+                    $model = $event->model;
+                } elseif ($event instanceof TextDelta) {
+                    $text .= $event->delta;
+
+                    if (strlen($text) - $lastBroadcastLength >= self::BROADCAST_EVERY_CHARS) {
+                        $lastBroadcastLength = strlen($text);
+                        $this->broadcast($answer, $text);
+                    }
+                } elseif ($event instanceof ToolCall) {
+                    $this->broadcast($answer, $text, $this->describe($event));
+                }
+            }
+
+            $text = trim($response->text ?? $text);
+            $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+        } catch (Throwable $exception) {
+            $this->workspace->discardChanges($project);
+            $answer->update(['status' => MessageStatus::Failed, 'error' => Str::limit($exception->getMessage(), 2000)]);
+            $this->broadcast($answer, $text);
+
+            throw $exception;
+        }
+
+        // From here on the edits are committed: the run counts as completed whatever happens next.
+        $inputTokens = $response->usage->inputTokens ?? 0;
+        $outputTokens = $response->usage->outputTokens ?? 0;
+
+        $answer->update([
+            'status' => MessageStatus::Completed,
+            'content' => $text === '' ? 'Pronto.' : $text,
+            'model' => $model,
+            'input_tokens' => $inputTokens,
+            'output_tokens' => $outputTokens,
+        ]);
+
+        if ($sha !== null) {
+            $this->recordVersion->handle(
+                $project,
+                $sha,
+                VersionSource::Chat,
+                Str::limit($prompt->content, 250),
+                $prompt->user,
+                $answer->id,
+            );
+        }
+
+        if ($prompt->user_id !== null) {
+            rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $inputTokens, $outputTokens));
+        }
+
+        $this->broadcast($answer, $answer->content);
+    }
+
+    /**
+     * Completed messages before the prompt, oldest first, as the model's conversation.
+     *
+     * @return list<AiMessage>
+     */
+    private function history(Project $project, Message $prompt): array
+    {
+        return $project->messages()
+            ->where('id', '<', $prompt->id)
+            ->where('status', MessageStatus::Completed->value)
+            ->latest('id')
+            ->limit((int) config('promobuilder.history_messages'))
+            ->get(['id', 'role', 'content'])
+            ->reverse()
+            ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
+                ? new UserMessage($message->content)
+                : new AssistantMessage($message->content))
+            ->values()
+            ->all();
+    }
+
+    private function describe(ToolCall $event): string
+    {
+        $path = (string) ($event->toolCall->arguments['path'] ?? '');
+
+        return match ($event->toolCall->name) {
+            'write_file' => "Editando {$path}",
+            'read_file' => "Lendo {$path}",
+            'delete_file' => "Removendo {$path}",
+            default => 'Analisando os arquivos',
+        };
+    }
+
+    /**
+     * Live updates are best effort: a WebSocket outage must not fail the run.
+     */
+    private function broadcast(Message $answer, string $content, ?string $activity = null): void
+    {
+        rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, $answer->status, $content, $activity));
+    }
+}
