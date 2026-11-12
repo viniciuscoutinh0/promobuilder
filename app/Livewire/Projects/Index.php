@@ -6,6 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Chat\SendMessage;
 use App\Actions\Projects\CreateProject;
+use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Livewire\Forms\ProjectForm;
 use App\Models\Project;
 use App\Queries\Projects\ProjectsForUserQuery;
@@ -53,7 +54,12 @@ final class Index extends Component
         $project = app(CreateProject::class)->handle(Auth::user(), $data['name']);
 
         if (trim($data['prompt'] ?? '') !== '') {
-            app(SendMessage::class)->handle($project, Auth::user(), trim($data['prompt']));
+            try {
+                app(SendMessage::class)->handle($project, Auth::user(), trim($data['prompt']));
+            } catch (DailyQuotaExceeded) {
+                // The project exists already: open it and explain why the prompt did not run.
+                Flux::toast('Projeto criado, mas você atingiu o limite diário de uso da IA. Envie o pedido amanhã.', variant: 'warning');
+            }
         }
 
         $this->redirectRoute('projects.show', $project, navigate: true);

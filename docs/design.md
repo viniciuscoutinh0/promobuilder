@@ -91,6 +91,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
   - wildcard DNS + certificado para `*.apps.<domínio>` (apps publicados);
   - wildcard DNS + certificado para `*.preview.<domínio>` (preview).
   - Plataforma, preview e apps devem ficar sob o mesmo domínio registrável (ex.: `builder.promofarma.com.br` e `*.preview.promofarma.com.br`). Em sites diferentes, o navegador bloqueia o cookie do preview dentro do iframe.
+  - Risco aceito dessa escolha: o código do app gerado roda num site igual ao da plataforma, então requisições dele para a plataforma levam o cookie de sessão do usuário (SameSite=Lax). O CORS impede ler as respostas, e o CSRF bloqueia escritas. Regra: toda rota da plataforma que muda estado usa POST com CSRF, e nenhum GET tem efeito colateral. Revisar se apps passarem a rodar código de terceiros não confiável.
 
 ## Modelo de dados (inicial)
 

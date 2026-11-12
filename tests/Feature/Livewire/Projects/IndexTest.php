@@ -6,6 +6,7 @@ use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Index;
 use App\Models\Project;
+use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -52,4 +53,20 @@ it('does not let users without permission create projects', function (): void {
         ->assertNoRedirect();
 
     expect(Project::query()->count())->toBe(0);
+});
+
+it('still opens the new project when the first prompt hits the daily quota', function (): void {
+    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
+    Queue::fake([BuildVersionJob::class, GenerateChangeJob::class]);
+    $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
+    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
+
+    $component = Livewire::actingAs($user)->test(Index::class)
+        ->set('form.name', 'Sem Cota')
+        ->set('form.prompt', 'Algo')
+        ->call('create');
+
+    $component->assertRedirect(route('projects.show', Project::query()->where('name', 'Sem Cota')->sole()));
+    Queue::assertNotPushed(GenerateChangeJob::class);
+    File::deleteDirectory($path);
 });

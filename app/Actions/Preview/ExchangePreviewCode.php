@@ -18,8 +18,15 @@ final readonly class ExchangePreviewCode
 
     public function handle(Project $project, string $code): string
     {
-        /** @var array{project_id: int, user_id: int}|null $grant */
-        $grant = Cache::pull(IssuePreviewCode::key($code));
+        $key = IssuePreviewCode::key($code);
+
+        // Cache::pull is get + forget: the lock makes consuming the one-time code atomic.
+        /** @var array{project_id: int, user_id: int}|null|false $grant */
+        $grant = Cache::lock($key.':lock', 10)->get(fn (): mixed => Cache::pull($key));
+
+        if ($grant === false) {
+            throw PreviewAccessDenied::invalidCode();
+        }
 
         if ($grant === null || $grant['project_id'] !== $project->id) {
             throw PreviewAccessDenied::invalidCode();

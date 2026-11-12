@@ -7,9 +7,11 @@ namespace App\Actions\Versions;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Brings back the code of an earlier version as a new version; history is never rewritten.
@@ -25,24 +27,29 @@ final readonly class RestoreVersion
     {
         $project = $version->project()->firstOrFail();
 
-        $running = $project->messages()
-            ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
-            ->exists();
+        // Same project row lock as SendMessage: no prompt can start between the check and the commit.
+        return DB::transaction(function () use ($project, $version, $user): Version {
+            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
-        if ($running) {
-            throw GenerationInProgress::for($project);
-        }
+            $running = $project->messages()
+                ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
+                ->exists();
 
-        $this->workspace->checkoutTree($project, $version->commit_sha);
-        $sha = $this->workspace->commit($project, "Restore version {$version->number}")
-            ?? $this->workspace->head($project);
+            if ($running) {
+                throw GenerationInProgress::for($project);
+            }
 
-        return $this->recordVersion->handle(
-            $project,
-            $sha,
-            VersionSource::Restore,
-            "Restaurou a versão {$version->number}",
-            $user,
-        );
+            $this->workspace->checkoutTree($project, $version->commit_sha);
+            $sha = $this->workspace->commit($project, "Restore version {$version->number}")
+                ?? $this->workspace->head($project);
+
+            return $this->recordVersion->handle(
+                $project,
+                $sha,
+                VersionSource::Restore,
+                "Restaurou a versão {$version->number}",
+                $user,
+            );
+        });
     }
 }

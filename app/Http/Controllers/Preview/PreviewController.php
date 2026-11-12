@@ -36,7 +36,8 @@ final class PreviewController extends Controller
             value: $token,
             minutes: ExchangePreviewCode::SESSION_MINUTES,
             path: '/',
-            secure: $request->isSecure(),
+            // TLS ends at the proxy: trust APP_URL's scheme, not the request seen by PHP.
+            secure: str_starts_with((string) config('app.url'), 'https://') || $request->isSecure(),
             httpOnly: true,
             sameSite: 'lax',
         ));

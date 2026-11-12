@@ -59,3 +59,13 @@ it('does not start a platform session on the preview host', function (): void {
 
     expect($names)->not->toContain(config('session.cookie'))->not->toContain('XSRF-TOKEN');
 });
+
+it('marks the preview cookie secure when the platform runs on https', function (): void {
+    config()->set('app.url', 'https://builder.example.com');
+    $project = Project::factory()->create();
+    $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
+
+    $cookie = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('pb_preview', decrypt: false);
+
+    expect($cookie->isSecure())->toBeTrue();
+});
