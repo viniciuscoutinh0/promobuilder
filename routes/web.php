@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
+use App\Livewire\Admin\Groups as AdminGroups;
+use App\Livewire\Admin\Users\Index as AdminUsersIndex;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
 use Illuminate\Support\Facades\Route;
@@ -23,4 +25,9 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/projetos', ProjectsIndex::class)->name('projects.index');
     Route::livewire('/projetos/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::post('/sair', [EntraController::class, 'logout'])->name('logout');
+
+    Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
+        Route::livewire('/usuarios', AdminUsersIndex::class)->name('users.index');
+        Route::livewire('/grupos', AdminGroups::class)->name('groups');
+    });
 });

@@ -1,0 +1,61 @@
+<div class="mx-auto max-w-4xl space-y-6 p-6">
+    <div class="flex items-end justify-between gap-4">
+        <div>
+            <flux:heading size="xl">Grupos</flux:heading>
+            <flux:text>Libere a criação de projetos para equipes inteiras.</flux:text>
+        </div>
+        <flux:button variant="primary" icon="plus" wire:click="create">Novo grupo</flux:button>
+    </div>
+
+    <flux:table>
+        <flux:table.columns>
+            <flux:table.column>Nome</flux:table.column>
+            <flux:table.column>Cria projetos</flux:table.column>
+            <flux:table.column align="end">Membros</flux:table.column>
+            <flux:table.column />
+        </flux:table.columns>
+
+        <flux:table.rows>
+            @forelse ($this->groups as $group)
+                <flux:table.row :key="$group->id">
+                    <flux:table.cell class="font-medium">{{ $group->name }}</flux:table.cell>
+                    <flux:table.cell>
+                        <flux:badge size="sm" :color="$group->can_create_projects ? 'green' : 'zinc'">{{ $group->can_create_projects ? 'Sim' : 'Não' }}</flux:badge>
+                    </flux:table.cell>
+                    <flux:table.cell align="end" class="tabular-nums">{{ $group->users_count }}</flux:table.cell>
+                    <flux:table.cell align="end" class="space-x-1">
+                        <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $group->id }})">Editar</flux:button>
+                        <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $group->id }})"
+                            wire:confirm="Remover o grupo {{ $group->name }}? Os usuários continuam existindo." />
+                    </flux:table.cell>
+                </flux:table.row>
+            @empty
+                <flux:table.row>
+                    <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhum grupo ainda.</flux:table.cell>
+                </flux:table.row>
+            @endforelse
+        </flux:table.rows>
+    </flux:table>
+
+    <flux:modal name="groups-form" class="w-full max-w-md">
+        <form wire:submit="save" class="space-y-6">
+            <flux:heading size="lg">{{ $form->group ? 'Editar grupo' : 'Novo grupo' }}</flux:heading>
+
+            <flux:input wire:model="form.name" label="Nome" placeholder="Comercial" />
+            <flux:switch wire:model="form.can_create_projects" label="Membros podem criar projetos" />
+
+            <flux:pillbox wire:model="form.user_ids" multiple searchable label="Membros" placeholder="Escolha os usuários">
+                @foreach ($this->users as $user)
+                    <flux:pillbox.option :value="$user->id">{{ $user->name }}</flux:pillbox.option>
+                @endforeach
+            </flux:pillbox>
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">Cancelar</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">Salvar</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+</div>

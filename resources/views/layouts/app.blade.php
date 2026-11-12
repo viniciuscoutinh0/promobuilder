@@ -12,6 +12,14 @@
                 <flux:navbar.item icon="squares-2x2" :href="route('projects.index')" :current="request()->routeIs('projects.*')" wire:navigate>
                     Projetos
                 </flux:navbar.item>
+                @can('admin')
+                    <flux:navbar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
+                        Usuários
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>
+                        Grupos
+                    </flux:navbar.item>
+                @endcan
             </flux:navbar>
 
             <flux:spacer />
