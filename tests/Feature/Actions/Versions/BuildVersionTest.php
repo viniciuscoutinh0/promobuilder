@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Actions\Versions\BuildVersion;
 use App\Enums\BuildStatus;
+use App\Enums\VersionSource;
+use App\Jobs\GenerateChangeJob;
 use App\Models\Version;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
     config()->set('services.builder.url', 'http://builder.test');
@@ -40,3 +43,20 @@ it('does not rebuild a version that already finished', function (): void {
 
     Http::assertNothingSent();
 });
+
+it('starts an automatic fix when a build made by the agent fails', function (VersionSource $source, bool $expected): void {
+    Queue::fake([GenerateChangeJob::class]);
+    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => 'boom'])]);
+    $version = Version::factory()->pendingBuild()->create(['source' => $source]);
+
+    app(BuildVersion::class)->handle($version);
+
+    $expected
+        ? Queue::assertPushed(GenerateChangeJob::class)
+        : Queue::assertNothingPushed();
+})->with([
+    'chat' => [VersionSource::Chat, true],
+    'autofix' => [VersionSource::Autofix, true],
+    'manual' => [VersionSource::Manual, false],
+    'restore' => [VersionSource::Restore, false],
+]);

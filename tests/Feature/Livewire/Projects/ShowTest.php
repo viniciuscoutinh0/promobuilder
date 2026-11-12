@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\MessageStatus;
+use App\Enums\VersionSource;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
@@ -104,4 +105,40 @@ it('stops serving the project to a member removed while the page is open', funct
     $membership->delete();
 
     $component->call('onVersionUpdated', ['version_id' => 1, 'number' => 1, 'build_status' => 'pending'])->assertForbidden();
+});
+
+it('asks the agent to fix a runtime error reported by the preview', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('fixRuntimeError', 'TypeError: x is undefined', 'at App (App.tsx:3)');
+
+    expect($project->messages()->where('role', 'user')->sole()->content)->toContain('TypeError: x is undefined');
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('starts a fix for the failed current build on request', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->failedBuild()->create(['source' => VersionSource::Manual]);
+    $project->update(['current_version_id' => $version->id]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('O build da versão')
+        ->call('fixBuild');
+
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('does not let viewers start fixes', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->call('fixRuntimeError', 'Error', '')
+        ->call('fixBuild');
+
+    Queue::assertNothingPushed();
 });

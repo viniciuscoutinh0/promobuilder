@@ -24,8 +24,9 @@ final readonly class RecordVersion
         ?string $summary = null,
         ?User $createdBy = null,
         ?int $messageId = null,
+        int $autofixAttempt = 0,
     ): Version {
-        $version = DB::transaction(function () use ($project, $commitSha, $source, $summary, $createdBy, $messageId): Version {
+        $version = DB::transaction(function () use ($project, $commitSha, $source, $summary, $createdBy, $messageId, $autofixAttempt): Version {
             $number = (int) $project->versions()->lockForUpdate()->max('number') + 1;
 
             $version = $project->versions()->create([
@@ -36,6 +37,7 @@ final readonly class RecordVersion
                 'message_id' => $messageId,
                 'created_by' => $createdBy?->id,
                 'build_status' => BuildStatus::Pending,
+                'autofix_attempt' => $autofixAttempt,
             ]);
 
             $project->update(['current_version_id' => $version->id]);

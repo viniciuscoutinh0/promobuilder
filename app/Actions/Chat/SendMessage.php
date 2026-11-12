@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Chat;
 
+use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
@@ -22,8 +23,13 @@ final readonly class SendMessage
 {
     public function __construct(private TokensUsedTodayQuery $tokensUsedToday) {}
 
-    public function handle(Project $project, User $user, string $content): Message
-    {
+    public function handle(
+        Project $project,
+        User $user,
+        string $content,
+        MessageKind $kind = MessageKind::Prompt,
+        ?int $autofixAttempt = null,
+    ): Message {
         $limit = $user->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
         $used = $this->tokensUsedToday->handle($user);
 
@@ -31,7 +37,7 @@ final readonly class SendMessage
             throw DailyQuotaExceeded::for($user, $used, $limit);
         }
 
-        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content): array {
+        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
@@ -46,6 +52,8 @@ final readonly class SendMessage
             $prompt = $project->messages()->create([
                 'user_id' => $user->id,
                 'role' => MessageRole::User,
+                'kind' => $kind,
+                'autofix_attempt' => $autofixAttempt,
                 'status' => MessageStatus::Completed,
                 'content' => $content,
             ]);

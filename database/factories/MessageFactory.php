@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Models\Message;
@@ -24,6 +25,8 @@ final class MessageFactory extends Factory
             'project_id' => Project::factory(),
             'user_id' => null,
             'role' => MessageRole::User,
+            'kind' => MessageKind::Prompt,
+            'autofix_attempt' => null,
             'status' => MessageStatus::Completed,
             'content' => fake()->sentence(),
             'model' => null,

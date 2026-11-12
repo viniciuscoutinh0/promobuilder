@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
+use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
@@ -129,3 +130,19 @@ it('tells the agent which files were edited by hand since its last answer', func
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'src/pages/Index.tsx')
         && str_contains($agentPrompt->prompt, 'Mude o título'));
 });
+
+it('records an autofix run as an autofix version and escalates the model on the second attempt', function (int $attempt, string $model): void {
+    config()->set('promobuilder.models', ['code' => 'code-model', 'smart' => 'smart-model', 'cheap' => 'cheap-model']);
+    $this->prompt->update(['kind' => MessageKind::Autofix, 'autofix_attempt' => $attempt]);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/fix.ts', 'content' => 'export {};']),
+        'Corrigi.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt->refresh(), $this->answer);
+
+    $version = $this->project->versions()->sole();
+    expect($version->source)->toBe(VersionSource::Autofix)
+        ->and($version->autofix_attempt)->toBe($attempt)
+        ->and($this->answer->refresh()->model)->toBe($model);
+})->with([[1, 'code-model'], [2, 'smart-model']]);

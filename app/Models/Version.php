@@ -39,6 +39,7 @@ final class Version extends Model
     {
         return [
             'number' => 'int',
+            'autofix_attempt' => 'int',
             'source' => VersionSource::class,
             'build_status' => BuildStatus::class,
             'built_at' => 'datetime',

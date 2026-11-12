@@ -31,6 +31,7 @@ final class VersionFactory extends Factory
             'build_status' => BuildStatus::Succeeded,
             'build_log' => null,
             'built_at' => now(),
+            'autofix_attempt' => 0,
         ];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Versions\RestoreVersion;
@@ -19,6 +20,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -112,23 +114,80 @@ final class Show extends Component
 
         $this->validate();
 
+        if ($this->queuePrompt(trim($this->prompt))) {
+            $this->prompt = '';
+        }
+    }
+
+    private function queuePrompt(string $content): bool
+    {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), trim($this->prompt));
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content);
         } catch (GenerationInProgress) {
             Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
 
-            return;
+            return false;
         } catch (DailyQuotaExceeded) {
             Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
 
-            return;
+            return false;
         }
 
-        $this->prompt = '';
+        $this->watch($answer);
+
+        return true;
+    }
+
+    private function watch(Message $answer): void
+    {
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
         unset($this->messages);
+    }
+
+    #[Computed]
+    public function currentVersion(): ?Version
+    {
+        return $this->project->currentVersion()->first();
+    }
+
+    /**
+     * The preview posts uncaught errors to the platform (script injected by the builder).
+     */
+    public function fixRuntimeError(string $message, string $stack = ''): void
+    {
+        if (! $this->canEdit) {
+            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
+
+            return;
+        }
+
+        $error = Str::limit(trim($message."\n".$stack), 3000);
+
+        $this->queuePrompt("O preview mostrou este erro em tempo de execução. Encontre e corrija a causa:\n\n```\n{$error}\n```");
+    }
+
+    public function fixBuild(): void
+    {
+        try {
+            $this->authorize('update', $this->project);
+        } catch (AuthorizationException) {
+            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
+
+            return;
+        }
+
+        $version = $this->currentVersion;
+        $answer = $version === null ? null : app(StartAutofix::class)->handle($version, Auth::user());
+
+        if ($answer === null) {
+            Flux::toast('Não foi possível iniciar a correção agora. Tente novamente em instantes.', variant: 'warning');
+
+            return;
+        }
+
+        $this->watch($answer);
     }
 
     public function restore(int $versionId): void
@@ -168,7 +227,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions);
+            unset($this->messages, $this->versions, $this->currentVersion);
         }
     }
 
@@ -178,7 +237,8 @@ final class Show extends Component
     #[On('echo-private:projects.{project.id},.version.updated')]
     public function onVersionUpdated(array $payload): void
     {
-        unset($this->versions);
+        $this->project->refresh();
+        unset($this->versions, $this->currentVersion, $this->messages);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use Database\Factories\MessageFactory;
@@ -39,6 +40,8 @@ final class Message extends Model
     {
         return [
             'role' => MessageRole::class,
+            'kind' => MessageKind::class,
+            'autofix_attempt' => 'int',
             'status' => MessageStatus::class,
             'input_tokens' => 'int',
             'output_tokens' => 'int',

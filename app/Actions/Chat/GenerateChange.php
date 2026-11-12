@@ -6,6 +6,7 @@ namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
 use App\Ai\Agents\CodeAgent;
+use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
@@ -54,7 +55,10 @@ final readonly class GenerateChange
         $this->broadcast($answer, '', 'Analisando o pedido');
 
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt));
-        $model = (string) config('promobuilder.models.code');
+        $isAutofix = $prompt->kind === MessageKind::Autofix;
+        $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
+        // Second repair attempt: the first model already failed once, escalate.
+        $model = (string) config($attempt >= 2 ? 'promobuilder.models.smart' : 'promobuilder.models.code');
         $text = '';
         $lastBroadcastLength = 0;
 
@@ -102,10 +106,11 @@ final readonly class GenerateChange
             $this->recordVersion->handle(
                 $project,
                 $sha,
-                VersionSource::Chat,
-                Str::limit($prompt->content, 250),
+                $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
+                $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
                 $prompt->user,
                 $answer->id,
+                $attempt,
             );
         }
 

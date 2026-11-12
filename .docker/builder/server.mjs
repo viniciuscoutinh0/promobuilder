@@ -3,7 +3,7 @@
 // repository, runs "vite build" against the shared template node_modules and writes the
 // output to /builds/{project}/{version}. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,6 +25,28 @@ const allowedPackages = new Set([
 ]);
 
 const running = new Set();
+
+// Injected into preview builds only: forwards uncaught errors to the PromoBuilder page that
+// embeds the preview, which offers to fix them. Carries no data beyond the error itself.
+const ERROR_REPORTER = `<script>(function () {
+  if (window.parent === window) return;
+  var sent = {};
+  function report(message, stack) {
+    var key = String(message).slice(0, 200);
+    if (sent[key]) return;
+    sent[key] = true;
+    window.parent.postMessage({ type: "promobuilder:runtime-error", message: String(message).slice(0, 2000), stack: String(stack || "").slice(0, 4000) }, "*");
+  }
+  window.addEventListener("error", function (e) { report(e.message, e.error && e.error.stack); });
+  window.addEventListener("unhandledrejection", function (e) { var r = e.reason || {}; report(r.message || r, r.stack); });
+})();</script>`;
+
+async function injectErrorReporter(outDir) {
+  const file = path.join(outDir, "index.html");
+  const html = await readFile(file, "utf8");
+  // First in <head>, so errors thrown while the app boots are caught too.
+  await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + ERROR_REPORTER));
+}
 
 function run(command, args, options = {}) {
   return new Promise((resolve) => {
@@ -94,6 +116,10 @@ async function build({ project, sha, version }) {
       ["build", "--outDir", outDir, "--emptyOutDir", "--logLevel", "warn"],
       { cwd: workdir },
     );
+
+    if (result.ok) {
+      await injectErrorReporter(outDir);
+    }
 
     return { ok: result.ok, log: result.output.slice(-MAX_LOG_CHARS) };
   } finally {
