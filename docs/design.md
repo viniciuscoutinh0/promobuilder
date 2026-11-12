@@ -1,0 +1,144 @@
+# Design: construtor de apps no estilo Lovable
+
+Plataforma interna da Promofarma que gera aplicações React a partir de conversa com IA, com preview, versões, editor de código, Visual Edits, publicação e backend integrado aos sistemas da casa.
+
+Objetivo de negócio: tirar os usuários do Lovable e integrar os apps gerados aos sistemas internos.
+
+Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Implementação só começa após revisão.
+
+## Contexto e público
+
+- Uso interno. Sem cadastro público, sem billing.
+- Plataforma construída neste repositório (Laravel 13, Livewire 4, Flux Pro, Tailwind 4, Pest 5, Redis, Docker na convenção `deploy-app`, SQL Server em produção). Prefixo de serviço e nome técnico: `promobuilder` (pasta no servidor, serviços e imagem `ghcr.io/promofarma-web/promobuilder`).
+- Nome da plataforma (`APP_NAME`): **PromoBuilder**.
+
+## Decisões
+
+### Apps gerados
+
+- **Stack:** React, com template idêntico ao do Lovable: Vite + React + TypeScript + Tailwind + shadcn/ui + react-router + TanStack Query. Versões fixas, template mantido neste repo.
+- **Dependências npm:** só pacotes de uma allowlist (template + lista curada, ex.: recharts, date-fns, zod, react-hook-form). Ampliar a lista é decisão de admin.
+- **Importação:** projetos existentes do Lovable entram via URL Git ou ZIP. Chamadas ao Supabase são reescritas pela IA para o SDK da plataforma.
+
+### IA
+
+- **SDK:** `laravel/ai` (v1.4+), provedor **OpenAI direto**. Troca de provedor (ex.: Azure OpenAI, já suportado pelo pacote) fica para depois, se necessário.
+- **Modelos** (configuráveis por `.env`):
+  - `gpt-6.1-sol`: geração e edição de código.
+  - `gpt-6-astra`: primeiro prompt do projeto e segunda tentativa de auto-fix.
+  - `gpt-6-luna`: tarefas baratas (título, resumo de histórico, classificação de prompt).
+  - Fallback para outro modelo em `ProviderOverloadedException`.
+- **Agente:** tools `list_files`, `read_file`, `write_file`, `delete_file`. Definir `#[MaxSteps]` explícito (25–50) e `#[Timeout]` acima de 60 s. O `timeout` do job precisa ser maior que a execução completa.
+- **Memória:** tabela própria `messages`. O contexto é montado manualmente com `withMessages()`: árvore de arquivos, arquivos relevantes e últimas N mensagens. O trait `RemembersConversations` não é usado. Tool results com conteúdo de arquivo ficam fora do histórico persistido e do broadcast.
+- **Execução:** job na fila Redis. Uma geração por vez por projeto, com lock no Redis.
+- **Streaming:** Laravel Reverb + Echo. O job faz broadcast dos eventos (texto, tool call, build pronto, auto-fix) e o componente Livewire escuta com `#[On('echo-private:project.{id}')]`. Novo serviço `promobuilder_reverb` no compose.
+- **Cota:** limite diário de tokens por usuário (configurável e mais alto para admins). Painel admin mostra o consumo por usuário e por projeto, a partir do usage gravado em cada mensagem.
+
+### Código, build e preview
+
+- **Armazenamento:** um repositório Git por projeto, em volume. Cada mudança (IA, editor, Visual Edits) vira um commit. O banco guarda o SHA de cada versão.
+- **Build:** container `promobuilder_builder` roda `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
+  - sem secrets da plataforma e sem acesso ao banco;
+  - rede só para o registry npm, ou sem rede, usando o cache;
+  - limites de recursos (ex.: 2 CPU, 2 GB, 120 s);
+  - recebe o diretório do commit e devolve `dist` + log.
+  - Vite dev server com HMR fica como evolução futura.
+- **Preview:** servido em `{id}.preview.<domínio>`, origem separada da plataforma. Iframe com sandbox. O acesso exige login (mesmo fluxo dos apps publicados) e é restrito aos membros do projeto.
+- **Versões:** histórico com restauração. Restaurar cria uma nova versão a partir do commit escolhido.
+
+### Editor, auto-fix e Visual Edits
+
+- **Editor de código:** Monaco. Salvar gera o commit "edição manual", dispara rebuild e cria nova versão. A próxima mensagem do chat é avisada dos arquivos editados à mão.
+- **Auto-fix:**
+  - Erro de build: automático, até 2 tentativas, a segunda com `gpt-6-astra`.
+  - Erro de runtime: capturado no iframe via `postMessage`, mostrado com o botão "Corrigir". Não roda sozinho.
+- **Visual Edits:**
+  - Plugin Vite marca cada elemento JSX com `data-src="arquivo:linha:coluna"`, só no build de preview.
+  - Texto e classes Tailwind são editados direto no AST (script Node com recast no builder), sem LLM.
+  - Outras mudanças viram prompt para a IA, com o elemento selecionado como contexto.
+
+### Autenticação e autorização
+
+- **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
+- **Controle de acesso:** todo gerenciado no admin do PromoBuilder. Um usuário que loga pela primeira vez entra sem permissão de criar projetos.
+- **Criar projetos:** só usuários ou grupos liberados pelo admin.
+- **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
+- **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
+- **Apps publicados e preview:** o app redireciona para a plataforma, que autentica no Entra e devolve um código curto. O código vira sessão em cookie restrito ao subdomínio do app. Um único app registration no Entra.
+- **Acesso a app publicado:** o dono escolhe "toda a empresa" ou usuários e grupos específicos. Padrão: só o dono e os editores.
+
+### Backend dos apps gerados
+
+- **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
+- **Dados próprios:** coleções de documentos numa tabela genérica `app_records` (project_id, environment, collection, id, data JSON em `nvarchar(max)`, owner, timestamps). O SDK expõe `db.collection('x').list/get/create/update/delete` com filtros simples. A IA não gera DDL.
+- **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada coleção é `shared` ou `per-user` (filtra por `owner`). O gateway aplica as regras.
+- **Ambientes:** dois ambientes de dados por projeto (coluna `environment`), `preview` (sandbox, pode ser resetado) e `production` (app publicado).
+- **Sistemas da casa (bancos SQL Server):**
+  - Admin cadastra **conexões**: servidor, banco, login SQL somente leitura, credencial cifrada. Usar réplica de leitura quando existir.
+  - **Datasets:** admin libera tabelas ou views específicas e escolhe as colunas expostas. O gateway monta queries parametrizadas pelo query builder do Laravel (filtros, ordenação, paginação). SDK: `api.dataset('produtos').list({ filtro, page })`.
+  - **Queries nomeadas:** admin escreve SQL parametrizado para relatórios e agregações (ex.: `vendas_por_loja(:loja, :inicio, :fim)`). SDK: `api.query('vendas_por_loja', { ... })`.
+  - Nenhum SQL vem do frontend nem é gerado pela IA para execução.
+  - Permissão por **projeto**: dono pede acesso a um dataset ou query, admin aprova. No app publicado, vale a regra de quem pode abrir o app.
+  - Sem filtro por linha no MVP. Evolução futura: filtro por atributo do usuário cadastrado no admin (ex.: loja).
+  - A IA recebe no contexto o schema dos datasets e a assinatura das queries liberadas para o projeto.
+  - A credencial nunca chega ao frontend nem ao LLM.
+  - MVP: somente leitura.
+
+### Publicação e domínios
+
+- **Publicar:** aponta `{slug}.apps.<domínio>` para o `dist` de uma versão específica. Novas edições não afetam produção até a próxima publicação. Rollback com um clique para a versão publicada anterior.
+- **Infra (pedido para a equipe de infra):**
+  - wildcard DNS + certificado para `*.apps.<domínio>` (apps publicados);
+  - wildcard DNS + certificado para `*.preview.<domínio>` (preview).
+
+## Modelo de dados (inicial)
+
+- `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, configuração de acesso.
+- `project_members`: project, user, role (`owner`, `editor`, `viewer`).
+- `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
+- `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
+- `deployments`: project, version, publicado por, data.
+- `app_records`: ver seção de backend.
+- `groups` e `group_user`: grupos internos.
+- `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
+- `usage_daily`: user, data, tokens (para a cota).
+
+## Fatias de entrega
+
+Cada fatia é utilizável sozinha.
+
+1. **Chat + geração + build + preview + versões.**
+2. **Editor de código + auto-fix.** Importar do Lovable sobe para esta fatia se a migração for urgente.
+3. **Backend/SDK + auth dos apps** (gateway, `app_records`, conexões SQL Server com datasets e queries nomeadas, login via plataforma).
+4. **Publicar** (subdomínios, versão fixa, rollback, controle de acesso).
+5. **Visual Edits.**
+6. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase).
+
+### Fatia 1 em detalhe
+
+Entregáveis:
+
+- Bootstrap do repo com `./init.sh promobuilder --bootstrap --app-name="PromoBuilder"`.
+- Login via Entra ID.
+- Admin mínimo: usuários, grupos internos e liberação de quem cria projetos.
+- Instalação do `laravel/ai` e configuração da OpenAI.
+- Serviços novos no compose: `promobuilder_reverb` e `promobuilder_builder`.
+- Template React versionado no repo, com `node_modules` pré-instalado na imagem do builder.
+- Migrations: `projects`, `project_members`, `messages`, `versions`, `usage_daily`, `groups`, `group_user`.
+- Criação de projeto: repositório Git inicializado com o template, versão 1 buildada.
+- Componente Livewire de projeto: chat à esquerda, preview em iframe à direita, lista de versões.
+- Agente de código com as 4 tools sobre o repositório Git do projeto, lock por projeto, MaxSteps e Timeout.
+- Job de geração: roda o agente, faz commit, dispara build, cria versão, faz broadcast do progresso.
+- Rota de preview no subdomínio separado, servindo o `dist` da versão. O fluxo de código curto (plataforma → cookie no subdomínio) entra já aqui, só para o preview, porque o cookie da plataforma não vale em outra origem. A fatia 3 reaproveita o mesmo fluxo para os apps publicados.
+- Restaurar versão.
+- Cota diária de tokens.
+- Testes Pest: agente com `fake()`, tools isoladas, job de geração, componente Livewire, restauração de versão, cota.
+
+Fora da fatia 1: editor, auto-fix, backend dos apps, publicação, Visual Edits, importação.
+
+## Pendências
+
+- **Sistemas da casa:** lista das primeiras conexões, datasets e queries nomeadas para a fatia 3. Confirmar se existe réplica de leitura.
+- **Infra:** wildcards DNS e certificados para `apps` e `preview`.
+- **Entra ID:** app registration da plataforma.
+- **Compliance:** confirmar o uso da OpenAI direta com segurança e jurídico. Migrar para Azure OpenAI se exigido.

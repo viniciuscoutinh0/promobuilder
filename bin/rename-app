@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Troca o prefixo dos serviços Docker e o nome das imagens.
+#
+# Uso: bin/rename-app <nome>
+#
+# <nome> é o nome da pasta da aplicação no servidor (/var/docker/nginx/apps/<nome>): o deploy-app
+# deduz o prefixo dos serviços trocando "-" por "_" (data-decision -> data_decision_php).
+# As imagens usam o nome com "-" (ghcr.io/promofarma-web/data-decision).
+#
+# Pode ser rodado de novo para renomear outra vez: o prefixo atual sai do container_name do
+# serviço <prefixo>_http em compose.yaml.
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$PROJECT_DIR"
+
+usage() {
+    echo "Uso: $(basename "$0") <nome>"
+    echo
+    echo "  <nome>  Nome da pasta no servidor: minúsculas, números, \"-\" ou \"_\", começando por letra."
+    echo "          Ex.: data-decision -> serviços data_decision_php/_http/_redis, imagem ghcr.io/promofarma-web/data-decision"
+}
+
+if [[ $# -ne 1 || "$1" == -* ]]; then
+    usage >&2
+    [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && exit 0
+    exit 1
+fi
+
+NAME="$1"
+if [[ ! "$NAME" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+    echo "Erro: nome inválido \"${NAME}\". Use minúsculas, números, \"-\" ou \"_\", começando por letra." >&2
+    exit 1
+fi
+
+NEW_PREFIX="${NAME//-/_}"
+NEW_IMAGE="${NAME//_/-}"
+
+OLD_PREFIX="$(grep -m1 -oE 'container_name: +[a-z0-9_]+_http' compose.yaml | awk '{print $2}' || true)"
+OLD_PREFIX="${OLD_PREFIX%_http}"
+OLD_IMAGE="$(grep -m1 -oE 'promofarma-web/[a-z0-9-]+:\$\{TAG' compose.prod.yaml | sed -E 's|promofarma-web/(.*):\$\{TAG|\1|' || true)"
+
+if [[ -z "$OLD_PREFIX" || -z "$OLD_IMAGE" ]]; then
+    echo "Erro: não achei o prefixo atual (container_name <prefixo>_http em compose.yaml)" >&2
+    echo "      ou a imagem atual (ghcr.io/promofarma-web/<nome>:\${TAG...} em compose.prod.yaml)." >&2
+    exit 1
+fi
+
+if [[ "$OLD_PREFIX" == "$NEW_PREFIX" && "$OLD_IMAGE" == "$NEW_IMAGE" ]]; then
+    echo "Nada a fazer: o projeto já usa o prefixo ${NEW_PREFIX}."
+    exit 0
+fi
+
+# Serviços declarados em compose.yaml com o prefixo atual (php, http, redis e os workers).
+mapfile -t SERVICES < <(grep -oE "^  ${OLD_PREFIX}_[a-z0-9_]+:" compose.yaml | tr -d ' :')
+
+SED_ARGS=()
+for service in "${SERVICES[@]}"; do
+    SED_ARGS+=(-e "s/\b${service}\b/${NEW_PREFIX}${service#"$OLD_PREFIX"}/g")
+done
+SED_ARGS+=(
+    -e "s|promofarma-web/${OLD_IMAGE}:|promofarma-web/${NEW_IMAGE}:|g"
+    -e "s|promofarma-web/${OLD_IMAGE}-nginx:|promofarma-web/${NEW_IMAGE}-nginx:|g"
+    -e "s|\b${OLD_IMAGE}-app:dev\b|${NEW_IMAGE}-app:dev|g"
+)
+
+FILES=(compose.yaml compose.override.yaml compose.prod.yaml .docker/nginx/default.conf .env.example .env .mcp.json README.md)
+for file in "${FILES[@]}"; do
+    if [[ -f "$file" ]]; then
+        sed -i "${SED_ARGS[@]}" "$file"
+        echo "  ${file}: atualizado"
+    fi
+done
+
+echo
+echo "OK: ${OLD_PREFIX}_* -> ${NEW_PREFIX}_*, imagens ghcr.io/promofarma-web/${NEW_IMAGE}[-nginx]"
+echo "Serviços: $(printf '%s ' "${SERVICES[@]/#${OLD_PREFIX}_/${NEW_PREFIX}_}")"
