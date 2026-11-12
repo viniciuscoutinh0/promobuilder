@@ -3,25 +3,25 @@
 # O storage fica na pasta do servidor (bind mount) para preservar os uploads e facilitar o backup.
 # O build precisa do auth.json (credenciais do Flux Pro) na pasta: entra como build secret.
 x-prod-app: &prod-app
-  image: ghcr.io/promofarma-web/lovable:${TAG:?defina TAG}
+  image: ghcr.io/promofarma-web/promobuilder:${TAG:?defina TAG}
   restart: unless-stopped
   volumes:
     - ./.env:/var/www/html/.env:ro
     - ./storage:/var/www/html/storage
 
 services:
-  lovable_php:
+  promobuilder_php:
     <<: *prod-app
     build:
       target: prod
       secrets:
         - composer_auth
 
-  lovable_worker:
+  promobuilder_worker:
     <<: *prod-app
 
-  lovable_http:
-    image: ghcr.io/promofarma-web/lovable-nginx:${TAG:?defina TAG}
+  promobuilder_http:
+    image: ghcr.io/promofarma-web/promobuilder-nginx:${TAG:?defina TAG}
     build:
       context: .
       dockerfile: .docker/Dockerfile
@@ -35,7 +35,10 @@ services:
     volumes:
       - ./storage:/var/www/html/storage:ro
 
-  lovable_redis:
+  promobuilder_builder:
+    image: ghcr.io/promofarma-web/promobuilder-builder:${TAG:?defina TAG}
+
+  promobuilder_redis:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:

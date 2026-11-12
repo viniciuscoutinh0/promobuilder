@@ -1,0 +1,151 @@
+// Build agent for generated React projects.
+// Receives POST /build {project, sha, version}, exports the commit from the project's Git
+// repository, runs "vite build" against the shared template node_modules and writes the
+// output to /builds/{project}/{version}. Holds no secrets and has no database access.
+import { spawn } from "node:child_process";
+import { mkdtemp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const PORT = Number(process.env.PORT ?? 8080);
+const WORKSPACES = process.env.WORKSPACES_PATH ?? "/workspaces";
+const BUILDS = process.env.BUILDS_PATH ?? "/builds";
+const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
+const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS ?? 120_000);
+const MAX_LOG_CHARS = 20_000;
+
+const ID_PATTERN = /^[0-9a-z]{26}$/;
+const SHA_PATTERN = /^[0-9a-f]{40}$/;
+
+const templatePackage = JSON.parse(await readFile(path.join(TEMPLATE, "package.json"), "utf8"));
+const allowedPackages = new Set([
+  ...Object.keys(templatePackage.dependencies ?? {}),
+  ...Object.keys(templatePackage.devDependencies ?? {}),
+]);
+
+const running = new Set();
+
+function run(command, args, options = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { ...options, env: { PATH: process.env.PATH, NODE_ENV: "production" } });
+    let output = "";
+    const append = (chunk) => {
+      output += chunk.toString();
+    };
+    child.stdout?.on("data", append);
+    child.stderr?.on("data", append);
+    const timer = setTimeout(() => {
+      output += `\nBuild timed out after ${BUILD_TIMEOUT_MS / 1000}s.`;
+      child.kill("SIGKILL");
+    }, BUILD_TIMEOUT_MS);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ ok: code === 0, output });
+    });
+    if (options.input !== undefined) {
+      child.stdin.end(options.input);
+    }
+  });
+}
+
+async function exportCommit(project, sha, target) {
+  const gitDir = path.join(WORKSPACES, project, ".git");
+  const archive = await new Promise((resolve) => {
+    const git = spawn("git", ["-c", "safe.directory=*", "--git-dir", gitDir, "archive", "--format=tar", sha]);
+    const tar = spawn("tar", ["-x", "-C", target]);
+    let errors = "";
+    git.stderr.on("data", (chunk) => (errors += chunk));
+    tar.stderr.on("data", (chunk) => (errors += chunk));
+    git.stdout.pipe(tar.stdin);
+    tar.on("close", (code) => resolve({ ok: code === 0 && errors === "", output: errors }));
+  });
+  if (!archive.ok) {
+    throw new Error(`Could not export commit ${sha}: ${archive.output}`);
+  }
+}
+
+async function disallowedPackages(directory) {
+  const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
+  const requested = [
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.devDependencies ?? {}),
+  ];
+  return requested.filter((name) => !allowedPackages.has(name));
+}
+
+async function build({ project, sha, version }) {
+  const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
+  try {
+    await exportCommit(project, sha, workdir);
+
+    const blocked = await disallowedPackages(workdir);
+    if (blocked.length > 0) {
+      return { ok: false, log: `Packages not allowed in this platform: ${blocked.join(", ")}.` };
+    }
+
+    await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
+
+    const outDir = path.join(BUILDS, project, String(version));
+    await mkdir(path.dirname(outDir), { recursive: true });
+
+    const result = await run(
+      path.join(TEMPLATE, "node_modules/.bin/vite"),
+      ["build", "--outDir", outDir, "--emptyOutDir", "--logLevel", "warn"],
+      { cwd: workdir },
+    );
+
+    return { ok: result.ok, log: result.output.slice(-MAX_LOG_CHARS) };
+  } finally {
+    await rm(workdir, { recursive: true, force: true });
+  }
+}
+
+function respond(response, status, body) {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
+}
+
+createServer(async (request, response) => {
+  if (request.method === "GET" && request.url === "/health") {
+    return respond(response, 200, { ok: true });
+  }
+  if (request.method !== "POST" || request.url !== "/build") {
+    return respond(response, 404, { ok: false, log: "Not found." });
+  }
+
+  let body = "";
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > 10_000) {
+      return respond(response, 413, { ok: false, log: "Payload too large." });
+    }
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return respond(response, 422, { ok: false, log: "Invalid JSON." });
+  }
+
+  const { project, sha, version } = payload ?? {};
+  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1) {
+    return respond(response, 422, { ok: false, log: "Invalid build request." });
+  }
+
+  if (running.has(project)) {
+    return respond(response, 409, { ok: false, log: "A build is already running for this project." });
+  }
+
+  running.add(project);
+  try {
+    respond(response, 200, await build({ project, sha, version }));
+  } catch (error) {
+    respond(response, 200, { ok: false, log: String(error?.message ?? error) });
+  } finally {
+    running.delete(project);
+  }
+}).listen(PORT, () => {
+  console.log(`builder listening on ${PORT}`);
+});

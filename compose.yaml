@@ -1,8 +1,8 @@
 # Configuração comum a dev e prod.
 # O prefixo "app" é provisório: rode bin/rename-app <pasta-no-servidor> num projeto novo.
-# O worker usa a imagem do serviço "lovable_php" (definida em compose.override.yaml e compose.prod.yaml).
+# O worker usa a imagem do serviço "promobuilder_php" (definida em compose.override.yaml e compose.prod.yaml).
 services:
-  lovable_php:
+  promobuilder_php:
     build:
       context: .
       dockerfile: .docker/Dockerfile
@@ -10,22 +10,45 @@ services:
         APP_UID: ${APP_UID:-1000}
         APP_GID: ${APP_GID:-1000}
     depends_on:
-      - lovable_redis
+      - promobuilder_redis
+    networks:
+      - default
+      - builder
 
-  lovable_worker:
+  promobuilder_worker:
     command: php artisan queue:work redis --sleep=3 --tries=3
     restart: unless-stopped
     depends_on:
-      - lovable_php
-      - lovable_redis
+      - promobuilder_php
+      - promobuilder_redis
+    networks:
+      - default
+      - builder
 
-  lovable_http:
-    # Nome fixo: o proxy externo encaminha para "lovable_http".
-    container_name: lovable_http
+  # Builds the generated React apps. Runs untrusted code: no secrets, no .env, and only the
+  # internal "builder" network, so it cannot reach Redis, the database or the internet.
+  promobuilder_builder:
+    build:
+      context: .
+      dockerfile: .docker/builder/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./storage/app/workspaces:/workspaces:ro
+      - ./storage/app/builds:/builds
+    networks:
+      - builder
+
+  promobuilder_http:
+    # Nome fixo: o proxy externo encaminha para "promobuilder_http".
+    container_name: promobuilder_http
     ports:
       - "${APP_PORT:-80}:80"
     depends_on:
-      - lovable_php
+      - promobuilder_php
 
-  lovable_redis:
+  promobuilder_redis:
     image: redis:8.2-alpine
+
+networks:
+  builder:
+    internal: true

@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Workspace;
+
+use App\Exceptions\Workspace\InvalidWorkspacePath;
+use App\Exceptions\Workspace\WorkspaceCommandFailed;
+use App\Models\Project;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
+
+/**
+ * The Git repository holding a project's source code. Every change becomes a commit.
+ */
+final readonly class ProjectWorkspace
+{
+    private const string AUTHOR_NAME = 'PromoBuilder';
+
+    private const string AUTHOR_EMAIL = 'promobuilder@localhost';
+
+    /**
+     * Paths the agent and the editor never touch.
+     */
+    private const array PROTECTED_PREFIXES = ['.git/', 'node_modules/', 'dist/'];
+
+    public function path(Project $project): string
+    {
+        return rtrim((string) config('promobuilder.workspaces_path'), '/').'/'.$project->public_id;
+    }
+
+    /**
+     * Copies the template into a new repository and returns the initial commit.
+     */
+    public function initialize(Project $project): string
+    {
+        $path = $this->path($project);
+
+        File::ensureDirectoryExists(dirname($path));
+        File::deleteDirectory($path);
+        File::copyDirectory((string) config('promobuilder.template_path'), $path);
+
+        $this->git($project, ['init', '--quiet', '--initial-branch=main']);
+
+        return $this->commit($project, 'Create project from template') ?? $this->head($project);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function listFiles(Project $project): array
+    {
+        $output = $this->git($project, ['ls-files', '--cached', '--others', '--exclude-standard']);
+
+        return array_values(array_filter(explode("\n", trim($output)), fn (string $line): bool => $line !== ''));
+    }
+
+    public function readFile(Project $project, string $relativePath): string
+    {
+        $absolute = $this->resolve($project, $relativePath);
+
+        if (! File::isFile($absolute)) {
+            throw InvalidWorkspacePath::missing($relativePath);
+        }
+
+        return File::get($absolute);
+    }
+
+    public function writeFile(Project $project, string $relativePath, string $contents): void
+    {
+        $limit = (int) config('promobuilder.max_file_bytes');
+
+        if (strlen($contents) > $limit) {
+            throw InvalidWorkspacePath::tooLarge($relativePath, strlen($contents), $limit);
+        }
+
+        $absolute = $this->resolve($project, $relativePath);
+
+        File::ensureDirectoryExists(dirname($absolute));
+        File::put($absolute, $contents);
+    }
+
+    public function deleteFile(Project $project, string $relativePath): void
+    {
+        $absolute = $this->resolve($project, $relativePath);
+
+        if (! File::isFile($absolute)) {
+            throw InvalidWorkspacePath::missing($relativePath);
+        }
+
+        File::delete($absolute);
+    }
+
+    /**
+     * Commits every pending change. Returns null when the tree did not change.
+     */
+    public function commit(Project $project, string $message): ?string
+    {
+        $this->git($project, ['add', '--all']);
+
+        if (trim($this->git($project, ['status', '--porcelain'])) === '') {
+            return null;
+        }
+
+        $this->git($project, ['commit', '--quiet', '--message', $message]);
+
+        return $this->head($project);
+    }
+
+    /**
+     * Discards uncommitted changes, e.g. after a failed generation.
+     */
+    public function discardChanges(Project $project): void
+    {
+        $this->git($project, ['reset', '--quiet', '--hard', 'HEAD']);
+        $this->git($project, ['clean', '--quiet', '-d', '--force']);
+    }
+
+    /**
+     * Makes the working tree match an earlier commit, ready to be committed as a new one.
+     */
+    public function checkoutTree(Project $project, string $sha): void
+    {
+        $this->git($project, ['read-tree', '-u', '--reset', $sha]);
+    }
+
+    public function head(Project $project): string
+    {
+        return trim($this->git($project, ['rev-parse', 'HEAD']));
+    }
+
+    /**
+     * @param  list<string>  $arguments
+     */
+    private function git(Project $project, array $arguments): string
+    {
+        $command = [
+            'git',
+            '-c', 'user.name='.self::AUTHOR_NAME,
+            '-c', 'user.email='.self::AUTHOR_EMAIL,
+            '-c', 'safe.directory=*',
+            ...$arguments,
+        ];
+
+        $result = Process::path($this->path($project))->timeout(60)->run($command);
+
+        if ($result->failed()) {
+            throw WorkspaceCommandFailed::for($arguments, $result->errorOutput().$result->output());
+        }
+
+        return $result->output();
+    }
+
+    private function resolve(Project $project, string $relativePath): string
+    {
+        $normalized = Str::of($relativePath)->replace('\\', '/')->ltrim('/')->toString();
+        $segments = explode('/', $normalized);
+
+        $isUnsafe = $normalized === ''
+            || in_array('..', $segments, true)
+            || in_array('.', $segments, true)
+            || str_contains($normalized, "\0");
+
+        if ($isUnsafe || Str::startsWith($normalized.'/', self::PROTECTED_PREFIXES)) {
+            throw InvalidWorkspacePath::for($relativePath);
+        }
+
+        return $this->path($project).'/'.$normalized;
+    }
+}

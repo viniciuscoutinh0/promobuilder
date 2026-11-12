@@ -28,6 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'builder' => [
+        'url' => env('BUILDER_URL', 'http://promobuilder_builder:8080'),
+        'timeout' => (int) env('BUILDER_TIMEOUT', 180),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

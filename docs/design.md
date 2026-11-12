@@ -101,7 +101,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - `app_records`: ver seção de backend.
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
-- `usage_daily`: user, data, tokens (para a cota).
+- `token_usages`: user, data, tokens (para a cota).
 
 ## Fatias de entrega
 
@@ -124,7 +124,7 @@ Entregáveis:
 - Instalação do `laravel/ai` e configuração da OpenAI.
 - Serviços novos no compose: `promobuilder_reverb` e `promobuilder_builder`.
 - Template React versionado no repo, com `node_modules` pré-instalado na imagem do builder.
-- Migrations: `projects`, `project_members`, `messages`, `versions`, `usage_daily`, `groups`, `group_user`.
+- Migrations: `projects`, `project_members`, `messages`, `versions`, `token_usages`, `groups`, `group_user`.
 - Criação de projeto: repositório Git inicializado com o template, versão 1 buildada.
 - Componente Livewire de projeto: chat à esquerda, preview em iframe à direita, lista de versões.
 - Agente de código com as 4 tools sobre o repositório Git do projeto, lock por projeto, MaxSteps e Timeout.

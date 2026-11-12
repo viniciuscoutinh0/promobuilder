@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Exceptions\Workspace\InvalidWorkspacePath;
+use App\Models\Project;
+use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\File;
+
+beforeEach(function (): void {
+    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
+    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->workspacesPath);
+});
+
+it('initializes a repository from the template with one commit', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+
+    $sha = $workspace->initialize($project);
+
+    expect($sha)->toMatch('/^[0-9a-f]{40}$/')
+        ->and($workspace->head($project))->toBe($sha)
+        ->and($workspace->listFiles($project))->toContain('package.json', 'src/App.tsx')
+        ->and($workspace->listFiles($project))->not->toContain('node_modules/react/package.json');
+});
+
+it('commits written files and returns null when nothing changed', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $initial = $workspace->initialize($project);
+
+    $workspace->writeFile($project, 'src/pages/About.tsx', 'export default () => null;');
+    $sha = $workspace->commit($project, 'Add about page');
+
+    expect($sha)->not->toBe($initial)
+        ->and($workspace->readFile($project, 'src/pages/About.tsx'))->toBe('export default () => null;')
+        ->and($workspace->commit($project, 'No changes'))->toBeNull();
+});
+
+it('restores the tree of an earlier commit, removing files added after it', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $initial = $workspace->initialize($project);
+    $workspace->writeFile($project, 'src/pages/About.tsx', 'about');
+    $workspace->deleteFile($project, 'src/pages/NotFound.tsx');
+    $workspace->commit($project, 'Change pages');
+
+    $workspace->checkoutTree($project, $initial);
+    $workspace->commit($project, 'Restore');
+
+    expect($workspace->listFiles($project))->toContain('src/pages/NotFound.tsx')
+        ->not->toContain('src/pages/About.tsx');
+});
+
+it('discards uncommitted changes', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $workspace->writeFile($project, 'src/pages/Draft.tsx', 'draft');
+
+    $workspace->discardChanges($project);
+
+    expect($workspace->listFiles($project))->not->toContain('src/pages/Draft.tsx');
+});
+
+it('rejects paths outside the project or inside protected folders', function (string $path): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    expect(fn () => $workspace->writeFile($project, $path, 'x'))->toThrow(InvalidWorkspacePath::class);
+})->with(['../outside.txt', 'src/../../outside.txt', '.git/config', 'node_modules/evil.js', 'dist/index.html', '']);
+
+it('rejects files above the size limit', function (): void {
+    config()->set('promobuilder.max_file_bytes', 10);
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    expect(fn () => $workspace->writeFile($project, 'src/big.ts', str_repeat('a', 11)))
+        ->toThrow(InvalidWorkspacePath::class);
+});
