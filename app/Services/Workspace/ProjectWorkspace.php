@@ -164,6 +164,25 @@ final readonly class ProjectWorkspace
         $this->git($project, ['read-tree', '-u', '--reset', $sha]);
     }
 
+    /**
+     * @return list<string>
+     */
+    public function changedFiles(Project $project, string $fromSha, string $toSha): array
+    {
+        $files = $this->lines($this->git($project, ['diff', '--name-only', $fromSha, $toSha]));
+        sort($files);
+
+        return $files;
+    }
+
+    public function isProtected(string $relativePath): bool
+    {
+        $normalized = ltrim(str_replace('\\', '/', $relativePath), '/');
+
+        return in_array($normalized, self::PROTECTED_FILES, true)
+            || Str::startsWith($normalized.'/', self::PROTECTED_PREFIXES);
+    }
+
     public function head(Project $project): string
     {
         return trim($this->git($project, ['rev-parse', 'HEAD']));

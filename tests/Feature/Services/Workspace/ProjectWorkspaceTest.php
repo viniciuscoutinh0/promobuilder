@@ -106,3 +106,21 @@ it('truncates long files read for the model', function (): void {
     expect($excerpt)->toContain('[Truncated: the file has')
         ->and(strlen($excerpt))->toBeLessThan(200);
 });
+
+it('lists the files changed between two commits', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $from = $workspace->initialize($project);
+    $workspace->writeFile($project, 'src/pages/About.tsx', 'about');
+    $workspace->deleteFile($project, 'src/pages/NotFound.tsx');
+    $to = $workspace->commit($project, 'Change');
+
+    expect($workspace->changedFiles($project, $from, $to))->toBe(['src/pages/About.tsx', 'src/pages/NotFound.tsx']);
+});
+
+it('tells whether a path is protected', function (): void {
+    $workspace = app(ProjectWorkspace::class);
+
+    expect($workspace->isProtected('package.json'))->toBeTrue()
+        ->and($workspace->isProtected('src/App.tsx'))->toBeFalse();
+});

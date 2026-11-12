@@ -34,8 +34,10 @@
                     @if ($message->role === \App\Enums\MessageRole::User)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)
-                        <flux:callout variant="danger" icon="exclamation-triangle" class="max-w-[85%]"
-                            heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
+                        <div class="w-[85%]">
+                            <flux:callout variant="danger" icon="exclamation-triangle"
+                                heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
+                        </div>
                     @elseif (! $message->status->isFinal())
                         <div class="max-w-[85%] space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
                             @if ($liveMessageId === $message->id && $liveContent !== '')
@@ -75,18 +77,30 @@
         </div>
     </section>
 
-    {{-- Preview --}}
+    {{-- Preview and code --}}
     <section class="hidden min-h-0 flex-col bg-zinc-100 lg:flex dark:bg-zinc-900"
-        x-data="{ base: @js($previewBaseUrl) }"
-        x-on:preview-reload.window="$refs.frame.src = base + '/?t=' + Date.now()">
+        x-data="{ base: @js($previewBaseUrl), tab: 'preview' }"
+        x-on:preview-reload.window="$refs.frame.src = base + '/?t=' + Date.now()"
+        x-on:code-saved.window="setTimeout(() => $refs.frame.src = base + '/?t=' + Date.now(), 0)">
         <div class="flex items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
-            <flux:button size="sm" variant="ghost" icon="arrow-path" x-on:click="$refs.frame.src = base + '/?t=' + Date.now()" aria-label="Recarregar preview" />
-            <flux:text size="sm" class="truncate">{{ $previewBaseUrl }}</flux:text>
+            <flux:button.group>
+                <flux:button size="sm" icon="eye" x-bind:variant="tab === 'preview' ? 'primary' : 'outline'" x-on:click="tab = 'preview'">Preview</flux:button>
+                <flux:button size="sm" icon="code-bracket" x-bind:variant="tab === 'code' ? 'primary' : 'outline'" x-on:click="tab = 'code'">Código</flux:button>
+            </flux:button.group>
+            <template x-if="tab === 'preview'">
+                <div class="flex min-w-0 items-center gap-2">
+                    <flux:button size="sm" variant="ghost" icon="arrow-path" x-on:click="$refs.frame.src = base + '/?t=' + Date.now()" aria-label="Recarregar preview" />
+                    <flux:text size="sm" class="truncate">{{ $previewBaseUrl }}</flux:text>
+                </div>
+            </template>
         </div>
-        <div class="min-h-0 flex-1 p-3" wire:ignore>
+        <div class="min-h-0 flex-1 p-3" wire:ignore x-show="tab === 'preview'">
             <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
                 class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+        </div>
+        <div class="min-h-0 flex-1" x-show="tab === 'code'" x-cloak>
+            <livewire:projects.code :project="$project" lazy />
         </div>
     </section>
 </div>

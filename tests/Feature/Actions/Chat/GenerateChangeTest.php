@@ -11,6 +11,7 @@ use App\Jobs\BuildVersionJob;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\TokenUsage;
+use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -107,4 +108,24 @@ it('discards edits left behind by a crashed run before starting', function (): v
 
     expect($this->project->versions()->count())->toBe(0)
         ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/leftover.tsx');
+});
+
+it('tells the agent which files were edited by hand since its last answer', function (): void {
+    $workspace = app(ProjectWorkspace::class);
+    Message::query()->whereKey([$this->prompt->id, $this->answer->id])->delete();
+    $earlierPrompt = Message::factory()->for($this->project)->create(['content' => 'Primeiro pedido']);
+    $earlierAnswer = Message::factory()->for($this->project)->assistant()->create(['content' => 'Feito.']);
+    $base = $workspace->head($this->project);
+    Version::factory()->for($this->project)->create(['number' => 1, 'commit_sha' => $base, 'message_id' => $earlierAnswer->id]);
+    $workspace->writeFile($this->project, 'src/pages/Index.tsx', 'manual');
+    $manualSha = $workspace->commit($this->project, 'Manual');
+    Version::factory()->for($this->project)->create(['number' => 2, 'commit_sha' => $manualSha, 'source' => VersionSource::Manual]);
+    $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Mude o título']);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    CodeAgent::fake(['Ok.']);
+
+    app(GenerateChange::class)->handle($prompt, $answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'src/pages/Index.tsx')
+        && str_contains($agentPrompt->prompt, 'Mude o título'));
 });

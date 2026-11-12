@@ -12,6 +12,7 @@ use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Str;
 use Laravel\Ai\Messages\AssistantMessage;
@@ -58,7 +59,7 @@ final readonly class GenerateChange
         $lastBroadcastLength = 0;
 
         try {
-            $response = $agent->stream($prompt->content, model: $model);
+            $response = $agent->stream($this->promptText($project, $prompt), model: $model);
 
             foreach ($response as $event) {
                 if ($event instanceof StreamStart) {
@@ -134,6 +135,30 @@ final readonly class GenerateChange
                 : new AssistantMessage($message->content))
             ->values()
             ->all();
+    }
+
+    /**
+     * The user's prompt, preceded by the files people edited by hand since the agent last worked,
+     * so the agent rereads them instead of trusting its memory of the conversation.
+     */
+    private function promptText(Project $project, Message $prompt): string
+    {
+        $versions = $project->versions()->latest('number')->get(['id', 'number', 'commit_sha', 'source']);
+        $handEdited = [VersionSource::Manual, VersionSource::Visual];
+        $latest = $versions->first();
+        $base = $versions->first(fn (Version $version): bool => ! in_array($version->source, $handEdited, true));
+
+        if ($latest === null || $base === null || $latest->is($base)) {
+            return $prompt->content;
+        }
+
+        $files = $this->workspace->changedFiles($project, $base->commit_sha, $latest->commit_sha);
+
+        if ($files === []) {
+            return $prompt->content;
+        }
+
+        return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n".$prompt->content;
     }
 
     private function describe(ToolCall $event): string
