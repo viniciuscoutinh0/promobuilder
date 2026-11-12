@@ -19,6 +19,17 @@
                     <flux:navbar.item icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>
                         Grupos
                     </flux:navbar.item>
+                    <flux:dropdown>
+                        <flux:navbar.item icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')">
+                            Dados
+                        </flux:navbar.item>
+                        <flux:navmenu>
+                            <flux:navmenu.item icon="server-stack" :href="route('admin.connections')" wire:navigate>Conexões</flux:navmenu.item>
+                            <flux:navmenu.item icon="table-cells" :href="route('admin.datasets')" wire:navigate>Datasets</flux:navmenu.item>
+                            <flux:navmenu.item icon="code-bracket" :href="route('admin.queries')" wire:navigate>Queries</flux:navmenu.item>
+                            <flux:navmenu.item icon="key" :href="route('admin.grants')" wire:navigate>Acessos</flux:navmenu.item>
+                        </flux:navmenu>
+                    </flux:dropdown>
                 @endcan
             </flux:navbar>
 

@@ -2,29 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Actions\Preview\ExchangePreviewCode;
-use App\Actions\Preview\IssuePreviewCode;
 use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
 use App\Models\AppRecord;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
-
-/**
- * Preview session for $user on $project, as the browser would hold it after /__pb/auth.
- */
-function previewToken(Project $project, ?User $user = null): string
-{
-    $code = app(IssuePreviewCode::class)->handle($project, $user ?? $project->owner);
-
-    return app(ExchangePreviewCode::class)->handle($project, $code);
-}
-
-function apiUrl(Project $project, string $path): string
-{
-    return "http://{$project->public_id}.preview.test/_api{$path}";
-}
 
 function projectWithCollections(array $collections = ['tasks' => 'per-user', 'products' => 'shared']): Project
 {
@@ -35,12 +18,6 @@ function projectWithCollections(array $collections = ['tasks' => 'per-user', 'pr
     ]);
 
     return $project;
-}
-
-function asApp(Project $project, ?User $user = null)
-{
-    return test()->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project, $user))
-        ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
 }
 
 it('returns the signed in user', function (): void {

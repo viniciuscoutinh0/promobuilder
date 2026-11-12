@@ -4,6 +4,9 @@
         <div class="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
             <flux:heading class="truncate">{{ $project->name }}</flux:heading>
 
+            <div class="flex items-center gap-1">
+            <livewire:projects.data-access :project="$project" />
+
             <flux:dropdown position="bottom" align="end">
                 <flux:button size="sm" variant="ghost" icon="clock">Versões</flux:button>
 
@@ -21,6 +24,7 @@
                     @endforeach
                 </flux:menu>
             </flux:dropdown>
+            </div>
         </div>
 
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" id="chat-messages"

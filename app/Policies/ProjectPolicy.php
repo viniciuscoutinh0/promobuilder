@@ -42,6 +42,14 @@ final class ProjectPolicy
         return $this->roleOf($user, $project) === ProjectRole::Owner;
     }
 
+    /**
+     * Asking an admin for a dataset or named query: the owner answers for what the app reads.
+     */
+    public function requestData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
     private function roleOf(User $user, Project $project): ?ProjectRole
     {
         return $project->members()->where('user_id', $user->id)->first(['role'])?->role;

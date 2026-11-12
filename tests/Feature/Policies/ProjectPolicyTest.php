@@ -51,3 +51,12 @@ it('lets only the owner delete a project', function (): void {
     expect($project->owner->can('delete', $project))->toBeTrue()
         ->and($editor->can('delete', $project))->toBeFalse();
 });
+
+it('lets only the owner request company data for a project', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+
+    expect($project->owner->can('requestData', $project))->toBeTrue()
+        ->and($editor->can('requestData', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('requestData', $project))->toBeFalse();
+});

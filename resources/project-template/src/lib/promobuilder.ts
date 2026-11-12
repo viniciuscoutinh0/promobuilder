@@ -6,6 +6,8 @@
 //   const tasks = pb.db.collection<Task>("tasks");
 //   const { data } = await tasks.list({ where: { done: false } });
 //   await tasks.create({ title: "Comprar", done: false });
+//   const produtos = await pb.api.dataset<Produto>("produtos").list({ where: { preco: { gte: 10 } } });
+//   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
 
 export type User = { id: number; name: string; email: string };
 
@@ -27,6 +29,22 @@ export type ListOptions<T> = {
 };
 
 export type Page<T> = { data: Stored<T>[]; page: number; perPage: number; hasMore: boolean };
+
+export type DatasetOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "in";
+
+export type DatasetCondition = Scalar | Partial<Record<Exclude<DatasetOperator, "in">, Scalar>> | { in: Scalar[] };
+
+export type DatasetListOptions<T> = {
+  /** Column: value (equality) or column: { operator: value }; every condition must match. */
+  where?: Partial<Record<keyof T & string, DatasetCondition>>;
+  orderBy?: keyof T & string;
+  order?: "asc" | "desc";
+  page?: number;
+  /** 1 to 100, default 50. */
+  perPage?: number;
+};
+
+export type DatasetPage<T> = { data: T[]; page: number; perPage: number; hasMore: boolean };
 
 export class PromoBuilderError extends Error {
   readonly status: number;
@@ -97,9 +115,31 @@ function collection<T extends Record<string, unknown>>(name: string) {
   };
 }
 
+/** Read-only table or view of a company system, approved for this project by an admin. */
+function dataset<T extends Record<string, unknown>>(name: string) {
+  return {
+    list(options: DatasetListOptions<T> = {}): Promise<DatasetPage<T>> {
+      const query = new URLSearchParams();
+      if (options.where) query.set("where", JSON.stringify(options.where));
+      if (options.orderBy) query.set("orderBy", options.orderBy);
+      if (options.order) query.set("order", options.order);
+      if (options.page) query.set("page", String(options.page));
+      if (options.perPage) query.set("perPage", String(options.perPage));
+      const suffix = query.size > 0 ? `?${query}` : "";
+      return request<DatasetPage<T>>("GET", `/datasets/${encodeURIComponent(name)}${suffix}`);
+    },
+  };
+}
+
+/** Runs a report written by an admin and approved for this project. */
+function query<T extends Record<string, unknown>>(name: string, params: Record<string, Scalar> = {}): Promise<{ data: T[] }> {
+  return request<{ data: T[] }>("POST", `/queries/${encodeURIComponent(name)}`, { params });
+}
+
 export const pb = {
   user: {
     me: (): Promise<User> => request<User>("GET", "/me"),
   },
   db: { collection },
+  api: { dataset, query },
 };

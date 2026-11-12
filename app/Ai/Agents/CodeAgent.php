@@ -9,6 +9,7 @@ use App\Ai\Tools\ListFiles;
 use App\Ai\Tools\ReadFile;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
+use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Provider;
@@ -43,10 +44,14 @@ final class CodeAgent implements Agent, Conversational, HasTools
         $files = implode("\n", $this->workspace->listFiles($this->project));
         $knowledge = trim((string) $this->project->knowledge);
 
+        $catalog = app(ProjectDataCatalogQuery::class)->handle($this->project);
+
         return view('ai.code-agent', [
             'projectName' => $this->project->name,
             'files' => $files,
             'knowledge' => $knowledge,
+            'datasets' => $catalog['datasets'],
+            'queries' => $catalog['queries'],
         ])->render();
     }
 

@@ -24,6 +24,21 @@ The platform signs users in and stores data for the app. Never build a login scr
 - Call the SDK through @tanstack/react-query (useQuery, useMutation, invalidate on success) and show loading, empty and error states. Errors are `PromoBuilderError` with `status`, `code` and `message`.
 - Use component state or mock data in src/data only for data that does not need to persist.
 
+## Company data (read-only)
+Data from Promofarma's systems is available only through sources an admin approved for this project. Never invent other dataset or query names, and never write SQL.
+- Dataset (table or view): `pb.api.dataset<Row>("name").list({ where, orderBy, order, page, perPage })` returns `{ data, page, perPage, hasMore }`. `where` takes `column: value` or `column: { eq | ne | gt | gte | lt | lte | contains | startsWith: value }` or `column: { in: [values] }`, only on the listed columns.
+- Query (admin report): `pb.api.query<Row>("name", { param: value })` returns `{ data }`. Dates are "YYYY-MM-DD" strings. Decimal columns in query results may arrive as strings: convert with Number() before math or charts.
+- If the person needs data that is not listed, tell them to request it in the project's "Dados" tab, then build the screen with mock data in src/data until it is approved.
+@if ($datasets->isEmpty() && $queries->isEmpty())
+- No company data is approved for this project yet.
+@endif
+@foreach ($datasets as $dataset)
+- Dataset "{!! $dataset->name !!}" ({!! $dataset->label !!}{!! $dataset->description ? ': '.$dataset->description : '' !!}). Row: { {!! collect($dataset->columns)->map(fn (array $c): string => $c['name'].': '.App\Enums\ColumnType::from($c['type'])->typescript().' | null')->implode('; ') !!} }
+@endforeach
+@foreach ($queries as $query)
+- Query "{!! $query->name !!}" ({!! $query->label !!}{!! $query->description ? ': '.$query->description : '' !!}). Params: { {!! collect($query->parameters)->map(fn (array $p): string => $p['name'].($p['required'] ? '' : '?').': '.App\Enums\ColumnType::from($p['type'])->typescript())->implode('; ') !!} }. Columns come from its SQL; read them from the first rows.
+@endforeach
+
 ## Language
 - All text shown to the app's users is in Brazilian Portuguese (pt-BR). Code identifiers stay in English.
 - Reply to the person in pt-BR, in 1 to 4 short sentences: what you changed and anything they should know. Do not paste code in the reply.

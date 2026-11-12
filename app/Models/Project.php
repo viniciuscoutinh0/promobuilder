@@ -40,6 +40,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<ProjectDataGrant, $this>
+     */
+    public function dataGrants(): HasMany
+    {
+        return $this->hasMany(ProjectDataGrant::class);
+    }
+
+    /**
      * @return HasMany<Version, $this>
      */
     public function versions(): HasMany

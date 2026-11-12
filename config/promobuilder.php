@@ -71,6 +71,7 @@ return [
         'query_timeout_seconds' => (int) env('PROMOBUILDER_HOUSE_QUERY_TIMEOUT', 30),
         'max_query_rows' => (int) env('PROMOBUILDER_HOUSE_MAX_QUERY_ROWS', 1000),
         'max_page_size' => 100,
+        'max_concurrent_queries' => (int) env('PROMOBUILDER_HOUSE_MAX_CONCURRENT', 8),
     ],
 
 ];

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\RecordController;
 use App\Http\Controllers\Preview\PreviewController;
@@ -21,6 +22,13 @@ Route::domain('{publicId}.'.config('promobuilder.preview_domain'))
             ->name('preview.api.')
             ->group(function (): void {
                 Route::get('/me', MeController::class)->name('me');
+
+                Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
+                    ->where('dataset', '[a-z][a-z0-9_]{0,63}')
+                    ->name('datasets.list');
+                Route::post('/queries/{query}', [HouseDataController::class, 'query'])
+                    ->where('query', '[a-z][a-z0-9_]{0,63}')
+                    ->name('queries.run');
 
                 Route::prefix('db/{collection}')
                     ->where(['collection' => '[a-z][a-z0-9_]{0,63}', 'id' => '[0-9a-z]{26}'])

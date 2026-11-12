@@ -88,6 +88,9 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
   - A IA recebe no contexto o schema dos datasets e a assinatura das queries liberadas para o projeto.
   - A credencial nunca chega ao frontend nem ao LLM.
   - MVP: somente leitura.
+  - Implementação: o admin cadastra conexões (o botão "Testar" recusa login com permissão de escrita no SQL Server), datasets (colunas e tipos lidos do banco; tipos binários ficam de fora) e queries (uma única leitura, verificada ao salvar; executada em transação sempre desfeita, com parâmetros posicionais).
+  - O dono pede acesso na aba "Dados" do projeto; o admin aprova, recusa ou revoga em "Dados → Acessos". A revogação vale na próxima chamada.
+  - Limites: 100 linhas por página de dataset, 1.000 linhas por query, 30 s de timeout, 8 consultas simultâneas por conexão. Erros do banco viram 502 sem detalhes para o app; o log guarda só o erro do driver, sem os valores enviados.
 
 ### Publicação e domínios
 

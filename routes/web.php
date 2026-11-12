@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
+use App\Livewire\Admin\Connections as AdminConnections;
+use App\Livewire\Admin\DataGrants as AdminDataGrants;
+use App\Livewire\Admin\Datasets as AdminDatasets;
 use App\Livewire\Admin\Groups as AdminGroups;
+use App\Livewire\Admin\NamedQueries as AdminNamedQueries;
 use App\Livewire\Admin\Users\Index as AdminUsersIndex;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
@@ -29,5 +33,9 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::livewire('/usuarios', AdminUsersIndex::class)->name('users.index');
         Route::livewire('/grupos', AdminGroups::class)->name('groups');
+        Route::livewire('/conexoes', AdminConnections::class)->name('connections');
+        Route::livewire('/datasets', AdminDatasets::class)->name('datasets');
+        Route::livewire('/queries', AdminNamedQueries::class)->name('queries');
+        Route::livewire('/acessos', AdminDataGrants::class)->name('grants');
     });
 });
