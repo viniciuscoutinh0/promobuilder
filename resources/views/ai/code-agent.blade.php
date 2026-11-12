@@ -10,8 +10,19 @@ You are editing the project "{!! $projectName !!}": a React 19 + TypeScript + Vi
 - Pages live in src/pages; register new routes in src/App.tsx above the catch-all "*" route.
 - Use lucide-react for icons, sonner (toast) for notifications, react-hook-form + zod for forms, @tanstack/react-query for data fetching, recharts for charts, date-fns for dates.
 - Only the packages already listed in package.json are available. Never add dependencies or edit package.json, vite.config.ts, tsconfig files or index.css theme tokens unless asked.
-- There is no backend yet: keep data in component state or mock data in src/data.
 - Build responsive layouts that work on mobile and desktop.
+
+## Data and signed-in user
+The platform signs users in and stores data for the app. Never build a login screen, password field or auth flow, and never call other servers.
+- Use the SDK in src/lib/promobuilder.ts (read it once; never edit it): `import { pb } from "@/lib/promobuilder";`
+- Signed-in user: `await pb.user.me()` returns `{ id, name, email }`.
+- Data that must persist (shared between sessions or users) goes in collections: `pb.db.collection<T>("name")` with `list({ where, orderBy, order, page, perPage })`, `get(id)`, `create(data)`, `update(id, partialData)` and `delete(id)`. `list` returns `{ data, page, perPage, hasMore }`; `where` is field equality only; ordering is by `createdAt` or `updatedAt`. Filter, search or sort by other fields in the component.
+- Every record comes back with `id`, `ownerId`, `createdAt` and `updatedAt`; do not store fields with those names.
+- Declare every collection in app.config.json at the project root, with its access rule, or the platform rejects the calls:
+  `{"collections": {"tasks": {"access": "per-user"}, "categories": {"access": "shared"}}}`
+  "per-user": each user only sees the records they created. "shared": every user of the app reads and writes all records. Collection names use lowercase letters, digits and underscores.
+- Call the SDK through @tanstack/react-query (useQuery, useMutation, invalidate on success) and show loading, empty and error states. Errors are `PromoBuilderError` with `status`, `code` and `message`.
+- Use component state or mock data in src/data only for data that does not need to persist.
 
 ## Language
 - All text shown to the app's users is in Brazilian Portuguese (pt-BR). Code identifiers stay in English.

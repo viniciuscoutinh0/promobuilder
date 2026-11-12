@@ -41,3 +41,17 @@ it('reports the builder as unavailable on server errors and timeouts', function 
     expect(fn () => app(BuilderClient::class)->build(Version::factory()->create(), 'abc'))
         ->toThrow(BuilderUnavailable::class);
 });
+
+it('returns the app manifest found in the commit', function (): void {
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'appConfig' => '{"collections": {}}'])]);
+
+    $result = app(BuilderClient::class)->build(Version::factory()->create(), 'abc');
+
+    expect($result->appConfig)->toBe('{"collections": {}}');
+});
+
+it('returns no app manifest when the commit has none', function (): void {
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+
+    expect(app(BuilderClient::class)->build(Version::factory()->create(), 'abc')->appConfig)->toBeNull();
+});

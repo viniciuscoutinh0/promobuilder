@@ -44,6 +44,8 @@ final readonly class ProjectWorkspace
         'tsconfig.app.json',
         'tsconfig.node.json',
         'vite.config.ts',
+        // SDK talking to the platform gateway: its contract changes with the platform, not the app.
+        'src/lib/promobuilder.ts',
     ];
 
     public function path(Project $project): string

@@ -32,6 +32,7 @@ final class VersionFactory extends Factory
             'build_log' => null,
             'built_at' => now(),
             'autofix_attempt' => 0,
+            'app_config' => null,
         ];
     }
 

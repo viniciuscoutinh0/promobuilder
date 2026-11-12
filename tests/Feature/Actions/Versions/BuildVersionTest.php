@@ -61,3 +61,35 @@ it('starts an automatic fix when a build made by the agent fails', function (Ver
     'manual' => [VersionSource::Manual, false],
     'restore' => [VersionSource::Restore, false],
 ]);
+
+it('stores the app manifest of a successful build', function (): void {
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => '',
+        'appConfig' => '{"collections": {"tasks": {"access": "per-user"}}}',
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded)
+        ->and($version->app_config)->toBe(['collections' => ['tasks' => ['access' => 'per-user']]]);
+});
+
+it('fails the build when the app manifest is invalid, so the agent fixes it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => 'built in 2s',
+        'appConfig' => '{"collections": {"tasks": {"access": "public"}}}',
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+    $version->update(['created_by' => $version->project->owner_id]);
+
+    app(BuildVersion::class)->handle($version->refresh());
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_log)->toContain('app.config.json')->toContain('Collection "tasks" needs "access"')
+        ->and($version->app_config)->toBeNull();
+    Queue::assertPushed(GenerateChangeJob::class);
+});

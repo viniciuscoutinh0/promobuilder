@@ -71,6 +71,11 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 
 - **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
 - **Dados próprios:** coleções de documentos numa tabela genérica `app_records` (project_id, environment, collection, id, data JSON em `nvarchar(max)`, owner, timestamps). O SDK expõe `db.collection('x').list/get/create/update/delete` com filtros simples. A IA não gera DDL.
+  - Filtro do `list` é igualdade por campo, aplicado em PHP: consulta por caminho JSON se comporta diferente no SQL Server e no SQLite. Ordenação só por `createdAt`/`updatedAt`. Resposta paginada com `hasMore`, sem total.
+  - Limites: 10.000 registros por coleção, 64 KB por registro, 100 por página, 600 requisições por minuto por usuário e app.
+  - O gateway só aceita chamadas com o header `X-PromoBuilder: 1` e sem `Sec-Fetch-Site` de outra origem: outros apps ficam em subdomínios do mesmo site e o cookie sozinho não prova a origem.
+  - O build lê o `app.config.json` do commit e o valida. Manifesto inválido falha o build (e dispara o auto-fix). O gateway usa o manifesto da versão servida.
+  - Cache da plataforma em Redis: o gateway consulta sessão e rate limit a cada chamada.
 - **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada coleção é `shared` ou `per-user` (filtra por `owner`). O gateway aplica as regras.
 - **Ambientes:** dois ambientes de dados por projeto (coluna `environment`), `preview` (sandbox, pode ser resetado) e `production` (app publicado).
 - **Sistemas da casa (bancos SQL Server):**

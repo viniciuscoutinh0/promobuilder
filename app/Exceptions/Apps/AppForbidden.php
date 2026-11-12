@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Exceptions\Apps;
+
+final class AppForbidden extends AppException
+{
+    public static function notFromApp(): self
+    {
+        return new self('Requests must come from the app itself through the PromoBuilder SDK.');
+    }
+
+    public static function noAccess(): self
+    {
+        return new self('This user no longer has access to the app.');
+    }
+
+    public function status(): int
+    {
+        return 403;
+    }
+
+    public function errorCode(): string
+    {
+        return 'forbidden';
+    }
+}

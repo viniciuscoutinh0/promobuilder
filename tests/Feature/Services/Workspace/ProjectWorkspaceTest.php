@@ -122,6 +122,8 @@ it('tells whether a path is protected', function (): void {
     $workspace = app(ProjectWorkspace::class);
 
     expect($workspace->isProtected('package.json'))->toBeTrue()
+        ->and($workspace->isProtected('src/lib/promobuilder.ts'))->toBeTrue()
+        ->and($workspace->isProtected('app.config.json'))->toBeFalse()
         ->and($workspace->isProtected('src/App.tsx'))->toBeFalse();
 });
 

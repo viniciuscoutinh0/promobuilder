@@ -43,6 +43,7 @@ final class Version extends Model
             'source' => VersionSource::class,
             'build_status' => BuildStatus::class,
             'built_at' => 'datetime',
+            'app_config' => 'array',
         ];
     }
 }

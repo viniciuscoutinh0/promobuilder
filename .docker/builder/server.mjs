@@ -3,7 +3,7 @@
 // repository, runs "vite build" against the shared template node_modules and writes the
 // output to /builds/{project}/{version}. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +14,10 @@ const BUILDS = process.env.BUILDS_PATH ?? "/builds";
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
 const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS ?? 120_000);
 const MAX_LOG_CHARS = 20_000;
+// Data access rules of the app, validated by the platform after the build.
+const APP_CONFIG = "app.config.json";
+const MAX_APP_CONFIG_BYTES = 64_000;
+const SDK_FILE = "src/lib/promobuilder.ts";
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -108,6 +112,24 @@ async function disallowedPackages(directory) {
   return requested.filter((name) => !allowedPackages.has(name));
 }
 
+async function readAppConfig(directory) {
+  const file = path.join(directory, APP_CONFIG);
+  let info;
+  try {
+    // lstat: a committed symlink (to /dev/zero, another project...) must never be followed.
+    info = await lstat(file);
+  } catch (error) {
+    return error?.code === "ENOENT" ? { contents: null } : { error: `Could not read ${APP_CONFIG}: ${error?.message ?? error}` };
+  }
+  if (!info.isFile()) {
+    return { error: `${APP_CONFIG} must be a regular file.` };
+  }
+  if (info.size > MAX_APP_CONFIG_BYTES) {
+    return { error: `${APP_CONFIG} is larger than ${MAX_APP_CONFIG_BYTES} bytes.` };
+  }
+  return { contents: await readFile(file, "utf8") };
+}
+
 async function build({ project, sha, version }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
@@ -125,6 +147,16 @@ async function build({ project, sha, version }) {
       }
     }
 
+    // The SDK always comes from the platform: older projects lack it, edited copies are replaced.
+    await mkdir(path.join(workdir, SDK_FILE, ".."), { recursive: true });
+    await rm(path.join(workdir, SDK_FILE), { force: true });
+    await copyFile(path.join(TEMPLATE, SDK_FILE), path.join(workdir, SDK_FILE));
+
+    const appConfig = await readAppConfig(workdir);
+    if (appConfig.error) {
+      return { ok: false, log: appConfig.error };
+    }
+
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
     const outDir = path.join(BUILDS, project, String(version));
@@ -140,7 +172,7 @@ async function build({ project, sha, version }) {
       await injectErrorReporter(outDir);
     }
 
-    return { ok: result.ok, log: result.output.slice(-MAX_LOG_CHARS) };
+    return { ok: result.ok, log: result.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }

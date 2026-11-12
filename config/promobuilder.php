@@ -36,9 +36,6 @@ return [
     'max_file_bytes' => (int) env('PROMOBUILDER_MAX_FILE_BYTES', 200_000),
 
     /*
-    | Daily token quota per user when the user has no limit of their own.
-    */
-    /*
     | OpenAI models per task (see docs/design.md, Q12).
     */
     'models' => [
@@ -52,6 +49,28 @@ return [
     */
     'history_messages' => (int) env('PROMOBUILDER_HISTORY_MESSAGES', 20),
 
+    /*
+    | Daily token quota per user when the user has no limit of their own.
+    */
     'default_daily_token_limit' => (int) env('PROMOBUILDER_DAILY_TOKEN_LIMIT', 2_000_000),
+
+    /*
+    | Limits of the generated apps' own data (db.collection(...) in the SDK).
+    */
+    'apps' => [
+        'max_records_per_collection' => (int) env('PROMOBUILDER_APPS_MAX_RECORDS', 10_000),
+        'max_record_bytes' => (int) env('PROMOBUILDER_APPS_MAX_RECORD_BYTES', 65_536),
+        'max_page_size' => 100,
+        'requests_per_minute' => (int) env('PROMOBUILDER_APPS_REQUESTS_PER_MINUTE', 600),
+    ],
+
+    /*
+    | House databases (SQL Server) exposed to apps as datasets and named queries.
+    */
+    'house_data' => [
+        'query_timeout_seconds' => (int) env('PROMOBUILDER_HOUSE_QUERY_TIMEOUT', 30),
+        'max_query_rows' => (int) env('PROMOBUILDER_HOUSE_MAX_QUERY_ROWS', 1000),
+        'max_page_size' => 100,
+    ],
 
 ];
