@@ -72,6 +72,12 @@ final class Code extends Component
             return;
         }
 
+        if (strlen($content) > (int) config('promobuilder.max_file_bytes')) {
+            Flux::toast('Arquivo grande demais para o editor.', variant: 'warning');
+
+            return;
+        }
+
         $this->path = $path;
 
         $this->dispatch('code-open',

@@ -79,3 +79,11 @@ it('denies people outside the project', function (): void {
     Livewire::actingAs(User::factory()->create())->test(Code::class, ['project' => $this->project])
         ->assertForbidden();
 });
+
+it('refuses to open files above the size limit', function (): void {
+    config()->set('promobuilder.max_file_bytes', 100);
+
+    Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
+        ->call('open', 'package-lock.json')
+        ->assertNotDispatched('code-open');
+});

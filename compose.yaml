@@ -47,6 +47,9 @@ services:
       context: .
       dockerfile: .docker/builder/Dockerfile
     restart: unless-stopped
+    environment:
+      # Not a secret: target origin for the preview error reporter.
+      PLATFORM_ORIGIN: ${APP_URL:-}
     volumes:
       - ./storage/app/workspaces:/workspaces:ro
       - ./storage/app/builds:/builds

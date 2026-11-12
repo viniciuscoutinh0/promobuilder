@@ -15,6 +15,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
@@ -94,25 +95,31 @@ final readonly class GenerateChange
         $inputTokens = $response->usage->inputTokens ?? 0;
         $outputTokens = $response->usage->outputTokens ?? 0;
 
-        $answer->update([
-            'status' => MessageStatus::Completed,
-            'content' => $text === '' ? 'Pronto.' : $text,
-            'model' => $model,
-            'input_tokens' => $inputTokens,
-            'output_tokens' => $outputTokens,
-        ]);
+        // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
+        // save cannot slip in between and end up older than the current version.
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt): void {
+            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
-        if ($sha !== null) {
-            $this->recordVersion->handle(
-                $project,
-                $sha,
-                $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
-                $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
-                $prompt->user,
-                $answer->id,
-                $attempt,
-            );
-        }
+            if ($sha !== null) {
+                $this->recordVersion->handle(
+                    $project,
+                    $sha,
+                    $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
+                    $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
+                    $prompt->user,
+                    $answer->id,
+                    $attempt,
+                );
+            }
+
+            $answer->update([
+                'status' => MessageStatus::Completed,
+                'content' => $text === '' ? 'Pronto.' : $text,
+                'model' => $model,
+                'input_tokens' => $inputTokens,
+                'output_tokens' => $outputTokens,
+            ]);
+        });
 
         if ($prompt->user_id !== null) {
             rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $inputTokens, $outputTokens));

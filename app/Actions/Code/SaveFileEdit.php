@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * A file saved in the code editor: committed as a "manual" version and rebuilt.
@@ -41,8 +42,15 @@ final readonly class SaveFileEdit
                 throw GenerationInProgress::for($project);
             }
 
-            $this->workspace->writeFile($project, $path, $contents);
-            $sha = $this->workspace->commit($project, "Manual edit: {$path}");
+            try {
+                $this->workspace->writeFile($project, $path, $contents);
+                $sha = $this->workspace->commit($project, "Manual edit: {$path}");
+            } catch (Throwable $exception) {
+                // Never leave bytes behind for the next commit to sweep up under another label.
+                $this->workspace->discardChanges($project);
+
+                throw $exception;
+            }
 
             if ($sha === null) {
                 return null;

@@ -124,3 +124,11 @@ it('tells whether a path is protected', function (): void {
     expect($workspace->isProtected('package.json'))->toBeTrue()
         ->and($workspace->isProtected('src/App.tsx'))->toBeFalse();
 });
+
+it('protects every build tool config file name, not only the template ones', function (string $path): void {
+    expect(app(ProjectWorkspace::class)->isProtected($path))->toBeTrue();
+})->with(['vite.config.js', 'vite.config.mjs', 'vite.config.cts', 'postcss.config.js', 'postcss.config.cjs', 'tailwind.config.ts', 'babel.config.js', '.babelrc', '.postcssrc.json']);
+
+it('keeps ordinary source files writable', function (string $path): void {
+    expect(app(ProjectWorkspace::class)->isProtected($path))->toBeFalse();
+})->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html']);

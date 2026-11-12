@@ -77,7 +77,7 @@
 
         @if ($this->canEdit)
             <div class="border-t border-zinc-200 p-3 dark:border-zinc-700" wire:ignore x-data="{ error: null }"
-                x-on:message.window="if ($event.origin === @js($previewBaseUrl) && $event.data?.type === 'promobuilder:runtime-error') error = $event.data"
+                x-on:message.window="if ($event.origin === @js($previewOrigin) && $event.data?.type === 'promobuilder:runtime-error') error = $event.data"
                 x-show="error" x-cloak>
                 <flux:callout variant="danger" icon="bug-ant">
                     <flux:callout.heading>O preview encontrou um erro</flux:callout.heading>

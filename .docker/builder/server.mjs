@@ -3,7 +3,7 @@
 // repository, runs "vite build" against the shared template node_modules and writes the
 // output to /builds/{project}/{version}. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +14,17 @@ const BUILDS = process.env.BUILDS_PATH ?? "/builds";
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
 const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS ?? 120_000);
 const MAX_LOG_CHARS = 20_000;
+const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
+// Where preview errors are posted: the PromoBuilder page embedding the preview.
+const PLATFORM_ORIGIN = (() => {
+  try {
+    return new URL(process.env.PLATFORM_ORIGIN ?? "").origin;
+  } catch {
+    return "*";
+  }
+})();
+// Root-level files a build tool would load and execute; removed from every export.
+const BUILD_CONFIG_PATTERN = /^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i;
 
 const ID_PATTERN = /^[0-9a-z]{26}$/;
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
@@ -35,7 +46,7 @@ const ERROR_REPORTER = `<script>(function () {
     var key = String(message).slice(0, 200);
     if (sent[key]) return;
     sent[key] = true;
-    window.parent.postMessage({ type: "promobuilder:runtime-error", message: String(message).slice(0, 2000), stack: String(stack || "").slice(0, 4000) }, "*");
+    window.parent.postMessage({ type: "promobuilder:runtime-error", message: String(message).slice(0, 2000), stack: String(stack || "").slice(0, 4000) }, "__PLATFORM_ORIGIN__");
   }
   window.addEventListener("error", function (e) { report(e.message, e.error && e.error.stack); });
   window.addEventListener("unhandledrejection", function (e) { var r = e.reason || {}; report(r.message || r, r.stack); });
@@ -45,12 +56,13 @@ async function injectErrorReporter(outDir) {
   const file = path.join(outDir, "index.html");
   const html = await readFile(file, "utf8");
   // First in <head>, so errors thrown while the app boots are caught too.
-  await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + ERROR_REPORTER));
+  const script = ERROR_REPORTER.replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
+  await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + script));
 }
 
 function run(command, args, options = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { ...options, env: { PATH: process.env.PATH, NODE_ENV: "production" } });
+    const child = spawn(command, args, { ...options, env: { PATH: process.env.PATH, NODE_ENV: "production", ...options.env } });
     let output = "";
     const append = (chunk) => {
       output += chunk.toString();
@@ -106,6 +118,13 @@ async function build({ project, sha, version }) {
       return { ok: false, log: `Packages not allowed in this platform: ${blocked.join(", ")}.` };
     }
 
+    // Defense in depth: the pinned --config below already ignores these files.
+    for (const entry of await readdir(workdir)) {
+      if (BUILD_CONFIG_PATTERN.test(entry)) {
+        await rm(path.join(workdir, entry), { force: true });
+      }
+    }
+
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
     const outDir = path.join(BUILDS, project, String(version));
@@ -113,8 +132,8 @@ async function build({ project, sha, version }) {
 
     const result = await run(
       path.join(TEMPLATE, "node_modules/.bin/vite"),
-      ["build", "--outDir", outDir, "--emptyOutDir", "--logLevel", "warn"],
-      { cwd: workdir },
+      ["build", "--config", PLATFORM_CONFIG, "--outDir", outDir, "--emptyOutDir"],
+      { cwd: workdir, env: { BUILD_ROOT: workdir } },
     );
 
     if (result.ok) {

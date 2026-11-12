@@ -48,8 +48,9 @@ it('starts an automatic fix when a build made by the agent fails', function (Ver
     Queue::fake([GenerateChangeJob::class]);
     Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => 'boom'])]);
     $version = Version::factory()->pendingBuild()->create(['source' => $source]);
+    $version->update(['created_by' => $version->project->owner_id]);
 
-    app(BuildVersion::class)->handle($version);
+    app(BuildVersion::class)->handle($version->refresh());
 
     $expected
         ? Queue::assertPushed(GenerateChangeJob::class)

@@ -21,6 +21,12 @@ final readonly class ProjectWorkspace
     private const string AUTHOR_EMAIL = 'promobuilder@localhost';
 
     /**
+     * Any root-level config a build tool would load and execute (vite.config.js wins over .ts,
+     * postcss.config.* runs inside Vite...). The builder also pins its own config.
+     */
+    private const string BUILD_CONFIG_PATTERN = '/^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i';
+
+    /**
      * Paths the agent and the editor never touch.
      */
     private const array PROTECTED_PREFIXES = ['.git/', 'node_modules/', 'dist/'];
@@ -180,6 +186,7 @@ final readonly class ProjectWorkspace
         $normalized = ltrim(str_replace('\\', '/', $relativePath), '/');
 
         return in_array($normalized, self::PROTECTED_FILES, true)
+            || preg_match(self::BUILD_CONFIG_PATTERN, $normalized) === 1
             || Str::startsWith($normalized.'/', self::PROTECTED_PREFIXES);
     }
 
@@ -224,7 +231,7 @@ final readonly class ProjectWorkspace
             throw InvalidWorkspacePath::for($relativePath);
         }
 
-        if ($forWriting && in_array($normalized, self::PROTECTED_FILES, true)) {
+        if ($forWriting && $this->isProtected($normalized)) {
             throw InvalidWorkspacePath::for($relativePath);
         }
 
