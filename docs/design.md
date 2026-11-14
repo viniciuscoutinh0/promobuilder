@@ -79,14 +79,25 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Backend dos apps gerados
 
 - **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
-- **Dados próprios:** coleções de documentos numa tabela genérica `app_records` (project_id, environment, collection, id, data JSON em `nvarchar(max)`, owner, timestamps). O SDK expõe `db.collection('x').list/get/create/update/delete` com filtros simples. A IA não gera DDL.
-  - Filtro do `list` é igualdade por campo, aplicado em PHP: consulta por caminho JSON se comporta diferente no SQL Server e no SQLite. Ordenação só por `createdAt`/`updatedAt`. Resposta paginada com `hasMore`, sem total.
-  - Limites: 10.000 registros por coleção, 64 KB por registro, 100 por página, 600 requisições por minuto por usuário e app.
+- **Dados próprios (decidido em 2026-11-14, substitui `app_records`):** um SQLite por projeto e ambiente, em `storage/app/databases/{public_id}/{preview|production}.sqlite`. Supabase foi descartado (dados fora da rede, RLS escrito pela IA, pilha pesada). Postgres com um database por projeto fica como evolução se a plataforma precisar de mais de um host.
+  - Modo WAL e `busy_timeout`. Restrição aceita: um único host.
+  - **Schema:** migrations SQL em `db/migrations/*.sql`, escritas pela IA e só para frente (tabela `_migrations` com nome e hash; editar migration aplicada falha o build). Comandos permitidos: `CREATE TABLE` (sempre `STRICT`), `ALTER TABLE ADD COLUMN`, `CREATE INDEX`, `DROP INDEX`, `INSERT` de dados iniciais. `DROP TABLE`/`DROP COLUMN` só em migration explícita, com aviso na publicação. Bloqueados: `ATTACH`, `PRAGMA`, `VACUUM INTO`, extensões, triggers e views.
+  - Tipos: `INTEGER`, `REAL`, `TEXT`, `ANY`. Sem `BLOB`. Booleano em `INTEGER` 0/1, data em `TEXT` ISO 8601, dinheiro em centavos ou `TEXT`, JSON em `TEXT`.
+  - Toda tabela tem `id INTEGER PRIMARY KEY`, `owner_id`, `created_at`, `updated_at`, preenchidos pelo gateway. Nomes em `snake_case`; prefixo `_` reservado à plataforma.
+  - Preview: migrations aplicadas a cada build; falha derruba o build (auto-fix). Produção: aplicadas só ao publicar; a versão só troca se todas passarem. Rollback e restauração trocam só o código.
+  - SDK: `pb.db.table(nome)` (list com filtros `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `startsWith`, `isNull`, ordenação, `select`, paginação com `hasMore`; get, create, update, delete) e `pb.db.query(nome, params)` sobre `db/queries/*.sql` (um `SELECT` parametrizado, até 1.000 linhas). O frontend nunca manda SQL.
+  - Manifesto: `tables` com `shared`, `per-user` ou `read-only`. Tabela fora do manifesto fica inacessível pela API. Query que lê tabela `per-user` precisa filtrar `owner_id = :current_user`.
+  - Limites: 500 MB em produção, 100 MB no preview (o admin aumenta por projeto); 100 linhas por página; 600 requisições por minuto por usuário e app.
+  - A IA vê schema, modos de acesso e contagem de linhas do preview; nenhuma linha de dados.
+  - Preview começa vazio (migrations e dados iniciais), com botão de reset para o dono. Nunca há cópia de produção para o preview.
+  - Sem realtime: o app refaz as consultas.
+  - Painel "Banco" (aba ao lado de Preview e Código): ver, filtrar, ordenar, colunas, paginação com total, CSV, schema. Preview visível a dono e editores; produção a dono e admins. Edição (linha nova, inline, excluir): preview por dono e editores, produção só pelo dono e com auditoria. Baixar `.sqlite`: dono e admins.
+  - Backup: snapshot noturno de cada `production.sqlite` com `VACUUM INTO`, mantido 7 dias; o dono restaura pelo painel (o estado atual vira snapshot antes). Arquivos apagados com o projeto.
   - O gateway só aceita chamadas com o header `X-PromoBuilder: 1` e sem `Sec-Fetch-Site` de outra origem: outros apps ficam em subdomínios do mesmo site e o cookie sozinho não prova a origem.
   - O build lê o `app.config.json` do commit e o valida. Manifesto inválido falha o build (e dispara o auto-fix). O gateway usa o manifesto da versão servida.
   - Cache da plataforma em Redis: o gateway consulta sessão e rate limit a cada chamada.
-- **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada coleção é `shared` ou `per-user` (filtra por `owner`). O gateway aplica as regras.
-- **Ambientes:** dois ambientes de dados por projeto (coluna `environment`), `preview` (sandbox, pode ser resetado) e `production` (app publicado).
+- **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada tabela é `shared`, `per-user` (filtra por `owner_id`) ou `read-only`. O gateway aplica as regras.
+- **Ambientes:** dois bancos por projeto, `preview` (sandbox, pode ser resetado) e `production` (app publicado).
 - **Sistemas da casa (bancos SQL Server):**
   - Admin cadastra **conexões**: servidor, banco, login SQL somente leitura, credencial cifrada. Usar réplica de leitura quando existir.
   - **Datasets:** admin libera tabelas ou views específicas e escolhe as colunas expostas. O gateway monta queries parametrizadas pelo query builder do Laravel (filtros, ordenação, paginação). SDK: `api.dataset('produtos').list({ filtro, page })`.
@@ -128,7 +139,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
 - `deployments`: project, version (nula quando o app sai do ar), publicado por, data.
-- `app_records`: ver seção de backend.
+- Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
 - `token_usages`: user, data, tokens (para a cota).
@@ -142,7 +153,8 @@ Cada fatia é utilizável sozinha.
 3. **Backend/SDK + auth dos apps** (gateway, `app_records`, conexões SQL Server com datasets e queries nomeadas, login via plataforma).
 4. **Publicar** (subdomínios, versão fixa, rollback, controle de acesso).
 5. **Visual Edits.**
-6. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase).
+6. **Banco por projeto (SQLite).** 6a: motor, migrations, manifesto `tables`, SDK e queries do projeto, remoção de `app_records`. 6b: painel "Banco" para ver e exportar. 6c: edição pelo painel com auditoria, snapshots e restauração.
+7. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase; schema do Supabase vira migrations).
 
 ### Fatia 1 em detalhe
 
