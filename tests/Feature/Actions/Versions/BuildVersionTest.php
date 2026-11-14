@@ -5,8 +5,11 @@ declare(strict_types=1);
 use App\Actions\Versions\BuildVersion;
 use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
+use App\Enums\MessageKind;
+use App\Enums\MessageRole;
 use App\Enums\VersionSource;
 use App\Jobs\GenerateChangeJob;
+use App\Models\Message;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
@@ -65,6 +68,22 @@ it('starts an automatic fix when a build made by the agent fails', function (Ver
     'manual' => [VersionSource::Manual, false],
     'restore' => [VersionSource::Restore, false],
 ]);
+
+it('asks the agent to fix type errors reported by the builder', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $log = "Type check failed (tsc):\nsrc/pages/Index.tsx(12,7): error TS2322: Type 'string' is not assignable to type 'number'.";
+    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => $log])]);
+    $version = Version::factory()->pendingBuild()->create(['source' => VersionSource::Chat]);
+    $version->update(['created_by' => $version->project->owner_id]);
+
+    app(BuildVersion::class)->handle($version->refresh());
+
+    $prompt = Message::query()->where('role', MessageRole::User->value)->sole();
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($prompt->kind)->toBe(MessageKind::Autofix)
+        ->and($prompt->content)->toContain('src/pages/Index.tsx(12,7): error TS2322');
+    Queue::assertPushed(GenerateChangeJob::class);
+});
 
 it('stores the app manifest of a successful build', function (): void {
     Http::fake(['builder.test/build' => Http::response([

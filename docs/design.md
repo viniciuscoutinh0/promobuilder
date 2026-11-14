@@ -37,7 +37,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Código, build e preview
 
 - **Armazenamento:** um repositório Git por projeto, em volume. Cada mudança (IA, editor, Visual Edits) vira um commit. O banco guarda o SHA de cada versão.
-- **Build:** container `promobuilder_builder` roda `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
+- **Build:** container `promobuilder_builder` roda `tsc --noEmit` (com o `tsconfig.app.json` do projeto) e `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
   - sem secrets da plataforma e sem acesso ao banco;
   - rede só para o registry npm, ou sem rede, usando o cache;
   - limites de recursos (ex.: 2 CPU, 2 GB, 120 s);

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Platform tools of the builder (Visual Edits). Never part of the generated apps.",
   "scripts": {
-    "test": "node --test visual/*.test.mjs"
+    "test": "node --test visual/*.test.mjs checks/*.test.mjs"
   },
   "dependencies": {
     "@babel/parser": "7.29.14",

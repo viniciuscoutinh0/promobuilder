@@ -97,3 +97,12 @@ it('says when the app has no database yet', function (): void {
 
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())->toContain('The app has no tables yet');
 });
+
+it('tells the agent that type errors fail the build', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect((string) (new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
+        ->toContain('type checked with tsc')
+        ->toContain('never silence errors');
+});

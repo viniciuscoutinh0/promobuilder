@@ -1,8 +1,8 @@
 // Build agent for generated React projects.
 // Receives POST /build {project, sha, version}, exports the commit from the project's Git
-// repository, runs "vite build" against the shared template node_modules and writes two outputs:
-// the preview to /builds/{project}/{version} (Visual Edits marks, error reporter, element picker)
-// and the published app to /builds/{project}/live/{version} (none of those).
+// repository, type checks it with tsc, runs "vite build" against the shared template node_modules
+// and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
+// reporter, element picker) and the published app to /builds/{project}/live/{version} (none of those).
 // POST /visual/inspect and /visual/apply read and change one JSX element of a file sent in the
 // body (Visual Edits); they touch no file. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
@@ -11,6 +11,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { run } from "./checks/run.mjs";
+import { typecheck } from "./checks/typecheck.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement, VisualEditError } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -87,32 +89,8 @@ function viteBuild(workdir, outDir, env, deadline) {
   return run(
     path.join(TEMPLATE, "node_modules/.bin/vite"),
     ["build", "--config", PLATFORM_CONFIG, "--outDir", outDir, "--emptyOutDir"],
-    { cwd: workdir, env: { BUILD_ROOT: workdir, ...env }, timeoutMs: deadline - Date.now() },
+    { cwd: workdir, env: { BUILD_ROOT: workdir, ...env }, timeoutMs: deadline - Date.now(), budgetMs: BUILD_TIMEOUT_MS },
   );
-}
-
-function run(command, args, options = {}) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { ...options, env: { PATH: process.env.PATH, NODE_ENV: "production", ...options.env } });
-    let output = "";
-    const append = (chunk) => {
-      output += chunk.toString();
-    };
-    child.stdout?.on("data", append);
-    child.stderr?.on("data", append);
-    const timeoutMs = Math.max(1, options.timeoutMs ?? BUILD_TIMEOUT_MS);
-    const timer = setTimeout(() => {
-      output += `\nBuild timed out after ${BUILD_TIMEOUT_MS / 1000}s.`;
-      child.kill("SIGKILL");
-    }, timeoutMs);
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ ok: code === 0, output });
-    });
-    if (options.input !== undefined) {
-      child.stdin.end(options.input);
-    }
-  });
 }
 
 async function exportCommit(project, sha, target) {
@@ -231,7 +209,13 @@ async function build({ project, sha, version }) {
     const liveDir = path.join(BUILDS, project, "live", String(version));
     await mkdir(path.dirname(liveDir), { recursive: true });
 
+    // Type check, preview build and published build share one BUILD_TIMEOUT_MS budget.
     const deadline = Date.now() + BUILD_TIMEOUT_MS;
+    const types = await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
+    if (!types.ok) {
+      return { ok: false, log: types.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+    }
+
     const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
     if (!preview.ok) {
       return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
@@ -240,7 +224,7 @@ async function build({ project, sha, version }) {
 
     // Same code without the preview-only marks and scripts: what a publish of this version serves.
     const live = await viteBuild(workdir, liveDir, {}, deadline);
-    const log = live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`;
+    const log = types.output + (live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`);
 
     return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
   } finally {
