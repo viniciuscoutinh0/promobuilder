@@ -80,6 +80,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
   - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, cores fora do design system (hex, paleta Tailwind, `bg-white`/`text-black` no código do app), tokens e tempo. Saída em JSON, comparável entre execuções.
   - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
+  - Após 8d (`20261114-173045.json`): 13/13 casos, 0 cores fora do DS, 87,5% de builds de primeira (2 erros de tipo de `z.coerce.number()`, corrigidos pelo auto-fix; a skill `forms` foi corrigida depois), 1,3M tokens, 15% mais rápido.
   - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
   - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
 - **8c. Feedback:**
