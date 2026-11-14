@@ -1,0 +1,7 @@
+name: Controle de produtos perto do vencimento
+prompts:
+  - Crie um controle de produtos perto do vencimento com cadastro de lote, validade, quantidade e loja. Destaque os que vencem em até 30 dias e permita filtrar por loja. Salve no banco do app.
+  - Adicione um contador no topo com quantos lotes vencem em até 30 dias.
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [Validade]

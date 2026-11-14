@@ -1,0 +1,6 @@
+name: Edição pequena de um botão
+prompts:
+  - Crie uma página inicial com o título "Pedidos da loja" e um botão "Novo pedido".
+  - Mude o botão "Novo pedido" para a cor principal e coloque um ícone de mais antes do texto.
+expect:
+  contains: [Novo pedido, Pedidos da loja]

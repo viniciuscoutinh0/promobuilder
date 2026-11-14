@@ -1,0 +1,6 @@
+name: Dashboard de pedidos dos canais digitais
+prompts:
+  - Crie um dashboard de pedidos dos canais digitais (app, site e WhatsApp) com total de pedidos, faturamento e ticket médio por canal, e um gráfico de pedidos por dia dos últimos 30 dias. Use dados de exemplo.
+expect:
+  files: ['src/pages/*.tsx']
+  contains: [WhatsApp]

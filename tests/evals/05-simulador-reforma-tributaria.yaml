@@ -1,0 +1,6 @@
+name: Simulador da reforma tributária
+prompts:
+  - Crie um simulador de preços para a nova reforma tributária (IBS e CBS), comparando o preço atual com o preço depois da reforma.
+  - 'Apresente as informações do produto abaixo e relacione com a simulação. Descrição: Dipirona 1G. Preço: 10.00'
+expect:
+  contains: [Dipirona, IBS]

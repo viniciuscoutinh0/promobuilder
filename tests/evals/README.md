@@ -1,0 +1,28 @@
+# Agent evals
+
+Fixed cases that measure the coding agent with the real model. Each case creates a project owned
+by the eval user, sends its prompts through the normal chat flow (agent, commit, build, auto-fix)
+and checks the result. Runs spend tokens: run them by hand, never in CI.
+
+```bash
+docker compose exec -T -e QUEUE_CONNECTION=sync promobuilder_php php artisan promobuilder:eval
+docker compose exec -T -e QUEUE_CONNECTION=sync promobuilder_php php artisan promobuilder:eval --case=02-cadastro-produtos --force
+```
+
+Reports go to `storage/app/evals/{timestamp}.json`, and each run is compared with the previous one.
+To try another model, override `PROMOBUILDER_MODEL_CODE` / `PROMOBUILDER_MODEL_SMART` for the run.
+
+## Case format
+
+```yaml
+name: Cadastro de produtos          # required
+prompts:                            # required, sent in order
+  - Crie um cadastro de produtos...
+datasets: [produtos]                # optional: approved datasets of the project
+expect:                             # optional
+  files: ['db/migrations/*.sql']    # fnmatch patterns that must match some file
+  contains: [EAN]                   # case-sensitive texts that must appear under src/ (shadcn components excluded)
+```
+
+A case passes when the agent changed the code, every answer finished, the last build succeeded and
+every expectation holds. Keep expectations loose: they catch a missing feature, not wording.

@@ -1,0 +1,6 @@
+name: Formulário de solicitação de troca
+prompts:
+  - 'Crie um formulário de solicitação de troca de produto com validação: loja (obrigatória), produto (obrigatório), quantidade (maior que zero), motivo (avaria, vencido ou erro de pedido) e observação opcional. Ao enviar, salve no banco do app e mostre uma mensagem de sucesso. Liste as solicitações enviadas abaixo do formulário.'
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [Motivo, Quantidade]

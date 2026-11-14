@@ -1,0 +1,5 @@
+name: Login e página só para administradores
+prompts:
+  - Mostre o nome do usuário logado no topo do app e crie uma página de Configurações que só administradores podem ver.
+expect:
+  contains: [Configurações]

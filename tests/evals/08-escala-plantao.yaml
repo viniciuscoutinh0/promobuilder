@@ -1,0 +1,6 @@
+name: Escala de plantão de farmacêuticos
+prompts:
+  - Crie uma escala de plantão de farmacêuticos por loja em uma visão semanal, permitindo adicionar e remover plantões e trocar de semana. Salve no banco do app.
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [Plantão]

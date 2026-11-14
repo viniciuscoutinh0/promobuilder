@@ -87,6 +87,16 @@ return [
     ],
 
     /*
+    | Agent evals (php artisan promobuilder:eval): fixed cases run against the real model.
+    | Each case creates a project owned by the eval user; reports are kept as JSON.
+    */
+    'evals' => [
+        'cases_path' => base_path('tests/evals'),
+        'reports_path' => storage_path('app/evals'),
+        'user_email' => env('PROMOBUILDER_EVAL_USER_EMAIL', 'evals@promobuilder.local'),
+    ],
+
+    /*
     | House databases (SQL Server) exposed to apps as datasets and named queries.
     */
     'house_data' => [

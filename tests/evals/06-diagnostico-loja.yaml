@@ -1,0 +1,6 @@
+name: Diagnóstico de loja
+prompts:
+  - 'Crie o app Diagnóstico de Loja da PromoFarma. Regras: as lojas são agrupadas por regional; cada loja recebe uma avaliação por mês; a avaliação é um checklist de itens (limpeza, exposição, atendimento, estoque) com nota de 0 a 10 por item; a nota da loja é a média dos itens. Mostre o ranking de lojas por regional no mês escolhido e o histórico de notas de cada loja. Salve tudo no banco do app.'
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [Regional]

@@ -1,0 +1,6 @@
+name: Tabela com o dataset de produtos
+prompts:
+  - Crie uma tabela com os dados do dataset de produtos, com busca por nome e paginação.
+datasets: [produtos]
+expect:
+  contains: [produtos]

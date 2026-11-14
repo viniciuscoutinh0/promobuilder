@@ -1,0 +1,6 @@
+name: Cadastro de produtos no banco do app
+prompts:
+  - Crie um cadastro de produtos com nome, EAN, preço e estoque, salvo no banco do app. Quero listagem com busca por nome, criação, edição e exclusão.
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [EAN]
