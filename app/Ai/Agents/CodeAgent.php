@@ -10,6 +10,7 @@ use App\Ai\Tools\ReadFile;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
+use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Laravel\Ai\Attributes\MaxSteps;
@@ -54,6 +55,7 @@ final class CodeAgent implements Agent, Conversational, HasTools
             'datasets' => $catalog['datasets'],
             'queries' => $catalog['queries'],
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
+            'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
         ])->render();
     }
 
