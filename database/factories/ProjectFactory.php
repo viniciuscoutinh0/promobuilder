@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\AppAccess;
 use App\Enums\ProjectRole;
 use App\Models\Project;
 use App\Models\User;
@@ -29,6 +30,8 @@ final class ProjectFactory extends Factory
             'slug' => Str::slug($name),
             'knowledge' => null,
             'current_version_id' => null,
+            'published_version_id' => null,
+            'app_access' => AppAccess::Restricted,
         ];
     }
 

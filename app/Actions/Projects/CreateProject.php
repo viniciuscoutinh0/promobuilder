@@ -20,6 +20,8 @@ final readonly class CreateProject
         private RecordVersion $recordVersion,
     ) {}
 
+    private const int MAX_SLUG_BASE = 50;
+
     public function handle(User $owner, string $name): Project
     {
         $project = DB::transaction(function () use ($owner, $name): Project {
@@ -47,7 +49,8 @@ final readonly class CreateProject
 
     private function uniqueSlug(string $name): string
     {
-        $base = Str::slug($name) ?: 'projeto';
+        // The slug is the published app's subdomain: DNS labels stop at 63 characters.
+        $base = rtrim(Str::substr(Str::slug($name), 0, self::MAX_SLUG_BASE), '-') ?: 'projeto';
         $slug = $base;
 
         for ($suffix = 2; Project::query()->where('slug', $slug)->exists(); $suffix++) {

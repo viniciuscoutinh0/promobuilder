@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
+use App\Http\Controllers\Publishing\OpenAppController;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
 use App\Livewire\Admin\Datasets as AdminDatasets;
@@ -29,6 +30,9 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/projetos', ProjectsIndex::class)->name('projects.index');
     Route::livewire('/projetos/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::post('/sair', [EntraController::class, 'logout'])->name('logout');
+    // Sign-in hop to a published app: hands a one-time code to {slug}.{apps_domain}.
+    // Not under /app*: nginx sends that prefix to Reverb.
+    Route::get('/abrir/{project:slug}', OpenAppController::class)->name('apps.open');
 
     Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::livewire('/usuarios', AdminUsersIndex::class)->name('users.index');

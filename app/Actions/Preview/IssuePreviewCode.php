@@ -7,15 +7,18 @@ namespace App\Actions\Preview;
 use App\Exceptions\Preview\PreviewAccessDenied;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
+use App\Services\Auth\HostSessionStore;
 
 /**
  * One-time code that carries the platform login over to the preview host (another origin).
  */
 final readonly class IssuePreviewCode
 {
+    public const string SCOPE = 'preview';
+
     public const int TTL_SECONDS = 60;
+
+    public function __construct(private HostSessionStore $sessions) {}
 
     public function handle(Project $project, User $user): string
     {
@@ -23,15 +26,6 @@ final readonly class IssuePreviewCode
             throw PreviewAccessDenied::notAllowed();
         }
 
-        $code = Str::random(48);
-
-        Cache::put(self::key($code), ['project_id' => $project->id, 'user_id' => $user->id], self::TTL_SECONDS);
-
-        return $code;
-    }
-
-    public static function key(string $code): string
-    {
-        return 'preview:code:'.hash('sha256', $code);
+        return $this->sessions->issueCode(self::SCOPE, ['project_id' => $project->id, 'user_id' => $user->id], self::TTL_SECONDS);
     }
 }

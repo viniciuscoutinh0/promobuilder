@@ -9,6 +9,7 @@ use App\Actions\Preview\ResolvePreviewVersion;
 use App\Exceptions\Preview\PreviewAccessDenied;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
+use App\Services\Auth\HostCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,18 +27,17 @@ final class PreviewController extends Controller
         $project = Project::query()->where('public_id', $publicId)->firstOrFail();
 
         try {
-            $token = $exchange->handle($project, (string) $request->query('code'));
+            $token = $exchange->handle($project, self::queryString($request, 'code', ''));
         } catch (PreviewAccessDenied) {
             abort(403);
         }
 
         return redirect('/')->withCookie(cookie(
-            name: self::COOKIE,
+            name: HostCookie::name(self::COOKIE),
             value: $token,
             minutes: ExchangePreviewCode::SESSION_MINUTES,
             path: '/',
-            // TLS ends at the proxy: trust APP_URL's scheme, not the request seen by PHP.
-            secure: str_starts_with((string) config('app.url'), 'https://') || $request->isSecure(),
+            secure: HostCookie::secure() || $request->isSecure(),
             httpOnly: true,
             sameSite: 'lax',
         ));
@@ -48,12 +48,22 @@ final class PreviewController extends Controller
         $project = Project::query()->where('public_id', $publicId)->firstOrFail();
 
         try {
-            $version = $resolve->handle($project, (string) $request->cookie(self::COOKIE));
+            $version = $resolve->handle($project, (string) $request->cookie(HostCookie::name(self::COOKIE)));
         } catch (PreviewAccessDenied) {
             return response()->noContent(401);
         }
 
         // 0 points nginx at a missing folder, which renders the "build in progress" page.
         return response()->noContent()->header('X-Preview-Version', (string) ($version ?? 0));
+    }
+
+    /**
+     * A query value as a string; "?code[]=x" arrives as an array and counts as missing.
+     */
+    private static function queryString(Request $request, string $key, string $default): string
+    {
+        $value = $request->query($key, $default);
+
+        return is_string($value) ? $value : $default;
     }
 }

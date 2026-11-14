@@ -44,3 +44,13 @@ it('gives each project a unique slug', function (): void {
 
     expect($project->slug)->toBe('painel-2');
 });
+
+it('keeps the slug short enough to be a subdomain of the published app', function (): void {
+    Queue::fake([BuildVersionJob::class]);
+    $name = 'Relatório consolidado de vendas por loja região e categoria de produto do trimestre';
+
+    $project = app(CreateProject::class)->handle(User::factory()->create(), $name);
+
+    expect(strlen($project->slug))->toBeLessThanOrEqual(50)
+        ->and($project->slug)->toMatch('/^[a-z0-9]+(-[a-z0-9]+)*$/');
+});

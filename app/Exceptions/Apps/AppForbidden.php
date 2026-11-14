@@ -16,6 +16,11 @@ final class AppForbidden extends AppException
         return new self('This user no longer has access to the app.');
     }
 
+    public static function notPublished(): self
+    {
+        return new self('This app is not published.');
+    }
+
     public function status(): int
     {
         return 403;

@@ -95,6 +95,16 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Publicação e domínios
 
 - **Publicar:** aponta `{slug}.apps.<domínio>` para o `dist` de uma versão específica. Novas edições não afetam produção até a próxima publicação. Rollback com um clique para a versão publicada anterior.
+  - Implementação (fatia 4):
+    - Dono e editores publicam, voltam versão e tiram o app do ar. Só o dono escolhe quem abre o app.
+    - Só versões com build concluído podem ser publicadas. Cada mudança grava uma linha em `deployments`; "tirar do ar" grava `version_id` nulo.
+    - Rollback vai para a maior versão abaixo da atual que já foi publicada. Rollbacks seguidos continuam voltando, sem alternar entre duas versões.
+    - Fluxo de login: o nginx do host do app consulta `/__pb/check` a cada arquivo. Sem sessão ou sem acesso, `/__pb/login` manda para `/abrir/{slug}` na plataforma, que autentica, emite o código curto e volta para a página pedida. O cookie `pb_app` vale só no host do app.
+    - O gateway no host do app usa o ambiente `production` e o manifesto da versão publicada.
+    - O slug do projeto vira subdomínio: limitado a 50 caracteres na criação.
+    - Viewers do projeto não abrem o app publicado por padrão; o dono pode incluí-los na lista.
+    - Em https, os cookies de sessão dos hosts de preview e de app usam o prefixo `__Host-`: um app vizinho não consegue plantar sessão no host de outro.
+    - Riscos aceitos: um código curto válido (60 s, uso único) pode ser entregue a outro navegador, que entra com a sessão de quem o gerou; e o check do nginx distingue slug inexistente de app sem sessão.
 - **Infra (pedido para a equipe de infra):**
   - wildcard DNS + certificado para `*.apps.<domínio>` (apps publicados);
   - wildcard DNS + certificado para `*.preview.<domínio>` (preview).
@@ -103,11 +113,12 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 
 ## Modelo de dados (inicial)
 
-- `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, configuração de acesso.
+- `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, `app_access` (`company` ou `restricted`).
+- `project_app_users` e `project_app_groups`: quem abre o app publicado no modo `restricted`, além do dono e dos editores.
 - `project_members`: project, user, role (`owner`, `editor`, `viewer`).
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
-- `deployments`: project, version, publicado por, data.
+- `deployments`: project, version (nula quando o app sai do ar), publicado por, data.
 - `app_records`: ver seção de backend.
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.

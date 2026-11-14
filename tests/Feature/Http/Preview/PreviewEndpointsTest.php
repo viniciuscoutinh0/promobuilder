@@ -65,7 +65,7 @@ it('marks the preview cookie secure when the platform runs on https', function (
     $project = Project::factory()->create();
     $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
 
-    $cookie = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('pb_preview', decrypt: false);
+    $cookie = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('__Host-pb_preview', decrypt: false);
 
     expect($cookie->isSecure())->toBeTrue();
 });

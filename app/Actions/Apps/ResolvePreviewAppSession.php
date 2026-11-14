@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps;
 
-use App\Actions\Preview\ExchangePreviewCode;
+use App\Actions\Preview\IssuePreviewCode;
 use App\Data\Apps\AppContextData;
 use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
@@ -13,7 +13,7 @@ use App\Exceptions\Apps\AppUnauthenticated;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Apps\AppManifest;
-use Illuminate\Support\Facades\Cache;
+use App\Services\Auth\HostSessionStore;
 
 /**
  * Turns the preview cookie into the gateway context: the user, the preview data environment and
@@ -21,10 +21,11 @@ use Illuminate\Support\Facades\Cache;
  */
 final readonly class ResolvePreviewAppSession
 {
+    public function __construct(private HostSessionStore $sessions) {}
+
     public function handle(Project $project, string $token): AppContextData
     {
-        /** @var array{project_id: int, user_id: int}|null $grant */
-        $grant = $token === '' ? null : Cache::get(ExchangePreviewCode::key($token));
+        $grant = $this->sessions->find(IssuePreviewCode::SCOPE, $token);
 
         if ($grant === null || $grant['project_id'] !== $project->id) {
             throw AppUnauthenticated::sessionMissing();

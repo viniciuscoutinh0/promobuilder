@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\AppAccess;
 use App\Enums\ProjectRole;
 use App\Models\Project;
 use App\Models\User;
@@ -48,6 +49,43 @@ final class ProjectPolicy
     public function requestData(User $user, Project $project): bool
     {
         return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Publishing a version, rolling back and taking the app offline.
+     */
+    public function publish(User $user, Project $project): bool
+    {
+        return $this->update($user, $project);
+    }
+
+    /**
+     * Choosing who may open the published app.
+     */
+    public function manageAppAccess(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Opening the published app ({slug}.{apps_domain}). Viewers of the project are not included:
+     * by default only the owner and editors open it, until the owner chooses more people.
+     */
+    public function openApp(User $user, Project $project): bool
+    {
+        if ($user->is_admin || $project->app_access === AppAccess::Company) {
+            return true;
+        }
+
+        if ($this->roleOf($user, $project)?->canEdit() ?? false) {
+            return true;
+        }
+
+        if ($project->appUsers()->whereKey($user->id)->exists()) {
+            return true;
+        }
+
+        return $project->appGroups()->whereHas('users', fn ($users) => $users->whereKey($user->id))->exists();
     }
 
     private function roleOf(User $user, Project $project): ?ProjectRole

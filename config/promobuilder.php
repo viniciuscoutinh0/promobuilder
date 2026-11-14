@@ -31,6 +31,11 @@ return [
     'preview_domain' => env('PROMOBUILDER_PREVIEW_DOMAIN', 'preview.promobuilder.localhost'),
 
     /*
+    | Host suffix for published apps: {slug}.{apps_domain}. Same site rule as preview_domain.
+    */
+    'apps_domain' => env('PROMOBUILDER_APPS_DOMAIN', 'apps.promobuilder.localhost'),
+
+    /*
     | Largest file the agent or the editor may write, in bytes.
     */
     'max_file_bytes' => (int) env('PROMOBUILDER_MAX_FILE_BYTES', 200_000),

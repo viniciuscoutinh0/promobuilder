@@ -9,6 +9,7 @@ use App\Exceptions\Preview\PreviewAccessDenied;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
+use App\Services\Auth\HostSessionStore;
 use Illuminate\Support\Facades\Cache;
 
 it('issues a single-use code that becomes a session token for the same project', function (): void {
@@ -75,7 +76,7 @@ it('denies a token from another project', function (): void {
 it('refuses a code while another request is consuming it', function (): void {
     $project = Project::factory()->create();
     $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
-    $lock = Cache::lock(IssuePreviewCode::key($code).':lock', 10);
+    $lock = Cache::lock(app(HostSessionStore::class)->codeKey(IssuePreviewCode::SCOPE, $code).':lock', 10);
     $lock->get();
 
     expect(fn () => app(ExchangePreviewCode::class)->handle($project, $code))->toThrow(PreviewAccessDenied::class);

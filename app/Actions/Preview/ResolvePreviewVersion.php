@@ -8,6 +8,7 @@ use App\Enums\BuildStatus;
 use App\Exceptions\Preview\PreviewAccessDenied;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Auth\HostSessionStore;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -17,13 +18,14 @@ final readonly class ResolvePreviewVersion
 {
     public const int CHECK_CACHE_SECONDS = 5;
 
+    public function __construct(private HostSessionStore $sessions) {}
+
     /**
      * @return int|null The newest successfully built version number, or null when none exists yet.
      */
     public function handle(Project $project, string $token): ?int
     {
-        /** @var array{project_id: int, user_id: int}|null $grant */
-        $grant = Cache::get(ExchangePreviewCode::key($token));
+        $grant = $this->sessions->find(IssuePreviewCode::SCOPE, $token);
 
         if ($grant === null || $grant['project_id'] !== $project->id) {
             throw PreviewAccessDenied::invalidToken();
@@ -31,7 +33,7 @@ final readonly class ResolvePreviewVersion
 
         // nginx asks on every file of the page; a short cache keeps that to one check per few seconds.
         // Losing access therefore takes effect within CHECK_CACHE_SECONDS.
-        $cached = Cache::get(ExchangePreviewCode::key($token).':check');
+        $cached = Cache::get($this->sessions->sessionKey(IssuePreviewCode::SCOPE, $token).':check');
 
         if (is_array($cached)) {
             return $cached['version'];
@@ -48,7 +50,7 @@ final readonly class ResolvePreviewVersion
             ->max('number');
         $version = $number === null ? null : (int) $number;
 
-        Cache::put(ExchangePreviewCode::key($token).':check', ['version' => $version], self::CHECK_CACHE_SECONDS);
+        Cache::put($this->sessions->sessionKey(IssuePreviewCode::SCOPE, $token).':check', ['version' => $version], self::CHECK_CACHE_SECONDS);
 
         return $version;
     }

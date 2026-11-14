@@ -6,6 +6,7 @@
 
             <div class="flex items-center gap-1">
             <livewire:projects.data-access :project="$project" />
+            <livewire:projects.publish :project="$project" />
 
             <flux:dropdown position="bottom" align="end">
                 <flux:button size="sm" variant="ghost" icon="clock">Versões</flux:button>
