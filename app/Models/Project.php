@@ -102,12 +102,21 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<AppDataAudit, $this>
+     */
+    public function appDataAudits(): HasMany
+    {
+        return $this->hasMany(AppDataAudit::class);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
             'app_access' => AppAccess::class,
+            'app_db_max_mb' => 'int',
         ];
     }
 }

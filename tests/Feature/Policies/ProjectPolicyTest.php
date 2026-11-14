@@ -138,3 +138,21 @@ it('lets owners and admins download the database file, and only owners reset the
         ->and($editor->can('resetPreviewData', $project))->toBeFalse()
         ->and($admin->can('resetPreviewData', $project))->toBeFalse();
 });
+
+it('lets owners and editors edit preview data, only owners production data and restores', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $admin = User::factory()->admin()->create();
+    $preview = AppEnvironment::Preview;
+    $production = AppEnvironment::Production;
+
+    expect($project->owner->can('editAppData', [$project, $preview]))->toBeTrue()
+        ->and($editor->can('editAppData', [$project, $preview]))->toBeTrue()
+        ->and($project->owner->can('editAppData', [$project, $production]))->toBeTrue()
+        ->and($editor->can('editAppData', [$project, $production]))->toBeFalse()
+        ->and($admin->can('editAppData', [$project, $production]))->toBeFalse()
+        ->and($project->owner->can('restoreAppData', $project))->toBeTrue()
+        ->and($admin->can('restoreAppData', $project))->toBeFalse()
+        ->and($admin->can('limitAppData', $project))->toBeTrue()
+        ->and($project->owner->can('limitAppData', $project))->toBeFalse();
+});

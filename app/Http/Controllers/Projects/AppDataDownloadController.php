@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Projects;
 
+use App\Actions\AppData\RecordAppDataAudit;
 use App\Data\AppData\AppRowFilterData;
+use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
@@ -21,7 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class AppDataDownloadController extends Controller
 {
-    public function database(Project $project, string $environment, AppDatabase $databases): BinaryFileResponse
+    public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAppDataAudit $audit): BinaryFileResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
@@ -40,13 +42,15 @@ final class AppDataDownloadController extends Controller
             throw $exception;
         }
 
+        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Download, null, $audit);
+
         return response()->download($copy, "{$project->slug}-{$env->value}.sqlite")->deleteFileAfterSend();
     }
 
     /**
      * Signed URL from the panel: the filter and columns were validated there against the schema.
      */
-    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query): StreamedResponse
+    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAppDataAudit $audit): StreamedResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
@@ -70,6 +74,8 @@ final class AppDataDownloadController extends Controller
             abort(404);
         }
 
+        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Export, $table, $audit);
+
         return response()->streamDownload(function () use ($rows, $columns): void {
             $output = fopen('php://output', 'w');
             fputcsv($output, $columns, escape: '');
@@ -80,6 +86,18 @@ final class AppDataDownloadController extends Controller
 
             fclose($output);
         }, "{$table}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Admins read production data without answering for it: each copy is recorded.
+     */
+    private function auditAdminRead(Request $request, Project $project, AppEnvironment $environment, AppDataAuditAction $action, ?string $table, RecordAppDataAudit $audit): void
+    {
+        $user = $request->user();
+
+        if ($environment === AppEnvironment::Production && $user->is_admin && $user->cannot('editAppData', [$project, AppEnvironment::Production])) {
+            $audit->handle($project, $user, $environment, $action, $table);
+        }
     }
 
     /**

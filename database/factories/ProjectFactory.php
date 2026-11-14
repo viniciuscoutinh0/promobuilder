@@ -32,6 +32,7 @@ final class ProjectFactory extends Factory
             'current_version_id' => null,
             'published_version_id' => null,
             'app_access' => AppAccess::Restricted,
+            'app_db_max_mb' => null,
         ];
     }
 

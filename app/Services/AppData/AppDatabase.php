@@ -48,7 +48,7 @@ final readonly class AppDatabase
         $db->exec('PRAGMA trusted_schema = OFF');
 
         // SQLite enforces the size cap itself: writes past it fail with SQLITE_FULL.
-        $maxBytes = (int) config("promobuilder.app_databases.max_megabytes.{$environment->value}") * 1024 * 1024;
+        $maxBytes = $this->maxMegabytes($project, $environment) * 1024 * 1024;
         $pageSize = (int) $db->query('PRAGMA page_size')->fetchColumn();
         $db->exec('PRAGMA max_page_count = '.max(1, intdiv($maxBytes, $pageSize)));
 
@@ -65,9 +65,35 @@ final readonly class AppDatabase
     public function copyTo(Project $project, AppEnvironment $environment, string $target): void
     {
         File::ensureDirectoryExists(dirname($target));
-        File::delete($target);
+        // Written under a temporary name: a copy that fails halfway never looks like a valid backup.
+        $partial = $target.'.partial';
+        File::delete([$target, $partial]);
 
-        $statement = $this->connect($project, $environment)->prepare('VACUUM INTO ?');
-        $statement->execute([$target]);
+        try {
+            $this->connect($project, $environment)->prepare('VACUUM INTO ?')->execute([$partial]);
+            File::move($partial, $target);
+        } finally {
+            File::delete($partial);
+        }
+    }
+
+    /**
+     * Size cap: the platform default, or for production the project's own (raised by an admin).
+     */
+    public function maxMegabytes(Project $project, AppEnvironment $environment): int
+    {
+        $default = (int) config("promobuilder.app_databases.max_megabytes.{$environment->value}");
+
+        return $environment === AppEnvironment::Production ? ($project->app_db_max_mb ?? $default) : $default;
+    }
+
+    /**
+     * Bytes on disk, write-ahead log included.
+     */
+    public function size(Project $project, AppEnvironment $environment): int
+    {
+        $path = $this->path($project, $environment);
+
+        return array_sum(array_map(fn (string $file): int => File::exists($file) ? File::size($file) : 0, [$path, "{$path}-wal"]));
     }
 }

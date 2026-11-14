@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
+use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -60,10 +61,14 @@ it('refuses CSV links with a malformed filter', function (string $where): void {
     $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', ['where' => $where]))->assertNotFound();
 })->with(['not an object' => ['5'], 'unknown operator' => [json_encode(['title' => ['between' => 1]])]]);
 
-it('lets admins download the production file', function (): void {
-    $this->actingAs(User::factory()->admin()->create())
-        ->get(route('projects.data.download', ['project' => $this->project->slug, 'environment' => 'production']))
-        ->assertOk();
+it('lets admins download and export production data, recording each copy', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get(route('projects.data.download', ['project' => $this->project->slug, 'environment' => 'production']))->assertOk();
+    $this->actingAs($admin)->get(csvUrl($this->project, 'production'))->assertOk();
+    $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'production'))->assertOk();
+
+    expect(AppDataAudit::query()->orderBy('id')->pluck('action')->map->value->all())->toBe(['download', 'export']);
 });
 
 it('refuses CSV links that were changed or that the user may not open', function (): void {

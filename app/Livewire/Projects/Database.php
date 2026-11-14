@@ -4,15 +4,30 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\AppData\AddAppRow;
+use App\Actions\AppData\DeleteAppRows;
+use App\Actions\AppData\RecordAppDataAudit;
 use App\Actions\AppData\ResetPreviewDatabase;
+use App\Actions\AppData\RestoreAppDatabaseSnapshot;
+use App\Actions\AppData\SetAppDatabaseLimit;
+use App\Actions\AppData\UpdateAppRowCell;
 use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
+use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Exceptions\AppData\SnapshotNotFound;
+use App\Exceptions\Apps\AppException;
+use App\Models\AppDataAudit;
 use App\Models\Project;
+use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Queries\AppData\BrowseAppTableQuery;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppSchema;
+use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
@@ -21,8 +36,9 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * "Banco" tab: the app's tables, schema and rows per environment, read-only, with CSV export,
- * download of the .sqlite file and reset of the preview data.
+ * "Banco" tab: the app's tables, schema and rows per environment, with editing (audited in
+ * production), CSV export, download of the .sqlite file, preview reset, production snapshots and
+ * the database size cap.
  */
 final class Database extends Component
 {
@@ -66,6 +82,14 @@ final class Database extends Component
 
     public bool $showSchema = false;
 
+    /** @var array<string, string> column => value typed in "Adicionar linha" */
+    public array $newRow = [];
+
+    /** @var list<int> */
+    public array $selected = [];
+
+    public string $limitMegabytes = '';
+
     public function mount(Project $project): void
     {
         $this->authorize('view', $project);
@@ -79,6 +103,8 @@ final class Database extends Component
 
         $this->environment = $allowed[0]->value;
         $this->table = array_key_first($this->tables);
+        $this->limitMegabytes = (string) ($project->app_db_max_mb ?? '');
+        $this->auditAdminRead();
     }
 
     /**
@@ -126,6 +152,8 @@ final class Database extends Component
             return ['rows' => [], 'total' => 0];
         }
 
+        $this->auditAdminRead();
+
         return app(BrowseAppTableQuery::class)->handle($this->project, $this->environmentEnum(), $this->schema->name, $this->filter());
     }
 
@@ -142,6 +170,73 @@ final class Database extends Component
     public function canDownload(): bool
     {
         return Auth::user()->can('downloadAppData', $this->project);
+    }
+
+    #[Computed]
+    public function canEditData(): bool
+    {
+        return Auth::user()->can('editAppData', [$this->project, $this->environmentEnum()]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    #[Computed]
+    public function editableColumns(): array
+    {
+        return array_values(array_diff($this->schema?->columnNames() ?? [], array_keys(AppSchema::SYSTEM_COLUMNS)));
+    }
+
+    #[Computed]
+    public function isProduction(): bool
+    {
+        return $this->environment === AppEnvironment::Production->value;
+    }
+
+    #[Computed]
+    public function canRestore(): bool
+    {
+        return $this->isProduction && Auth::user()->can('restoreAppData', $this->project);
+    }
+
+    #[Computed]
+    public function canLimit(): bool
+    {
+        return Auth::user()->can('limitAppData', $this->project);
+    }
+
+    /**
+     * @return list<array{name: string, size: int, takenAt: ?CarbonImmutable}>
+     */
+    #[Computed]
+    public function snapshots(): array
+    {
+        return $this->isProduction ? app(AppDatabaseSnapshotsQuery::class)->handle($this->project) : [];
+    }
+
+    /**
+     * @return Collection<int, AppDataAudit>
+     */
+    #[Computed]
+    public function audits(): Collection
+    {
+        return $this->isProduction
+            ? $this->project->appDataAudits()->with('user:id,name')->latest('id')->limit(50)->get()
+            : new Collection;
+    }
+
+    /**
+     * @return array{used: int, max: int}
+     */
+    #[Computed]
+    public function usage(): array
+    {
+        $databases = app(AppDatabase::class);
+
+        return [
+            'used' => $databases->size($this->project, $this->environmentEnum()),
+            'max' => $databases->maxMegabytes($this->project, $this->environmentEnum()),
+        ];
     }
 
     #[Computed]
@@ -163,6 +258,7 @@ final class Database extends Component
         $this->environment = $chosen->value;
         $this->resetView();
         $this->table = array_key_exists((string) $this->table, $this->tables) ? $this->table : array_key_first($this->tables);
+        $this->auditAdminRead();
     }
 
     public function selectTable(string $table): void
@@ -173,6 +269,126 @@ final class Database extends Component
 
         $this->table = $table;
         $this->resetView();
+        $this->auditAdminRead();
+    }
+
+    public function addRow(AddAppRow $add): void
+    {
+        if (! $this->editAllowed() || $this->schema === null) {
+            return;
+        }
+
+        $this->validate([
+            'newRow' => ['array'],
+            'newRow.*' => ['nullable', 'string', 'max:10000'],
+        ]);
+
+        $values = array_intersect_key($this->newRow, array_flip($this->editableColumns));
+
+        try {
+            $add->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $values);
+        } catch (AppException $exception) {
+            $this->addError('newRow', $exception->getMessage());
+
+            return;
+        }
+
+        $this->newRow = [];
+        $this->afterWrite();
+        Flux::modal('database-add-row')->close();
+        Flux::toast('Linha adicionada.');
+    }
+
+    public function updateCell(int $id, string $column, ?string $value, UpdateAppRowCell $update): void
+    {
+        if (! $this->editAllowed() || $this->schema === null || ! in_array($column, $this->editableColumns, true)) {
+            return;
+        }
+
+        if ($value !== null && mb_strlen($value) > 10_000) {
+            Flux::toast('O valor passa de 10.000 caracteres.', variant: 'danger');
+
+            return;
+        }
+
+        try {
+            $update->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $id, $column, $value);
+        } catch (AppException $exception) {
+            Flux::toast($exception->getMessage(), variant: 'danger');
+
+            return;
+        }
+
+        $this->afterWrite();
+    }
+
+    public function deleteSelected(DeleteAppRows $delete): void
+    {
+        if (! $this->editAllowed() || $this->schema === null) {
+            return;
+        }
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $this->selected), fn (int $id): bool => $id > 0)));
+
+        if (count($ids) > DeleteAppRows::MAX_ROWS) {
+            Flux::toast('Exclua no máximo '.DeleteAppRows::MAX_ROWS.' linhas por vez.', variant: 'warning');
+
+            return;
+        }
+
+        $deleted = $delete->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $ids);
+
+        $this->selected = [];
+        $this->afterWrite();
+        Flux::toast("{$deleted} linha(s) excluída(s).");
+    }
+
+    public function restoreSnapshot(string $name, RestoreAppDatabaseSnapshot $restore): void
+    {
+        if (! $this->canRestore) {
+            Flux::toast('Só o dono do projeto restaura backups de produção.', variant: 'danger');
+
+            return;
+        }
+
+        try {
+            $restore->handle($this->project, Auth::user(), $name);
+        } catch (SnapshotNotFound) {
+            Flux::toast('Esse backup não existe mais.', variant: 'danger');
+
+            return;
+        } catch (\Throwable $exception) {
+            // Restore runs in one transaction: production is as it was.
+            report($exception);
+            Flux::toast('Não foi possível restaurar o backup agora. Os dados de produção não mudaram.', variant: 'danger');
+
+            return;
+        }
+
+        $this->resetView();
+        $this->table = array_key_exists((string) $this->table, $this->tables) ? $this->table : array_key_first($this->tables);
+        unset($this->snapshots, $this->audits, $this->usage);
+        Flux::modal('database-backups')->close();
+        Flux::toast("Backup {$name} restaurado.");
+    }
+
+    public function saveLimit(SetAppDatabaseLimit $setLimit): void
+    {
+        try {
+            $this->authorize('limitAppData', $this->project);
+        } catch (AuthorizationException) {
+            Flux::toast('Só admins mudam o limite do banco.', variant: 'danger');
+
+            return;
+        }
+
+        $this->validate(['limitMegabytes' => ['nullable', 'integer', 'min:1', 'max:102400']]);
+
+        $setLimit->handle($this->project, Auth::user(), $this->limitMegabytes === '' ? null : (int) $this->limitMegabytes);
+        $this->project->refresh();
+        unset($this->usage, $this->audits);
+        Flux::modal('database-limit')->close();
+        Flux::toast('Limite salvo.');
     }
 
     public function addFilter(): void
@@ -198,7 +414,7 @@ final class Database extends Component
             $this->filters[] = $filter;
         }
 
-        $this->reset('newColumn', 'newValue');
+        $this->reset('newColumn', 'newValue', 'selected');
         $this->newOperator = 'eq';
         $this->page = 1;
     }
@@ -208,6 +424,7 @@ final class Database extends Component
         unset($this->filters[$index]);
         $this->filters = array_values($this->filters);
         $this->page = 1;
+        $this->selected = [];
     }
 
     public function sortBy(string $column): void
@@ -219,6 +436,7 @@ final class Database extends Component
         $this->order = $this->orderBy === $column && $this->order === 'asc' ? 'desc' : 'asc';
         $this->orderBy = $column;
         $this->page = 1;
+        $this->selected = [];
     }
 
     public function toggleColumn(string $column): void
@@ -232,18 +450,21 @@ final class Database extends Component
     {
         $this->perPage = in_array($this->perPage, self::PAGE_SIZES, true) ? $this->perPage : 25;
         $this->page = 1;
+        $this->selected = [];
     }
 
     public function nextPage(): void
     {
         if ($this->page * $this->perPage < $this->rows['total']) {
             $this->page++;
+            $this->selected = [];
         }
     }
 
     public function previousPage(): void
     {
         $this->page = max(1, $this->page - 1);
+        $this->selected = [];
     }
 
     /**
@@ -324,15 +545,59 @@ final class Database extends Component
         return new AppRowFilterData(where: $where, orderBy: $orderBy, direction: $this->order, page: $this->page, perPage: $this->perPage);
     }
 
+    private function editAllowed(): bool
+    {
+        if (Auth::user()->can('editAppData', [$this->project, $this->environmentEnum()])) {
+            return true;
+        }
+
+        Flux::toast('Você não pode editar os dados deste ambiente.', variant: 'danger');
+
+        return false;
+    }
+
+    private function afterWrite(): void
+    {
+        $this->resetValidation();
+        unset($this->rows, $this->audits, $this->usage);
+    }
+
+    /**
+     * Admins see production data without answering for it: each look is recorded.
+     */
+    private function auditAdminRead(): void
+    {
+        $user = Auth::user();
+
+        if (! $this->isProduction || $this->table === null || ! $user->is_admin || $user->can('editAppData', [$this->project, AppEnvironment::Production])) {
+            return;
+        }
+
+        // Every page, filter and sort is a read; one record per admin and table every 10 minutes
+        // keeps the history readable.
+        $recent = $this->project->appDataAudits()
+            ->where('user_id', $user->id)
+            ->where('action', AppDataAuditAction::View->value)
+            ->where('table_name', $this->table)
+            ->where('created_at', '>=', now()->subMinutes(10))
+            ->exists();
+
+        if (! $recent) {
+            app(RecordAppDataAudit::class)->handle($this->project, $user, AppEnvironment::Production, AppDataAuditAction::View, $this->table);
+        }
+    }
+
     private function resetView(): void
     {
         $this->filters = [];
         $this->hiddenColumns = [];
+        $this->selected = [];
+        $this->newRow = [];
         $this->orderBy = 'id';
         $this->order = 'asc';
         $this->page = 1;
         $this->resetValidation();
-        unset($this->tables, $this->rows);
+        unset($this->tables, $this->rows, $this->snapshots, $this->audits, $this->usage, $this->isProduction, $this->canEditData, $this->canRestore);
     }
 
     private function environmentEnum(): AppEnvironment

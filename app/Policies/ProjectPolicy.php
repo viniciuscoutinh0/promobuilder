@@ -110,6 +110,35 @@ final class ProjectPolicy
         return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
     }
 
+    /**
+     * Rows changed by hand in the "Banco" panel: preview by the people who build the app, production
+     * only by the owner (and audited).
+     */
+    public function editAppData(User $user, Project $project, AppEnvironment $environment): bool
+    {
+        if ($environment === AppEnvironment::Production) {
+            return $this->roleOf($user, $project) === ProjectRole::Owner;
+        }
+
+        return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    /**
+     * Putting a nightly snapshot back in production.
+     */
+    public function restoreAppData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Raising the size cap of the production database.
+     */
+    public function limitAppData(User $user, Project $project): bool
+    {
+        return $user->is_admin;
+    }
+
     public function resetPreviewData(User $user, Project $project): bool
     {
         return $this->roleOf($user, $project) === ProjectRole::Owner;

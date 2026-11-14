@@ -79,6 +79,9 @@ return [
         'max_page_size' => 100,
         'max_query_rows' => 1000,
         'max_query_bytes' => 5_000_000,
+        // Nightly consistent copies of every production database, kept for backup_days.
+        'backups_path' => env('PROMOBUILDER_APP_DATABASE_BACKUPS_PATH', storage_path('app/database-backups')),
+        'backup_days' => 7,
         'max_files' => 200,
         'max_file_bytes' => 64_000,
     ],

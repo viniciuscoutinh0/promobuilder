@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\AppData\SnapshotAppDatabase;
 use App\Data\AppData\AppMigrationData;
+use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
 use App\Livewire\Projects\Database;
 use App\Livewire\Projects\Show;
+use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -160,4 +163,124 @@ it('explains when the app has no database yet', function (): void {
 
     Livewire::actingAs($project->owner)->test(Database::class, ['project' => $project])
         ->assertSee('O app ainda não tem tabelas');
+});
+
+describe('editing', function (): void {
+    it('lets editors add, edit and delete preview rows', function (): void {
+        $editor = ProjectMember::factory()->for($this->project)->create()->user;
+        $db = app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview);
+
+        Livewire::actingAs($editor)->test(Database::class, ['project' => $this->project])
+            ->set('newRow', ['title' => 'Criada no painel', 'done' => '1'])
+            ->call('addRow')
+            ->assertHasNoErrors()
+            ->call('updateCell', 1, 'title', 'Editada')
+            ->set('selected', [2, 3])
+            ->call('deleteSelected');
+
+        expect($db->query("SELECT owner_id FROM tasks WHERE title = 'Criada no painel'")->fetchColumn())->toBe($editor->id)
+            ->and($db->query('SELECT title FROM tasks WHERE id = 1')->fetchColumn())->toBe('Editada')
+            ->and((int) $db->query('SELECT count(*) FROM tasks WHERE id IN (2, 3)')->fetchColumn())->toBe(0)
+            ->and(AppDataAudit::query()->count())->toBe(0);
+    });
+
+    it('audits the owner\'s production edits and shows them in the history', function (): void {
+        Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+            ->call('selectEnvironment', 'production')
+            ->call('updateCell', 1, 'title', 'Corrigida em produção')
+            ->assertSee('Editou linha');
+
+        expect(AppDataAudit::query()->sole()->after['title'])->toBe('Corrigida em produção');
+    });
+
+    it('does not let admins edit production rows', function (): void {
+        Livewire::actingAs(User::factory()->admin()->create())->test(Database::class, ['project' => $this->project])
+            ->call('updateCell', 1, 'title', 'x');
+
+        expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->query('SELECT title FROM tasks WHERE id = 1')->fetchColumn())
+            ->toBe('Real de produção');
+    });
+
+    it('shows the database error when a value is refused', function (): void {
+        Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+            ->set('newRow', ['title' => 'x', 'done' => 'talvez'])
+            ->call('addRow')
+            ->assertHasErrors('newRow');
+    });
+
+    it('records when an admin reads production data', function (): void {
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project]);
+
+        expect(AppDataAudit::query()->sole())
+            ->action->toBe(AppDataAuditAction::View)
+            ->user_id->toBe($admin->id)
+            ->table_name->toBe('tasks');
+    });
+});
+
+it('records admin reads while paging, at most once every 10 minutes per table', function (): void {
+    $admin = User::factory()->admin()->create();
+    $component = Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project]);
+
+    $component->call('sortBy', 'title')->call('nextPage');
+    expect(AppDataAudit::query()->count())->toBe(1);
+
+    $this->travel(11)->minutes();
+    $component->call('sortBy', 'title');
+    expect(AppDataAudit::query()->count())->toBe(2);
+});
+
+it('clears the selection when the page changes and caps deletions', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->set('selected', [1, 2])
+        ->call('nextPage')
+        ->assertSet('selected', [])
+        ->set('selected', range(1, 101))
+        ->call('deleteSelected');
+
+    expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(30);
+});
+
+describe('backups and size', function (): void {
+    beforeEach(function (): void {
+        config()->set('promobuilder.app_databases.backups_path', $this->databasesPath.'/backups');
+    });
+
+    it('lets the owner restore a production snapshot', function (): void {
+        $name = app(SnapshotAppDatabase::class)->handle($this->project);
+        app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->exec('DELETE FROM tasks');
+
+        Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+            ->call('selectEnvironment', 'production')
+            ->assertSee($name)
+            ->call('restoreSnapshot', $name)
+            ->assertSee('Real de produção');
+    });
+
+    it('does not let editors or admins restore backups', function (): void {
+        $name = app(SnapshotAppDatabase::class)->handle($this->project);
+        app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->exec('DELETE FROM tasks');
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(Database::class, ['project' => $this->project])
+            ->call('restoreSnapshot', $name);
+
+        expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(0);
+    });
+
+    it('lets only admins change the size limit', function (): void {
+        Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+            ->set('limitMegabytes', '2000')
+            ->call('saveLimit');
+        expect($this->project->refresh()->app_db_max_mb)->toBeNull();
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(Database::class, ['project' => $this->project])
+            ->assertSee('de 500 MB')
+            ->set('limitMegabytes', '2000')
+            ->call('saveLimit')
+            ->assertHasNoErrors()
+            ->assertSee('de 2000 MB');
+        expect($this->project->refresh()->app_db_max_mb)->toBe(2000);
+    });
 });
