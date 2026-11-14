@@ -46,7 +46,10 @@ function builderAnswers(array ...$results): void
     foreach ($results as $result) {
         $sequence->push($result);
     }
-    Http::fake(['builder.test/build' => $sequence]);
+    Http::fake([
+        'builder.test/build' => $sequence,
+        'builder.test/check' => Http::response(['ok' => true, 'steps' => [['name' => 'tests', 'ok' => true, 'output' => '']]]),
+    ]);
 }
 
 it('runs the prompts in a new project and passes when the build succeeds and expectations hold', function (): void {
@@ -189,4 +192,20 @@ it('stops instead of measuring when the provider refuses to answer', function ()
 
     expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
         ->toThrow(EvalProviderUnavailable::class, 'no credits');
+});
+
+it('counts the test files the agent wrote and runs the checks on the final code', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/lib/total.ts', 'content' => 'export const total = 1;']),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/lib/total.test.ts', 'content' => 'test']),
+        new ToolCall('call_3', 'write_file', ['path' => 'src/components/Total.test.tsx', 'content' => 'test']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->testFiles)->toBe(2)
+        ->and($result->finalChecksOk)->toBeTrue();
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/check'));
 });

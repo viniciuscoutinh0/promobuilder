@@ -9,6 +9,7 @@ use App\Actions\Projects\CreateProject;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
+use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
@@ -17,6 +18,8 @@ use App\Models\User;
 use App\Queries\Evals\EvalRunStatsQuery;
 use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
+use App\Services\Builder\BuilderClient;
+use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Str;
 use Laravel\Ai\Exceptions\FailoverableException;
 use Throwable;
@@ -36,6 +39,8 @@ final readonly class RunEvalCase
         private EvalRunStatsQuery $stats,
         private UnmetEvalExpectationsQuery $unmetExpectations,
         private StyleViolationsQuery $styleViolations,
+        private ProjectWorkspace $workspace,
+        private BuilderClient $builder,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -86,6 +91,17 @@ final readonly class RunEvalCase
             round(microtime(true) - $started, 1),
             $error,
             count($this->styleViolations->handle($project)),
+            count(preg_grep('#^src/.+\.test\.tsx?$#', $this->workspace->listFiles($project)) ?: []),
+            $this->finalChecks($project->public_id, $this->workspace->head($project)),
         );
+    }
+
+    private function finalChecks(string $projectPublicId, string $sha): ?bool
+    {
+        try {
+            return $this->builder->check($projectPublicId, $sha)->passed;
+        } catch (BuilderException) {
+            return null;
+        }
     }
 }

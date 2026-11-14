@@ -21,7 +21,10 @@ beforeEach(function (): void {
     config()->set('promobuilder.evals.user_email', 'evals@promobuilder.test');
     config()->set('services.builder.url', 'http://builder.test');
     Event::fake([GenerationUpdated::class, VersionUpdated::class]);
-    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+    Http::fake([
+        'builder.test/build' => Http::response(['ok' => true, 'log' => '']),
+        'builder.test/check' => Http::response(['ok' => true, 'steps' => [['name' => 'tests', 'ok' => true, 'output' => '']]]),
+    ]);
     File::ensureDirectoryExists($this->root.'/cases');
     File::put($this->root.'/cases/01-produtos.yaml', "name: Produtos\nprompts: [Crie um cadastro de produtos]\nexpect:\n  contains: [Produtos]\n");
     File::put($this->root.'/cases/02-estoque.yaml', "name: Estoque\nprompts: [Crie um controle de estoque]\n");

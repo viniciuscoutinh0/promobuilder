@@ -28,6 +28,9 @@ final readonly class EvalResultData
         public array $failedExpectations,
         public ?string $error,
         public int $styleViolations = 0,
+        public int $testFiles = 0,
+        /** Type check, tests and lint of the final code; null when the checker could not run. */
+        public ?bool $finalChecksOk = null,
     ) {}
 
     /**
@@ -41,6 +44,8 @@ final readonly class EvalResultData
         float $seconds,
         ?string $error,
         int $styleViolations = 0,
+        int $testFiles = 0,
+        ?bool $finalChecksOk = null,
     ): self {
         return new self(
             $case->slug,
@@ -58,6 +63,8 @@ final readonly class EvalResultData
             $failedExpectations,
             $error,
             $styleViolations,
+            $testFiles,
+            $finalChecksOk,
         );
     }
 
@@ -95,6 +102,8 @@ final readonly class EvalResultData
             'seconds' => $this->seconds,
             'failed_expectations' => $this->failedExpectations,
             'style_violations' => $this->styleViolations,
+            'test_files' => $this->testFiles,
+            'final_checks_ok' => $this->finalChecksOk,
             'error' => $this->error,
         ];
     }
