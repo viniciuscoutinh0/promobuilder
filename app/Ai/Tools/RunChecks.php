@@ -74,13 +74,17 @@ final readonly class RunChecks implements Tool
         return [];
     }
 
+    /**
+     * Byte limits cut with mb_strcut: test output is full of multibyte characters, and half a
+     * character makes the whole request to the model invalid JSON.
+     */
     private function tail(string $text, int $length): string
     {
-        return strlen($text) <= $length ? $text : '[...] '.substr($text, -$length);
+        return strlen($text) <= $length ? $text : '[...] '.mb_strcut($text, strlen($text) - $length, $length, 'UTF-8');
     }
 
     private function fit(string $text): string
     {
-        return strlen($text) <= self::MAX_OUTPUT ? $text : substr($text, 0, self::MAX_OUTPUT);
+        return strlen($text) <= self::MAX_OUTPUT ? $text : mb_strcut($text, 0, self::MAX_OUTPUT, 'UTF-8');
     }
 }

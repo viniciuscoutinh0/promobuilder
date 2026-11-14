@@ -209,3 +209,14 @@ it('counts the test files the agent wrote and runs the checks on the final code'
         ->and($result->finalChecksOk)->toBeTrue();
     Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/check'));
 });
+
+it('also stops when a streamed response only says the credits are over', function (string $message): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(fn () => throw new RuntimeException($message));
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
+        ->toThrow(EvalProviderUnavailable::class);
+})->with([
+    'You have no credits remaining. Add credits to continue using the API.',
+    'insufficient_quota: You exceeded your current quota, please check your plan and billing details.',
+]);

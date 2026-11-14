@@ -33,6 +33,11 @@ use Throwable;
  */
 final readonly class RunEvalCase
 {
+    /**
+     * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
+     */
+    private const string OUT_OF_CREDITS = '/no credits remaining|insufficient_quota|exceeded your current quota/i';
+
     public function __construct(
         private CreateProject $createProject,
         private SendMessage $sendMessage,
@@ -79,6 +84,10 @@ final readonly class RunEvalCase
         } catch (FailoverableException $exception) {
             throw EvalProviderUnavailable::because($exception);
         } catch (Throwable $exception) {
+            if (preg_match(self::OUT_OF_CREDITS, $exception->getMessage()) === 1) {
+                throw EvalProviderUnavailable::because($exception);
+            }
+
             // A failed run is a result to measure, not a reason to stop the other cases.
             $error = Str::limit($exception->getMessage(), 500);
         }

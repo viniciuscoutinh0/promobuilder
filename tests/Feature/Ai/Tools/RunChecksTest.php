@@ -67,3 +67,15 @@ it('answers with an error the agent can act on when the checker cannot run', fun
 
     expect((string) $this->tool->handle(new Request([])))->toStartWith('Error:')->toContain('busy');
 });
+
+it('never cuts a character in half when it shortens the output', function (string $unit): void {
+    Http::fake(['builder.test/check' => Http::response(['ok' => false, 'steps' => [
+        ['name' => 'tests', 'ok' => false, 'output' => str_repeat($unit, 3000).'FAIL'],
+        ['name' => 'lint', 'ok' => false, 'output' => str_repeat($unit, 3000)],
+    ]])]);
+
+    $output = (string) $this->tool->handle(new Request([]));
+
+    expect(mb_check_encoding($output, 'UTF-8'))->toBeTrue()
+        ->and(json_encode($output))->not->toBeFalse();
+})->with(['éa', 'aé', '❯ab', '⎯', 'çãõ✓']);
