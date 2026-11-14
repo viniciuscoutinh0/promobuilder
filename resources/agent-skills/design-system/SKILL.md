@@ -26,7 +26,12 @@ Status boxes and badges use a tinted background, a stronger border and the text 
 - Radius comes from the components (`rounded-md` controls, `rounded-xl` cards). Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
 
 ## Themes
-Light (`claro`) is the default; dark (`escuro`) follows the system or the `data-tema` attribute the template sets on `<html>`. The `dark:` variant works. Never hard-code a color that only works on light backgrounds.
+Light (`claro`) is the default; dark (`escuro`) follows the system unless the person chose a theme. The `dark:` variant works. Never hard-code a color that only works on light backgrounds.
+Only add a theme switch when asked. It sets the choice on `<html>` and remembers it under the `tema` key, which index.html reads before the page paints:
+```ts
+document.documentElement.setAttribute("data-tema", tema); // "claro" | "escuro"
+localStorage.setItem("tema", tema); // remove the attribute and the key to follow the system again
+```
 
 ## Logo
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.
