@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Ai\Skills\AgentSkills;
+use App\Exceptions\Agent\InvalidAgentSkill;
+use Illuminate\Support\Facades\File;
+
+beforeEach(function (): void {
+    $this->skillsPath = sys_get_temp_dir().'/promobuilder-skills-'.uniqid();
+    config()->set('promobuilder.agent_skills_path', $this->skillsPath);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->skillsPath);
+});
+
+function skill(string $directory, string $contents): void
+{
+    File::ensureDirectoryExists(test()->skillsPath.'/'.$directory);
+    File::put(test()->skillsPath.'/'.$directory.'/SKILL.md', $contents);
+}
+
+it('lists every skill by name with its description', function (): void {
+    skill('forms', "---\nname: forms\ndescription: Build forms with validation.\n---\n\n# Forms\nUse zod.\n");
+    skill('crud-page', "---\nname: crud-page\ndescription: List, create, edit and delete records.\n---\nBody\n");
+
+    $skills = app(AgentSkills::class)->all();
+
+    expect(array_map(fn ($skill) => [$skill->name, $skill->description], $skills))->toBe([
+        ['crud-page', 'List, create, edit and delete records.'],
+        ['forms', 'Build forms with validation.'],
+    ]);
+});
+
+it('returns the body of a skill without its frontmatter', function (): void {
+    skill('forms', "---\nname: forms\ndescription: Build forms.\n---\n\n# Forms\nUse zod.\n");
+
+    expect(app(AgentSkills::class)->body('forms'))->toBe("# Forms\nUse zod.");
+});
+
+it('returns null for a skill that does not exist', function (string $name): void {
+    skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
+
+    expect(app(AgentSkills::class)->body($name))->toBeNull();
+})->with(['missing', '../forms', 'forms/../forms', '']);
+
+it('rejects a skill file that is not well formed', function (string $contents): void {
+    skill('forms', $contents);
+
+    expect(fn () => app(AgentSkills::class)->all())->toThrow(InvalidAgentSkill::class, 'forms');
+})->with([
+    'no frontmatter' => ["# Forms\n"],
+    'name differs from the directory' => ["---\nname: form\ndescription: x\n---\nBody\n"],
+    'no description' => ["---\nname: forms\n---\nBody\n"],
+    'empty body' => ["---\nname: forms\ndescription: x\n---\n\n"],
+    'invalid yaml' => ["---\nname: [forms\n---\nBody\n"],
+]);
+
+it('ships valid skills', function (): void {
+    config()->set('promobuilder.agent_skills_path', resource_path('agent-skills'));
+
+    $names = array_map(fn ($skill) => $skill->name, app(AgentSkills::class)->all());
+
+    expect($names)->toBe(['company-datasets', 'crud-page', 'design-system', 'forms', 'sqlite-data']);
+});

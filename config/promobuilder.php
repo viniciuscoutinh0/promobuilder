@@ -87,6 +87,21 @@ return [
     ],
 
     /*
+    | Agent skills (ADR 0001): one directory per skill holding SKILL.md, loaded on demand by the
+    | coding agent with the load_skill tool.
+    */
+    'agent_skills_path' => resource_path('agent-skills'),
+
+    /*
+    | Promofarma design tokens (ADR 0003): a snapshot of @promofarma/design-tokens, turned into the
+    | template's src/design-tokens.css by php artisan promobuilder:sync-design-tokens.
+    */
+    'design_tokens' => [
+        'snapshot_path' => resource_path('design-tokens/tokens.json'),
+        'css_file' => 'src/design-tokens.css',
+    ],
+
+    /*
     | Agent evals (php artisan promobuilder:eval): fixed cases run against the real model.
     | Each case creates a project owned by the eval user; reports are kept as JSON.
     */
