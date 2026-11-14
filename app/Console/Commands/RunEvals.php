@@ -51,6 +51,7 @@ final class RunEvals extends Command
 
         $user = $resolveUser->handle((string) config('promobuilder.evals.user_email'));
         $results = [];
+        $failed = false;
 
         foreach ($selected as $case) {
             $this->components->info("Caso {$case->slug}: {$case->name}");
@@ -59,11 +60,16 @@ final class RunEvals extends Command
                 $results[] = $result = $runCase->handle($case, $user);
             } catch (EvalException $exception) {
                 $this->components->error($exception->getMessage());
+                $failed = true;
 
-                return self::FAILURE;
+                break;
             }
 
             $this->line('  '.($result->passed() ? 'passou' : 'falhou')." em {$result->seconds}s");
+        }
+
+        if ($results === []) {
+            return self::FAILURE;
         }
 
         $this->table(
@@ -98,6 +104,6 @@ final class RunEvals extends Command
             ));
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 beforeEach(function (): void {
@@ -97,4 +98,24 @@ it('fails with the reason when a case file is invalid', function (): void {
         ->assertFailed();
 
     expect(Project::query()->count())->toBe(0);
+});
+
+it('stops the run when the provider refuses, keeping a report of the cases already run', function (): void {
+    $calls = 0;
+    CodeAgent::fake(function () use (&$calls) {
+        $calls++;
+        if ($calls > 2) {
+            throw new InsufficientCreditsException('You have no credits remaining.');
+        }
+
+        return $calls === 1 ? new ToolCall('call_1', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'Produtos']) : 'Pronto.';
+    });
+
+    $this->artisan('promobuilder:eval --force')
+        ->expectsOutputToContain('no credits')
+        ->assertFailed();
+
+    $report = json_decode(File::get(File::files($this->root.'/reports')[0]->getPathname()), true);
+    expect(array_column($report['results'], 'slug'))->toBe(['01-produtos'])
+        ->and(Project::query()->count())->toBe(2);
 });

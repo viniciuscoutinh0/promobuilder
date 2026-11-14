@@ -9,6 +9,7 @@ use App\Actions\Projects\CreateProject;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
+use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
 use App\Models\Dataset;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Queries\Evals\EvalRunStatsQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use Illuminate\Support\Str;
+use Laravel\Ai\Exceptions\FailoverableException;
 use Throwable;
 
 /**
@@ -67,6 +69,8 @@ final readonly class RunEvalCase
             foreach ($case->prompts as $prompt) {
                 $this->sendMessage->handle($project, $user, $prompt);
             }
+        } catch (FailoverableException $exception) {
+            throw EvalProviderUnavailable::because($exception);
         } catch (Throwable $exception) {
             // A failed run is a result to measure, not a reason to stop the other cases.
             $error = Str::limit($exception->getMessage(), 500);

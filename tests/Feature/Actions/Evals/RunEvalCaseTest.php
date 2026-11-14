@@ -8,6 +8,7 @@ use App\Data\Evals\EvalCaseData;
 use App\Enums\GrantStatus;
 use App\Events\GenerationUpdated;
 use App\Events\VersionUpdated;
+use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
 use App\Models\Dataset;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 beforeEach(function (): void {
@@ -178,4 +180,12 @@ it('refuses to run when queued work would not finish before the result is read',
     expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
         ->toThrow(EvalRequiresSyncQueue::class);
     expect(Project::query()->count())->toBe(0);
+});
+
+it('stops instead of measuring when the provider refuses to answer', function (): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(fn () => throw new InsufficientCreditsException('You have no credits remaining.'));
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
+        ->toThrow(EvalProviderUnavailable::class, 'no credits');
 });
