@@ -137,3 +137,31 @@ it('leaves the reported problems out when nobody disliked an answer', function (
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
         ->not->toContain('Problems people reported');
 });
+
+it('lists the skills and gives the agent the tool that loads them', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $agent = new CodeAgent($project, app(ProjectWorkspace::class));
+
+    $tools = array_map(fn ($tool) => $tool->name(), iterator_to_array($agent->tools()));
+
+    expect($agent->instructions())
+        ->toContain('- sqlite-data: Load before')
+        ->toContain('- design-system: Load before')
+        ->toContain('load_skill')
+        ->and($tools)->toContain('load_skill');
+});
+
+it('gives the agent the project design decisions, or asks it to write them', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    expect((new CodeAgent($project, $workspace))->instructions())->toContain('DESIGN.md does not exist yet');
+
+    $workspace->writeFile($project, 'DESIGN.md', "# Design\n- Layout: barra lateral\n");
+
+    expect((new CodeAgent($project, $workspace))->instructions())
+        ->toContain('- Layout: barra lateral')
+        ->not->toContain('DESIGN.md does not exist yet');
+});

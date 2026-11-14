@@ -52,7 +52,7 @@ function builderAnswers(array ...$results): void
 it('runs the prompts in a new project and passes when the build succeeds and expectations hold', function (): void {
     builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
     CodeAgent::fake([
-        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'export default () => <h1>Produtos</h1>;']),
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'export default () => <h1 className="text-gray-700">Produtos</h1>;']),
         'Criei o cadastro.',
     ]);
     $user = User::factory()->create();
@@ -74,6 +74,7 @@ it('runs the prompts in a new project and passes when the build succeeds and exp
         ->and($result->autofixAttempts)->toBe(0)
         ->and($result->typeErrorBuilds)->toBe(0)
         ->and($result->failedExpectations)->toBe([])
+        ->and($result->styleViolations)->toBe(1)
         ->and($result->error)->toBeNull();
     CodeAgent::assertPrompted('Crie um cadastro de produtos');
 });

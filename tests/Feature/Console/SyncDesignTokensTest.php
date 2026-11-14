@@ -40,3 +40,10 @@ it('fails with the reason when the snapshot is invalid', function (): void {
         ->expectsOutputToContain('color')
         ->assertFailed();
 });
+
+it('keeps the template CSS in sync with the shipped snapshot', function (): void {
+    config()->set('promobuilder.template_path', resource_path('project-template'));
+    config()->set('promobuilder.design_tokens.snapshot_path', resource_path('design-tokens/tokens.json'));
+
+    $this->artisan('promobuilder:sync-design-tokens --check')->assertSuccessful();
+});

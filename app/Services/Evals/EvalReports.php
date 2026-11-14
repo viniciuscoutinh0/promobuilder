@@ -60,7 +60,7 @@ final readonly class EvalReports
 
     /**
      * @param  list<EvalResultData>  $results
-     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, input_tokens: int, output_tokens: int, seconds: float}
+     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, input_tokens: int, output_tokens: int, seconds: float}
      */
     public function totals(array $results): array
     {
@@ -76,6 +76,7 @@ final readonly class EvalReports
             'first_try_rate' => $chatVersions === 0 ? 0.0 : round($firstTry / $chatVersions, 3),
             'autofix_attempts' => array_sum(array_map(fn (EvalResultData $result): int => $result->autofixAttempts, $results)),
             'type_error_builds' => array_sum(array_map(fn (EvalResultData $result): int => $result->typeErrorBuilds, $results)),
+            'style_violations' => array_sum(array_map(fn (EvalResultData $result): int => $result->styleViolations, $results)),
             'input_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->inputTokens, $results)),
             'output_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->outputTokens, $results)),
             'seconds' => round(array_sum(array_map(fn (EvalResultData $result): float => $result->seconds, $results)), 1),

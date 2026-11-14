@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Ai\Agents;
 
+use App\Ai\Skills\AgentSkills;
 use App\Ai\Tools\DeleteFile;
 use App\Ai\Tools\ListFiles;
+use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\ReadFile;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
@@ -13,6 +15,7 @@ use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Provider;
 use Laravel\Ai\Attributes\Timeout;
@@ -41,9 +44,15 @@ final class CodeAgent implements Agent, Conversational, HasTools
         private readonly array $history = [],
     ) {}
 
+    /**
+     * DESIGN.md is read into the instructions up to this size; the rest is cut.
+     */
+    private const int MAX_DESIGN_CHARS = 6000;
+
     public function instructions(): string
     {
-        $files = implode("\n", $this->workspace->listFiles($this->project));
+        $paths = $this->workspace->listFiles($this->project);
+        $files = implode("\n", $paths);
         $knowledge = trim((string) $this->project->knowledge);
 
         $catalog = app(ProjectDataCatalogQuery::class)->handle($this->project);
@@ -56,6 +65,10 @@ final class CodeAgent implements Agent, Conversational, HasTools
             'queries' => $catalog['queries'],
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
+            'skills' => app(AgentSkills::class)->all(),
+            'design' => in_array('DESIGN.md', $paths, true)
+                ? Str::limit(trim($this->workspace->readFile($this->project, 'DESIGN.md')), self::MAX_DESIGN_CHARS)
+                : null,
         ])->render();
     }
 
@@ -74,6 +87,7 @@ final class CodeAgent implements Agent, Conversational, HasTools
             new ReadFile($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
+            new LoadSkill(app(AgentSkills::class)),
         ];
     }
 }

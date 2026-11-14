@@ -15,6 +15,7 @@ use App\Exceptions\Evals\UnknownEvalDataset;
 use App\Models\Dataset;
 use App\Models\User;
 use App\Queries\Evals\EvalRunStatsQuery;
+use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use Illuminate\Support\Str;
 use Laravel\Ai\Exceptions\FailoverableException;
@@ -34,6 +35,7 @@ final readonly class RunEvalCase
         private SendMessage $sendMessage,
         private EvalRunStatsQuery $stats,
         private UnmetEvalExpectationsQuery $unmetExpectations,
+        private StyleViolationsQuery $styleViolations,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -83,6 +85,7 @@ final readonly class RunEvalCase
             $this->unmetExpectations->handle($project, $case),
             round(microtime(true) - $started, 1),
             $error,
+            count($this->styleViolations->handle($project)),
         );
     }
 }

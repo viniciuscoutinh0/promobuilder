@@ -78,7 +78,8 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - `strict: true` só no template, para projetos novos. Projetos existentes passam pelo gate sem `strict`.
 - **8b. Evals:**
   - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
-  - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, tokens e tempo. Saída em JSON, comparável entre execuções.
+  - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, cores fora do design system (hex, paleta Tailwind, `bg-white`/`text-black` no código do app), tokens e tempo. Saída em JSON, comparável entre execuções.
+  - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
   - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
   - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
 - **8c. Feedback:**
@@ -91,7 +92,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Skills em `resources/agent-skills/{nome}/SKILL.md`, com frontmatter `name` e `description`. O system prompt lista nome e descrição; a tool `load_skill(name)` devolve o corpo. Mantidas pela plataforma, sem edição pelo usuário.
   - Skills iniciais: `design-system`, `sqlite-data`, `company-datasets`, `forms`, `crud-page`, `testing`. As regras longas do Blade migram para elas.
   - Design system: tokens `@promofarma/design-tokens` (artefato "Design System" da Promofarma). Snapshot do `tokens.json` commitado no repo. O comando `php artisan promobuilder:sync-design-tokens` gera o CSS do template.
-  - Mapeamento para shadcn: `--primary` = `marca`, `--primary-foreground` = `sobre-fill`, superfícies, `ink`, `line`, perigo, foco, `radius` e as três pilhas de fonte (IBM Plex Sans, Space Grotesk, IBM Plex Mono). Tokens sem equivalente viram cores Tailwind (`bg-marca`, `text-ink-2`, `border-ok-line`).
+  - Mapeamento para shadcn: `--primary` = `marca`, `--primary-foreground` = `sobre-fill`, superfícies, `ink`, `line`, perigo, foco, `radius` e as três pilhas de fonte (IBM Plex Sans, Space Grotesk, IBM Plex Mono). Todos os tokens viram variáveis `--pf-*` e cores Tailwind com prefixo `pf-` (`bg-pf-marca`, `text-pf-ink-2`, `border-pf-green-line`). O prefixo evita colisão: `muted` do DS é cor de texto, `--muted` do shadcn é fundo. `src/design-tokens.css` é gerado e protegido contra escrita.
   - A skill `design-system` ensina as três classes de cor do DS (texto, preenchimento fixo, par que inverte) e proíbe hex solto.
   - Tema por `data-tema="escuro|claro"` via `@custom-variant dark`, com fallback `prefers-color-scheme` e script anti-flash no `index.html`. Apps nascem com tema automático.
   - O DS não define escala tipográfica: usa-se a do Tailwind até o time de design definir uma.

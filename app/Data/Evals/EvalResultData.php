@@ -27,6 +27,7 @@ final readonly class EvalResultData
         public float $seconds,
         public array $failedExpectations,
         public ?string $error,
+        public int $styleViolations = 0,
     ) {}
 
     /**
@@ -39,6 +40,7 @@ final readonly class EvalResultData
         array $failedExpectations,
         float $seconds,
         ?string $error,
+        int $styleViolations = 0,
     ): self {
         return new self(
             $case->slug,
@@ -55,6 +57,7 @@ final readonly class EvalResultData
             $seconds,
             $failedExpectations,
             $error,
+            $styleViolations,
         );
     }
 
@@ -91,6 +94,7 @@ final readonly class EvalResultData
             'output_tokens' => $this->outputTokens,
             'seconds' => $this->seconds,
             'failed_expectations' => $this->failedExpectations,
+            'style_violations' => $this->styleViolations,
             'error' => $this->error,
         ];
     }
