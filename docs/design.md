@@ -56,6 +56,15 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
   - Plugin Vite marca cada elemento JSX com `data-src="arquivo:linha:coluna"`, só no build de preview.
   - Texto e classes Tailwind são editados direto no AST (script Node com recast no builder), sem LLM.
   - Outras mudanças viram prompt para a IA, com o elemento selecionado como contexto.
+  - Implementação (fatia 5):
+    - O builder gera dois builds por versão: o preview (`builds/{id}/{versão}`, com `data-src`, o repórter de erros e o seletor de elementos) e o publicado (`builds/{id}/live/{versão}`, sem nada disso). O host do app publicado serve só o segundo. Versões buildadas antes da fatia 5 não têm build publicado: rebuildar antes de publicar.
+    - Os componentes de `src/components/ui/` não recebem `data-src`: o clique aponta para o lugar que usa o componente.
+    - O builder expõe `/visual/inspect` e `/visual/apply`. Eles recebem o conteúdo do arquivo e devolvem a descrição ou o arquivo novo, sem tocar em disco; a plataforma grava e commita.
+    - Texto só é editável quando é o único filho estático do elemento. Classes só quando `className` é um literal (ou não existe). O resto vai para a IA.
+    - A edição fica presa à versão em que o elemento foi escolhido. Se o código mudou desde então, a plataforma pede para escolher de novo.
+    - O seletor no iframe informa a versão do build do preview. A plataforma recusa escolhas feitas num preview de outra versão e confere de novo, sob o lock do projeto, se o arquivo mudou durante a chamada ao builder.
+    - O seletor no iframe só aceita mensagens da origem da plataforma e só envia para ela. Isso não é fronteira de confiança: o código do app gerado roda no mesmo iframe e pode imitar o seletor. O efeito fica limitado a abrir o painel; aplicar exige clique do usuário.
+    - Os dois builds de uma versão dividem o mesmo limite de tempo. Se só o build publicado falhar, a versão inteira fica com build falho.
 
 ### Autenticação e autorização
 

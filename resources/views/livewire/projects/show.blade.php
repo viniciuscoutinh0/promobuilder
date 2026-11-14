@@ -114,9 +114,23 @@
 
     {{-- Preview and code --}}
     <section class="hidden min-h-0 flex-col bg-zinc-100 lg:flex dark:bg-zinc-900"
-        x-data="{ base: @js($previewBaseUrl), tab: 'preview' }"
+        x-data="{
+            base: @js($previewBaseUrl),
+            origin: @js($previewOrigin),
+            tab: 'preview',
+            visual: false,
+            setVisual(on) {
+                this.visual = on;
+                this.$refs.frame.contentWindow?.postMessage({ type: 'promobuilder:visual-mode', enabled: on }, this.origin);
+            },
+        }"
         x-on:preview-reload.window="$refs.frame.src = base + '/?t=' + Date.now()"
-        x-on:code-saved.window="setTimeout(() => $refs.frame.src = base + '/?t=' + Date.now(), 0)">
+        x-on:code-saved.window="setTimeout(() => $refs.frame.src = base + '/?t=' + Date.now(), 0)"
+        x-on:message.window="
+            if ($event.origin !== origin || $event.source !== $refs.frame.contentWindow) return;
+            if ($event.data?.type === 'promobuilder:ready') setVisual(visual);
+            if ($event.data?.type === 'promobuilder:element-selected' && visual) $wire.$dispatch('visual-element-selected', { src: String($event.data.src), version: Number($event.data.version) || 0 });
+        ">
         <div class="flex items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
             <flux:button.group>
                 <flux:button size="sm" icon="eye" x-bind:variant="tab === 'preview' ? 'primary' : 'outline'" x-on:click="tab = 'preview'">Preview</flux:button>
@@ -125,14 +139,22 @@
             <template x-if="tab === 'preview'">
                 <div class="flex min-w-0 items-center gap-2">
                     <flux:button size="sm" variant="ghost" icon="arrow-path" x-on:click="$refs.frame.src = base + '/?t=' + Date.now()" aria-label="Recarregar preview" />
+                    @if ($this->canEdit)
+                        <flux:button size="sm" icon="cursor-arrow-rays" x-bind:variant="visual ? 'primary' : 'ghost'" x-on:click="setVisual(! visual)">Editar visualmente</flux:button>
+                    @endif
                     <flux:text size="sm" class="truncate">{{ $previewBaseUrl }}</flux:text>
                 </div>
             </template>
         </div>
-        <div class="min-h-0 flex-1 p-3" wire:ignore x-show="tab === 'preview'">
+        <div class="relative min-h-0 flex-1 p-3" x-show="tab === 'preview'">
+            @if ($this->canEdit)
+                <livewire:projects.visual-edit :project="$project" />
+            @endif
+            <div class="h-full" wire:ignore>
             <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
                 class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+            </div>
         </div>
         <div class="min-h-0 flex-1" x-show="tab === 'code'" x-cloak>
             <livewire:projects.code :project="$project" lazy />

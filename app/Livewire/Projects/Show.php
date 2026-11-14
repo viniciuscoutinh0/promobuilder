@@ -146,6 +146,19 @@ final class Show extends Component
         return true;
     }
 
+    /**
+     * A prompt queued elsewhere on the page (Visual Edits): stream its answer here.
+     */
+    #[On('generation-queued')]
+    public function watchQueued(int $messageId): void
+    {
+        $answer = $this->project->messages()->find($messageId);
+
+        if ($answer !== null) {
+            $this->watch($answer);
+        }
+    }
+
     private function watch(Message $answer): void
     {
         $this->liveMessageId = $answer->id;

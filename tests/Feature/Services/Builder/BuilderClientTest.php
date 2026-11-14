@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Data\Visual\VisualTargetData;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
+use App\Exceptions\Visual\VisualEditUnsupported;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 use Illuminate\Http\Client\Request;
@@ -54,4 +56,36 @@ it('returns no app manifest when the commit has none', function (): void {
     Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
 
     expect(app(BuilderClient::class)->build(Version::factory()->create(), 'abc')->appConfig)->toBeNull();
+});
+
+it('asks the builder to describe an element of a file', function (): void {
+    Http::fake(['builder.test/visual/inspect' => Http::response(['ok' => true, 'element' => [
+        'tag' => 'h1', 'text' => 'Pedidos', 'classEditable' => true, 'className' => 'text-2xl', 'snippet' => '<h1>Pedidos</h1>',
+    ]])]);
+    $target = VisualTargetData::fromSrc('src/pages/Index.tsx:7:6');
+
+    $element = app(BuilderClient::class)->inspectElement('source', $target);
+
+    expect($element->tag)->toBe('h1')
+        ->and($element->text)->toBe('Pedidos')
+        ->and($element->classEditable)->toBeTrue()
+        ->and($element->className)->toBe('text-2xl')
+        ->and($element->target)->toBe($target);
+    Http::assertSent(fn (Request $request): bool => $request['source'] === 'source' && $request['line'] === 7 && $request['column'] === 6);
+});
+
+it('asks the builder to change an element and returns the new file', function (): void {
+    Http::fake(['builder.test/visual/apply' => Http::response(['ok' => true, 'source' => 'new source'])]);
+
+    $source = app(BuilderClient::class)->applyVisualEdit('old', VisualTargetData::fromSrc('src/App.tsx:3:2'), 'Oi', null);
+
+    expect($source)->toBe('new source');
+    Http::assertSent(fn (Request $request): bool => $request['text'] === 'Oi' && ! array_key_exists('className', $request->data()));
+});
+
+it('reports edits the builder cannot make', function (): void {
+    Http::fake(['builder.test/visual/*' => Http::response(['ok' => false, 'reason' => 'not_found', 'message' => 'No JSX element'])]);
+
+    expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2')))
+        ->toThrow(VisualEditUnsupported::class, 'No JSX element');
 });

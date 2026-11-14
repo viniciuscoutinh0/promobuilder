@@ -4,13 +4,16 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { visualSourcePlugin } from "/app/visual/source-plugin.mjs";
 
 const root = process.env.BUILD_ROOT;
+// Preview builds only: data-src marks for Visual Edits. The published build stays clean.
+const visualEdits = process.env.PB_VISUAL_EDITS === "1";
 
 export default defineConfig({
   root,
   base: "/",
-  plugins: [react(), tailwindcss()],
+  plugins: [...(visualEdits ? [visualSourcePlugin(root)] : []), react(), tailwindcss()],
   resolve: {
     alias: { "@": path.resolve(root, "src") },
   },

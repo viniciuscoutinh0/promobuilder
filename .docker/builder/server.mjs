@@ -1,12 +1,17 @@
 // Build agent for generated React projects.
 // Receives POST /build {project, sha, version}, exports the commit from the project's Git
-// repository, runs "vite build" against the shared template node_modules and writes the
-// output to /builds/{project}/{version}. Holds no secrets and has no database access.
+// repository, runs "vite build" against the shared template node_modules and writes two outputs:
+// the preview to /builds/{project}/{version} (Visual Edits marks, error reporter, element picker)
+// and the published app to /builds/{project}/live/{version} (none of those).
+// POST /visual/inspect and /visual/apply read and change one JSX element of a file sent in the
+// body (Visual Edits); they touch no file. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
 import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { apply as applyVisualEdit, inspect as inspectElement, VisualEditError } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WORKSPACES = process.env.WORKSPACES_PATH ?? "/workspaces";
@@ -29,6 +34,15 @@ const PLATFORM_ORIGIN = (() => {
 })();
 // Root-level files a build tool would load and execute; removed from every export.
 const BUILD_CONFIG_PATTERN = /^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i;
+
+const MAX_BUILD_BODY = 10_000;
+// A source file (the platform caps them at 200 KB) plus the edit, JSON-escaped.
+const MAX_VISUAL_BODY = 600_000;
+// Parsing and printing run on this process's event loop: few at a time, so builds keep going.
+const MAX_VISUAL_CONCURRENCY = 2;
+let visualRunning = 0;
+const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "visual/selector.js"), "utf8"))
+  .replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
 
 const ID_PATTERN = /^[0-9a-z]{26}$/;
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
@@ -56,12 +70,21 @@ const ERROR_REPORTER = `<script>(function () {
   window.addEventListener("unhandledrejection", function (e) { var r = e.reason || {}; report(r.message || r, r.stack); });
 })();</script>`;
 
-async function injectErrorReporter(outDir) {
+async function injectPreviewScripts(outDir, version) {
   const file = path.join(outDir, "index.html");
   const html = await readFile(file, "utf8");
   // First in <head>, so errors thrown while the app boots are caught too.
-  const script = ERROR_REPORTER.replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
-  await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + script));
+  const scripts = ERROR_REPORTER.replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN) + `<script>${ELEMENT_PICKER.replace("__VERSION__", String(version))}</script>`;
+  await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + scripts));
+}
+
+// Both builds of a version share one BUILD_TIMEOUT_MS budget, so the platform's timeout still holds.
+function viteBuild(workdir, outDir, env, deadline) {
+  return run(
+    path.join(TEMPLATE, "node_modules/.bin/vite"),
+    ["build", "--config", PLATFORM_CONFIG, "--outDir", outDir, "--emptyOutDir"],
+    { cwd: workdir, env: { BUILD_ROOT: workdir, ...env }, timeoutMs: deadline - Date.now() },
+  );
 }
 
 function run(command, args, options = {}) {
@@ -73,10 +96,11 @@ function run(command, args, options = {}) {
     };
     child.stdout?.on("data", append);
     child.stderr?.on("data", append);
+    const timeoutMs = Math.max(1, options.timeoutMs ?? BUILD_TIMEOUT_MS);
     const timer = setTimeout(() => {
       output += `\nBuild timed out after ${BUILD_TIMEOUT_MS / 1000}s.`;
       child.kill("SIGKILL");
-    }, BUILD_TIMEOUT_MS);
+    }, timeoutMs);
     child.on("close", (code) => {
       clearTimeout(timer);
       resolve({ ok: code === 0, output });
@@ -159,22 +183,44 @@ async function build({ project, sha, version }) {
 
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
-    const outDir = path.join(BUILDS, project, String(version));
-    await mkdir(path.dirname(outDir), { recursive: true });
+    const previewDir = path.join(BUILDS, project, String(version));
+    const liveDir = path.join(BUILDS, project, "live", String(version));
+    await mkdir(path.dirname(liveDir), { recursive: true });
 
-    const result = await run(
-      path.join(TEMPLATE, "node_modules/.bin/vite"),
-      ["build", "--config", PLATFORM_CONFIG, "--outDir", outDir, "--emptyOutDir"],
-      { cwd: workdir, env: { BUILD_ROOT: workdir } },
-    );
-
-    if (result.ok) {
-      await injectErrorReporter(outDir);
+    const deadline = Date.now() + BUILD_TIMEOUT_MS;
+    const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
+    if (!preview.ok) {
+      return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
     }
+    await injectPreviewScripts(previewDir, version);
 
-    return { ok: result.ok, log: result.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
+    // Same code without the preview-only marks and scripts: what a publish of this version serves.
+    const live = await viteBuild(workdir, liveDir, {}, deadline);
+    const log = live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`;
+
+    return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
   } finally {
     await rm(workdir, { recursive: true, force: true });
+  }
+}
+
+function visualEdit(url, payload) {
+  const { source, line, column, text, className } = payload ?? {};
+  if (typeof source !== "string" || !Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0) {
+    return [422, { ok: false, reason: "invalid", message: "Invalid visual edit request." }];
+  }
+  if ((text !== undefined && typeof text !== "string") || (className !== undefined && typeof className !== "string")) {
+    return [422, { ok: false, reason: "invalid", message: "Text and classes must be strings." }];
+  }
+  try {
+    return url === "/visual/inspect"
+      ? [200, { ok: true, element: inspectElement(source, line, column) }]
+      : [200, { ok: true, source: applyVisualEdit(source, line, column, { text, className }) }];
+  } catch (error) {
+    if (error instanceof VisualEditError) {
+      return [200, { ok: false, reason: error.reason, message: error.message }];
+    }
+    return [200, { ok: false, reason: "failed", message: String(error?.message ?? error) }];
   }
 }
 
@@ -187,14 +233,19 @@ createServer(async (request, response) => {
   if (request.method === "GET" && request.url === "/health") {
     return respond(response, 200, { ok: true });
   }
-  if (request.method !== "POST" || request.url !== "/build") {
+  const isVisual = request.url === "/visual/inspect" || request.url === "/visual/apply";
+  if (request.method !== "POST" || (request.url !== "/build" && !isVisual)) {
     return respond(response, 404, { ok: false, log: "Not found." });
   }
+  if (isVisual && visualRunning >= MAX_VISUAL_CONCURRENCY) {
+    return respond(response, 429, { ok: false, reason: "busy", message: "Too many visual edits at once." });
+  }
 
+  const limit = isVisual ? MAX_VISUAL_BODY : MAX_BUILD_BODY;
   let body = "";
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > 10_000) {
+    if (body.length > limit) {
       return respond(response, 413, { ok: false, log: "Payload too large." });
     }
   }
@@ -204,6 +255,15 @@ createServer(async (request, response) => {
     payload = JSON.parse(body);
   } catch {
     return respond(response, 422, { ok: false, log: "Invalid JSON." });
+  }
+
+  if (isVisual) {
+    visualRunning++;
+    try {
+      return respond(response, ...visualEdit(request.url, payload));
+    } finally {
+      visualRunning--;
+    }
   }
 
   const { project, sha, version } = payload ?? {};

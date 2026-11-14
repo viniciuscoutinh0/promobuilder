@@ -9,6 +9,10 @@ COPY resources/project-template/package.json resources/project-template/package-
 RUN npm ci --no-audit --no-fund && chown -R node:node /template
 COPY .docker/builder/vite.platform.config.mjs /template/vite.platform.config.mjs
 COPY resources/project-template/src/lib/promobuilder.ts /template/src/lib/promobuilder.ts
+WORKDIR /app
+COPY .docker/builder/package.json .docker/builder/package-lock.json ./
+RUN npm ci --no-audit --no-fund --omit=dev
+COPY .docker/builder/visual/ /app/visual/
 COPY .docker/builder/server.mjs /app/server.mjs
 USER node
 ENV NODE_ENV=production PORT=8080
