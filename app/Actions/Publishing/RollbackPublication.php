@@ -21,15 +21,15 @@ final readonly class RollbackPublication
         private PublishVersion $publish,
     ) {}
 
-    public function handle(Project $project, User $user): Deployment
+    public function handle(Project $project, User $user, array $confirmedDrops = []): Deployment
     {
         // Lock the project row: a publish between reading the target and writing it would be lost.
-        return DB::transaction(function () use ($project, $user): Deployment {
+        return DB::transaction(function () use ($project, $user, $confirmedDrops): Deployment {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             $version = $this->target->handle($project) ?? throw NothingToRollBack::noEarlierVersion();
 
-            return $this->publish->handle($version, $user);
+            return $this->publish->handle($version, $user, $confirmedDrops);
         });
     }
 }

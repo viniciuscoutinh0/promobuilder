@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
-use App\Http\Controllers\Apps\RecordController;
+use App\Http\Controllers\Apps\TableController;
 use Illuminate\Support\Facades\Route;
 
 // Gateway of the generated apps (SDK in src/lib/promobuilder.ts of the template), loaded under
@@ -19,13 +19,20 @@ Route::post('/queries/{query}', [HouseDataController::class, 'query'])
     ->where('query', '[a-z][a-z0-9_]{0,63}')
     ->name('queries.run');
 
-Route::prefix('db/{collection}')
-    ->where(['collection' => '[a-z][a-z0-9_]{0,63}', 'id' => '[0-9a-z]{26}'])
-    ->name('records.')
-    ->group(function (): void {
-        Route::get('/', [RecordController::class, 'index'])->name('index');
-        Route::post('/', [RecordController::class, 'store'])->name('store');
-        Route::get('/{id}', [RecordController::class, 'show'])->name('show');
-        Route::patch('/{id}', [RecordController::class, 'update'])->name('update');
-        Route::delete('/{id}', [RecordController::class, 'destroy'])->name('destroy');
-    });
+// The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").
+Route::prefix('db')->name('db.')->group(function (): void {
+    Route::post('/queries/{query}', [TableController::class, 'query'])
+        ->where('query', '[a-z][a-z0-9_]{0,62}')
+        ->name('queries.run');
+
+    Route::prefix('tables/{table}')
+        ->where(['table' => '[a-z][a-z0-9_]{0,62}', 'id' => '[1-9][0-9]{0,17}'])
+        ->name('tables.')
+        ->group(function (): void {
+            Route::get('/', [TableController::class, 'index'])->name('index');
+            Route::post('/', [TableController::class, 'store'])->name('store');
+            Route::get('/{id}', [TableController::class, 'show'])->name('show');
+            Route::patch('/{id}', [TableController::class, 'update'])->name('update');
+            Route::delete('/{id}', [TableController::class, 'destroy'])->name('destroy');
+        });
+});

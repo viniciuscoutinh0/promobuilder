@@ -57,6 +57,24 @@
                 </div>
             @endif
 
+            @if ($confirming)
+                <flux:callout variant="danger" icon="exclamation-triangle">
+                    <flux:callout.heading>Esta publicação apaga dados de produção</flux:callout.heading>
+                    <flux:callout.text>
+                        As migrations abaixo removem tabelas ou colunas. Os dados delas não voltam com rollback.
+                        <ul class="mt-2 list-disc ps-5 font-mono text-xs">
+                            @foreach ($pendingDrops as $statement)
+                                <li wire:key="drop-{{ $loop->index }}">{{ $statement }}</li>
+                            @endforeach
+                        </ul>
+                    </flux:callout.text>
+                    <x-slot name="actions">
+                        <flux:button size="sm" variant="danger" wire:click="{{ $confirming }}(true)">Publicar mesmo assim</flux:button>
+                        <flux:button size="sm" variant="ghost" wire:click="closeConfirmation">Cancelar</flux:button>
+                    </x-slot>
+                </flux:callout>
+            @endif
+
             <flux:separator />
 
             <form wire:submit="saveAccess" class="space-y-4">

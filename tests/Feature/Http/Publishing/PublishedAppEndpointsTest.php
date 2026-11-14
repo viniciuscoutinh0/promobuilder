@@ -6,18 +6,32 @@ use App\Actions\Publishing\ExchangeAppCode;
 use App\Actions\Publishing\IssueAppCode;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
-use App\Models\AppRecord;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
+use App\Services\AppData\AppDatabase;
+use Illuminate\Support\Facades\File;
 
 // Routes bind the apps domain at boot: phpunit.xml sets PROMOBUILDER_APPS_DOMAIN=apps.test.
-function liveApp(array $collections = ['products' => 'shared']): Project
+beforeEach(function (): void {
+    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
+    config()->set('promobuilder.app_databases.path', $this->databasesPath);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->databasesPath);
+});
+
+function liveApp(): Project
 {
     $project = Project::factory()->create(['slug' => 'painel-vendas']);
-    $config = ['collections' => collect($collections)->map(fn (string $access): array => ['access' => $access])->all()];
-    $published = Version::factory()->for($project)->create(['number' => 2, 'app_config' => $config]);
-    Version::factory()->for($project)->create(['number' => 3, 'app_config' => ['collections' => ['drafts' => ['access' => 'shared']]]]);
+    $products = 'CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, created_at TEXT, updated_at TEXT) STRICT;';
+    $published = Version::factory()->for($project)->create([
+        'number' => 2,
+        'app_config' => ['tables' => ['products' => ['access' => 'shared']], 'queries' => []],
+        'app_migrations' => [['name' => '001_products.sql', 'sql' => $products]],
+    ]);
+    Version::factory()->for($project)->create(['number' => 3, 'app_config' => ['tables' => ['drafts' => ['access' => 'shared']], 'queries' => []]]);
     app(PublishVersion::class)->handle($published, $project->owner);
 
     return $project->refresh();
@@ -120,11 +134,13 @@ it('serves the gateway with production data and the published manifest', functio
     $request = fn () => $this->withCredentials()->withUnencryptedCookie('pb_app', liveAppToken($project))
         ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
 
-    $request()->postJson(appHost($project, '/_api/db/products'), ['data' => ['name' => 'x']])->assertCreated();
-    $request()->getJson(appHost($project, '/_api/db/drafts'))->assertNotFound();
+    $request()->postJson(appHost($project, '/_api/db/tables/products'), ['data' => ['name' => 'x']])->assertCreated();
+    $request()->getJson(appHost($project, '/_api/db/tables/drafts'))->assertNotFound();
     $request()->getJson(appHost($project, '/_api/me'))->assertOk()->assertJsonPath('id', $project->owner_id);
 
-    expect(AppRecord::query()->sole()->environment)->toBe(AppEnvironment::Production);
+    $db = app(AppDatabase::class)->connect($project, AppEnvironment::Production);
+    expect($db->query('SELECT name FROM products')->fetchAll(PDO::FETCH_COLUMN))->toBe(['x'])
+        ->and(app(AppDatabase::class)->exists($project, AppEnvironment::Preview))->toBeFalse();
 });
 
 it('rejects the gateway without an app session or from a user without access', function (): void {

@@ -60,13 +60,27 @@ return [
     'default_daily_token_limit' => (int) env('PROMOBUILDER_DAILY_TOKEN_LIMIT', 2_000_000),
 
     /*
-    | Limits of the generated apps' own data (db.collection(...) in the SDK).
+    | Gateway of the generated apps (/_api on the preview and app hosts).
     */
     'apps' => [
-        'max_records_per_collection' => (int) env('PROMOBUILDER_APPS_MAX_RECORDS', 10_000),
-        'max_record_bytes' => (int) env('PROMOBUILDER_APPS_MAX_RECORD_BYTES', 65_536),
-        'max_page_size' => 100,
         'requests_per_minute' => (int) env('PROMOBUILDER_APPS_REQUESTS_PER_MINUTE', 600),
+    ],
+
+    /*
+    | Each project's own data: one SQLite file per environment (docs/design.md, "Dados próprios").
+    */
+    'app_databases' => [
+        'path' => env('PROMOBUILDER_APP_DATABASES_PATH', storage_path('app/databases')),
+        'max_megabytes' => [
+            'preview' => (int) env('PROMOBUILDER_APP_DB_PREVIEW_MB', 100),
+            'production' => (int) env('PROMOBUILDER_APP_DB_PRODUCTION_MB', 500),
+        ],
+        'busy_timeout_ms' => 5000,
+        'max_page_size' => 100,
+        'max_query_rows' => 1000,
+        'max_query_bytes' => 5_000_000,
+        'max_files' => 200,
+        'max_file_bytes' => 64_000,
     ],
 
     /*

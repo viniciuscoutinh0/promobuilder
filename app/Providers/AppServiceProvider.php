@@ -9,6 +9,7 @@ use App\Http\Controllers\Publishing\PublishedAppController;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\User;
+use App\Services\AppData\AppTableStore;
 use App\Services\Auth\HostCookie;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -22,7 +23,11 @@ use SocialiteProviders\Manager\SocialiteWasCalled;
 
 final class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // One SQLite connection per app database within a request (form request and controller share it).
+        $this->app->scoped(AppTableStore::class);
+    }
 
     public function boot(): void
     {

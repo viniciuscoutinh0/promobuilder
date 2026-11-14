@@ -11,6 +11,7 @@ use App\Actions\Publishing\UpdateAppAccess;
 use App\Enums\AppAccess;
 use App\Enums\BuildStatus;
 use App\Exceptions\Publishing\NothingToRollBack;
+use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Livewire\Forms\AppAccessForm;
 use App\Models\Group;
@@ -24,6 +25,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -44,6 +46,18 @@ final class Publish extends Component
      * The people and group pickers (every user) load only after the modal was opened once.
      */
     public bool $opened = false;
+
+    /**
+     * Statements that remove production data, waiting for the publisher's confirmation.
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $pendingDrops = [];
+
+    /** "publish" or "rollback": what the confirmation repeats. */
+    #[Locked]
+    public ?string $confirming = null;
 
     /**
      * Livewire updates skip mount(): re-check access on every later request.
@@ -139,7 +153,7 @@ final class Publish extends Component
         Flux::modal('publish')->show();
     }
 
-    public function publish(PublishVersion $publish): void
+    public function publish(PublishVersion $publish, bool $confirmed = false): void
     {
         if (! $this->allowed('publish')) {
             return;
@@ -154,25 +168,38 @@ final class Publish extends Component
         }
 
         try {
-            $publish->handle($version, Auth::user());
-        } catch (VersionNotPublishable) {
-            Flux::toast('Só versões com build concluído podem ser publicadas.', variant: 'danger');
+            $publish->handle($version, Auth::user(), $confirmed ? $this->pendingDrops : []);
+        } catch (PublishNeedsConfirmation $exception) {
+            $this->askConfirmation('publish', $exception);
+
+            return;
+        } catch (VersionNotPublishable $exception) {
+            $this->closeConfirmation();
+            Flux::toast($version->build_status === BuildStatus::Succeeded
+                ? 'O banco de produção não aceitou as migrations desta versão: '.Str::limit($exception->getMessage(), 300)
+                : 'Só versões com build concluído podem ser publicadas.', variant: 'danger');
 
             return;
         }
+
+        $this->closeConfirmation();
 
         $this->forgetPublication();
         Flux::toast("Versão {$version->number} publicada.");
     }
 
-    public function rollback(RollbackPublication $rollback): void
+    public function rollback(RollbackPublication $rollback, bool $confirmed = false): void
     {
         if (! $this->allowed('publish')) {
             return;
         }
 
         try {
-            $deployment = $rollback->handle($this->project, Auth::user());
+            $deployment = $rollback->handle($this->project, Auth::user(), $confirmed ? $this->pendingDrops : []);
+        } catch (PublishNeedsConfirmation $exception) {
+            $this->askConfirmation('rollback', $exception);
+
+            return;
         } catch (NothingToRollBack) {
             Flux::toast('Não há versão publicada anterior.', variant: 'warning');
 
@@ -229,6 +256,18 @@ final class Publish extends Component
         }
 
         return true;
+    }
+
+    private function askConfirmation(string $action, PublishNeedsConfirmation $exception): void
+    {
+        $this->confirming = $action;
+        $this->pendingDrops = $exception->statements;
+    }
+
+    public function closeConfirmation(): void
+    {
+        $this->confirming = null;
+        $this->pendingDrops = [];
     }
 
     private function forgetPublication(): void

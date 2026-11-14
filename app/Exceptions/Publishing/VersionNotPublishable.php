@@ -12,4 +12,9 @@ final class VersionNotPublishable extends PublishingException
     {
         return new self("Version {$version->number} has no successful build to publish.");
     }
+
+    public static function migrationFailed(string $reason): self
+    {
+        return new self("The production database could not be migrated: {$reason}");
+    }
 }

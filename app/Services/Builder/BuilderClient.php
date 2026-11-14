@@ -42,7 +42,7 @@ final readonly class BuilderClient
             throw BuilderUnavailable::because("HTTP {$response->status()}");
         }
 
-        /** @var array{ok?: mixed, log?: mixed, appConfig?: mixed} $payload */
+        /** @var array{ok?: mixed, log?: mixed, appConfig?: mixed, db?: mixed} $payload */
         $payload = $response->json() ?? [];
 
         return BuildResultData::fromResponse($payload);

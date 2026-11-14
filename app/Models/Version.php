@@ -44,6 +44,7 @@ final class Version extends Model
             'build_status' => BuildStatus::class,
             'built_at' => 'datetime',
             'app_config' => 'array',
+            'app_migrations' => 'array',
         ];
     }
 }

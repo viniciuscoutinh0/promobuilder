@@ -3,10 +3,15 @@
 declare(strict_types=1);
 
 use App\Ai\Agents\CodeAgent;
+use App\Data\AppData\AppMigrationData;
+use App\Enums\AppEnvironment;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
+use App\Models\Version;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppMigrator;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\File;
 
@@ -60,4 +65,35 @@ it('says when no company data is approved', function (): void {
 
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
         ->toContain('No company data is approved for this project yet');
+});
+
+it('describes the app database schema without any row data', function (): void {
+    $databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
+    config()->set('promobuilder.app_databases.path', $databasesPath);
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    Version::factory()->for($project)->create(['app_config' => ['tables' => ['clientes' => ['access' => 'shared']], 'queries' => ['por_cidade' => ['sql' => 'SELECT 1', 'params' => ['cidade']]]]]);
+    $db = app(AppDatabase::class)->connect($project, AppEnvironment::Preview);
+    app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_clientes.sql', <<<'SQL'
+        CREATE TABLE clientes (id INTEGER PRIMARY KEY, owner_id INTEGER, nome TEXT NOT NULL, cpf TEXT, created_at TEXT, updated_at TEXT) STRICT;
+        INSERT INTO clientes (nome, cpf) VALUES ('Maria Silva', '123.456.789-00');
+        SQL)]);
+
+    $instructions = (new CodeAgent($project, app(ProjectWorkspace::class)))->instructions();
+
+    expect($instructions)
+        ->toContain('Table "clientes" (shared, 1 rows in preview)')
+        ->toContain('nome TEXT NOT NULL')
+        ->toContain('Query "por_cidade"(cidade)')
+        ->not->toContain('Maria Silva')
+        ->not->toContain('123.456.789-00');
+
+    File::deleteDirectory($databasesPath);
+});
+
+it('says when the app has no database yet', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())->toContain('The app has no tables yet');
 });

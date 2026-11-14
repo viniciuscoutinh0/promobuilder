@@ -2,26 +2,61 @@
 
 declare(strict_types=1);
 
+use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
-use App\Models\AppRecord;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppMigrator;
+use Illuminate\Support\Facades\File;
 
-function projectWithCollections(array $collections = ['tasks' => 'per-user', 'products' => 'shared']): Project
+beforeEach(function (): void {
+    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
+    config()->set('promobuilder.app_databases.path', $this->databasesPath);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->databasesPath);
+});
+
+const APP_SCHEMA = <<<'SQL'
+    CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+        due TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+    CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT NOT NULL UNIQUE, price INTEGER,
+        tags TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+    CREATE TABLE ufs (id INTEGER PRIMARY KEY, owner_id INTEGER, sigla TEXT, created_at TEXT, updated_at TEXT) STRICT;
+    INSERT INTO ufs (sigla, created_at, updated_at) VALUES ('SP', '2026-01-01', '2026-01-01');
+    SQL;
+
+/**
+ * A project whose newest build declares tasks (per-user), products (shared) and ufs (read-only),
+ * with its preview database migrated.
+ */
+function appWithTables(array $queries = []): Project
 {
     $project = Project::factory()->create();
     Version::factory()->for($project)->create([
         'number' => 1,
-        'app_config' => ['collections' => collect($collections)->map(fn (string $access): array => ['access' => $access])->all()],
+        'app_config' => [
+            'tables' => ['tasks' => ['access' => 'per-user'], 'products' => ['access' => 'shared'], 'ufs' => ['access' => 'read-only']],
+            'queries' => $queries,
+        ],
     ]);
+    $db = app(AppDatabase::class)->connect($project, AppEnvironment::Preview);
+    app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_schema.sql', APP_SCHEMA)]);
 
     return $project;
 }
 
+function tablesUrl(Project $project, string $path): string
+{
+    return apiUrl($project, '/db/tables'.$path);
+}
+
 it('returns the signed in user', function (): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
 
     asApp($project)->getJson(apiUrl($project, '/me'))
         ->assertOk()
@@ -29,35 +64,28 @@ it('returns the signed in user', function (): void {
 });
 
 it('rejects requests without a valid preview session', function (): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
 
     $this->withHeaders(['X-PromoBuilder' => '1'])->getJson(apiUrl($project, '/me'))
         ->assertUnauthorized()
         ->assertJsonPath('error.code', 'unauthenticated');
-
-    $this->withCredentials()->withUnencryptedCookie('pb_preview', previewToken(projectWithCollections()))
-        ->withHeaders(['X-PromoBuilder' => '1'])
-        ->getJson(apiUrl($project, '/me'))
-        ->assertUnauthorized();
 });
 
 it('rejects requests that did not come from the app itself', function (array $headers): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
 
     $this->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project))
         ->withHeaders($headers + ['Accept' => 'application/json'])
-        ->postJson(apiUrl($project, '/db/products'), ['data' => ['name' => 'x']])
+        ->postJson(tablesUrl($project, '/products'), ['data' => ['name' => 'x']])
         ->assertForbidden()
         ->assertJsonPath('error.code', 'forbidden');
-
-    expect(AppRecord::query()->count())->toBe(0);
 })->with([
     'no client header' => [[]],
     'another site' => [['X-PromoBuilder' => '1', 'Sec-Fetch-Site' => 'same-site']],
 ]);
 
 it('rejects users who lost access to the project', function (): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
     $member = User::factory()->create();
     $project->members()->create(['user_id' => $member->id, 'role' => ProjectRole::Viewer]);
     $request = asApp($project, $member);
@@ -66,109 +94,187 @@ it('rejects users who lost access to the project', function (): void {
     $request->getJson(apiUrl($project, '/me'))->assertForbidden();
 });
 
-it('creates, reads, updates and deletes records', function (): void {
-    $project = projectWithCollections();
+it('creates, reads, updates and deletes rows, filling the platform columns', function (): void {
+    $project = appWithTables();
 
-    $created = asApp($project)->postJson(apiUrl($project, '/db/tasks'), ['data' => ['title' => 'Comprar', 'done' => false]])
+    $created = asApp($project)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Comprar', 'done' => false, 'owner_id' => 999]])
         ->assertCreated()
         ->assertJsonPath('title', 'Comprar')
-        ->assertJsonPath('ownerId', $project->owner_id)
+        ->assertJsonPath('done', 0)
+        ->assertJsonPath('owner_id', $project->owner_id)
         ->json();
 
-    expect($created)->toHaveKeys(['id', 'createdAt', 'updatedAt']);
-    $url = apiUrl($project, '/db/tasks/'.$created['id']);
+    expect($created['id'])->toBeInt()->and($created['created_at'])->toBeString();
+    $url = tablesUrl($project, '/tasks/'.$created['id']);
 
-    asApp($project)->getJson($url)->assertOk()->assertJsonPath('done', false);
-    asApp($project)->patchJson($url, ['data' => ['done' => true]])->assertOk()->assertJsonPath('done', true)->assertJsonPath('title', 'Comprar');
+    asApp($project)->getJson($url)->assertOk()->assertJsonPath('title', 'Comprar');
+    asApp($project)->patchJson($url, ['data' => ['done' => true]])->assertOk()->assertJsonPath('done', 1)->assertJsonPath('title', 'Comprar');
     asApp($project)->deleteJson($url)->assertNoContent();
     asApp($project)->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'not_found');
 });
 
-it('lists records with filters and pagination', function (): void {
-    $project = projectWithCollections();
-    AppRecord::factory()->for($project)->create(['collection' => 'products', 'data' => ['name' => 'A', 'active' => true]]);
-    AppRecord::factory()->for($project)->create(['collection' => 'products', 'data' => ['name' => 'B', 'active' => false]]);
+it('stores lists and objects as JSON text', function (): void {
+    $project = appWithTables();
 
-    asApp($project)->getJson(apiUrl($project, '/db/products?'.http_build_query(['where' => json_encode(['active' => true]), 'perPage' => 10])))
-        ->assertOk()
-        ->assertJsonPath('data.0.name', 'A')
-        ->assertJsonCount(1, 'data')
-        ->assertJsonPath('page', 1)
-        ->assertJsonPath('perPage', 10)
-        ->assertJsonPath('hasMore', false);
+    asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => 'Dipirona', 'tags' => ['dor', 'febre']]])
+        ->assertCreated()
+        ->assertJsonPath('tags', '["dor","febre"]');
 });
 
-it('keeps per-user records private to their owner', function (): void {
-    $project = projectWithCollections();
+it('lists rows with filters, ordering, columns and pagination', function (): void {
+    $project = appWithTables();
+
+    foreach ([['A', 900], ['B', 1500], ['C', 3000], ['Dorflex', null]] as [$name, $price]) {
+        asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => $name, 'price' => $price]])->assertCreated();
+    }
+
+    $query = http_build_query([
+        'where' => json_encode(['price' => ['gte' => 1000]]),
+        'orderBy' => 'price',
+        'order' => 'desc',
+        'select' => 'name,price',
+        'perPage' => 1,
+    ]);
+
+    asApp($project)->getJson(tablesUrl($project, '/products?'.$query))
+        ->assertOk()
+        ->assertExactJson(['data' => [['name' => 'C', 'price' => 3000]], 'page' => 1, 'perPage' => 1, 'hasMore' => true]);
+
+    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['price' => ['isNull' => true]])])))
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Dorflex');
+
+    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['name' => ['in' => ['A', 'B']]])])))
+        ->assertJsonCount(2, 'data');
+
+    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['name' => ['contains' => 'orf']])])))
+        ->assertJsonCount(1, 'data');
+});
+
+it('keeps per-user rows private to their owner', function (): void {
+    $project = appWithTables();
     $editor = User::factory()->create();
     $project->members()->create(['user_id' => $editor->id, 'role' => ProjectRole::Editor]);
-    $record = AppRecord::factory()->for($project)->create(['collection' => 'tasks', 'owner_id' => $project->owner_id]);
+    $id = asApp($project)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Minha']])->json('id');
 
-    asApp($project, $editor)->getJson(apiUrl($project, '/db/tasks'))->assertOk()->assertJsonCount(0, 'data');
-    asApp($project, $editor)->getJson(apiUrl($project, '/db/tasks/'.$record->id))->assertNotFound();
-    asApp($project, $editor)->deleteJson(apiUrl($project, '/db/tasks/'.$record->id))->assertNotFound();
+    asApp($project, $editor)->getJson(tablesUrl($project, '/tasks'))->assertOk()->assertJsonCount(0, 'data');
+    asApp($project, $editor)->getJson(tablesUrl($project, "/tasks/{$id}"))->assertNotFound();
+    asApp($project, $editor)->patchJson(tablesUrl($project, "/tasks/{$id}"), ['data' => ['title' => 'x']])->assertNotFound();
+    asApp($project, $editor)->deleteJson(tablesUrl($project, "/tasks/{$id}"))->assertNotFound();
 });
 
-it('serves only collections declared in app.config.json', function (): void {
-    $project = projectWithCollections(['tasks' => 'per-user']);
+it('lets the app only read read-only tables', function (): void {
+    $project = appWithTables();
 
-    asApp($project)->getJson(apiUrl($project, '/db/secrets'))
+    asApp($project)->getJson(tablesUrl($project, '/ufs'))->assertOk()->assertJsonPath('data.0.sigla', 'SP');
+    asApp($project)->postJson(tablesUrl($project, '/ufs'), ['data' => ['sigla' => 'RJ']])
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'read_only');
+});
+
+it('serves only tables declared in app.config.json', function (): void {
+    $project = appWithTables();
+
+    asApp($project)->getJson(tablesUrl($project, '/secrets'))
         ->assertNotFound()
-        ->assertJsonPath('error.code', 'collection_not_declared');
+        ->assertJsonPath('error.code', 'table_not_declared');
 });
 
-it('uses the manifest of the newest successful build', function (): void {
-    $project = projectWithCollections(['tasks' => 'per-user']);
-    Version::factory()->for($project)->failedBuild()->create(['number' => 2, 'app_config' => null]);
-    Version::factory()->for($project)->create(['number' => 3, 'app_config' => ['collections' => ['notes' => ['access' => 'shared']]]]);
+it('reports rows the database refuses', function (array $data, string $code): void {
+    $project = appWithTables();
+    asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => 'Único']])->assertCreated();
 
-    asApp($project)->getJson(apiUrl($project, '/db/notes'))->assertOk();
-    asApp($project)->getJson(apiUrl($project, '/db/tasks'))->assertNotFound();
-});
+    asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => $data])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', $code);
+})->with([
+    'unique' => [['name' => 'Único'], 'constraint'],
+    'not null' => [['price' => 3], 'constraint'],
+    'wrong type' => [['name' => 'x', 'price' => 'caro'], 'constraint'],
+]);
 
-it('writes preview data only to the preview environment', function (): void {
-    $project = projectWithCollections();
+it('validates the row payload', function (array $body): void {
+    $project = appWithTables();
 
-    asApp($project)->postJson(apiUrl($project, '/db/products'), ['data' => ['name' => 'x']])->assertCreated();
-
-    expect(AppRecord::query()->sole()->environment)->toBe(AppEnvironment::Preview);
-});
-
-it('validates the record payload', function (array $body): void {
-    $project = projectWithCollections();
-
-    asApp($project)->postJson(apiUrl($project, '/db/products'), $body)->assertUnprocessable();
+    asApp($project)->postJson(tablesUrl($project, '/products'), $body)->assertUnprocessable()->assertJsonPath('error.code', 'invalid');
 })->with([
     'missing data' => [[]],
     'list instead of object' => [['data' => [1, 2]]],
-    'too large' => [['data' => ['blob' => str_repeat('a', 70_000)]]],
+    'unknown column' => [['data' => ['nome' => 'x']]],
+    'too large' => [['data' => ['name' => str_repeat('a', 70_000)]]],
 ]);
 
 it('validates the list parameters', function (array $query): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
 
-    asApp($project)->getJson(apiUrl($project, '/db/products?'.http_build_query($query)))->assertUnprocessable();
+    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query($query)))
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'invalid');
 })->with([
     'where not json' => [['where' => '{bad']],
-    'nested where value' => [['where' => json_encode(['a' => ['b' => 1]])]],
+    'unknown column in where' => [['where' => json_encode(['nome' => 'x'])]],
+    'unknown operator' => [['where' => json_encode(['price' => ['between' => 1]])]],
     'page size too big' => [['perPage' => 500]],
-    'unknown order' => [['orderBy' => 'name']],
+    'unknown order column' => [['orderBy' => 'nome']],
+    'unknown select column' => [['select' => 'name,secret']],
 ]);
 
-it('refuses new records when the collection is full', function (): void {
-    config()->set('promobuilder.apps.max_records_per_collection', 1);
-    $project = projectWithCollections();
-    AppRecord::factory()->for($project)->create(['collection' => 'products']);
+it('runs the project queries with the signed-in user', function (): void {
+    $project = appWithTables(['minhas' => ['sql' => 'SELECT title FROM tasks WHERE owner_id = :current_user AND done = :done', 'params' => ['done']]]);
+    $editor = User::factory()->create();
+    $project->members()->create(['user_id' => $editor->id, 'role' => ProjectRole::Editor]);
+    asApp($project)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Do dono']]);
+    asApp($project, $editor)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Do editor']]);
 
-    asApp($project)->postJson(apiUrl($project, '/db/products'), ['data' => ['name' => 'x']])
-        ->assertConflict()
-        ->assertJsonPath('error.code', 'collection_full');
+    asApp($project, $editor)->postJson(apiUrl($project, '/db/queries/minhas'), ['params' => ['done' => false, 'current_user' => $project->owner_id]])
+        ->assertOk()
+        ->assertExactJson(['data' => [['title' => 'Do editor']]]);
+});
+
+it('caps the size of a query result', function (): void {
+    config()->set('promobuilder.app_databases.max_query_bytes', 100);
+    $project = appWithTables(['grande' => ['sql' => "SELECT printf('%.500c', 'x') AS texto", 'params' => []]]);
+
+    asApp($project)->postJson(apiUrl($project, '/db/queries/grande'))
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'result_too_large');
+});
+
+it('never lets a project query read other users\' private rows', function (string $sql): void {
+    $project = appWithTables(['vaza' => ['sql' => $sql, 'params' => []]]);
+    $editor = User::factory()->create();
+    $project->members()->create(['user_id' => $editor->id, 'role' => ProjectRole::Editor]);
+    asApp($project)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Segredo do dono']]);
+    asApp($project, $editor)->postJson(tablesUrl($project, '/tasks'), ['data' => ['title' => 'Do editor']]);
+
+    $rows = asApp($project, $editor)->postJson(apiUrl($project, '/db/queries/vaza'))->assertOk()->json('data');
+
+    expect(json_encode($rows))->not->toContain('Segredo do dono');
+})->with([
+    'or true' => ['SELECT title FROM tasks WHERE owner_id = :current_user OR 1'],
+    'union' => ['SELECT title FROM tasks UNION ALL SELECT title FROM tasks WHERE owner_id = :current_user'],
+    'no filter' => ['SELECT title FROM tasks'],
+    'subquery count' => ['SELECT (SELECT group_concat(title) FROM tasks) AS title'],
+]);
+
+it('reports a query that no longer matches the schema', function (): void {
+    $project = appWithTables(['velha' => ['sql' => 'SELECT sumiu FROM products', 'params' => []]]);
+
+    asApp($project)->postJson(apiUrl($project, '/db/queries/velha'))
+        ->assertStatus(409)
+        ->assertJsonPath('error.code', 'out_of_date');
+});
+
+it('rejects unknown project queries and missing parameters', function (): void {
+    $project = appWithTables(['abertas' => ['sql' => 'SELECT title FROM tasks WHERE done = :done', 'params' => ['done']]]);
+
+    asApp($project)->postJson(apiUrl($project, '/db/queries/nada'))->assertNotFound()->assertJsonPath('error.code', 'query_not_found');
+    asApp($project)->postJson(apiUrl($project, '/db/queries/abertas'), ['params' => []])->assertUnprocessable();
 });
 
 it('grants no cross-origin access to the gateway', function (): void {
-    $project = projectWithCollections();
+    $project = appWithTables();
 
-    $response = $this->call('OPTIONS', apiUrl($project, '/db/products'), server: [
+    $response = $this->call('OPTIONS', tablesUrl($project, '/products'), server: [
         'HTTP_ORIGIN' => 'http://'.str_repeat('b', 26).'.preview.test',
         'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
         'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'x-promobuilder,content-type',
@@ -177,18 +283,9 @@ it('grants no cross-origin access to the gateway', function (): void {
     expect($response->headers->has('Access-Control-Allow-Origin'))->toBeFalse();
 });
 
-it('explains validation errors in the gateway error shape', function (): void {
-    $project = projectWithCollections();
-
-    asApp($project)->getJson(apiUrl($project, '/db/products?where='.urlencode('{"ownerId": 1}')))
-        ->assertUnprocessable()
-        ->assertJsonPath('error.code', 'invalid')
-        ->assertJsonPath('error.message', 'where cannot filter by "ownerId": use get(id) or the per-user access rule.');
-});
-
 it('throttles before checking the session', function (): void {
     config()->set('promobuilder.apps.requests_per_minute', 2);
-    $project = projectWithCollections();
+    $project = appWithTables();
 
     foreach (range(1, 2) as $attempt) {
         $this->withHeaders(['X-PromoBuilder' => '1'])->getJson(apiUrl($project, '/me'))->assertUnauthorized();

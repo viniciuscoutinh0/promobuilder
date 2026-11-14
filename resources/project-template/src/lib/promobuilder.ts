@@ -1,34 +1,50 @@
 // PromoBuilder SDK: the signed-in user and the app's data, through the platform gateway (/_api).
-// Managed by the platform: do not edit. Declare collections in app.config.json.
+// Managed by the platform: do not edit. Tables come from db/migrations and are declared in
+// app.config.json; queries live in db/queries.
 //
 //   import { pb } from "@/lib/promobuilder";
 //   const me = await pb.user.me();
-//   const tasks = pb.db.collection<Task>("tasks");
-//   const { data } = await tasks.list({ where: { done: false } });
+//   const tasks = pb.db.table<Task>("tasks");
+//   const { data } = await tasks.list({ where: { done: 0, due: { lte: "2026-12-31" } }, orderBy: "due" });
 //   await tasks.create({ title: "Comprar", done: false });
+//   const { data: report } = await pb.db.query<Row>("tarefas_por_status", { since: "2026-01-01" });
 //   const produtos = await pb.api.dataset<Produto>("produtos").list({ where: { preco: { gte: 10 } } });
 //   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
 
 export type User = { id: number; name: string; email: string };
 
-/** Fields the platform adds to every record. */
-export type RecordMeta = { id: string; ownerId: number | null; createdAt: string; updatedAt: string };
+/** Columns the platform fills in every table row. */
+export type RowMeta = { id: number; owner_id: number | null; created_at: string; updated_at: string };
 
-export type Stored<T> = T & RecordMeta;
+export type Row<T> = T & RowMeta;
 
 export type Scalar = string | number | boolean | null;
 
+export type Operator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "in" | "isNull";
+
+export type Condition =
+  | Scalar
+  | Partial<Record<Exclude<Operator, "in" | "isNull">, Scalar>>
+  | { in: Scalar[] }
+  | { isNull: boolean };
+
 export type ListOptions<T> = {
-  /** Field equality; every pair must match. */
-  where?: Partial<{ [K in keyof T]: Scalar }>;
-  orderBy?: "createdAt" | "updatedAt";
+  /** Column: value (equality) or column: { operator: value }; every condition must match. */
+  where?: Partial<Record<keyof Row<T> & string, Condition>>;
+  /** Columns to return; all when omitted. */
+  select?: (keyof Row<T> & string)[];
+  /** Any column; default "id". */
+  orderBy?: keyof Row<T> & string;
   order?: "asc" | "desc";
   page?: number;
   /** 1 to 100, default 50. */
   perPage?: number;
 };
 
-export type Page<T> = { data: Stored<T>[]; page: number; perPage: number; hasMore: boolean };
+export type Page<T> = { data: Row<T>[]; page: number; perPage: number; hasMore: boolean };
+
+/** Values the app writes: booleans are stored as 0/1, arrays and objects as JSON text. */
+export type Writable<T> = { [K in keyof T]?: T[K] | boolean | unknown[] | Record<string, unknown> };
 
 export type DatasetOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "in";
 
@@ -85,13 +101,15 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
   return payload as R;
 }
 
-function collection<T extends Record<string, unknown>>(name: string) {
-  const base = `/db/${encodeURIComponent(name)}`;
+/** A table of the app's own database (created in db/migrations, declared in app.config.json). */
+function table<T extends Record<string, unknown>>(name: string) {
+  const base = `/db/tables/${encodeURIComponent(name)}`;
 
   return {
     list(options: ListOptions<T> = {}): Promise<Page<T>> {
       const query = new URLSearchParams();
       if (options.where) query.set("where", JSON.stringify(options.where));
+      if (options.select) query.set("select", options.select.join(","));
       if (options.orderBy) query.set("orderBy", options.orderBy);
       if (options.order) query.set("order", options.order);
       if (options.page) query.set("page", String(options.page));
@@ -99,20 +117,25 @@ function collection<T extends Record<string, unknown>>(name: string) {
       const suffix = query.size > 0 ? `?${query}` : "";
       return request<Page<T>>("GET", `${base}${suffix}`);
     },
-    get(id: string): Promise<Stored<T>> {
-      return request<Stored<T>>("GET", `${base}/${encodeURIComponent(id)}`);
+    get(id: number): Promise<Row<T>> {
+      return request<Row<T>>("GET", `${base}/${id}`);
     },
-    create(data: T): Promise<Stored<T>> {
-      return request<Stored<T>>("POST", base, { data });
+    create(data: Writable<T>): Promise<Row<T>> {
+      return request<Row<T>>("POST", base, { data });
     },
-    /** Merges the given fields into the record. */
-    update(id: string, data: Partial<T>): Promise<Stored<T>> {
-      return request<Stored<T>>("PATCH", `${base}/${encodeURIComponent(id)}`, { data });
+    /** Changes only the given columns. */
+    update(id: number, data: Writable<T>): Promise<Row<T>> {
+      return request<Row<T>>("PATCH", `${base}/${id}`, { data });
     },
-    delete(id: string): Promise<void> {
-      return request<void>("DELETE", `${base}/${encodeURIComponent(id)}`);
+    delete(id: number): Promise<void> {
+      return request<void>("DELETE", `${base}/${id}`);
     },
   };
+}
+
+/** Runs a query of db/queries (one SELECT); :current_user is filled by the platform. */
+function appQuery<T extends Record<string, unknown>>(name: string, params: Record<string, Scalar> = {}): Promise<{ data: T[] }> {
+  return request<{ data: T[] }>("POST", `/db/queries/${encodeURIComponent(name)}`, { params });
 }
 
 /** Read-only table or view of a company system, approved for this project by an admin. */
@@ -140,6 +163,6 @@ export const pb = {
   user: {
     me: (): Promise<User> => request<User>("GET", "/me"),
   },
-  db: { collection },
+  db: { table, query: appQuery },
   api: { dataset, query },
 };

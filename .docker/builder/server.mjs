@@ -23,6 +23,10 @@ const MAX_LOG_CHARS = 20_000;
 const APP_CONFIG = "app.config.json";
 const MAX_APP_CONFIG_BYTES = 64_000;
 const SDK_FILE = "src/lib/promobuilder.ts";
+// Database files of the app (migrations and queries), validated and applied by the platform.
+const DB_DIRS = { migrations: "db/migrations", queries: "db/queries" };
+const MAX_DB_FILES = 200;
+const MAX_DB_FILE_BYTES = 64_000;
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -154,6 +158,41 @@ async function readAppConfig(directory) {
   return { contents: await readFile(file, "utf8") };
 }
 
+// The .sql files of db/migrations and db/queries, as {migrations: {name: sql}, queries: {name: sql}}.
+async function readDbFiles(directory) {
+  const files = {};
+  for (const [kind, relative] of Object.entries(DB_DIRS)) {
+    files[kind] = {};
+    const dir = path.join(directory, relative);
+    let info;
+    try {
+      info = await lstat(dir);
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      return { error: `Could not read ${relative}: ${error?.message ?? error}` };
+    }
+    if (!info.isDirectory()) {
+      return { error: `${relative} must be a directory.` };
+    }
+    const names = (await readdir(dir)).filter((name) => name.endsWith(".sql")).sort();
+    if (names.length > MAX_DB_FILES) {
+      return { error: `${relative} has more than ${MAX_DB_FILES} files.` };
+    }
+    for (const name of names) {
+      // lstat: a committed symlink must never be followed.
+      const file = await lstat(path.join(dir, name));
+      if (!file.isFile()) {
+        return { error: `${relative}/${name} must be a regular file.` };
+      }
+      if (file.size > MAX_DB_FILE_BYTES) {
+        return { error: `${relative}/${name} is larger than ${MAX_DB_FILE_BYTES} bytes.` };
+      }
+      files[kind][name] = await readFile(path.join(dir, name), "utf8");
+    }
+  }
+  return { files };
+}
+
 async function build({ project, sha, version }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
@@ -181,6 +220,11 @@ async function build({ project, sha, version }) {
       return { ok: false, log: appConfig.error };
     }
 
+    const db = await readDbFiles(workdir);
+    if (db.error) {
+      return { ok: false, log: db.error };
+    }
+
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
     const previewDir = path.join(BUILDS, project, String(version));
@@ -190,7 +234,7 @@ async function build({ project, sha, version }) {
     const deadline = Date.now() + BUILD_TIMEOUT_MS;
     const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
     if (!preview.ok) {
-      return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
+      return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
     }
     await injectPreviewScripts(previewDir, version);
 
@@ -198,7 +242,7 @@ async function build({ project, sha, version }) {
     const live = await viteBuild(workdir, liveDir, {}, deadline);
     const log = live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`;
 
-    return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents };
+    return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }

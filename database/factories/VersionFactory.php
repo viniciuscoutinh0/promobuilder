@@ -33,6 +33,7 @@ final class VersionFactory extends Factory
             'built_at' => now(),
             'autofix_attempt' => 0,
             'app_config' => null,
+            'app_migrations' => null,
         ];
     }
 

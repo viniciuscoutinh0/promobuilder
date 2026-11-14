@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
+use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 
 it('is part of the project page', function (): void {
@@ -143,4 +144,26 @@ it('shows who was chosen to open the app only to the owner', function (): void {
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
         ->call('open')
         ->assertSet('form.user_ids', [$chosen->id]);
+});
+
+it('asks before publishing migrations that remove production data', function (): void {
+    $databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
+    config()->set('promobuilder.app_databases.path', $databasesPath);
+    $project = Project::factory()->create();
+    $create = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT) STRICT;'];
+    app(PublishVersion::class)->handle(Version::factory()->for($project)->create(['number' => 1, 'app_migrations' => [$create]]), $project->owner);
+    $dropping = Version::factory()->for($project)->create(['number' => 2, 'app_migrations' => [$create, ['name' => '002_drop.sql', 'sql' => 'DROP TABLE tasks;']]]);
+
+    $component = Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project->refresh()])
+        ->set('versionId', $dropping->id)
+        ->call('publish')
+        ->assertSet('confirming', 'publish')
+        ->assertSee('DROP TABLE tasks');
+
+    expect($project->refresh()->published_version_id)->not->toBe($dropping->id);
+
+    $component->call('publish', true)->assertSet('confirming', null);
+
+    expect($project->refresh()->published_version_id)->toBe($dropping->id);
+    File::deleteDirectory($databasesPath);
 });

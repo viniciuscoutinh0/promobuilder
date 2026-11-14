@@ -4,29 +4,31 @@ declare(strict_types=1);
 
 namespace App\Services\Apps;
 
-use App\Enums\CollectionAccess;
+use App\Enums\TableAccess;
 use App\Exceptions\Apps\InvalidAppManifest;
 use JsonException;
 use stdClass;
 
 /**
- * The app.config.json of a project: which data collections the app uses and who sees their records.
- * Written by the agent, validated at build time, enforced by the gateway.
+ * The app.config.json of a project: which tables of its database the app uses and who sees their
+ * rows. Written by the agent, validated at build time, enforced by the gateway. The build adds the
+ * compiled db/queries, so the stored manifest is everything the gateway needs for that version.
  *
- *     {"collections": {"tasks": {"access": "per-user"}, "products": {"access": "shared"}}}
+ *     {"tables": {"tasks": {"access": "per-user"}, "products": {"access": "shared"}}}
  */
 final readonly class AppManifest
 {
     public const string FILE = 'app.config.json';
 
-    public const int MAX_COLLECTIONS = 50;
+    public const int MAX_TABLES = 50;
 
-    public const string NAME_PATTERN = '/^[a-z][a-z0-9_]{0,63}\z/';
+    public const string NAME_PATTERN = '/^[a-z][a-z0-9_]{0,62}\z/';
 
     /**
-     * @param  array<string, CollectionAccess>  $collections
+     * @param  array<string, TableAccess>  $tables
+     * @param  array<string, array{sql: string, params: list<string>}>  $queries
      */
-    private function __construct(private array $collections) {}
+    private function __construct(private array $tables, private array $queries = []) {}
 
     public static function fromJson(?string $json): self
     {
@@ -45,16 +47,21 @@ final readonly class AppManifest
             throw InvalidAppManifest::because('app.config.json must be a JSON object.');
         }
 
-        $collections = $decoded->collections ?? new stdClass;
+        if (property_exists($decoded, 'collections')) {
+            throw InvalidAppManifest::because('"collections" no longer exists: declare database tables under "tables" '
+                .'and create them in db/migrations.');
+        }
 
-        if (! $collections instanceof stdClass) {
-            throw InvalidAppManifest::because('"collections" must be an object keyed by collection name.');
+        $tables = $decoded->tables ?? new stdClass;
+
+        if (! $tables instanceof stdClass) {
+            throw InvalidAppManifest::because('"tables" must be an object keyed by table name.');
         }
 
         /** @var array<string, mixed> $asArray */
-        $asArray = json_decode((string) json_encode($collections), true);
+        $asArray = json_decode((string) json_encode($tables), true);
 
-        return self::parse(['collections' => $asArray]);
+        return new self(self::parseTables($asArray));
     }
 
     /**
@@ -64,59 +71,104 @@ final readonly class AppManifest
      */
     public static function fromArray(?array $stored): self
     {
-        return $stored === null ? new self([]) : self::parse($stored);
-    }
+        if ($stored === null) {
+            return new self([]);
+        }
 
-    public function access(string $collection): ?CollectionAccess
-    {
-        return $this->collections[$collection] ?? null;
+        $tables = is_array($stored['tables'] ?? null) ? $stored['tables'] : [];
+        /** @var array<string, array{sql: string, params: list<string>}> $queries */
+        $queries = is_array($stored['queries'] ?? null) ? $stored['queries'] : [];
+
+        return new self(self::parseTables($tables), $queries);
     }
 
     /**
-     * @return array{collections: array<string, array{access: string}>}
+     * @param  array<string, array{sql: string, params: list<string>}>  $queries
+     */
+    public function withQueries(array $queries): self
+    {
+        return new self($this->tables, $queries);
+    }
+
+    public function access(string $table): ?TableAccess
+    {
+        return $this->tables[$table] ?? null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function tableNames(): array
+    {
+        return array_keys($this->tables);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function perUserTables(): array
+    {
+        return array_keys(array_filter($this->tables, fn (TableAccess $access): bool => $access === TableAccess::PerUser));
+    }
+
+    /**
+     * @return array{sql: string, params: list<string>}|null
+     */
+    public function query(string $name): ?array
+    {
+        return $this->queries[$name] ?? null;
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->tables === [] && $this->queries === [];
+    }
+
+    /**
+     * @return array{tables: array<string, array{access: string}>, queries: array<string, array{sql: string, params: list<string>}>}
      */
     public function toArray(): array
     {
         return [
-            'collections' => array_map(fn (CollectionAccess $access): array => ['access' => $access->value], $this->collections),
+            'tables' => array_map(fn (TableAccess $access): array => ['access' => $access->value], $this->tables),
+            'queries' => $this->queries,
         ];
     }
 
     /**
-     * @param  array<array-key, mixed>  $decoded
+     * @param  array<array-key, mixed>  $tables
+     * @return array<string, TableAccess>
      */
-    private static function parse(array $decoded): self
+    private static function parseTables(array $tables): array
     {
-        $collections = $decoded['collections'] ?? [];
-
-        if (! is_array($collections) || array_is_list($collections) && $collections !== []) {
-            throw InvalidAppManifest::because('"collections" must be an object keyed by collection name.');
+        if ($tables !== [] && array_is_list($tables)) {
+            throw InvalidAppManifest::because('"tables" must be an object keyed by table name.');
         }
 
-        if (count($collections) > self::MAX_COLLECTIONS) {
-            throw InvalidAppManifest::because('An app may declare at most '.self::MAX_COLLECTIONS.' collections.');
+        if (count($tables) > self::MAX_TABLES) {
+            throw InvalidAppManifest::because('An app may declare at most '.self::MAX_TABLES.' tables.');
         }
 
         $parsed = [];
 
-        foreach ($collections as $name => $definition) {
+        foreach ($tables as $name => $definition) {
             $name = (string) $name;
 
             if (preg_match(self::NAME_PATTERN, $name) !== 1) {
-                throw InvalidAppManifest::because("Invalid collection name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
+                throw InvalidAppManifest::because("Invalid table name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
             }
 
             $access = is_array($definition) && is_string($definition['access'] ?? null)
-                ? CollectionAccess::tryFrom($definition['access'])
+                ? TableAccess::tryFrom($definition['access'])
                 : null;
 
             if ($access === null) {
-                throw InvalidAppManifest::because("Collection \"{$name}\" needs \"access\": \"shared\" or \"per-user\".");
+                throw InvalidAppManifest::because("Table \"{$name}\" needs \"access\": \"shared\", \"per-user\" or \"read-only\".");
             }
 
             $parsed[$name] = $access;
         }
 
-        return new self($parsed);
+        return $parsed;
     }
 }

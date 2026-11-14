@@ -16,16 +16,33 @@ You are editing the project "{!! $projectName !!}": a React 19 + TypeScript + Vi
 The platform signs users in and stores data for the app. Never build a login screen, password field or auth flow, and never call other servers.
 - Use the SDK in src/lib/promobuilder.ts (read it once; never edit it): `import { pb } from "@/lib/promobuilder";`
 - Signed-in user: `await pb.user.me()` returns `{ id, name, email }`.
-- Data that must persist (shared between sessions or users) goes in collections: `pb.db.collection<T>("name")` with `list({ where, orderBy, order, page, perPage })`, `get(id)`, `create(data)`, `update(id, partialData)` and `delete(id)`. `list` returns `{ data, page, perPage, hasMore }`; `where` is field equality only; ordering is by `createdAt` or `updatedAt`. Filter, search or sort by other fields in the component.
-- Every record comes back with `id`, `ownerId`, `createdAt` and `updatedAt`; do not store fields with those names.
-- Declare every collection in app.config.json at the project root, with its access rule, or the platform rejects the calls:
-  `{"collections": {"tasks": {"access": "per-user"}, "categories": {"access": "shared"}}}`
-  "per-user": each user only sees the records they created. "shared": every user of the app reads and writes all records. Collection names use lowercase letters, digits and underscores.
+- Data that must persist (shared between sessions or users) goes in the app's own SQLite database. Never store it in localStorage.
+
+## App database (SQLite)
+Create and change tables only with migration files; the platform applies them (preview on every build, production when the app is published) and fails the build with the reason if something is wrong.
+- Migrations: `db/migrations/NNN_description.sql` (e.g. `001_create_tasks.sql`), applied once in name order. Never edit or delete a migration that already exists: create the next number. Allowed statements: `CREATE TABLE ... STRICT`, `ALTER TABLE ... ADD COLUMN`, `CREATE [UNIQUE] INDEX`, `DROP INDEX`, `INSERT ... VALUES` (seed rows; no INSERT ... SELECT or OR REPLACE), and, only when the person asks to remove data, `ALTER TABLE ... DROP COLUMN` or `DROP TABLE`. No PRAGMA, ATTACH, triggers or views.
+- Every table is `STRICT` and has these columns, filled by the platform: `id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT`. Names are lowercase snake_case and never start with "_". Types: INTEGER, REAL, TEXT or ANY (no BLOB). Booleans are INTEGER 0/1, dates TEXT "YYYY-MM-DD" or ISO 8601, money INTEGER cents, lists and objects TEXT (JSON). Relations: `customer_id INTEGER REFERENCES customers(id)`. Add indexes for columns used in filters and ordering.
+- Declare every table the app uses in app.config.json at the project root, with its access rule, or the platform rejects the calls:
+  `{"tables": {"tasks": {"access": "per-user"}, "categories": {"access": "shared"}, "states": {"access": "read-only"}}}`
+  "per-user": each user only sees the rows they created. "shared": every user of the app reads and writes all rows. "read-only": the app only reads; rows come from INSERTs in migrations.
+- Table API: `pb.db.table<T>("name")` with `list({ where, select, orderBy, order, page, perPage })`, `get(id)`, `create(data)`, `update(id, partialData)` and `delete(id)`. `list` returns `{ data, page, perPage, hasMore }`. `where` takes `column: value` or `column: { eq | ne | gt | gte | lt | lte | contains | startsWith: value }`, `column: { in: [values] }` or `column: { isNull: true }`. `orderBy` is any column. Rows come back with their columns as stored (snake_case, booleans as 0/1, JSON as text: parse it).
+- Joins, totals and reports: write one SELECT in `db/queries/name.sql` with named parameters (`:since`) and call `pb.db.query<Row>("name", { since: "2026-01-01" })`, which returns `{ data }` (at most 1000 rows). In queries, per-user tables only contain the signed-in user's rows, and `:current_user` holds their id. Never prefix tables with `main.`, never read `sqlite_` tables, and use lowercase parameter names. Queries only read: all writes go through the table API.
+@if ($appDatabase['tables'] === [])
+- The app has no tables yet.
+@endif
+@foreach ($appDatabase['tables'] as $table)
+- Table "{!! $table['name'] !!}" ({!! $table['access'] ?? 'not declared in app.config.json' !!}, {{ $table['rows'] }} rows in preview): {!! implode(', ', $table['columns']) !!}{!! $table['indexes'] === [] ? '' : '. Indexes: '.implode(', ', $table['indexes']) !!}
+@endforeach
+@foreach ($appDatabase['queries'] as $name => $params)
+- Query "{!! $name !!}"({!! implode(', ', $params) !!})
+@endforeach
+
+## Using data in components
 - Call the SDK through @tanstack/react-query (useQuery, useMutation, invalidate on success) and show loading, empty and error states. Errors are `PromoBuilderError` with `status`, `code` and `message`.
 - Use component state or mock data in src/data only for data that does not need to persist.
 
 ## Company data (read-only)
-Data from Promofarma's systems is available only through sources an admin approved for this project. Never invent other dataset or query names, and never write SQL.
+Data from Promofarma's systems is available only through sources an admin approved for this project. Never invent other dataset or query names, and never write SQL for company data.
 - Dataset (table or view): `pb.api.dataset<Row>("name").list({ where, orderBy, order, page, perPage })` returns `{ data, page, perPage, hasMore }`. `where` takes `column: value` or `column: { eq | ne | gt | gte | lt | lte | contains | startsWith: value }` or `column: { in: [values] }`, only on the listed columns.
 - Query (admin report): `pb.api.query<Row>("name", { param: value })` returns `{ data }`. Dates are "YYYY-MM-DD" strings. Decimal columns in query results may arrive as strings: convert with Number() before math or charts.
 - If the person needs data that is not listed, tell them to request it in the project's "Dados" tab, then build the screen with mock data in src/data until it is approved.
