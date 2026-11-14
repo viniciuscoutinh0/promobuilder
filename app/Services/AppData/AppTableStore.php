@@ -200,42 +200,11 @@ final class AppTableStore
      */
     private function conditions(AppTableData $table, array $where): array
     {
-        $conditions = [];
-        $bindings = [];
+        [$conditions, $bindings] = RowConditions::build($where);
 
         if ($table->access === TableAccess::PerUser) {
-            $conditions[] = '"owner_id" = ?';
-            $bindings[] = $table->userId;
-        }
-
-        foreach ($where as $column => $condition) {
-            $quoted = $this->quote((string) $column);
-
-            foreach (is_array($condition) ? $condition : ['eq' => $condition] as $operator => $value) {
-                $value = is_bool($value) ? (int) $value : $value;
-
-                if (($operator === 'eq' || $operator === 'ne') && $value === null) {
-                    $conditions[] = $quoted.($operator === 'eq' ? ' IS NULL' : ' IS NOT NULL');
-
-                    continue;
-                }
-
-                [$sql, $values] = match ($operator) {
-                    'eq' => ["{$quoted} = ?", [$value]],
-                    'ne' => ["({$quoted} <> ? OR {$quoted} IS NULL)", [$value]],
-                    'gt' => ["{$quoted} > ?", [$value]],
-                    'gte' => ["{$quoted} >= ?", [$value]],
-                    'lt' => ["{$quoted} < ?", [$value]],
-                    'lte' => ["{$quoted} <= ?", [$value]],
-                    'in' => ["{$quoted} IN (".implode(', ', array_fill(0, count((array) $value), '?')).')', array_map(fn (mixed $item): mixed => is_bool($item) ? (int) $item : $item, (array) $value)],
-                    'contains' => ["{$quoted} LIKE ? ESCAPE '\\'", ['%'.$this->escapeLike((string) $value).'%']],
-                    'startsWith' => ["{$quoted} LIKE ? ESCAPE '\\'", [$this->escapeLike((string) $value).'%']],
-                    'isNull' => [$quoted.($value ? ' IS NULL' : ' IS NOT NULL'), []],
-                };
-
-                $conditions[] = $sql;
-                array_push($bindings, ...$values);
-            }
+            array_unshift($conditions, '"owner_id" = ?');
+            array_unshift($bindings, $table->userId);
         }
 
         return [$conditions, $bindings];
@@ -246,7 +215,7 @@ final class AppTableStore
      */
     private function whereClause(array $conditions): string
     {
-        return $conditions === [] ? '' : ' WHERE '.implode(' AND ', $conditions);
+        return RowConditions::where($conditions);
     }
 
     /**
@@ -303,17 +272,9 @@ final class AppTableStore
         return $project->id.':'.$environment->value;
     }
 
-    /**
-     * Names reaching this point were validated against the schema; quoting keeps them identifiers.
-     */
     private function quote(string $name): string
     {
-        return '"'.str_replace('"', '""', $name).'"';
-    }
-
-    private function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+        return RowConditions::quote($name);
     }
 
     private function now(): string

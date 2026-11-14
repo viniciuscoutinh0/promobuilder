@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Data\AppData\AppMigrationData;
+use App\Enums\AppEnvironment;
+use App\Livewire\Projects\Database;
+use App\Livewire\Projects\Show;
+use App\Models\Project;
+use App\Models\ProjectMember;
+use App\Models\User;
+use App\Models\Version;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppMigrator;
+use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
+
+beforeEach(function (): void {
+    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
+    config()->set('promobuilder.app_databases.path', $this->databasesPath);
+    $this->project = Project::factory()->create();
+    $migration = ['name' => '001_tasks.sql', 'sql' => "CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, done INTEGER, created_at TEXT, updated_at TEXT) STRICT;\nCREATE INDEX tasks_done ON tasks (done);"];
+    Version::factory()->for($this->project)->create(['number' => 1, 'app_migrations' => [$migration]]);
+
+    foreach ([AppEnvironment::Preview, AppEnvironment::Production] as $environment) {
+        $db = app(AppDatabase::class)->connect($this->project, $environment);
+        app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile($migration['name'], $migration['sql'])]);
+    }
+
+    $preview = app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview);
+    foreach (range(1, 30) as $i) {
+        $preview->exec("INSERT INTO tasks (owner_id, title, done) VALUES ({$i}, 'Tarefa {$i}', ".($i % 2).')');
+    }
+    app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->exec("INSERT INTO tasks (title, done) VALUES ('Real de produção', 0)");
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->databasesPath);
+});
+
+it('is a tab of the project page for people who can see the data', function (): void {
+    $viewer = ProjectMember::factory()->viewer()->for($this->project)->create()->user;
+
+    Livewire::actingAs($this->project->owner)->test(Show::class, ['project' => $this->project])->assertSee('Banco');
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $this->project])->assertDontSee('Banco');
+});
+
+it('shows the tables, schema and a page of rows with the total', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->assertSet('table', 'tasks')
+        ->assertSee('Tarefa 1')
+        ->assertSee('1–25 de 30')
+        ->assertDontSee('Real de produção')
+        ->set('showSchema', true)
+        ->assertSee('INDEX tasks_done (done)');
+});
+
+it('filters, sorts and pages', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->set('newColumn', 'done')->set('newOperator', 'eq')->set('newValue', '1')
+        ->call('addFilter')
+        ->assertSee('1–15 de 15')
+        ->call('sortBy', 'id')
+        ->assertSet('order', 'desc')
+        ->assertSeeInOrder(['Tarefa 29', 'Tarefa 27'])
+        ->call('removeFilter', 0)
+        ->set('perPage', 25)
+        ->call('nextPage')
+        ->assertSee('26–30 de 30');
+});
+
+it('replaces a filter on the same column and condition instead of ignoring one of them', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->set('newColumn', 'title')->set('newOperator', 'contains')->set('newValue', 'Tarefa 1')->call('addFilter')
+        ->set('newColumn', 'title')->set('newOperator', 'contains')->set('newValue', 'Tarefa 2')->call('addFilter')
+        ->assertCount('filters', 1)
+        ->assertSee('1–11 de 11');
+});
+
+it('stops answering when the user loses access', function (): void {
+    $editor = ProjectMember::factory()->for($this->project)->create();
+    $component = Livewire::actingAs($editor->user)->test(Database::class, ['project' => $this->project]);
+    $editor->delete();
+
+    $component->call('nextPage')->assertForbidden();
+});
+
+it('refuses filters on columns that do not exist', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->set('newColumn', 'secret')->set('newOperator', 'eq')->set('newValue', 'x')
+        ->call('addFilter')
+        ->assertHasErrors('newColumn')
+        ->assertSet('filters', []);
+});
+
+it('hides and shows columns', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->call('toggleColumn', 'title')
+        ->assertDontSee('Tarefa 1')
+        ->call('toggleColumn', 'title')
+        ->assertSee('Tarefa 1');
+});
+
+it('shows production data only to the owner and admins', function (): void {
+    $editor = ProjectMember::factory()->for($this->project)->create()->user;
+
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->call('selectEnvironment', 'production')
+        ->assertSee('Real de produção');
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Database::class, ['project' => $this->project])
+        ->assertSet('environment', 'production')
+        ->assertSee('Real de produção');
+
+    Livewire::actingAs($editor)->test(Database::class, ['project' => $this->project])
+        ->call('selectEnvironment', 'production')
+        ->assertSet('environment', 'preview')
+        ->assertDontSee('Real de produção');
+});
+
+it('does not open for viewers', function (): void {
+    $viewer = ProjectMember::factory()->viewer()->for($this->project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Database::class, ['project' => $this->project])->assertForbidden();
+});
+
+it('exports the filtered rows as CSV', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->set('newColumn', 'title')->set('newOperator', 'eq')->set('newValue', 'Tarefa 3')
+        ->call('addFilter')
+        ->call('exportCsv')
+        ->assertRedirectContains('/banco/preview/tasks/csv?');
+});
+
+it('lets only owners and admins download the database file', function (): void {
+    $editor = ProjectMember::factory()->for($this->project)->create()->user;
+
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->call('downloadDatabase')
+        ->assertRedirect(route('projects.data.download', ['project' => $this->project->slug, 'environment' => 'preview']));
+
+    Livewire::actingAs($editor)->test(Database::class, ['project' => $this->project])
+        ->call('downloadDatabase')
+        ->assertNoRedirect();
+});
+
+it('lets the owner reset the preview data', function (): void {
+    $editor = ProjectMember::factory()->for($this->project)->create()->user;
+
+    Livewire::actingAs($editor)->test(Database::class, ['project' => $this->project])->call('resetPreview');
+    expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(30);
+
+    Livewire::actingAs($this->project->owner)->test(Database::class, ['project' => $this->project])
+        ->call('resetPreview')
+        ->assertSee('Nenhuma linha');
+});
+
+it('explains when the app has no database yet', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Database::class, ['project' => $project])
+        ->assertSee('O app ainda não tem tabelas');
+});

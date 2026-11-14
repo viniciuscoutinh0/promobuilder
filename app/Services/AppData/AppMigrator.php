@@ -22,17 +22,24 @@ final readonly class AppMigrator
      * Applies the pending files in one transaction: all of them, or none. $beforeCommit runs inside
      * it, on the migrated schema: whatever it throws undoes the migrations too.
      *
+     * $beforeApply runs first inside the transaction (a reset empties the database there).
+     *
      * @param  list<AppMigrationData>  $migrations
      * @param  (callable(PDO): void)|null  $beforeCommit
+     * @param  (callable(PDO): void)|null  $beforeApply
      * @return list<string> Names applied now.
      */
-    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null): array
+    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null, ?callable $beforeApply = null): array
     {
         $this->ensureLedger($db);
         // IMMEDIATE takes the write lock first, so two publishes never apply the same files.
         $db->exec('BEGIN IMMEDIATE');
 
         try {
+            if ($beforeApply !== null) {
+                $beforeApply($db);
+            }
+
             $pending = $this->pending($db, $migrations);
 
             $record = $db->prepare('INSERT INTO _migrations (name, hash, applied_at) VALUES (?, ?, ?)');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
+use App\Http\Controllers\Projects\AppDataDownloadController;
 use App\Http\Controllers\Publishing\OpenAppController;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
@@ -29,6 +30,14 @@ Route::middleware('auth')->group(function (): void {
     Route::redirect('/', '/projetos')->name('home');
     Route::livewire('/projetos', ProjectsIndex::class)->name('projects.index');
     Route::livewire('/projetos/{project:slug}', ProjectsShow::class)->name('projects.show');
+    Route::prefix('/projetos/{project:slug}/banco/{environment}')
+        ->where(['environment' => 'preview|production', 'table' => '[a-z][a-z0-9_]{0,62}'])
+        ->name('projects.data.')
+        ->group(function (): void {
+            // Each download writes a full copy of the database first.
+            Route::get('/download', [AppDataDownloadController::class, 'database'])->middleware('throttle:6,1')->name('download');
+            Route::get('/{table}/csv', [AppDataDownloadController::class, 'csv'])->middleware(['signed', 'throttle:30,1'])->name('csv');
+        });
     Route::post('/sair', [EntraController::class, 'logout'])->name('logout');
     // Sign-in hop to a published app: hands a one-time code to {slug}.{apps_domain}.
     // Not under /app*: nginx sends that prefix to Reverb.

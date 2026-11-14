@@ -9,6 +9,7 @@ use App\Actions\Chat\SendMessage;
 use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
+use App\Enums\AppEnvironment;
 use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
@@ -102,6 +103,16 @@ final class Show extends Component
     public function canEdit(): bool
     {
         return Auth::user()->can('update', $this->project);
+    }
+
+    /**
+     * The "Banco" tab: shown to whoever may see the data of at least one environment.
+     */
+    #[Computed]
+    public function canSeeData(): bool
+    {
+        return collect(AppEnvironment::cases())
+            ->contains(fn (AppEnvironment $environment): bool => Auth::user()->can('viewAppData', [$this->project, $environment]));
     }
 
     #[Computed]

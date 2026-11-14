@@ -135,6 +135,9 @@
             <flux:button.group>
                 <flux:button size="sm" icon="eye" x-bind:variant="tab === 'preview' ? 'primary' : 'outline'" x-on:click="tab = 'preview'">Preview</flux:button>
                 <flux:button size="sm" icon="code-bracket" x-bind:variant="tab === 'code' ? 'primary' : 'outline'" x-on:click="tab = 'code'">Código</flux:button>
+                @if ($this->canSeeData)
+                    <flux:button size="sm" icon="circle-stack" x-bind:variant="tab === 'database' ? 'primary' : 'outline'" x-on:click="tab = 'database'">Banco</flux:button>
+                @endif
             </flux:button.group>
             <template x-if="tab === 'preview'">
                 <div class="flex min-w-0 items-center gap-2">
@@ -159,5 +162,10 @@
         <div class="min-h-0 flex-1" x-show="tab === 'code'" x-cloak>
             <livewire:projects.code :project="$project" lazy />
         </div>
+        @if ($this->canSeeData)
+            <div class="min-h-0 flex-1" x-show="tab === 'database'" x-cloak>
+                <livewire:projects.database :project="$project" lazy />
+            </div>
+        @endif
     </section>
 </div>

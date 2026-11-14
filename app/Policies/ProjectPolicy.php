@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\AppAccess;
+use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
 use App\Models\Project;
 use App\Models\User;
@@ -86,6 +87,32 @@ final class ProjectPolicy
         }
 
         return $project->appGroups()->whereHas('users', fn ($users) => $users->whereKey($user->id))->exists();
+    }
+
+    /**
+     * The "Banco" panel: preview data for the people who build the app, production data only for
+     * the owner (who answers for it) and admins.
+     */
+    public function viewAppData(User $user, Project $project, AppEnvironment $environment): bool
+    {
+        if ($environment === AppEnvironment::Production) {
+            return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+        }
+
+        return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    /**
+     * Downloading the whole .sqlite file (every user's rows at once).
+     */
+    public function downloadAppData(User $user, Project $project): bool
+    {
+        return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    public function resetPreviewData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
     }
 
     private function roleOf(User $user, Project $project): ?ProjectRole

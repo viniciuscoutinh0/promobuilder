@@ -58,4 +58,16 @@ final readonly class AppDatabase
 
         return $db;
     }
+
+    /**
+     * Consistent copy of the database to $target, even while the app writes (VACUUM INTO).
+     */
+    public function copyTo(Project $project, AppEnvironment $environment, string $target): void
+    {
+        File::ensureDirectoryExists(dirname($target));
+        File::delete($target);
+
+        $statement = $this->connect($project, $environment)->prepare('VACUUM INTO ?');
+        $statement->execute([$target]);
+    }
 }

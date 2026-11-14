@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AppAccess;
+use App\Enums\AppEnvironment;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -106,4 +107,34 @@ it('opens a company-wide app to every signed in user', function (): void {
     $project = Project::factory()->create(['app_access' => AppAccess::Company]);
 
     expect(User::factory()->create()->can('openApp', $project))->toBeTrue();
+});
+
+it('shows preview data to owners and editors, production data to owners and admins', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+    $admin = User::factory()->admin()->create();
+    $preview = AppEnvironment::Preview;
+    $production = AppEnvironment::Production;
+
+    expect($project->owner->can('viewAppData', [$project, $preview]))->toBeTrue()
+        ->and($editor->can('viewAppData', [$project, $preview]))->toBeTrue()
+        ->and($viewer->can('viewAppData', [$project, $preview]))->toBeFalse()
+        ->and($project->owner->can('viewAppData', [$project, $production]))->toBeTrue()
+        ->and($admin->can('viewAppData', [$project, $production]))->toBeTrue()
+        ->and($editor->can('viewAppData', [$project, $production]))->toBeFalse()
+        ->and(User::factory()->create()->can('viewAppData', [$project, $preview]))->toBeFalse();
+});
+
+it('lets owners and admins download the database file, and only owners reset the preview data', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $admin = User::factory()->admin()->create();
+
+    expect($project->owner->can('downloadAppData', $project))->toBeTrue()
+        ->and($admin->can('downloadAppData', $project))->toBeTrue()
+        ->and($editor->can('downloadAppData', $project))->toBeFalse()
+        ->and($project->owner->can('resetPreviewData', $project))->toBeTrue()
+        ->and($editor->can('resetPreviewData', $project))->toBeFalse()
+        ->and($admin->can('resetPreviewData', $project))->toBeFalse();
 });
