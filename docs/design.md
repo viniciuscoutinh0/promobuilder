@@ -52,6 +52,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - **Auto-fix:**
   - Erro de build: automático, até 2 tentativas, a segunda com `gpt-6-astra`.
   - Erro de runtime: capturado no iframe via `postMessage`, mostrado com o botão "Corrigir". Não roda sozinho.
+  - A fatia 8 amplia o que conta como falha de build (`tsc`, testes, lint). Ver "Qualidade do agente".
 - **Visual Edits:**
   - Plugin Vite marca cada elemento JSX com `data-src="arquivo:linha:coluna"`, só no build de preview.
   - Texto e classes Tailwind são editados direto no AST (script Node com recast no builder), sem LLM.
@@ -65,6 +66,46 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
     - O seletor no iframe informa a versão do build do preview. A plataforma recusa escolhas feitas num preview de outra versão e confere de novo, sob o lock do projeto, se o arquivo mudou durante a chamada ao builder.
     - O seletor no iframe só aceita mensagens da origem da plataforma e só envia para ela. Isso não é fronteira de confiança: o código do app gerado roda no mesmo iframe e pode imitar o seletor. O efeito fica limitado a abrir o painel; aplicar exige clique do usuário.
     - Os dois builds de uma versão dividem o mesmo limite de tempo. Se só o build publicado falhar, a versão inteira fica com build falho.
+
+### Qualidade do agente (fatia 8)
+
+Objetivo: o agente gera código consistente com o design system da Promofarma, testado, com auto-fix confiável e qualidade medida. Decisões da sessão de grilling de 2026-11-14. ADRs 0001–0004.
+
+Estado de partida: o builder roda só `vite build`, então erro de tipo não falha o build. O agente não executa nada (só as 4 tools de arquivo). As regras do agente estão todas no Blade `resources/views/ai/code-agent.blade.php`. O template não tem runner de testes. Não existe medição de qualidade.
+
+- **8a. Gate `tsc`:**
+  - O builder roda `tsc --noEmit` antes do `vite build`. Erro de tipo é falha de build e dispara o auto-fix existente.
+  - `strict: true` só no template, para projetos novos. Projetos existentes passam pelo gate sem `strict`.
+- **8b. Evals:**
+  - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
+  - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, tokens e tempo. Saída em JSON, comparável entre execuções.
+  - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
+  - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
+- **8c. Feedback:**
+  - Botões 👍/👎 em cada resposta do agente. 👎 abre motivos (`não funcionou`, `não fez o que pedi`, `visual ruim`, `outro`) e comentário opcional.
+  - Tabela `message_feedback` (message, user, rating, reason, comment, version). Um voto por usuário por mensagem, alterável. Só quem edita o projeto vota.
+  - Tela admin com a lista de 👎 e link para projeto e versão. Restrita a admin da plataforma.
+  - Os últimos 5 👎 do projeto entram no system prompt como problemas já reportados, neutralizados com `QuotedBlock`. 👍 não entra.
+  - 👎 recorrentes viram regra de skill por curadoria manual, nunca automática.
+- **8d. Skills e design system:**
+  - Skills em `resources/agent-skills/{nome}/SKILL.md`, com frontmatter `name` e `description`. O system prompt lista nome e descrição; a tool `load_skill(name)` devolve o corpo. Mantidas pela plataforma, sem edição pelo usuário.
+  - Skills iniciais: `design-system`, `sqlite-data`, `company-datasets`, `forms`, `crud-page`, `testing`. As regras longas do Blade migram para elas.
+  - Design system: tokens `@promofarma/design-tokens` (artefato "Design System" da Promofarma). Snapshot do `tokens.json` commitado no repo. O comando `php artisan promobuilder:sync-design-tokens` gera o CSS do template.
+  - Mapeamento para shadcn: `--primary` = `marca`, `--primary-foreground` = `sobre-fill`, superfícies, `ink`, `line`, perigo, foco, `radius` e as três pilhas de fonte (IBM Plex Sans, Space Grotesk, IBM Plex Mono). Tokens sem equivalente viram cores Tailwind (`bg-marca`, `text-ink-2`, `border-ok-line`).
+  - A skill `design-system` ensina as três classes de cor do DS (texto, preenchimento fixo, par que inverte) e proíbe hex solto.
+  - Tema por `data-tema="escuro|claro"` via `@custom-variant dark`, com fallback `prefers-color-scheme` e script anti-flash no `index.html`. Apps nascem com tema automático.
+  - O DS não define escala tipográfica: usa-se a do Tailwind até o time de design definir uma.
+  - Marca: `icone.png` é o favicon. `wordmark.png` e `wordmark-branco.png` ficam em `public/brand/`, escolhidos pelo fundo, sem filtro.
+  - `DESIGN.md` na raiz do app guarda só decisões locais (layout, densidade, ícone). O agente cria no primeiro prompt e só muda por pedido de estilo.
+- **8e. TDD:**
+  - Template ganha `vitest`, `@testing-library/react` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma, bloqueada para o usuário. O SDK `promobuilder.ts` ganha fake em memória.
+  - Tool `run_checks`: grava o estado atual numa ref temporária e chama `/check` no builder (`tsc`, `vitest`, `oxlint`). Timeout de 90 s. Saída truncada em 4000 caracteres. `MaxSteps` sobe de 40 para 60.
+  - Teste primeiro para lógica, dados, hooks, schemas e regras de negócio. Mudança só visual ou de texto não exige teste. A regra vive na skill `testing`, sem enforcement mecânico.
+- **8f. Gates e runtime:**
+  - Falha de build: `tsc`, `vitest`, erros do `oxlint` (warnings não) ou `vite build`. O log da etapa que falhou vai para o auto-fix. `MAX_ATTEMPTS` continua 2.
+  - Proibido apagar teste, usar `.skip` ou enfraquecer asserção para passar, salvo pedido de mudança de comportamento. Evals medem violações.
+  - Auto-fix de runtime continua manual, mas ganha contador e limite de 2 tentativas. O repórter também captura erros de error boundary do React.
+- **Projetos existentes:** recebem só o gate `tsc`, sem `strict`. Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
 
 ### Autenticação e autorização
 
@@ -158,6 +199,7 @@ Cada fatia é utilizável sozinha.
 5. **Visual Edits.**
 6. **Banco por projeto (SQLite).** 6a: motor, migrations, manifesto `tables`, SDK e queries do projeto, remoção de `app_records`. 6b: painel "Banco" para ver e exportar. 6c: edição pelo painel com auditoria, snapshots e restauração.
 7. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase; schema do Supabase vira migrations).
+8. **Qualidade do agente.** 8a: gate `tsc`. 8b: evals. 8c: feedback 👍/👎. 8d: skills e design system Promofarma. 8e: TDD com `vitest` e `run_checks`. 8f: testes e lint no gate, autofix de runtime com limite. Detalhe na seção "Qualidade do agente".
 
 ### Fatia 1 em detalhe
 

@@ -1,0 +1,18 @@
+# Glossário
+
+Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e docs.
+
+- **Agente (de código)**: o `CodeAgent` que lê e escreve arquivos do projeto a partir do chat. Não confundir com agentes de desenvolvimento (Claude Code) que trabalham neste repo.
+- **Projeto**: um app gerado. Tem repositório Git próprio, membros, versões e banco SQLite.
+- **Versão**: commit do projeto registrado na plataforma, com origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`) e status de build.
+- **Build**: execução no builder que transforma uma versão em `dist` de preview e publicado. Falha de build inclui checks falhos (fatia 8).
+- **Check**: verificação automática do código do projeto: `tsc`, `vitest` ou `oxlint`. Roda no builder.
+- **Gate**: conjunto de checks que precisa passar para o build ter sucesso.
+- **`run_checks`**: tool do agente que roda os checks sobre o estado atual, sem criar versão.
+- **Auto-fix**: geração automática (erro de build) ou por botão (erro de runtime) que tenta corrigir uma versão falha. Até 2 tentativas.
+- **Skill**: pacote de instruções do agente em `resources/agent-skills/{nome}/SKILL.md`, carregado sob demanda com `load_skill`. Não confundir com skills do Claude Code em `.claude/skills/`.
+- **Design system (DS)**: tokens `@promofarma/design-tokens`, aplicados ao template via snapshot.
+- **`DESIGN.md`**: arquivo na raiz de um projeto com as decisões visuais locais dele. Não confundir com `docs/design.md`, o design da plataforma.
+- **Eval**: caso fixo (prompt e critérios) rodado com o agente real para medir qualidade. Comando `promobuilder:eval`.
+- **Feedback**: voto 👍/👎 de um usuário numa resposta do agente, com motivo e comentário opcionais.
+- **Project knowledge**: texto do dono do projeto (`projects.knowledge`) injetado no system prompt.
