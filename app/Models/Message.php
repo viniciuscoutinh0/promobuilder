@@ -11,6 +11,8 @@ use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class Message extends Model
 {
@@ -31,6 +33,26 @@ final class Message extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The version this answer committed, if it changed files.
+     *
+     * @return HasOne<Version, $this>
+     */
+    public function version(): HasOne
+    {
+        return $this->hasOne(Version::class);
+    }
+
+    /**
+     * Thumbs up/down of people on this answer.
+     *
+     * @return HasMany<MessageFeedback, $this>
+     */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(MessageFeedback::class);
     }
 
     /**

@@ -59,7 +59,22 @@
                             </div>
                         </div>
                     @else
-                        <p class="max-w-[85%] text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                        <div class="max-w-[85%] space-y-1">
+                            <p class="text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                            @if ($this->canEdit)
+                                @php($vote = $this->myFeedback->get($message->id)?->rating)
+                                <div class="flex gap-1">
+                                    <flux:button size="xs" variant="subtle" square
+                                        icon="hand-thumb-up" :icon:variant="$vote === \App\Enums\FeedbackRating::Up ? 'solid' : 'outline'"
+                                        wire:click="rate({{ $message->id }}, 'up')"
+                                        aria-label="Resposta boa" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Up ? 'true' : 'false' }}" />
+                                    <flux:button size="xs" variant="subtle" square
+                                        icon="hand-thumb-down" :icon:variant="$vote === \App\Enums\FeedbackRating::Down ? 'solid' : 'outline'"
+                                        wire:click="rate({{ $message->id }}, 'down')"
+                                        aria-label="Resposta ruim" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Down ? 'true' : 'false' }}" />
+                                </div>
+                            @endif
+                        </div>
                     @endif
                 </div>
             @empty
@@ -168,4 +183,31 @@
             </div>
         @endif
     </section>
+
+    @if ($this->canEdit)
+        <flux:modal name="answer-feedback" class="w-full max-w-md">
+            <form wire:submit="saveFeedback" class="space-y-5">
+                <div>
+                    <flux:heading size="lg">O que não deu certo?</flux:heading>
+                    <flux:text class="mt-1">Seu retorno ajuda a IA a não repetir o problema neste projeto.</flux:text>
+                </div>
+
+                <flux:radio.group wire:model="feedback.reason" label="Motivo">
+                    @foreach ($feedbackReasons as $reason)
+                        <flux:radio :value="$reason->value" :label="$reason->label()" />
+                    @endforeach
+                </flux:radio.group>
+
+                <flux:textarea wire:model="feedback.comment" label="Comentário (opcional)" rows="3"
+                    placeholder="Ex.: o botão salvar não funciona no celular" maxlength="1000" />
+
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button variant="ghost">Pular</flux:button>
+                    </flux:modal.close>
+                    <flux:button type="submit" variant="primary">Enviar</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    @endif
 </div>

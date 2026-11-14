@@ -6,14 +6,21 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\SendMessage;
+use App\Actions\Feedback\RateAnswer;
+use App\Actions\Feedback\RemoveAnswerRating;
 use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
 use App\Enums\AppEnvironment;
+use App\Enums\FeedbackRating;
+use App\Enums\FeedbackReason;
 use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Feedback\CannotRateMessage;
+use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
+use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\Preview\PreviewUrl;
@@ -59,6 +66,14 @@ final class Show extends Component
 
     public string $liveContent = '';
 
+    /**
+     * The answer whose thumbs down is being explained in the feedback modal.
+     */
+    #[Locked]
+    public ?int $feedbackMessageId = null;
+
+    public AnswerFeedbackForm $feedback;
+
     public ?string $liveActivity = null;
 
     public function mount(Project $project): void
@@ -97,6 +112,92 @@ final class Show extends Component
     public function versions(): Collection
     {
         return $this->project->versions()->latest('number')->limit(50)->get();
+    }
+
+    /**
+     * The current person's votes on this project's answers, by message id.
+     *
+     * @return Collection<int, MessageFeedback>
+     */
+    #[Computed]
+    public function myFeedback(): Collection
+    {
+        return MessageFeedback::query()
+            ->where('user_id', Auth::id())
+            ->whereIn('message_id', $this->project->messages()->select('id'))
+            ->get(['id', 'message_id', 'rating'])
+            ->keyBy('message_id');
+    }
+
+    /**
+     * Thumbs up or down on an answer; the same thumb again removes the vote. A thumbs down opens
+     * the modal that asks why.
+     */
+    public function rate(int $messageId, string $rating): void
+    {
+        if (! $this->canEdit) {
+            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
+
+            return;
+        }
+
+        $answer = $this->project->messages()->find($messageId);
+        $rating = FeedbackRating::tryFrom($rating);
+
+        if ($answer === null || $rating === null) {
+            return;
+        }
+
+        if ($this->myFeedback->get($answer->id)?->rating === $rating) {
+            app(RemoveAnswerRating::class)->handle($answer, Auth::user());
+            unset($this->myFeedback);
+
+            return;
+        }
+
+        try {
+            app(RateAnswer::class)->handle($answer, Auth::user(), $rating);
+        } catch (CannotRateMessage) {
+            return;
+        }
+
+        unset($this->myFeedback);
+
+        if ($rating === FeedbackRating::Down) {
+            $this->feedback->reset();
+            $this->feedbackMessageId = $answer->id;
+            Flux::modal('answer-feedback')->show();
+        }
+    }
+
+    public function saveFeedback(): void
+    {
+        if (! $this->canEdit || $this->feedbackMessageId === null) {
+            return;
+        }
+
+        $this->feedback->validate();
+        $answer = $this->project->messages()->find($this->feedbackMessageId);
+
+        if ($answer !== null) {
+            try {
+                app(RateAnswer::class)->handle(
+                    $answer,
+                    Auth::user(),
+                    FeedbackRating::Down,
+                    FeedbackReason::tryFrom($this->feedback->reason),
+                    $this->feedback->comment,
+                );
+            } catch (CannotRateMessage) {
+                // The answer changed meanwhile; nothing to explain anymore.
+            }
+        }
+
+        $this->feedbackMessageId = null;
+        $this->feedback->reset();
+        unset($this->myFeedback);
+        Flux::modal('answer-feedback')->close();
+        Flux::toast('Obrigado pelo retorno.');
     }
 
     #[Computed]
@@ -280,6 +381,6 @@ final class Show extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.show')->title($this->project->name);
+        return view('livewire.projects.show', ['feedbackReasons' => FeedbackReason::cases()])->title($this->project->name);
     }
 }

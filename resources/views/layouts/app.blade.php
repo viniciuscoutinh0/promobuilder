@@ -19,6 +19,9 @@
                     <flux:navbar.item icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>
                         Grupos
                     </flux:navbar.item>
+                    <flux:navbar.item icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>
+                        Feedback
+                    </flux:navbar.item>
                     <flux:dropdown>
                         <flux:navbar.item icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')">
                             Dados
