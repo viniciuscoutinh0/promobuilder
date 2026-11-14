@@ -21,3 +21,11 @@ O builder roda só `vite build`. Erro de tipo não falha o build e quebra em run
 - Builds mais lentos: `tsc` e `vitest` somam tempo dentro do limite do builder.
 - Projetos existentes com erro de tipo latente passam a falhar no próximo build e entram no auto-fix.
 - O agente pode tentar passar o gate apagando ou pulando testes. A skill `testing` proíbe isso e os evals medem violações.
+
+## Adendo (2026-11-14, fatia 8e): checks em container próprio
+
+`tsc` e `vite build` não executam o código do app, mas o `vitest` executa. O builder monta os workspaces de todos os projetos e escreve nos builds de todos eles, então um teste malicioso poderia ler outro projeto ou sobrescrever um app publicado. Os checks rodam no container `promobuilder_checker`:
+- sem volumes, com raiz read-only, tmpfs e limites;
+- só na rede interna `checks`, compartilhada com o builder;
+- o builder exige um token que só a plataforma conhece.
+O checker recebe os arquivos do projeto como tar e não guarda nada entre execuções.

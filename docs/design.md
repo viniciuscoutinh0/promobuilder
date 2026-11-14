@@ -100,8 +100,11 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Marca: `icone.png` é o favicon. `wordmark.png` e `wordmark-branco.png` ficam em `public/brand/`, escolhidos pelo fundo, sem filtro.
   - `DESIGN.md` na raiz do app guarda só decisões locais (layout, densidade, ícone). O agente cria no primeiro prompt e só muda por pedido de estilo.
 - **8e. TDD:**
-  - Template ganha `vitest`, `@testing-library/react` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma, bloqueada para o usuário. O SDK `promobuilder.ts` ganha fake em memória.
-  - Tool `run_checks`: grava o estado atual numa ref temporária e chama `/check` no builder (`tsc`, `vitest`, `oxlint`). Timeout de 90 s. Saída truncada em 4000 caracteres. `MaxSteps` sobe de 40 para 60.
+  - Template ganha `vitest`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma (`vitest.platform.config.mjs`), bloqueada para o usuário.
+  - Fake do SDK: `src/lib/promobuilder-fake.ts` (arquivo da plataforma, protegido e substituído no build, como o SDK). `installFakePb()` troca o `fetch` por uma API em memória, então os testes usam o SDK real.
+  - **Container checker** (`promobuilder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Os processos dos testes são mortos com o grupo inteiro ao fim de cada check.
+  - O builder exige `BUILDER_TOKEN` em toda chamada, para que código de teste não dispare builds de outros projetos.
+  - Tool `run_checks`: grava o estado atual como commit fora de qualquer branch (índice temporário e `commit-tree`) e chama `/check` no builder. Saída das etapas que falharam, truncada em 4000 caracteres. Check típico: ~3 s. `MaxSteps` subiu de 40 para 60.
   - Teste primeiro para lógica, dados, hooks, schemas e regras de negócio. Mudança só visual ou de texto não exige teste. A regra vive na skill `testing`, sem enforcement mecânico.
 - **8f. Gates e runtime:**
   - Falha de build: `tsc`, `vitest`, erros do `oxlint` (warnings não) ou `vite build`. O log da etapa que falhou vai para o auto-fix. `MAX_ATTEMPTS` continua 2.

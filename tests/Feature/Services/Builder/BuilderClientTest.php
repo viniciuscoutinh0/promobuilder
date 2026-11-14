@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Data\Visual\VisualTargetData;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
+use App\Exceptions\Builder\ChecksBusy;
 use App\Exceptions\Visual\VisualEditUnsupported;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
@@ -88,4 +89,41 @@ it('reports edits the builder cannot make', function (): void {
 
     expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2')))
         ->toThrow(VisualEditUnsupported::class, 'No JSX element');
+});
+
+it('sends the token the builder requires on every call', function (): void {
+    config()->set('services.builder.token', 'secret-token');
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+
+    app(BuilderClient::class)->build(Version::factory()->create(), 'abc');
+
+    Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer secret-token'));
+});
+
+it('checks a commit and maps each step', function (): void {
+    Http::fake(['builder.test/check' => Http::response(['ok' => false, 'steps' => [
+        ['name' => 'typecheck', 'ok' => true, 'output' => ''],
+        ['name' => 'tests', 'ok' => false, 'output' => 'FAIL src/a.test.ts'],
+    ]])]);
+
+    $result = app(BuilderClient::class)->check('abc', str_repeat('a', 40));
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->steps)->toHaveCount(2)
+        ->and($result->steps[1]->name)->toBe('tests')
+        ->and($result->steps[1]->passed)->toBeFalse()
+        ->and($result->steps[1]->output)->toBe('FAIL src/a.test.ts');
+    Http::assertSent(fn (Request $request): bool => $request['project'] === 'abc' && $request['sha'] === str_repeat('a', 40));
+});
+
+it('tells when the checker is busy with another project', function (): void {
+    Http::fake(['builder.test/check' => Http::response(['ok' => false, 'busy' => true, 'steps' => []], 429)]);
+
+    expect(fn () => app(BuilderClient::class)->check('abc', str_repeat('a', 40)))->toThrow(ChecksBusy::class);
+});
+
+it('reports the checker as unavailable when the check cannot run', function (): void {
+    Http::fake(['builder.test/check' => Http::response(['ok' => false, 'error' => 'down'], 502)]);
+
+    expect(fn () => app(BuilderClient::class)->check('abc', str_repeat('a', 40)))->toThrow(BuilderUnavailable::class);
 });

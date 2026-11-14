@@ -135,3 +135,20 @@ it('protects every build tool config file name, not only the template ones', fun
 it('keeps ordinary source files writable', function (string $path): void {
     expect(app(ProjectWorkspace::class)->isProtected($path))->toBeFalse();
 })->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html']);
+
+it('snapshots the working tree, new files included, without committing it', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $head = $workspace->initialize($project);
+    $workspace->writeFile($project, 'src/pages/Novo.tsx', 'export default () => null;');
+    $workspace->writeFile($project, 'src/App.tsx', 'changed');
+
+    $sha = $workspace->snapshot($project);
+
+    expect($sha)->toMatch('/^[0-9a-f]{40}$/')
+        ->and($sha)->not->toBe($head)
+        ->and($workspace->head($project))->toBe($head)
+        ->and($workspace->changedFiles($project, $head, $sha))->toBe(['src/App.tsx', 'src/pages/Novo.tsx'])
+        ->and($workspace->readFile($project, 'src/pages/Novo.tsx'))->toBe('export default () => null;')
+        ->and($workspace->commit($project, 'Real commit'))->not->toBeNull();
+});

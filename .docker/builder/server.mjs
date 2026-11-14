@@ -3,9 +3,11 @@
 // repository, type checks it with tsc, runs "vite build" against the shared template node_modules
 // and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
 // reporter, element picker) and the published app to /builds/{project}/live/{version} (none of those).
+// POST /check runs the type check, tests and lint of a commit in the isolated checker container.
 // POST /visual/inspect and /visual/apply read and change one JSX element of a file sent in the
 // body (Visual Edits); they touch no file. Holds no secrets and has no database access.
 import { spawn } from "node:child_process";
+import { timingSafeEqual } from "node:crypto";
 import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -24,7 +26,7 @@ const MAX_LOG_CHARS = 20_000;
 // Data access rules of the app, validated by the platform after the build.
 const APP_CONFIG = "app.config.json";
 const MAX_APP_CONFIG_BYTES = 64_000;
-const SDK_FILE = "src/lib/promobuilder.ts";
+const PLATFORM_FILES = ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"];
 // Database files of the app (migrations and queries), validated and applied by the platform.
 const DB_DIRS = { migrations: "db/migrations", queries: "db/queries" };
 const MAX_DB_FILES = 200;
@@ -42,6 +44,22 @@ const PLATFORM_ORIGIN = (() => {
 const BUILD_CONFIG_PATTERN = /^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i;
 
 const MAX_BUILD_BODY = 10_000;
+// Only the platform may call the builder: the checker container shares a network with it and
+// runs untrusted tests, which must not start builds that overwrite other projects' outputs.
+const BUILDER_TOKEN = process.env.BUILDER_TOKEN ?? "";
+if (BUILDER_TOKEN.length < 32) {
+  console.error("BUILDER_TOKEN must be set to a random value of at least 32 characters.");
+  process.exit(1);
+}
+const EXPECTED_AUTHORIZATION = Buffer.from(`Bearer ${BUILDER_TOKEN}`);
+
+function authorized(request) {
+  const given = Buffer.from(request.headers.authorization ?? "");
+  return given.length === EXPECTED_AUTHORIZATION.length && timingSafeEqual(given, EXPECTED_AUTHORIZATION);
+}
+// The checker container (checker.mjs) and the time a check may take, upload included.
+const CHECKER_URL = process.env.CHECKER_URL ?? "http://promobuilder_checker:8080";
+const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
 // A source file (the platform caps them at 200 KB) plus the edit, JSON-escaped.
 const MAX_VISUAL_BODY = 600_000;
 // Parsing and printing run on this process's event loop: few at a time, so builds keep going.
@@ -171,27 +189,41 @@ async function readDbFiles(directory) {
   return { files };
 }
 
+// Exports a commit into workdir and applies the platform's rules: allowed packages only, no
+// build tool configs, platform files replaced. Returns an error message, or null when ready.
+async function prepare(project, sha, workdir) {
+  await exportCommit(project, sha, workdir);
+
+  const blocked = await disallowedPackages(workdir);
+  if (blocked.length > 0) {
+    return `Packages not allowed in this platform: ${blocked.join(", ")}.`;
+  }
+
+  // Defense in depth: the pinned --config of every tool already ignores these files.
+  for (const entry of await readdir(workdir)) {
+    if (BUILD_CONFIG_PATTERN.test(entry)) {
+      await rm(path.join(workdir, entry), { force: true });
+    }
+  }
+
+  // Platform files (SDK, its test fake, test types) always come from the platform: older
+  // projects lack them, edited copies are replaced.
+  for (const file of PLATFORM_FILES) {
+    await mkdir(path.join(workdir, file, ".."), { recursive: true });
+    await rm(path.join(workdir, file), { force: true });
+    await copyFile(path.join(TEMPLATE, file), path.join(workdir, file));
+  }
+
+  return null;
+}
+
 async function build({ project, sha, version }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
-    await exportCommit(project, sha, workdir);
-
-    const blocked = await disallowedPackages(workdir);
-    if (blocked.length > 0) {
-      return { ok: false, log: `Packages not allowed in this platform: ${blocked.join(", ")}.` };
+    const refused = await prepare(project, sha, workdir);
+    if (refused) {
+      return { ok: false, log: refused };
     }
-
-    // Defense in depth: the pinned --config below already ignores these files.
-    for (const entry of await readdir(workdir)) {
-      if (BUILD_CONFIG_PATTERN.test(entry)) {
-        await rm(path.join(workdir, entry), { force: true });
-      }
-    }
-
-    // The SDK always comes from the platform: older projects lack it, edited copies are replaced.
-    await mkdir(path.join(workdir, SDK_FILE, ".."), { recursive: true });
-    await rm(path.join(workdir, SDK_FILE), { force: true });
-    await copyFile(path.join(TEMPLATE, SDK_FILE), path.join(workdir, SDK_FILE));
 
     const appConfig = await readAppConfig(workdir);
     if (appConfig.error) {
@@ -232,6 +264,43 @@ async function build({ project, sha, version }) {
   }
 }
 
+// Type check, tests and lint of a commit, run by the isolated checker: the builder sees every
+// project's files, so it never executes project code itself.
+async function check({ project, sha }) {
+  const workdir = await mkdtemp(path.join(tmpdir(), "check-"));
+  try {
+    const refused = await prepare(project, sha, workdir);
+    if (refused) {
+      return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
+    }
+
+    const archive = await new Promise((resolve, reject) => {
+      const tar = spawn("tar", ["-c", "-C", workdir, "."]);
+      const chunks = [];
+      tar.stdout.on("data", (chunk) => chunks.push(chunk));
+      tar.on("error", reject);
+      tar.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("Could not pack the project."))));
+    });
+
+    const response = await fetch(`${CHECKER_URL}/check`, {
+      method: "POST",
+      headers: { "content-type": "application/x-tar" },
+      body: archive,
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    if (response.status === 429) {
+      return { ok: false, busy: true, steps: [] };
+    }
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result?.error ?? `Checker answered ${response.status}.`);
+    }
+    return { ok: Boolean(result.ok), steps: Array.isArray(result.steps) ? result.steps : [] };
+  } finally {
+    await rm(workdir, { recursive: true, force: true });
+  }
+}
+
 function visualEdit(url, payload) {
   const { source, line, column, text, className } = payload ?? {};
   if (typeof source !== "string" || !Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0) {
@@ -262,7 +331,12 @@ createServer(async (request, response) => {
     return respond(response, 200, { ok: true });
   }
   const isVisual = request.url === "/visual/inspect" || request.url === "/visual/apply";
-  if (request.method !== "POST" || (request.url !== "/build" && !isVisual)) {
+  if (!authorized(request)) {
+    request.resume();
+    return respond(response, 401, { ok: false, log: "Unauthorized." });
+  }
+  const isCheck = request.url === "/check";
+  if (request.method !== "POST" || (request.url !== "/build" && !isVisual && !isCheck)) {
     return respond(response, 404, { ok: false, log: "Not found." });
   }
   if (isVisual && visualRunning >= MAX_VISUAL_CONCURRENCY) {
@@ -295,6 +369,18 @@ createServer(async (request, response) => {
   }
 
   const { project, sha, version } = payload ?? {};
+  if (isCheck) {
+    if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "")) {
+      return respond(response, 422, { ok: false, error: "Invalid check request." });
+    }
+    try {
+      const result = await check({ project, sha });
+      return respond(response, result.busy ? 429 : 200, result);
+    } catch (error) {
+      return respond(response, 502, { ok: false, error: String(error?.message ?? error) });
+    }
+  }
+
   if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1) {
     return respond(response, 422, { ok: false, log: "Invalid build request." });
   }

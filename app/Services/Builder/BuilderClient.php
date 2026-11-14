@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Services\Builder;
 
 use App\Data\Builder\BuildResultData;
+use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
+use App\Exceptions\Builder\ChecksBusy;
 use App\Exceptions\Visual\VisualEditUnsupported;
 use App\Models\Version;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -22,9 +25,8 @@ final readonly class BuilderClient
     public function build(Version $version, string $projectPublicId): BuildResultData
     {
         try {
-            $response = Http::baseUrl((string) config('services.builder.url'))
+            $response = $this->http()
                 ->timeout((int) config('services.builder.timeout'))
-                ->acceptJson()
                 ->post('/build', [
                     'project' => $projectPublicId,
                     'sha' => $version->commit_sha,
@@ -46,6 +48,33 @@ final readonly class BuilderClient
         $payload = $response->json() ?? [];
 
         return BuildResultData::fromResponse($payload);
+    }
+
+    /**
+     * Type check, tests and lint of a commit, run in the isolated checker container.
+     */
+    public function check(string $projectPublicId, string $sha): CheckResultData
+    {
+        try {
+            $response = $this->http()
+                ->timeout((int) config('services.builder.check_timeout', 120))
+                ->post('/check', ['project' => $projectPublicId, 'sha' => $sha]);
+        } catch (ConnectionException $exception) {
+            throw BuilderUnavailable::because($exception->getMessage(), $exception);
+        }
+
+        if ($response->status() === 429) {
+            throw ChecksBusy::forProject($projectPublicId);
+        }
+
+        if ($response->failed()) {
+            throw BuilderUnavailable::because("HTTP {$response->status()}");
+        }
+
+        /** @var array{ok?: mixed, steps?: mixed} $payload */
+        $payload = $response->json() ?? [];
+
+        return CheckResultData::fromResponse($payload);
     }
 
     /**
@@ -80,9 +109,8 @@ final readonly class BuilderClient
     private function visual(string $endpoint, string $source, VisualTargetData $target, array $changes): array
     {
         try {
-            $response = Http::baseUrl((string) config('services.builder.url'))
+            $response = $this->http()
                 ->timeout(30)
-                ->acceptJson()
                 ->post($endpoint, ['source' => $source, 'line' => $target->line, 'column' => $target->column, ...$changes]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
@@ -103,5 +131,13 @@ final readonly class BuilderClient
         }
 
         return $payload;
+    }
+
+    private function http(): PendingRequest
+    {
+        $request = Http::baseUrl((string) config('services.builder.url'))->acceptJson();
+        $token = (string) config('services.builder.token');
+
+        return $token === '' ? $request : $request->withToken($token);
     }
 }

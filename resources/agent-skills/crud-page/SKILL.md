@@ -5,7 +5,7 @@ description: Load before building a screen that lists records and lets people cr
 
 # List, create, edit and delete
 
-Also load `sqlite-data` (where the records live), `forms` (the create/edit form) and `design-system`.
+Also load `sqlite-data` (where the records live), `forms` (the create/edit form), `design-system` and `testing` (test the filters, the form validation and the row formatting).
 
 Structure of the page:
 1. Header: title, one-line description and a primary "Novo <item>" button.

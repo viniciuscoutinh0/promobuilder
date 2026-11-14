@@ -41,6 +41,11 @@ return [
     'builder' => [
         'url' => env('BUILDER_URL', 'http://promobuilder_builder:8080'),
         'timeout' => (int) env('BUILDER_TIMEOUT', 180),
+        // Shared with the builder only: the checker container, which runs untrusted tests next to
+        // the builder, must not be able to start builds.
+        'token' => env('BUILDER_TOKEN'),
+        // Type check, tests and lint of one commit (the checker itself stops at 90 s).
+        'check_timeout' => (int) env('BUILDER_CHECK_TIMEOUT', 120),
     ],
 
     'slack' => [

@@ -50,11 +50,39 @@ services:
     environment:
       # Not a secret: target origin for the preview error reporter.
       PLATFORM_ORIGIN: ${APP_URL:-}
+      CHECKER_URL: http://promobuilder_checker:8080
+      # Shared with the platform (BUILDER_TOKEN in .env); the checker never gets it.
+      BUILDER_TOKEN: ${BUILDER_TOKEN:?defina BUILDER_TOKEN no .env}
     volumes:
       - ./storage/app/workspaces:/workspaces:ro
       - ./storage/app/builds:/builds
     networks:
       - builder
+      - checks
+
+  # Runs the type check, tests and lint of a project for the builder. Tests execute untrusted
+  # project code, so it gets nothing to read or overwrite: no volumes, read-only root, a small
+  # tmpfs, resource limits and only the internal "checks" network, shared with the builder alone:
+  # never the "builder" network, where the PHP containers (php-fpm) are reachable. Same image as
+  # the builder.
+  promobuilder_checker:
+    image: ${BUILDER_IMAGE:-lovable-promobuilder_builder}
+    command: ["node", "/app/checker.mjs"]
+    restart: unless-stopped
+    depends_on:
+      - promobuilder_builder
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - checks
 
   promobuilder_http:
     # Nome fixo: o proxy externo encaminha para "promobuilder_http".
@@ -69,4 +97,7 @@ services:
 
 networks:
   builder:
+    internal: true
+  # Builder and checker only.
+  checks:
     internal: true

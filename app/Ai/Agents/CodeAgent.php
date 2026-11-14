@@ -9,11 +9,13 @@ use App\Ai\Tools\DeleteFile;
 use App\Ai\Tools\ListFiles;
 use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\ReadFile;
+use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
+use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
@@ -29,7 +31,7 @@ use Laravel\Ai\Promptable;
  * Edits a project's React source code through file tools.
  */
 #[Provider('openai')]
-#[MaxSteps(40)]
+#[MaxSteps(60)]
 #[Timeout(180)]
 final class CodeAgent implements Agent, Conversational, HasTools
 {
@@ -88,6 +90,7 @@ final class CodeAgent implements Agent, Conversational, HasTools
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
             new LoadSkill(app(AgentSkills::class)),
+            new RunChecks($this->project, $this->workspace, app(BuilderClient::class)),
         ];
     }
 }
