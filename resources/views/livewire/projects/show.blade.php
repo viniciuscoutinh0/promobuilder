@@ -1,8 +1,22 @@
-<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
+<div class="grid h-full min-h-0 grid-cols-1 bg-zinc-50 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] dark:bg-zinc-900">
     {{-- Chat --}}
-    <section class="flex min-h-0 flex-col border-zinc-200 lg:border-e dark:border-zinc-700">
-        <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-4 dark:border-zinc-700">
-            <flux:heading class="truncate">{{ $project->name }}</flux:heading>
+    <section class="flex min-h-0 flex-col">
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
+            <flux:dropdown position="bottom" align="start">
+                <flux:button variant="ghost" size="sm" icon:trailing="chevron-down" class="max-w-full min-w-0 font-semibold!" aria-label="Menu do projeto">
+                    <span class="truncate">{{ $project->name }}</span>
+                </flux:button>
+                <flux:menu>
+                    <flux:menu.item icon="arrow-left" :href="route('projects.index')" wire:navigate>Projetos</flux:menu.item>
+                    <flux:menu.separator />
+                    @if ($this->canEdit)
+                        <flux:modal.trigger name="project-rename">
+                            <flux:menu.item icon="pencil">Renomear</flux:menu.item>
+                        </flux:modal.trigger>
+                    @endif
+                    <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
 
             <div class="flex items-center gap-1">
             <livewire:projects.data-access :project="$project" />
@@ -30,8 +44,6 @@
                     @endforeach
                 </flux:menu>
             </flux:dropdown>
-            <livewire:projects.publish :project="$project" />
-
             </div>
         </div>
 
@@ -156,11 +168,16 @@
     </section>
 
     {{-- Preview and code --}}
-    <section class="hidden min-h-0 flex-col bg-zinc-100 lg:flex dark:bg-zinc-900"
+    <section class="hidden min-h-0 flex-col lg:flex"
         x-data="{
             base: @js($previewBaseUrl),
             origin: @js($previewOrigin),
             tab: 'preview',
+            path: '/',
+            go() {
+                this.path = '/' + this.path.trim().replace(/^\/+/, '');
+                this.$refs.frame.src = this.base + this.path;
+            },
             visual: false,
             built: @js($this->hasBuiltPreview),
             fresh: false,
@@ -176,25 +193,42 @@
             if ($event.data?.type === 'promobuilder:ready') setVisual(visual);
             if ($event.data?.type === 'promobuilder:element-selected' && visual) $wire.$dispatch('visual-element-selected', { src: String($event.data.src), version: Number($event.data.version) || 0 });
         ">
-        <div class="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-800">
-            <flux:button.group>
-                <flux:button size="sm" icon="eye" x-bind:variant="tab === 'preview' ? 'primary' : 'outline'" x-on:click="tab = 'preview'">Preview</flux:button>
-                <flux:button size="sm" icon="code-bracket" x-bind:variant="tab === 'code' ? 'primary' : 'outline'" x-on:click="tab = 'code'">Código</flux:button>
+        <div class="flex h-14 shrink-0 items-center gap-2 px-2">
+            <div class="flex items-center gap-0.5 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-800">
+                <flux:tooltip content="Preview">
+                    <flux:button size="sm" square icon="eye" aria-label="Preview" variant="subtle" x-bind:class="tab === 'preview' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'preview'" x-on:click="tab = 'preview'" />
+                </flux:tooltip>
+                <flux:tooltip content="Código">
+                    <flux:button size="sm" square icon="code-bracket" aria-label="Código" variant="subtle" x-bind:class="tab === 'code' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'code'" x-on:click="tab = 'code'" />
+                </flux:tooltip>
                 @if ($this->canSeeData)
-                    <flux:button size="sm" icon="circle-stack" x-bind:variant="tab === 'database' ? 'primary' : 'outline'" x-on:click="tab = 'database'">Banco</flux:button>
+                    <flux:tooltip content="Banco">
+                        <flux:button size="sm" square icon="circle-stack" aria-label="Banco" variant="subtle" x-bind:class="tab === 'database' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'database'" x-on:click="tab = 'database'" />
+                    </flux:tooltip>
                 @endif
-            </flux:button.group>
-            <template x-if="tab === 'preview'">
-                <div class="flex min-w-0 items-center gap-2">
-                    <flux:button size="sm" variant="ghost" icon="arrow-path" x-on:click="$refs.frame.src = base + '/?t=' + Date.now()" aria-label="Recarregar preview" />
-                    @if ($this->canEdit)
-                        <flux:button size="sm" icon="cursor-arrow-rays" x-bind:variant="visual ? 'primary' : 'ghost'" x-on:click="setVisual(! visual)">Editar visualmente</flux:button>
-                    @endif
-                    <flux:text size="sm" class="truncate">{{ $previewBaseUrl }}</flux:text>
-                </div>
-            </template>
+            </div>
+
+            <div class="mx-auto flex min-w-0 max-w-md flex-1 items-center gap-1" x-show="tab === 'preview'">
+                @if ($this->canEdit)
+                    <flux:tooltip content="Editar visualmente">
+                        <flux:button size="sm" square icon="cursor-arrow-rays" aria-label="Editar visualmente" variant="ghost" x-bind:class="visual && 'bg-accent! text-accent-foreground!'" x-bind:aria-pressed="visual" x-on:click="setVisual(! visual)" />
+                    </flux:tooltip>
+                @endif
+                <form class="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1 dark:border-zinc-700 dark:bg-zinc-800" x-on:submit.prevent="go()">
+                    <flux:button size="xs" variant="subtle" square icon="arrow-path" aria-label="Recarregar preview" x-on:click="$refs.frame.src = base + path + (path.includes('?') ? '&' : '?') + 't=' + Date.now()" />
+                    <input type="text" x-model="path" aria-label="Endereço da página" spellcheck="false"
+                        class="h-7 min-w-0 flex-1 bg-transparent font-mono text-xs text-zinc-700 outline-none dark:text-zinc-200" />
+                    <flux:button size="xs" variant="subtle" square icon="arrow-top-right-on-square" aria-label="Abrir em nova aba" x-bind:href="base + path" target="_blank" />
+                </form>
+            </div>
+
+            <div class="ms-auto">
+                <livewire:projects.publish :project="$project" />
+            </div>
         </div>
-        <div class="relative min-h-0 flex-1 p-3" x-show="tab === 'preview'">
+
+        <div data-canvas-panel class="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+        <div class="relative min-h-0 flex-1" x-show="tab === 'preview'">
             @if ($this->canEdit)
                 <livewire:projects.visual-edit :project="$project" />
             @endif
@@ -204,7 +238,7 @@
             <div class="h-full" wire:ignore>
                 {{-- Skeleton until the first build; afterwards a new build crosses into view (docs/design.md, "Movimento e ícones"). --}}
                 <div @class(['t-skel h-full', 'is-revealed' => $this->hasBuiltPreview]) x-bind:class="{ 'is-revealed': built }">
-                    <div class="t-skel-skeleton is-pulsing flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800" aria-hidden="true">
+                    <div class="t-skel-skeleton is-pulsing flex flex-col gap-4 bg-white p-6 dark:bg-zinc-800" aria-hidden="true">
                         <div class="h-6 w-1/3 rounded-md bg-zinc-200 dark:bg-zinc-700"></div>
                         <div class="flex flex-1 gap-4">
                             <div class="hidden w-40 rounded-md bg-zinc-100 xl:block dark:bg-zinc-700/60"></div>
@@ -219,7 +253,7 @@
                     <div class="t-skel-content">
                         <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
                             x-on:load="if (fresh) { fresh = false; built = true; $el.classList.remove('t-preview-in'); void $el.offsetWidth; $el.classList.add('t-preview-in') }"
-                            class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
+                            class="h-full w-full bg-white"
                             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
                     </div>
                 </div>
@@ -233,6 +267,7 @@
                 <livewire:projects.database :project="$project" lazy />
             </div>
         @endif
+        </div>
     </section>
 
     @if ($this->canEdit)
@@ -257,6 +292,22 @@
                         <flux:button variant="ghost">Pular</flux:button>
                     </flux:modal.close>
                     <flux:button type="submit" variant="primary">Enviar</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    @endif
+
+    @if ($this->canEdit)
+        <flux:modal name="project-rename" class="w-full max-w-md">
+            <form wire:submit="rename" class="space-y-5">
+                <div>
+                    <flux:heading size="lg">Renomear projeto</flux:heading>
+                    <flux:text class="mt-1">O endereço do projeto não muda.</flux:text>
+                </div>
+                <flux:input wire:model="newName" label="Nome" maxlength="80" />
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
+                    <flux:button type="submit" variant="primary">Salvar</flux:button>
                 </div>
             </form>
         </flux:modal>

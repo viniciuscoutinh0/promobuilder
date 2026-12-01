@@ -81,6 +81,8 @@ final class Show extends Component
     /**
      * Text and activity of the answer being streamed right now.
      */
+    public string $newName = '';
+
     public ?int $liveMessageId = null;
 
     public string $liveContent = '';
@@ -106,6 +108,24 @@ final class Show extends Component
         $this->previewEntryUrl = $previewUrl->entry($project, app(IssuePreviewCode::class)->handle($project, Auth::user()));
         // The first request of a new project starts with an interview (docs/design.md, "Entrevista e spec").
         $this->planMode = ! $project->messages()->where('role', MessageRole::User->value)->exists();
+        $this->newName = $project->name;
+    }
+
+    /**
+     * The project name named from the first request is often only a start: people rename it here.
+     * The slug, and so the project's address, stays.
+     */
+    public function rename(): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        $this->newName = trim($this->newName);
+        $this->validate(['newName' => 'required|string|max:80']);
+
+        $this->project->update(['name' => $this->newName]);
+        Flux::modal('project-rename')->close();
     }
 
     /**

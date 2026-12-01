@@ -6,6 +6,7 @@ use App\Enums\BuildStatus;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\Version;
 use Livewire\Livewire;
 
@@ -111,4 +112,45 @@ it('keeps the project name readable next to icon actions with tooltips', functio
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSeeHtml('aria-label="Versões"')
         ->assertSee('Dados da empresa');
+});
+
+it('renames the project from the project menu', function (): void {
+    $project = Project::factory()->create(['name' => 'Controle de trocas de produtos']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Renomear')
+        ->assertSee('Dados da empresa')
+        ->set('newName', 'Trocas nas lojas')
+        ->call('rename')
+        ->assertHasNoErrors();
+
+    expect($project->refresh()->name)->toBe('Trocas nas lojas');
+});
+
+it('asks for a name and keeps viewers from renaming', function (): void {
+    $project = Project::factory()->create(['name' => 'Trocas']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('newName', ' ')
+        ->call('rename')
+        ->assertHasErrors(['newName' => 'required']);
+
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->assertDontSee('Renomear')
+        ->set('newName', 'Outro')
+        ->call('rename');
+
+    expect($project->refresh()->name)->toBe('Trocas');
+});
+
+it('puts the canvas views, the page address and publishing in the canvas toolbar', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('aria-label="Preview"')
+        ->assertSeeHtml('aria-label="Código"')
+        ->assertSeeHtml('aria-label="Endereço da página"')
+        ->assertSeeHtml('aria-label="Abrir em nova aba"')
+        ->assertSeeHtml('data-canvas-panel');
 });
