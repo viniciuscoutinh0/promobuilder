@@ -17,6 +17,7 @@ use App\Models\Dataset;
 use App\Models\User;
 use App\Queries\Evals\EvalRunStatsQuery;
 use App\Queries\Evals\StyleViolationsQuery;
+use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
@@ -44,6 +45,7 @@ final readonly class RunEvalCase
         private EvalRunStatsQuery $stats,
         private UnmetEvalExpectationsQuery $unmetExpectations,
         private StyleViolationsQuery $styleViolations,
+        private TestTamperingQuery $testTampering,
         private ProjectWorkspace $workspace,
         private BuilderClient $builder,
     ) {}
@@ -102,6 +104,7 @@ final readonly class RunEvalCase
             count($this->styleViolations->handle($project)),
             count(preg_grep('#^src/.+\.test\.tsx?$#', $this->workspace->listFiles($project)) ?: []),
             $this->finalChecks($project->public_id, $this->workspace->head($project)),
+            $this->testTampering->handle($project),
         );
     }
 

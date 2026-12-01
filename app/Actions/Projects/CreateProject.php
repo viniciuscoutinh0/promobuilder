@@ -30,6 +30,7 @@ final readonly class CreateProject
                 'owner_id' => $owner->id,
                 'name' => $name,
                 'slug' => $this->uniqueSlug($name),
+                'template_version' => Project::CHECKED_TEMPLATE_VERSION,
             ]);
 
             $project->members()->create([

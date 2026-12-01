@@ -32,7 +32,8 @@ final readonly class BuildVersion
 
         $version->update(['build_status' => BuildStatus::Building]);
 
-        $result = $this->builder->build($version, $version->project()->value('public_id'));
+        $project = $version->project()->firstOrFail(['id', 'public_id', 'template_version']);
+        $result = $this->builder->build($version, $project->public_id, $project->buildRunsChecks());
         $succeeded = $result->succeeded;
         $log = $result->log;
         $appConfig = null;

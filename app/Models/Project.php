@@ -18,6 +18,11 @@ final class Project extends Model
     use HasFactory;
 
     /**
+     * First template with vitest and the platform's test and lint rules (docs/design.md, 8f).
+     */
+    public const int CHECKED_TEMPLATE_VERSION = 2;
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function owner(): BelongsTo
@@ -110,6 +115,15 @@ final class Project extends Model
     }
 
     /**
+     * Builds of projects created from the vitest template fail on tests and lint errors too.
+     * Older projects never had those rules, so they keep the type check alone.
+     */
+    public function buildRunsChecks(): bool
+    {
+        return $this->template_version >= self::CHECKED_TEMPLATE_VERSION;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -117,6 +131,7 @@ final class Project extends Model
         return [
             'app_access' => AppAccess::class,
             'app_db_max_mb' => 'int',
+            'template_version' => 'int',
         ];
     }
 }

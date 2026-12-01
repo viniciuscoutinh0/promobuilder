@@ -81,6 +81,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, cores fora do design system (hex, paleta Tailwind, `bg-white`/`text-black` no código do app), tokens e tempo. Saída em JSON, comparável entre execuções.
   - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
   - Após 8d (`20261114-173045.json`): 13/13 casos, 0 cores fora do DS, 87,5% de builds de primeira (2 erros de tipo de `z.coerce.number()`, corrigidos pelo auto-fix; a skill `forms` foi corrigida depois), 1,3M tokens, 15% mais rápido.
+  - Após 8e (`20261114-181547.json`): 11/13 casos, 100% de builds de primeira, 0 cores fora do DS, 15 arquivos de teste, checks finais ok em 13/13. As 2 falhas não vieram do agente: o caso 07 quebrou no `json_encode` de saída com UTF-8 cortado (corrigido em `run_checks`) e o caso 13 parou por falta de créditos na OpenAI.
   - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
   - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
 - **8c. Feedback:**
@@ -110,6 +111,10 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Falha de build: `tsc`, `vitest`, erros do `oxlint` (warnings não) ou `vite build`. O log da etapa que falhou vai para o auto-fix. `MAX_ATTEMPTS` continua 2.
   - Proibido apagar teste, usar `.skip` ou enfraquecer asserção para passar, salvo pedido de mudança de comportamento. Evals medem violações.
   - Auto-fix de runtime continua manual, mas ganha contador e limite de 2 tentativas. O repórter também captura erros de error boundary do React.
+  - Implementação: `projects.template_version` (2 = template com `vitest`, `Project::CHECKED_TEMPLATE_VERSION`). O `/build` recebe `checks: true` para esses projetos e manda o projeto ao checker antes do `vite build`, com orçamento próprio (`CHECK_TIMEOUT_MS`), esperando se o checker estiver ocupado. O log começa com `Checks failed (etapas).`. Checker ocupado ou fora do ar gera `Checks could not run:`, que não dispara auto-fix. `BUILDER_TIMEOUT` subiu para 260 s.
+  - O "Corrigir" de erro do preview grava a mensagem com `kind = runtime_fix` e a tentativa. Duas seguidas sem outro pedido no meio bloqueiam a terceira, com aviso para descrever o problema no chat.
+  - Erros pegos por error boundary chegam ao repórter porque o React 19 os loga com `console.error(error)`: o repórter intercepta `console.error` com um `Error`. Um `console.error(err)` do próprio app também aparece no aviso, que tem "Ignorar".
+  - Evals ganham `test_tampering`: arquivo de teste apagado, `.skip`/`.only`/`.todo`/`xit` adicionados e `expect(` removidos, por versão do agente comparada à anterior (`TestTamperingQuery`).
 - **Projetos existentes:** recebem só o gate `tsc`, sem `strict`. Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
 
 ### Autenticação e autorização

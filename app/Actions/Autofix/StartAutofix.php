@@ -27,7 +27,7 @@ final readonly class StartAutofix
     /**
      * Builder failures no code change can repair (see .docker/builder/server.mjs).
      */
-    private const array NON_CODE_FAILURES = ['Packages not allowed in this platform', 'Build timed out after'];
+    private const array NON_CODE_FAILURES = ['Packages not allowed in this platform', 'Build timed out after', 'Checks could not run:'];
 
     public function __construct(private SendMessage $sendMessage) {}
 

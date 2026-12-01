@@ -11,6 +11,7 @@ final readonly class EvalResultData
 {
     /**
      * @param  list<string>  $failedExpectations
+     * @param  list<string>  $testTampering
      */
     public function __construct(
         public string $slug,
@@ -31,10 +32,13 @@ final readonly class EvalResultData
         public int $testFiles = 0,
         /** Type check, tests and lint of the final code; null when the checker could not run. */
         public ?bool $finalChecksOk = null,
+        /** Tests deleted, skipped or weakened by the agent (TestTamperingQuery). */
+        public array $testTampering = [],
     ) {}
 
     /**
      * @param  list<string>  $failedExpectations
+     * @param  list<string>  $testTampering
      */
     public static function fromRun(
         EvalCaseData $case,
@@ -46,6 +50,7 @@ final readonly class EvalResultData
         int $styleViolations = 0,
         int $testFiles = 0,
         ?bool $finalChecksOk = null,
+        array $testTampering = [],
     ): self {
         return new self(
             $case->slug,
@@ -65,6 +70,7 @@ final readonly class EvalResultData
             $styleViolations,
             $testFiles,
             $finalChecksOk,
+            $testTampering,
         );
     }
 
@@ -104,6 +110,7 @@ final readonly class EvalResultData
             'style_violations' => $this->styleViolations,
             'test_files' => $this->testFiles,
             'final_checks_ok' => $this->finalChecksOk,
+            'test_tampering' => $this->testTampering,
             'error' => $this->error,
         ];
     }

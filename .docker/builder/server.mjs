@@ -1,6 +1,7 @@
 // Build agent for generated React projects.
-// Receives POST /build {project, sha, version}, exports the commit from the project's Git
-// repository, type checks it with tsc, runs "vite build" against the shared template node_modules
+// Receives POST /build {project, sha, version, checks}, exports the commit from the project's Git
+// repository, type checks it with tsc (with checks: type check, tests and lint errors in the
+// isolated checker container), runs "vite build" against the shared template node_modules
 // and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
 // reporter, element picker) and the published app to /builds/{project}/live/{version} (none of those).
 // POST /check runs the type check, tests and lint of a commit in the isolated checker container.
@@ -13,6 +14,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { askChecker, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement, VisualEditError } from "./visual/edit.mjs";
@@ -92,6 +94,15 @@ const ERROR_REPORTER = `<script>(function () {
   }
   window.addEventListener("error", function (e) { report(e.message, e.error && e.error.stack); });
   window.addEventListener("unhandledrejection", function (e) { var r = e.reason || {}; report(r.message || r, r.stack); });
+  // Errors caught by a React error boundary never reach "error": React 19 logs them with
+  // console.error(error). Only Error objects count, not messages the app logs itself.
+  var consoleError = console.error;
+  console.error = function () {
+    for (var i = 0; i < arguments.length; i++) {
+      if (arguments[i] instanceof Error) { report(arguments[i].message, arguments[i].stack); break; }
+    }
+    return consoleError.apply(console, arguments);
+  };
 })();</script>`;
 
 async function injectPreviewScripts(outDir, version) {
@@ -217,7 +228,37 @@ async function prepare(project, sha, workdir) {
   return null;
 }
 
-async function build({ project, sha, version }) {
+// The project in workdir as a tar for the checker, without the linked node_modules.
+function pack(workdir) {
+  return new Promise((resolve, reject) => {
+    const tar = spawn("tar", ["-c", "-C", workdir, "--exclude=./node_modules", "."]);
+    const chunks = [];
+    tar.stdout.on("data", (chunk) => chunks.push(chunk));
+    tar.on("error", reject);
+    tar.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("Could not pack the project."))));
+  });
+}
+
+// Prefixes of failures no code change can repair: the platform skips the auto-fix for them.
+const CHECKER_BUSY = "Checks could not run: the checker stayed busy.";
+const CHECKER_FAILED = "Checks could not run:";
+
+// Type check, tests and lint errors of a prepared workdir, for the build gate.
+// Returns {ok, log}, the log being empty when every step passed.
+async function gate(workdir) {
+  let result;
+  try {
+    result = await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
+  } catch (error) {
+    return { ok: false, log: `${CHECKER_FAILED} ${error?.message ?? error}` };
+  }
+  if (result.busy) {
+    return { ok: false, log: `${CHECKER_BUSY} Try the build again.` };
+  }
+  return result.ok ? { ok: true, log: "" } : { ok: false, log: checksFailureLog(result.steps) };
+}
+
+async function build({ project, sha, version, checks }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
     const refused = await prepare(project, sha, workdir);
@@ -235,6 +276,16 @@ async function build({ project, sha, version }) {
       return { ok: false, log: db.error };
     }
 
+    // Projects from the vitest template: type check, tests and lint errors in the checker, on
+    // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.
+    let checked = { ok: true, log: "" };
+    if (checks) {
+      checked = await gate(workdir);
+      if (!checked.ok) {
+        return { ok: false, log: checked.log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      }
+    }
+
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
     const previewDir = path.join(BUILDS, project, String(version));
@@ -243,7 +294,9 @@ async function build({ project, sha, version }) {
 
     // Type check, preview build and published build share one BUILD_TIMEOUT_MS budget.
     const deadline = Date.now() + BUILD_TIMEOUT_MS;
-    const types = await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
+    const types = checks
+      ? { ok: true, output: "" }
+      : await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
     if (!types.ok) {
       return { ok: false, log: types.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
     }
@@ -274,28 +327,8 @@ async function check({ project, sha }) {
       return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
     }
 
-    const archive = await new Promise((resolve, reject) => {
-      const tar = spawn("tar", ["-c", "-C", workdir, "."]);
-      const chunks = [];
-      tar.stdout.on("data", (chunk) => chunks.push(chunk));
-      tar.on("error", reject);
-      tar.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("Could not pack the project."))));
-    });
-
-    const response = await fetch(`${CHECKER_URL}/check`, {
-      method: "POST",
-      headers: { "content-type": "application/x-tar" },
-      body: archive,
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-    });
-    if (response.status === 429) {
-      return { ok: false, busy: true, steps: [] };
-    }
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(result?.error ?? `Checker answered ${response.status}.`);
-    }
-    return { ok: Boolean(result.ok), steps: Array.isArray(result.steps) ? result.steps : [] };
+    // The agent waits for its answer, so a busy checker is reported at once (no retries).
+    return await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, waitWhenBusy: false });
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }
@@ -368,7 +401,7 @@ createServer(async (request, response) => {
     }
   }
 
-  const { project, sha, version } = payload ?? {};
+  const { project, sha, version, checks = false } = payload ?? {};
   if (isCheck) {
     if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "")) {
       return respond(response, 422, { ok: false, error: "Invalid check request." });
@@ -381,7 +414,7 @@ createServer(async (request, response) => {
     }
   }
 
-  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1) {
+  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1 || typeof checks !== "boolean") {
     return respond(response, 422, { ok: false, log: "Invalid build request." });
   }
 
@@ -391,7 +424,7 @@ createServer(async (request, response) => {
 
   running.add(project);
   try {
-    respond(response, 200, await build({ project, sha, version }));
+    respond(response, 200, await build({ project, sha, version, checks }));
   } catch (error) {
     respond(response, 200, { ok: false, log: String(error?.message ?? error) });
   } finally {

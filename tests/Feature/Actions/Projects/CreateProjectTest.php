@@ -54,3 +54,12 @@ it('keeps the slug short enough to be a subdomain of the published app', functio
     expect(strlen($project->slug))->toBeLessThanOrEqual(50)
         ->and($project->slug)->toMatch('/^[a-z0-9]+(-[a-z0-9]+)*$/');
 });
+
+it('marks new projects with the template version whose builds run tests and lint', function (): void {
+    Queue::fake([BuildVersionJob::class]);
+
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
+
+    expect($project->template_version)->toBe(Project::CHECKED_TEMPLATE_VERSION)
+        ->and($project->buildRunsChecks())->toBeTrue();
+});

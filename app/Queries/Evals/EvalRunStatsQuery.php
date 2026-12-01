@@ -15,7 +15,8 @@ use App\Models\Version;
 final readonly class EvalRunStatsQuery
 {
     /**
-     * The builder's log starts with this when tsc rejects the code (.docker/builder/checks/typecheck.mjs).
+     * In the builder's log when tsc rejects the code (.docker/builder/checks/typecheck.mjs): at the
+     * start, or after the "Checks failed" line of the build gate (checks/gate.mjs).
      */
     private const string TYPE_CHECK_FAILED = 'Type check failed';
 
@@ -34,7 +35,7 @@ final readonly class EvalRunStatsQuery
             firstTryBuilds: $chat->where('build_status', BuildStatus::Succeeded)->count(),
             finalBuildOk: $latest?->build_status === BuildStatus::Succeeded,
             autofixAttempts: $versions->where('source', VersionSource::Autofix)->count(),
-            typeErrorBuilds: $versions->filter(fn (Version $version): bool => str_starts_with((string) $version->build_log, self::TYPE_CHECK_FAILED))->count(),
+            typeErrorBuilds: $versions->filter(fn (Version $version): bool => str_contains((string) $version->build_log, self::TYPE_CHECK_FAILED))->count(),
             failedAnswers: (clone $answers)->where('status', '!=', MessageStatus::Completed->value)->count(),
             inputTokens: (int) (clone $answers)->sum('input_tokens'),
             outputTokens: (int) (clone $answers)->sum('output_tokens'),

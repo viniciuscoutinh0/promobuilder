@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Http;
  */
 final readonly class BuilderClient
 {
-    public function build(Version $version, string $projectPublicId): BuildResultData
+    /**
+     * @param  bool  $runChecks  Also run the tests and the lint errors check before the build.
+     */
+    public function build(Version $version, string $projectPublicId, bool $runChecks = false): BuildResultData
     {
         try {
             $response = $this->http()
@@ -31,6 +34,7 @@ final readonly class BuilderClient
                     'project' => $projectPublicId,
                     'sha' => $version->commit_sha,
                     'version' => $version->number,
+                    'checks' => $runChecks,
                 ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);

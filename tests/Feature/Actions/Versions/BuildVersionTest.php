@@ -10,9 +10,11 @@ use App\Enums\MessageRole;
 use App\Enums\VersionSource;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
+use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -180,4 +182,24 @@ describe('app database', function (): void {
 
         expect(app(AppDatabase::class)->exists($version->project, AppEnvironment::Preview))->toBeFalse();
     });
+});
+
+it('asks for tests and lint in the build of projects created from the current template', function (): void {
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+    $version = Version::factory()->pendingBuild()->create();
+    $version->project->update(['template_version' => Project::CHECKED_TEMPLATE_VERSION]);
+
+    app(BuildVersion::class)->handle($version);
+
+    Http::assertSent(fn (Request $request): bool => $request['checks'] === true);
+});
+
+it('keeps older projects on the type check alone', function (): void {
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+    $version = Version::factory()->pendingBuild()->create();
+    $version->project->update(['template_version' => 1]);
+
+    app(BuildVersion::class)->handle($version);
+
+    Http::assertSent(fn (Request $request): bool => $request['checks'] === false);
 });

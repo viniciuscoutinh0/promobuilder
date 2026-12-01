@@ -96,7 +96,12 @@ it('skips failures the agent cannot fix', function (string $log): void {
     $version->update(['created_by' => $version->project->owner_id]);
 
     expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
-})->with(['Packages not allowed in this platform: left-pad.', "vite output\nBuild timed out after 120s."]);
+})->with([
+    'Packages not allowed in this platform: left-pad.',
+    "vite output\nBuild timed out after 120s.",
+    'Checks could not run: the checker stayed busy. Try the build again.',
+    'Checks could not run: fetch failed',
+]);
 
 it('keeps the build log from breaking out of its quoted block', function (): void {
     Queue::fake([GenerateChangeJob::class]);

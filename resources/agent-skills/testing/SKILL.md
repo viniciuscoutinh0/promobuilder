@@ -11,7 +11,7 @@ Logic, data, hooks, schemas and business rules are written test first. A change 
 1. Write the test of the behavior the person asked for, next to the code: `src/lib/price.ts` → `src/lib/price.test.ts`, `src/components/OrderForm.tsx` → `src/components/OrderForm.test.tsx`.
 2. Call `run_checks` and see the new test fail for the right reason (a missing function or a wrong value, not a typo in the test).
 3. Write the smallest code that makes it pass; call `run_checks` until every step passes (typecheck, tests, lint).
-4. Before you finish any change that touched code, `run_checks` must pass. Never leave a failing test behind: the platform runs the same checks.
+4. Before you finish any change that touched code, `run_checks` must pass. Never leave a failing test behind: the build runs the same checks, and a failing test or a lint error fails it.
 
 ## What to test
 - Pure functions first: extract calculations, formatting, filters and validations from components into `src/lib/*.ts` and test them with plain inputs and outputs. Cover the edge cases the person cares about (zero, empty, negative, dates at the end of the month).
@@ -31,4 +31,4 @@ import { installFakePb } from "@/lib/promobuilder-fake";
 - Matchers like `toBeInTheDocument()` and `toHaveValue()` are available.
 
 ## Never cheat
-Never delete a test, skip it (`.skip`, `.todo`), or weaken an assertion to make the checks pass, unless the person asked for a different behavior: then change the test first to describe the new behavior. Never edit `src/lib/promobuilder-fake.ts`, `src/vitest-env.d.ts` or any test config.
+Never delete a test, skip it (`.skip`, `.todo`), focus it (`.only`), or weaken or remove an assertion to make the checks pass, unless the person asked for a different behavior: then change the test first to describe the new behavior. When a build fails on a test, fix the code, not the test. The platform reports every deleted test, skip and removed assertion. Never edit `src/lib/promobuilder-fake.ts`, `src/vitest-env.d.ts` or any test config.

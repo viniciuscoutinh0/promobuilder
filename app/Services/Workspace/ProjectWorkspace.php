@@ -207,6 +207,16 @@ final readonly class ProjectWorkspace
         return $files;
     }
 
+    /**
+     * Changes between two commits as a unified diff without context lines.
+     *
+     * @param  list<string>  $pathspecs  Git pathspecs limiting the diff, e.g. "*.test.ts".
+     */
+    public function diff(Project $project, string $fromSha, string $toSha, array $pathspecs = []): string
+    {
+        return $this->git($project, ['diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames', $fromSha, $toSha, '--', ...$pathspecs]);
+    }
+
     public function isProtected(string $relativePath): bool
     {
         $normalized = ltrim(str_replace('\\', '/', $relativePath), '/');

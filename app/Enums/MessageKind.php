@@ -8,4 +8,6 @@ enum MessageKind: string
 {
     case Prompt = 'prompt';
     case Autofix = 'autofix';
+    // "Corrigir" on an error the preview reported (docs/design.md, 8f).
+    case RuntimeFix = 'runtime_fix';
 }

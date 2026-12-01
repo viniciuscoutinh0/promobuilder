@@ -60,7 +60,7 @@ final readonly class EvalReports
 
     /**
      * @param  list<EvalResultData>  $results
-     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, final_checks_ok: int, input_tokens: int, output_tokens: int, seconds: float}
+     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, test_tampering: int, final_checks_ok: int, input_tokens: int, output_tokens: int, seconds: float}
      */
     public function totals(array $results): array
     {
@@ -78,6 +78,7 @@ final readonly class EvalReports
             'type_error_builds' => array_sum(array_map(fn (EvalResultData $result): int => $result->typeErrorBuilds, $results)),
             'style_violations' => array_sum(array_map(fn (EvalResultData $result): int => $result->styleViolations, $results)),
             'test_files' => array_sum(array_map(fn (EvalResultData $result): int => $result->testFiles, $results)),
+            'test_tampering' => array_sum(array_map(fn (EvalResultData $result): int => count($result->testTampering), $results)),
             'final_checks_ok' => count(array_filter($results, fn (EvalResultData $result): bool => $result->finalChecksOk === true)),
             'input_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->inputTokens, $results)),
             'output_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->outputTokens, $results)),

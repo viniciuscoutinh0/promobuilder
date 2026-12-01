@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Jobs\GenerateChangeJob;
@@ -116,6 +117,36 @@ it('asks the agent to fix a runtime error reported by the preview', function ():
 
     expect($project->messages()->where('role', 'user')->sole()->content)->toContain('TypeError: x is undefined');
     Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('counts the runtime fixes in a row and stops after two', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $show = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project]);
+    $finish = fn () => $project->messages()->where('status', MessageStatus::Pending)->update(['status' => MessageStatus::Completed]);
+
+    $show->call('fixRuntimeError', 'TypeError: a', '');
+    $finish();
+    $show->call('fixRuntimeError', 'TypeError: b', '');
+    $finish();
+    $show->call('fixRuntimeError', 'TypeError: c', '')->assertDispatched('toast-show');
+
+    $fixes = $project->messages()->where('role', 'user')->orderBy('id')->get();
+    expect($fixes)->toHaveCount(2)
+        ->and($fixes->pluck('kind')->all())->toBe([MessageKind::RuntimeFix, MessageKind::RuntimeFix])
+        ->and($fixes->pluck('autofix_attempt')->all())->toBe([1, 2]);
+});
+
+it('starts a new series of runtime fixes after a prompt of the person', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->count(2)->create(['kind' => MessageKind::RuntimeFix, 'autofix_attempt' => 1]);
+    Message::factory()->for($project)->create(['kind' => MessageKind::Prompt]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('fixRuntimeError', 'TypeError: x', '');
+
+    expect($project->messages()->where('role', 'user')->latest('id')->first()->autofix_attempt)->toBe(1);
 });
 
 it('starts a fix for the failed current build on request', function (): void {
