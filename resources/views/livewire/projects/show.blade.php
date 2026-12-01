@@ -1,7 +1,7 @@
 <div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col border-zinc-200 lg:border-e dark:border-zinc-700">
-        <div class="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+        <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-4 dark:border-zinc-700">
             <flux:heading class="truncate">{{ $project->name }}</flux:heading>
 
             <div class="flex items-center gap-1">
@@ -176,7 +176,7 @@
             if ($event.data?.type === 'promobuilder:ready') setVisual(visual);
             if ($event.data?.type === 'promobuilder:element-selected' && visual) $wire.$dispatch('visual-element-selected', { src: String($event.data.src), version: Number($event.data.version) || 0 });
         ">
-        <div class="flex items-center gap-2 border-b border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
+        <div class="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-800">
             <flux:button.group>
                 <flux:button size="sm" icon="eye" x-bind:variant="tab === 'preview' ? 'primary' : 'outline'" x-on:click="tab = 'preview'">Preview</flux:button>
                 <flux:button size="sm" icon="code-bracket" x-bind:variant="tab === 'code' ? 'primary' : 'outline'" x-on:click="tab = 'code'">Código</flux:button>
