@@ -72,6 +72,13 @@ final class Code extends Component
             return;
         }
 
+        // Binary files (template images) cannot travel in the JSON of a Livewire response.
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            Flux::toast('Este arquivo é binário (imagem ou outro) e não abre no editor.', variant: 'warning');
+
+            return;
+        }
+
         if (strlen($content) > (int) config('promobuilder.max_file_bytes')) {
             Flux::toast('Arquivo grande demais para o editor.', variant: 'warning');
 

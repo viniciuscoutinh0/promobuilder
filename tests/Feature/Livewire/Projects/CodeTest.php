@@ -42,6 +42,13 @@ it('opens a file in the editor', function (): void {
             && $params['language'] === 'typescript');
 });
 
+it('does not open binary files, which would break the page', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
+        ->call('open', 'public/brand/icone.png')
+        ->assertNotDispatched('code-open')
+        ->assertDispatched('toast-show');
+});
+
 it('opens protected files read-only', function (): void {
     Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
         ->call('open', 'package.json')

@@ -23,6 +23,13 @@ afterEach(function (): void {
     File::deleteDirectory($this->workspacesPath);
 });
 
+it('tells the agent a binary file cannot be read as text', function (): void {
+    $read = (string) (new ReadFile($this->project, $this->workspace))->handle(new Request(['path' => 'public/brand/icone.png']));
+
+    expect($read)->toStartWith('Error:')->toContain('binary')
+        ->and(json_encode($read))->not->toBeFalse();
+});
+
 it('lists the project files', function (): void {
     $output = (string) (new ListFiles($this->project, $this->workspace))->handle(new Request([]));
 
