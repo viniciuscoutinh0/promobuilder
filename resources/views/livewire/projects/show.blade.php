@@ -29,10 +29,10 @@
         </div>
 
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" id="chat-messages"
-            x-data x-init="$el.scrollTop = $el.scrollHeight"
+            x-data="{ ready: false }" x-init="$el.scrollTop = $el.scrollHeight; $nextTick(() => ready = true)"
             x-effect="$wire.liveContent; $nextTick(() => $el.scrollTop = $el.scrollHeight)">
             @forelse ($this->messages as $message)
-                <div wire:key="message-{{ $message->id }}" @class([
+                <div wire:key="message-{{ $message->id }}" x-data x-init="if (ready) $el.classList.add('t-enter')" @class([
                     'flex',
                     'justify-end' => $message->role === \App\Enums\MessageRole::User,
                 ])>
@@ -54,14 +54,11 @@
                                 heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
                         </div>
                     @elseif (! $message->status->isFinal())
-                        <div class="max-w-[85%] space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
-                            @if ($liveMessageId === $message->id && $liveContent !== '')
-                                <p class="whitespace-pre-line">{{ $liveContent }}</p>
-                            @endif
-                            <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
-                                <flux:icon.loading variant="mini" />
-                                <span>{{ $liveMessageId === $message->id && $liveActivity ? $liveActivity : $message->status->label() }}…</span>
-                            </div>
+                        <div class="max-w-[85%] min-w-0 space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
+                            <p class="whitespace-pre-line empty:hidden" wire:ignore x-data="streamText"
+                                x-effect="sync($wire.liveMessageId === {{ $message->id }} ? $wire.liveContent : '')"></p>
+                            <x-chat.thinking :message="$message" :live="$message->status->label()"
+                                :label="$liveMessageId === $message->id && $liveActivity ? $liveActivity : $message->status->label()" />
                         </div>
                     @elseif ($message->questions !== null)
                         <x-chat.questionnaire :message="$message" :interactive="$this->canEdit && $this->openRoundId === $message->id" />
@@ -131,7 +128,7 @@
         <div class="border-t border-zinc-200 p-3 dark:border-zinc-700">
             @if ($this->canEdit)
                 <form wire:submit="send">
-                    <flux:composer wire:model="prompt" rows="2" max-rows="8" submit="enter"
+                    <flux:composer class="t-beam" :data-beam-active="$this->isGenerating" wire:model="prompt" rows="2" max-rows="8" submit="enter"
                         placeholder="Peça uma mudança…" :disabled="$this->isGenerating">
                         <x-slot name="actionsLeading">
                             <flux:field variant="inline" class="ml-1">

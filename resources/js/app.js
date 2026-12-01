@@ -8,3 +8,4 @@
 
 import './echo';
 import './code-editor';
+import './motion';

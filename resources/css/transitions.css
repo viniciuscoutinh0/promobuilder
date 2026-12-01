@@ -33,3 +33,190 @@
     --blur-medium: 3px;
     --blur-large: 8px;
 }
+
+/* ── Chat (fatia 10b) ─────────────────────────────────────────── */
+:root {
+    /* Thinking states (28) */
+    --think-swap: 150ms;
+    --think-gap: 50ms;
+    --think-distance: 8px;
+    --think-blur: 2px;
+    --think-shimmer: 2000ms;
+    --think-base: var(--color-zinc-500);
+    --think-highlight: var(--color-zinc-950);
+    --think-ease: ease-in-out;
+    /* Matrix dot loader (31) */
+    --matrix-cycle: 1200ms;
+    --matrix-base: var(--color-zinc-300);
+    --matrix-active: var(--color-zinc-500);
+    --matrix-ease: ease-in-out;
+    /* Streaming text (30) */
+    --stream-gap: 60ms;
+    --stream-fade: 350ms;
+    --stream-blur: 1px;
+    --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Texts reveal (18), as a one-shot entrance */
+    --stagger-dur: 500ms;
+    --stagger-distance: 12px;
+    --stagger-blur: 3px;
+    --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Wait rule from libraries-dev: thinking indicator from 2 s, border beam from 3 s */
+    --wait-indicator: 2s;
+    --wait-beam: 3s;
+    --beam-cycle: 3s;
+    --beam-color: var(--color-accent);
+}
+
+.dark {
+    --think-base: var(--color-zinc-400);
+    --think-highlight: var(--color-white);
+    --matrix-base: var(--color-zinc-700);
+    --matrix-active: var(--color-zinc-300);
+}
+
+/* Thinking states. Unlike the snippet, the line hugs the left edge and the
+   box clips sideways so a long file path never widens the chat. */
+.t-think { position: relative; display: inline-block; max-width: 100%; overflow-x: clip; text-align: left; }
+.t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.t-think-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: block;
+    color: var(--think-base);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translateY(0);
+    filter: blur(0);
+    opacity: 1;
+    transition:
+        transform var(--think-swap) var(--think-ease),
+        filter var(--think-swap) var(--think-ease),
+        opacity var(--think-swap) var(--think-ease);
+    will-change: transform, filter, opacity;
+}
+.t-think-text::before {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(90deg,
+        transparent 0%, transparent 40%,
+        var(--think-highlight) 50%,
+        transparent 60%, transparent 100%);
+    background-size: 400% 100%;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: t-think-shimmer var(--think-shimmer) linear var(--wait-indicator) infinite;
+}
+@keyframes t-think-shimmer {
+    0%   { background-position: 100% 0; }
+    100% { background-position: 0% 0; }
+}
+.t-think-text.is-exit {
+    transform: translateY(calc(var(--think-distance) * -1));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+}
+.t-think-text.is-enter-start {
+    transition: none;
+    transform: translateY(var(--think-distance));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+}
+
+/* Matrix dot loader, scan variant; the delays are set in Blade. It shows up
+   only once the wait passes --wait-indicator. */
+.t-matrix {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(4, 2px);
+    grid-auto-rows: 2px;
+    gap: 2px;
+    opacity: 0;
+    animation: t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards;
+}
+.t-matrix i {
+    display: block;
+    background: var(--matrix-base);
+    animation: t-matrix-pulse var(--matrix-cycle) var(--matrix-ease) infinite;
+    animation-delay: calc(var(--d, 0) * 1ms);
+}
+@keyframes t-matrix-pulse {
+    0%, 45%, 100% { background-color: var(--matrix-base); }
+    15%           { background-color: var(--matrix-active); }
+}
+@keyframes t-wait-in {
+    to { opacity: 1; }
+}
+
+/* Streaming text */
+.t-stream-w {
+    opacity: 0;
+    filter: blur(var(--stream-blur));
+    transition:
+        opacity var(--stream-fade) var(--stream-ease),
+        filter var(--stream-fade) var(--stream-ease);
+}
+.t-stream-w.is-in {
+    opacity: 1;
+    filter: blur(0);
+}
+
+/* Texts reveal as an entrance for a message that arrives during the session. */
+.t-enter {
+    animation: t-enter var(--stagger-dur) var(--stagger-ease) both;
+}
+@keyframes t-enter {
+    from {
+        opacity: 0;
+        transform: translateY(var(--stagger-distance));
+        filter: blur(var(--stagger-blur));
+    }
+}
+
+/* Border beam (libraries-dev, rebuilt in CSS): a light runs around the border
+   while the agent works, from --wait-beam on. */
+@property --t-beam-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+.t-beam { position: relative; }
+.t-beam::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--t-beam-angle), transparent 0% 65%, var(--beam-color) 85%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    pointer-events: none;
+}
+.t-beam[data-beam-active]::before {
+    animation:
+        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-beam) forwards,
+        t-beam-spin var(--beam-cycle) linear var(--wait-beam) infinite;
+}
+@keyframes t-beam-spin {
+    to { --t-beam-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-think-text { transition: none !important; transform: none !important; filter: none !important; }
+    .t-think-text::before { display: none !important; }
+    .t-matrix { animation: none !important; opacity: 1; }
+    .t-matrix i { animation: none !important; }
+    .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
+    .t-enter { animation: none !important; }
+    .t-beam::before { display: none !important; }
+}
