@@ -47,3 +47,21 @@ it('enters only the messages that arrive after the page opened', function (): vo
         ->assertSeeHtml('x-data="{ ready: false }"')
         ->assertSeeHtml('x-init="if (ready) $el.classList.add(\'t-enter\')"');
 });
+
+it('slides between the steps of the questionnaire and draws the check of a chosen option', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create([
+        'content' => 'Antes de começar, preciso de algumas respostas.',
+        'questions' => [['id' => 'q1', 'title' => 'Quem usa o app?', 'type' => 'single', 'options' => [
+            ['id' => 'q1o1', 'label' => 'Funcionários', 'description' => 'Só funcionários.', 'recommended' => true],
+            ['id' => 'q1o2', 'label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+        ]]],
+    ]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('class="t-page-slide')
+        ->assertSeeHtml('t-page')
+        ->assertSeeHtml(':inert="step !== index"')
+        ->assertSeeHtml('t-check')
+        ->assertSeeHtml(':aria-checked="isChosen(option.id)"');
+});

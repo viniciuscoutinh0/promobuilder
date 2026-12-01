@@ -220,3 +220,69 @@
     .t-enter { animation: none !important; }
     .t-beam::before { display: none !important; }
 }
+
+/* ── Questionnaire (fatia 10c) ────────────────────────────────── */
+:root {
+    /* Page side-by-side (08) */
+    --page-slide-dur: 250ms;
+    --page-fade-dur: 250ms;
+    --page-slide-distance: 8px;
+    --page-blur: 3px;
+    --page-stagger: 0ms;
+    --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Checkbox check (25) */
+    --check-box: 150ms;
+    --check-draw: 350ms;
+    --check-delay: 0ms;
+    --check-uncheck: 150ms;
+    --check-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Page side-by-side for any number of steps: the steps share one grid cell, so
+   the box takes the tallest step without absolute positioning. Steps before
+   the current one wait on the left, the next ones on the right. */
+.t-page-slide { display: grid; }
+.t-page-slide > .t-page {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(var(--page-slide-distance));
+    filter: blur(var(--page-blur));
+    transition:
+        opacity   var(--page-fade-dur)  var(--page-fade-ease),
+        transform var(--page-slide-dur) var(--page-slide-ease),
+        filter    var(--page-slide-dur) var(--page-slide-ease);
+    will-change: opacity, transform, filter;
+}
+.t-page-slide > .t-page[data-place="before"] {
+    transform: translateX(calc(var(--page-slide-distance) * -1));
+}
+.t-page-slide > .t-page[data-place="current"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    filter: blur(0);
+    transition-delay: var(--page-stagger);
+}
+
+/* Checkbox check */
+.t-check {
+    transition:
+        background var(--check-box) var(--check-ease),
+        box-shadow var(--check-box) var(--check-ease);
+}
+.t-check svg path {
+    stroke-dasharray: var(--check-len, 15);
+    stroke-dashoffset: var(--check-len, 15);
+    transition: stroke-dashoffset var(--check-uncheck) var(--check-ease);
+}
+.t-check[aria-checked="true"] svg path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--check-draw) var(--check-ease) var(--check-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-page-slide > .t-page { transition: none !important; }
+    .t-check, .t-check svg path { transition: none !important; }
+}
