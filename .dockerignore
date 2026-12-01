@@ -20,3 +20,7 @@ storage/app/public/*
 .pest
 .docker/Dockerfile
 *compose*.yaml
+storage/app/workspaces
+storage/app/builds
+resources/project-template/node_modules
+resources/project-template/dist

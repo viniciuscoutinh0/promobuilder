@@ -1,0 +1,168 @@
+// PromoBuilder SDK: the signed-in user and the app's data, through the platform gateway (/_api).
+// Managed by the platform: do not edit. Tables come from db/migrations and are declared in
+// app.config.json; queries live in db/queries.
+//
+//   import { pb } from "@/lib/promobuilder";
+//   const me = await pb.user.me();
+//   const tasks = pb.db.table<Task>("tasks");
+//   const { data } = await tasks.list({ where: { done: 0, due: { lte: "2026-12-31" } }, orderBy: "due" });
+//   await tasks.create({ title: "Comprar", done: false });
+//   const { data: report } = await pb.db.query<Row>("tarefas_por_status", { since: "2026-01-01" });
+//   const produtos = await pb.api.dataset<Produto>("produtos").list({ where: { preco: { gte: 10 } } });
+//   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
+
+export type User = { id: number; name: string; email: string };
+
+/** Columns the platform fills in every table row. */
+export type RowMeta = { id: number; owner_id: number | null; created_at: string; updated_at: string };
+
+export type Row<T> = T & RowMeta;
+
+export type Scalar = string | number | boolean | null;
+
+export type Operator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "in" | "isNull";
+
+export type Condition =
+  | Scalar
+  | Partial<Record<Exclude<Operator, "in" | "isNull">, Scalar>>
+  | { in: Scalar[] }
+  | { isNull: boolean };
+
+export type ListOptions<T> = {
+  /** Column: value (equality) or column: { operator: value }; every condition must match. */
+  where?: Partial<Record<keyof Row<T> & string, Condition>>;
+  /** Columns to return; all when omitted. */
+  select?: (keyof Row<T> & string)[];
+  /** Any column; default "id". */
+  orderBy?: keyof Row<T> & string;
+  order?: "asc" | "desc";
+  page?: number;
+  /** 1 to 100, default 50. */
+  perPage?: number;
+};
+
+export type Page<T> = { data: Row<T>[]; page: number; perPage: number; hasMore: boolean };
+
+/** Values the app writes: booleans are stored as 0/1, arrays and objects as JSON text. */
+export type Writable<T> = { [K in keyof T]?: T[K] | boolean | unknown[] | Record<string, unknown> };
+
+export type DatasetOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "in";
+
+export type DatasetCondition = Scalar | Partial<Record<Exclude<DatasetOperator, "in">, Scalar>> | { in: Scalar[] };
+
+export type DatasetListOptions<T> = {
+  /** Column: value (equality) or column: { operator: value }; every condition must match. */
+  where?: Partial<Record<keyof T & string, DatasetCondition>>;
+  orderBy?: keyof T & string;
+  order?: "asc" | "desc";
+  page?: number;
+  /** 1 to 100, default 50. */
+  perPage?: number;
+};
+
+export type DatasetPage<T> = { data: T[]; page: number; perPage: number; hasMore: boolean };
+
+export class PromoBuilderError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "PromoBuilderError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function request<R>(method: string, path: string, body?: unknown): Promise<R> {
+  const response = await fetch(`/_api${path}`, {
+    method,
+    credentials: "same-origin",
+    headers: {
+      Accept: "application/json",
+      "X-PromoBuilder": "1",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (response.status === 204) {
+    return undefined as R;
+  }
+
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const code = payload?.error?.code ?? (response.status === 422 ? "invalid" : "error");
+    const message = payload?.error?.message ?? payload?.message ?? `Request failed with status ${response.status}`;
+    throw new PromoBuilderError(response.status, code, message);
+  }
+
+  return payload as R;
+}
+
+/** A table of the app's own database (created in db/migrations, declared in app.config.json). */
+function table<T extends Record<string, unknown>>(name: string) {
+  const base = `/db/tables/${encodeURIComponent(name)}`;
+
+  return {
+    list(options: ListOptions<T> = {}): Promise<Page<T>> {
+      const query = new URLSearchParams();
+      if (options.where) query.set("where", JSON.stringify(options.where));
+      if (options.select) query.set("select", options.select.join(","));
+      if (options.orderBy) query.set("orderBy", options.orderBy);
+      if (options.order) query.set("order", options.order);
+      if (options.page) query.set("page", String(options.page));
+      if (options.perPage) query.set("perPage", String(options.perPage));
+      const suffix = query.size > 0 ? `?${query}` : "";
+      return request<Page<T>>("GET", `${base}${suffix}`);
+    },
+    get(id: number): Promise<Row<T>> {
+      return request<Row<T>>("GET", `${base}/${id}`);
+    },
+    create(data: Writable<T>): Promise<Row<T>> {
+      return request<Row<T>>("POST", base, { data });
+    },
+    /** Changes only the given columns. */
+    update(id: number, data: Writable<T>): Promise<Row<T>> {
+      return request<Row<T>>("PATCH", `${base}/${id}`, { data });
+    },
+    delete(id: number): Promise<void> {
+      return request<void>("DELETE", `${base}/${id}`);
+    },
+  };
+}
+
+/** Runs a query of db/queries (one SELECT); :current_user is filled by the platform. */
+function appQuery<T extends Record<string, unknown>>(name: string, params: Record<string, Scalar> = {}): Promise<{ data: T[] }> {
+  return request<{ data: T[] }>("POST", `/db/queries/${encodeURIComponent(name)}`, { params });
+}
+
+/** Read-only table or view of a company system, approved for this project by an admin. */
+function dataset<T extends Record<string, unknown>>(name: string) {
+  return {
+    list(options: DatasetListOptions<T> = {}): Promise<DatasetPage<T>> {
+      const query = new URLSearchParams();
+      if (options.where) query.set("where", JSON.stringify(options.where));
+      if (options.orderBy) query.set("orderBy", options.orderBy);
+      if (options.order) query.set("order", options.order);
+      if (options.page) query.set("page", String(options.page));
+      if (options.perPage) query.set("perPage", String(options.perPage));
+      const suffix = query.size > 0 ? `?${query}` : "";
+      return request<DatasetPage<T>>("GET", `/datasets/${encodeURIComponent(name)}${suffix}`);
+    },
+  };
+}
+
+/** Runs a report written by an admin and approved for this project. */
+function query<T extends Record<string, unknown>>(name: string, params: Record<string, Scalar> = {}): Promise<{ data: T[] }> {
+  return request<{ data: T[] }>("POST", `/queries/${encodeURIComponent(name)}`, { params });
+}
+
+export const pb = {
+  user: {
+    me: (): Promise<User> => request<User>("GET", "/me"),
+  },
+  db: { table, query: appQuery },
+  api: { dataset, query },
+};

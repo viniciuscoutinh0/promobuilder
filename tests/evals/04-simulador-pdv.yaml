@@ -1,0 +1,6 @@
+name: Simulador de PDV de frente de loja
+prompts:
+  - Crie um simulador de PDV de frente de loja para uma rede de farmácia. Nome da rede é Promofarma. Cor principal da rede é vermelho e cor neutra é cinza.
+  - Deixe a lista de produtos mais compacta.
+expect:
+  contains: [Promofarma, Total]

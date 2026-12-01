@@ -37,7 +37,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Código, build e preview
 
 - **Armazenamento:** um repositório Git por projeto, em volume. Cada mudança (IA, editor, Visual Edits) vira um commit. O banco guarda o SHA de cada versão.
-- **Build:** container `promobuilder_builder` roda `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
+- **Build:** container `promobuilder_builder` roda `tsc --noEmit` (com o `tsconfig.app.json` do projeto) e `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
   - sem secrets da plataforma e sem acesso ao banco;
   - rede só para o registry npm, ou sem rede, usando o cache;
   - limites de recursos (ex.: 2 CPU, 2 GB, 120 s);
@@ -52,10 +52,73 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - **Auto-fix:**
   - Erro de build: automático, até 2 tentativas, a segunda com `gpt-6-astra`.
   - Erro de runtime: capturado no iframe via `postMessage`, mostrado com o botão "Corrigir". Não roda sozinho.
+  - A fatia 8 amplia o que conta como falha de build (`tsc`, testes, lint). Ver "Qualidade do agente".
 - **Visual Edits:**
   - Plugin Vite marca cada elemento JSX com `data-src="arquivo:linha:coluna"`, só no build de preview.
   - Texto e classes Tailwind são editados direto no AST (script Node com recast no builder), sem LLM.
   - Outras mudanças viram prompt para a IA, com o elemento selecionado como contexto.
+  - Implementação (fatia 5):
+    - O builder gera dois builds por versão: o preview (`builds/{id}/{versão}`, com `data-src`, o repórter de erros e o seletor de elementos) e o publicado (`builds/{id}/live/{versão}`, sem nada disso). O host do app publicado serve só o segundo. Versões buildadas antes da fatia 5 não têm build publicado: rebuildar antes de publicar.
+    - Os componentes de `src/components/ui/` não recebem `data-src`: o clique aponta para o lugar que usa o componente.
+    - O builder expõe `/visual/inspect` e `/visual/apply`. Eles recebem o conteúdo do arquivo e devolvem a descrição ou o arquivo novo, sem tocar em disco; a plataforma grava e commita.
+    - Texto só é editável quando é o único filho estático do elemento. Classes só quando `className` é um literal (ou não existe). O resto vai para a IA.
+    - A edição fica presa à versão em que o elemento foi escolhido. Se o código mudou desde então, a plataforma pede para escolher de novo.
+    - O seletor no iframe informa a versão do build do preview. A plataforma recusa escolhas feitas num preview de outra versão e confere de novo, sob o lock do projeto, se o arquivo mudou durante a chamada ao builder.
+    - O seletor no iframe só aceita mensagens da origem da plataforma e só envia para ela. Isso não é fronteira de confiança: o código do app gerado roda no mesmo iframe e pode imitar o seletor. O efeito fica limitado a abrir o painel; aplicar exige clique do usuário.
+    - Os dois builds de uma versão dividem o mesmo limite de tempo. Se só o build publicado falhar, a versão inteira fica com build falho.
+
+### Qualidade do agente (fatia 8)
+
+Objetivo: o agente gera código consistente com o design system da Promofarma, testado, com auto-fix confiável e qualidade medida. Decisões da sessão de grilling de 2026-11-14. ADRs 0001–0004.
+
+Estado de partida: o builder roda só `vite build`, então erro de tipo não falha o build. O agente não executa nada (só as 4 tools de arquivo). As regras do agente estão todas no Blade `resources/views/ai/code-agent.blade.php`. O template não tem runner de testes. Não existe medição de qualidade.
+
+- **8a. Gate `tsc`:**
+  - O builder roda `tsc --noEmit` antes do `vite build`. Erro de tipo é falha de build e dispara o auto-fix existente.
+  - `strict: true` só no template, para projetos novos. Projetos existentes passam pelo gate sem `strict`.
+- **8b. Evals:**
+  - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
+  - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, cores fora do design system (hex, paleta Tailwind, `bg-white`/`text-black` no código do app), tokens e tempo. Saída em JSON, comparável entre execuções.
+  - Desde 2026-12-01 mede também passos do modelo, chamadas de tool, tokens de entrada por passo e tokens servidos do cache do provedor, gravados em cada resposta (`messages.steps`, `tool_calls`, `cached_input_tokens`). Cada passo reenvia o contexto inteiro. Esses números decidem se vale juntar operações num passo só (ideia do "code mode").
+  - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
+  - Após 8d (`20261114-173045.json`): 13/13 casos, 0 cores fora do DS, 87,5% de builds de primeira (2 erros de tipo de `z.coerce.number()`, corrigidos pelo auto-fix; a skill `forms` foi corrigida depois), 1,3M tokens, 15% mais rápido.
+  - Após 8e (`20261114-181547.json`): 11/13 casos, 100% de builds de primeira, 0 cores fora do DS, 15 arquivos de teste, checks finais ok em 13/13. As 2 falhas não vieram do agente: o caso 07 quebrou no `json_encode` de saída com UTF-8 cortado (corrigido em `run_checks`) e o caso 13 parou por falta de créditos na OpenAI.
+  - Após 8f, amostra de 3 casos (`20261201-134308.json`: 02, 03, 07): 3/3, builds de primeira, 0 testes enfraquecidos, 32 passos, 2,31 chamadas de tool por passo, 87% da entrada servida do cache, ~20k tokens de entrada por passo, cerca de US$ 0,46. Como o modelo já agrupa as tools em cada passo, uma tool `write_files` em lote não compensa.
+  - Após 8f, todos os casos (`20261201-143634.json`): 13/13, 100% de builds de primeira, 0 auto-fix, 0 erros de tipo, 0 cores fora do DS, 23 arquivos de teste (eram 15 após 8e), 0 testes enfraquecidos, checks finais ok em 13/13. 180 passos, 1,97 chamadas de tool por passo, 87% da entrada servida do cache, 3,05M tokens de entrada, 143k de saída, cerca de US$ 2,50. O gate da 8f não falhou nenhum build nesta rodada.
+  - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
+  - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
+- **8c. Feedback:**
+  - Botões 👍/👎 em cada resposta do agente. 👎 abre motivos (`não funcionou`, `não fez o que pedi`, `visual ruim`, `outro`) e comentário opcional.
+  - Tabela `message_feedback` (message, user, rating, reason, comment, version). Um voto por usuário por mensagem, alterável. Só quem edita o projeto vota.
+  - Tela admin com a lista de 👎 e link para projeto e versão. Restrita a admin da plataforma.
+  - Os últimos 5 👎 do projeto entram no system prompt como problemas já reportados, neutralizados com `QuotedBlock`. 👍 não entra.
+  - 👎 recorrentes viram regra de skill por curadoria manual, nunca automática.
+- **8d. Skills e design system:**
+  - Skills em `resources/agent-skills/{nome}/SKILL.md`, com frontmatter `name` e `description`. O system prompt lista nome e descrição; a tool `load_skill(name)` devolve o corpo. Mantidas pela plataforma, sem edição pelo usuário.
+  - Skills iniciais: `design-system`, `sqlite-data`, `company-datasets`, `forms`, `crud-page`, `testing`. As regras longas do Blade migram para elas.
+  - Design system: tokens `@promofarma/design-tokens` (artefato "Design System" da Promofarma). Snapshot do `tokens.json` commitado no repo. O comando `php artisan promobuilder:sync-design-tokens` gera o CSS do template.
+  - Mapeamento para shadcn: `--primary` = `marca`, `--primary-foreground` = `sobre-fill`, superfícies, `ink`, `line`, perigo, foco, `radius` e as três pilhas de fonte (IBM Plex Sans, Space Grotesk, IBM Plex Mono). Todos os tokens viram variáveis `--pf-*` e cores Tailwind com prefixo `pf-` (`bg-pf-marca`, `text-pf-ink-2`, `border-pf-green-line`). O prefixo evita colisão: `muted` do DS é cor de texto, `--muted` do shadcn é fundo. `src/design-tokens.css` é gerado e protegido contra escrita.
+  - A skill `design-system` ensina as três classes de cor do DS (texto, preenchimento fixo, par que inverte) e proíbe hex solto.
+  - Tema por `data-tema="escuro|claro"` via `@custom-variant dark`, com fallback `prefers-color-scheme` e script anti-flash no `index.html`. Apps nascem com tema automático.
+  - O DS não define escala tipográfica: usa-se a do Tailwind até o time de design definir uma.
+  - Marca: `icone.png` é o favicon. `wordmark.png` e `wordmark-branco.png` ficam em `public/brand/`, escolhidos pelo fundo, sem filtro.
+  - `DESIGN.md` na raiz do app guarda só decisões locais (layout, densidade, ícone). O agente cria no primeiro prompt e só muda por pedido de estilo.
+- **8e. TDD:**
+  - Template ganha `vitest`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma (`vitest.platform.config.mjs`), bloqueada para o usuário.
+  - Fake do SDK: `src/lib/promobuilder-fake.ts` (arquivo da plataforma, protegido e substituído no build, como o SDK). `installFakePb()` troca o `fetch` por uma API em memória, então os testes usam o SDK real.
+  - **Container checker** (`promobuilder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Os processos dos testes são mortos com o grupo inteiro ao fim de cada check.
+  - O builder exige `BUILDER_TOKEN` em toda chamada, para que código de teste não dispare builds de outros projetos.
+  - Tool `run_checks`: grava o estado atual como commit fora de qualquer branch (índice temporário e `commit-tree`) e chama `/check` no builder. Saída das etapas que falharam, truncada em 4000 caracteres. O vitest roda com o reporter `dot` (desde 2026-12-01): a saída traz só as falhas e o resumo, sem uma linha por teste aprovado. Check típico: ~3 s. `MaxSteps` subiu de 40 para 60.
+  - Teste primeiro para lógica, dados, hooks, schemas e regras de negócio. Mudança só visual ou de texto não exige teste. A regra vive na skill `testing`, sem enforcement mecânico.
+- **8f. Gates e runtime:**
+  - Falha de build: `tsc`, `vitest`, erros do `oxlint` (warnings não) ou `vite build`. O log da etapa que falhou vai para o auto-fix. `MAX_ATTEMPTS` continua 2.
+  - Proibido apagar teste, usar `.skip` ou enfraquecer asserção para passar, salvo pedido de mudança de comportamento. Evals medem violações.
+  - Auto-fix de runtime continua manual, mas ganha contador e limite de 2 tentativas. O repórter também captura erros de error boundary do React.
+  - Implementação: `projects.template_version` (2 = template com `vitest`, `Project::CHECKED_TEMPLATE_VERSION`). O `/build` recebe `checks: true` para esses projetos e manda o projeto ao checker antes do `vite build`, com orçamento próprio (`CHECK_TIMEOUT_MS`), esperando se o checker estiver ocupado. O log começa com `Checks failed (etapas).`. Checker ocupado ou fora do ar gera `Checks could not run:`, que não dispara auto-fix. `BUILDER_TIMEOUT` subiu para 260 s.
+  - O "Corrigir" de erro do preview grava a mensagem com `kind = runtime_fix` e a tentativa. Duas seguidas sem outro pedido no meio bloqueiam a terceira, com aviso para descrever o problema no chat.
+  - Erros pegos por error boundary chegam ao repórter porque o React 19 os loga com `console.error(error)`: o repórter intercepta `console.error` com um `Error`. Um `console.error(err)` do próprio app também aparece no aviso, que tem "Ignorar".
+  - Evals ganham `test_tampering`: arquivo de teste apagado, `.skip`/`.only`/`.todo`/`xit` adicionados e `expect(` removidos, por versão do agente comparada à anterior (`TestTamperingQuery`).
+- **Projetos existentes:** recebem só o gate `tsc`, sem `strict`. Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
 
 ### Autenticação e autorização
 
@@ -70,9 +133,28 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Backend dos apps gerados
 
 - **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
-- **Dados próprios:** coleções de documentos numa tabela genérica `app_records` (project_id, environment, collection, id, data JSON em `nvarchar(max)`, owner, timestamps). O SDK expõe `db.collection('x').list/get/create/update/delete` com filtros simples. A IA não gera DDL.
-- **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada coleção é `shared` ou `per-user` (filtra por `owner`). O gateway aplica as regras.
-- **Ambientes:** dois ambientes de dados por projeto (coluna `environment`), `preview` (sandbox, pode ser resetado) e `production` (app publicado).
+- **Dados próprios (decidido em 2026-11-14, substitui `app_records`):** um SQLite por projeto e ambiente, em `storage/app/databases/{public_id}/{preview|production}.sqlite`. Supabase foi descartado (dados fora da rede, RLS escrito pela IA, pilha pesada). Postgres com um database por projeto fica como evolução se a plataforma precisar de mais de um host.
+  - Modo WAL e `busy_timeout`. Restrição aceita: um único host.
+  - **Schema:** migrations SQL em `db/migrations/*.sql`, escritas pela IA e só para frente (tabela `_migrations` com nome e hash; editar migration aplicada falha o build). Comandos permitidos: `CREATE TABLE` (sempre `STRICT`), `ALTER TABLE ADD COLUMN`, `CREATE INDEX`, `DROP INDEX`, `INSERT ... VALUES` de dados iniciais (sem `INSERT ... SELECT` e sem `OR REPLACE`, que apagaria linhas sem aviso). `DROP TABLE`/`DROP COLUMN` só em migration explícita, com aviso na publicação. Bloqueados: `ATTACH`, `PRAGMA`, `VACUUM INTO`, extensões, triggers e views.
+  - Tipos: `INTEGER`, `REAL`, `TEXT`, `ANY`. Sem `BLOB`. Booleano em `INTEGER` 0/1, data em `TEXT` ISO 8601, dinheiro em centavos ou `TEXT`, JSON em `TEXT`.
+  - Toda tabela tem `id INTEGER PRIMARY KEY`, `owner_id`, `created_at`, `updated_at`, preenchidos pelo gateway. Nomes em `snake_case`; prefixo `_` reservado à plataforma.
+  - Preview: migrations aplicadas a cada build; falha derruba o build (auto-fix). Produção: aplicadas só ao publicar; a versão só troca se todas passarem. Rollback e restauração trocam só o código.
+  - SDK: `pb.db.table(nome)` (list com filtros `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains`, `startsWith`, `isNull`, ordenação, `select`, paginação com `hasMore`; get, create, update, delete) e `pb.db.query(nome, params)` sobre `db/queries/*.sql` (um `SELECT` parametrizado, até 1.000 linhas). O frontend nunca manda SQL.
+  - Manifesto: `tables` com `shared`, `per-user` ou `read-only`. Tabela fora do manifesto fica inacessível pela API. Nas queries do projeto, cada tabela `per-user` é trocada, na conexão da query, por uma view TEMP só com as linhas do usuário; prefixos `main.`/`temp.` e tabelas `sqlite_*` são recusados no build. Assim nenhum formato de query (`OR`, `UNION`, subquery) lê linhas de outros usuários. A confirmação de DROP na publicação vale só para os comandos exibidos ao usuário.
+  - Limites: 500 MB em produção, 100 MB no preview (o admin aumenta por projeto); 100 linhas por página; 1.000 linhas e 5 MB por resultado de query; 600 requisições por minuto por usuário e app.
+  - Limites conhecidos: o teto de tamanho vale para o arquivo principal, e o `-wal` cresce até o checkpoint; o PDO do PHP 8.4 não tem progress handler, então uma query pesada não tem timeout próprio. Código que referencia tabela ou coluna removida (rollback sobre schema mais novo) recebe `409 out_of_date`. Apps publicados antes da fatia 6 precisam ser publicados de novo (o manifesto antigo de `collections` é lido como vazio).
+  - A IA vê schema, modos de acesso e contagem de linhas do preview; nenhuma linha de dados.
+  - Preview começa vazio (migrations e dados iniciais), com botão de reset para o dono. Nunca há cópia de produção para o preview.
+  - Sem realtime: o app refaz as consultas.
+  - Painel "Banco" (aba ao lado de Preview e Código): ver, filtrar, ordenar, colunas, paginação com total, CSV, schema. Preview visível a dono e editores; produção a dono e admins. Edição (linha nova, inline, excluir): preview por dono e editores, produção só pelo dono e com auditoria. Baixar `.sqlite`: dono e admins.
+  - Painel (fatia 6b): um filtro por coluna e condição (o novo substitui o anterior), até 10 filtros. CSV e `.sqlite` saem por rotas próprias em streaming (CSV com link assinado de 5 minutos; células que parecem fórmula vão com apóstrofo); o `.sqlite` é uma cópia `VACUUM INTO`, limitada a 6 downloads por minuto. O reset do preview apaga e recria tudo numa transação. Limites aceitos: `count(*)` a cada página e CSV truncado se o servidor cair no meio do envio. Leituras de produção por admins são registradas a partir da 6c.
+  - Edição e backups (fatia 6c): edições de produção gravam o registro de auditoria na mesma transação da plataforma em que a escrita no SQLite termina (edição guarda só a coluna alterada; inclusão e exclusão guardam a linha). Leituras, exports e downloads de produção por admins também são registrados (no máximo um registro de leitura por admin e tabela a cada 10 minutos). Snapshots são gravados com nome temporário e renomeados no fim. A restauração recria tabelas e índices do snapshot numa transação, com nomes validados e colunas explícitas. Limites aceitos: escritas do app entre o snapshot "antes-de-restaurar" e a trava da restauração se perdem; a edição na célula não detecta edição concorrente da mesma célula; o histórico de auditoria não expira; backups de projetos excluídos não são apagados (ainda não existe exclusão de projeto).
+  - Backup: snapshot noturno de cada `production.sqlite` com `VACUUM INTO`, mantido 7 dias; o dono restaura pelo painel (o estado atual vira snapshot antes). Arquivos apagados com o projeto.
+  - O gateway só aceita chamadas com o header `X-PromoBuilder: 1` e sem `Sec-Fetch-Site` de outra origem: outros apps ficam em subdomínios do mesmo site e o cookie sozinho não prova a origem.
+  - O build lê o `app.config.json` do commit e o valida. Manifesto inválido falha o build (e dispara o auto-fix). O gateway usa o manifesto da versão servida.
+  - Cache da plataforma em Redis: o gateway consulta sessão e rate limit a cada chamada.
+- **Regras de acesso:** manifesto `app.config.json` no projeto, gerado pela IA e validado pela plataforma. Cada tabela é `shared`, `per-user` (filtra por `owner_id`) ou `read-only`. O gateway aplica as regras.
+- **Ambientes:** dois bancos por projeto, `preview` (sandbox, pode ser resetado) e `production` (app publicado).
 - **Sistemas da casa (bancos SQL Server):**
   - Admin cadastra **conexões**: servidor, banco, login SQL somente leitura, credencial cifrada. Usar réplica de leitura quando existir.
   - **Datasets:** admin libera tabelas ou views específicas e escolhe as colunas expostas. O gateway monta queries parametrizadas pelo query builder do Laravel (filtros, ordenação, paginação). SDK: `api.dataset('produtos').list({ filtro, page })`.
@@ -81,27 +163,44 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
   - Permissão por **projeto**: dono pede acesso a um dataset ou query, admin aprova. No app publicado, vale a regra de quem pode abrir o app.
   - Sem filtro por linha no MVP. Evolução futura: filtro por atributo do usuário cadastrado no admin (ex.: loja).
   - A IA recebe no contexto o schema dos datasets e a assinatura das queries liberadas para o projeto.
+  - Colunas das queries (2026-12-01): ao salvar, o banco descreve as colunas que a query retorna sem ler linhas (`sp_describe_first_result_set` no SQL Server). Elas ficam em `named_queries.columns`. A IA recebe o tipo da linha como nos datasets, e o gateway converte os valores para esses tipos (decimal deixa de chegar como string). Sem descrição (banco fora do ar ao salvar), o agente lê as colunas das primeiras linhas, como antes. `php artisan promobuilder:describe-queries` preenche as queries que ainda não têm colunas.
   - A credencial nunca chega ao frontend nem ao LLM.
   - MVP: somente leitura.
+  - Implementação: o admin cadastra conexões (o botão "Testar" recusa login com permissão de escrita no SQL Server), datasets (colunas e tipos lidos do banco; tipos binários ficam de fora) e queries (uma única leitura, verificada ao salvar; executada em transação sempre desfeita, com parâmetros posicionais).
+  - O dono pede acesso na aba "Dados" do projeto; o admin aprova, recusa ou revoga em "Dados → Acessos". A revogação vale na próxima chamada.
+  - Limites: 100 linhas por página de dataset, 1.000 linhas por query, 30 s de timeout, 8 consultas simultâneas por conexão. Erros do banco viram 502 sem detalhes para o app; o log guarda só o erro do driver, sem os valores enviados.
 
 ### Publicação e domínios
 
 - **Publicar:** aponta `{slug}.apps.<domínio>` para o `dist` de uma versão específica. Novas edições não afetam produção até a próxima publicação. Rollback com um clique para a versão publicada anterior.
+  - Implementação (fatia 4):
+    - Dono e editores publicam, voltam versão e tiram o app do ar. Só o dono escolhe quem abre o app.
+    - Só versões com build concluído podem ser publicadas. Cada mudança grava uma linha em `deployments`; "tirar do ar" grava `version_id` nulo.
+    - Rollback vai para a maior versão abaixo da atual que já foi publicada. Rollbacks seguidos continuam voltando, sem alternar entre duas versões.
+    - Fluxo de login: o nginx do host do app consulta `/__pb/check` a cada arquivo. Sem sessão ou sem acesso, `/__pb/login` manda para `/abrir/{slug}` na plataforma, que autentica, emite o código curto e volta para a página pedida. O cookie `pb_app` vale só no host do app.
+    - O gateway no host do app usa o ambiente `production` e o manifesto da versão publicada.
+    - O slug do projeto vira subdomínio: limitado a 50 caracteres na criação.
+    - Viewers do projeto não abrem o app publicado por padrão; o dono pode incluí-los na lista.
+    - Em https, os cookies de sessão dos hosts de preview e de app usam o prefixo `__Host-`: um app vizinho não consegue plantar sessão no host de outro.
+    - Riscos aceitos: um código curto válido (60 s, uso único) pode ser entregue a outro navegador, que entra com a sessão de quem o gerou; e o check do nginx distingue slug inexistente de app sem sessão.
 - **Infra (pedido para a equipe de infra):**
   - wildcard DNS + certificado para `*.apps.<domínio>` (apps publicados);
   - wildcard DNS + certificado para `*.preview.<domínio>` (preview).
+  - Plataforma, preview e apps devem ficar sob o mesmo domínio registrável (ex.: `builder.promofarma.com.br` e `*.preview.promofarma.com.br`). Em sites diferentes, o navegador bloqueia o cookie do preview dentro do iframe.
+  - Risco aceito dessa escolha: o código do app gerado roda num site igual ao da plataforma, então requisições dele para a plataforma levam o cookie de sessão do usuário (SameSite=Lax). O CORS impede ler as respostas, e o CSRF bloqueia escritas. Regra: toda rota da plataforma que muda estado usa POST com CSRF, e nenhum GET tem efeito colateral. Revisar se apps passarem a rodar código de terceiros não confiável.
 
 ## Modelo de dados (inicial)
 
-- `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, configuração de acesso.
+- `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, `app_access` (`company` ou `restricted`).
+- `project_app_users` e `project_app_groups`: quem abre o app publicado no modo `restricted`, além do dono e dos editores.
 - `project_members`: project, user, role (`owner`, `editor`, `viewer`).
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
-- `deployments`: project, version, publicado por, data.
-- `app_records`: ver seção de backend.
+- `deployments`: project, version (nula quando o app sai do ar), publicado por, data.
+- Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
-- `usage_daily`: user, data, tokens (para a cota).
+- `token_usages`: user, data, tokens (para a cota).
 
 ## Fatias de entrega
 
@@ -112,7 +211,9 @@ Cada fatia é utilizável sozinha.
 3. **Backend/SDK + auth dos apps** (gateway, `app_records`, conexões SQL Server com datasets e queries nomeadas, login via plataforma).
 4. **Publicar** (subdomínios, versão fixa, rollback, controle de acesso).
 5. **Visual Edits.**
-6. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase).
+6. **Banco por projeto (SQLite).** 6a: motor, migrations, manifesto `tables`, SDK e queries do projeto, remoção de `app_records`. 6b: painel "Banco" para ver e exportar. 6c: edição pelo painel com auditoria, snapshots e restauração.
+7. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase; schema do Supabase vira migrations).
+8. **Qualidade do agente.** 8a: gate `tsc`. 8b: evals. 8c: feedback 👍/👎. 8d: skills e design system Promofarma. 8e: TDD com `vitest` e `run_checks`. 8f: testes e lint no gate, autofix de runtime com limite. Detalhe na seção "Qualidade do agente".
 
 ### Fatia 1 em detalhe
 
@@ -124,7 +225,7 @@ Entregáveis:
 - Instalação do `laravel/ai` e configuração da OpenAI.
 - Serviços novos no compose: `promobuilder_reverb` e `promobuilder_builder`.
 - Template React versionado no repo, com `node_modules` pré-instalado na imagem do builder.
-- Migrations: `projects`, `project_members`, `messages`, `versions`, `usage_daily`, `groups`, `group_user`.
+- Migrations: `projects`, `project_members`, `messages`, `versions`, `token_usages`, `groups`, `group_user`.
 - Criação de projeto: repositório Git inicializado com o template, versão 1 buildada.
 - Componente Livewire de projeto: chat à esquerda, preview em iframe à direita, lista de versões.
 - Agente de código com as 4 tools sobre o repositório Git do projeto, lock por projeto, MaxSteps e Timeout.

@@ -1,0 +1,96 @@
+// Monaco editor for the project code tab. Loaded lazily: the bundle is large and most visits
+// never open the code tab.
+let monacoPromise = null;
+
+function loadMonaco() {
+    monacoPromise ??= Promise.all([
+        import('monaco-editor'),
+        import('monaco-editor/editor/editor.worker?worker'),
+        import('monaco-editor/language/typescript/ts.worker?worker'),
+        import('monaco-editor/language/json/json.worker?worker'),
+        import('monaco-editor/language/css/css.worker?worker'),
+        import('monaco-editor/language/html/html.worker?worker'),
+    ]).then(([monaco, editorWorker, tsWorker, jsonWorker, cssWorker, htmlWorker]) => {
+        self.MonacoEnvironment = {
+            getWorker(_, label) {
+                if (label === 'typescript' || label === 'javascript') return new tsWorker.default();
+                if (label === 'json') return new jsonWorker.default();
+                if (label === 'css') return new cssWorker.default();
+                if (label === 'html') return new htmlWorker.default();
+                return new editorWorker.default();
+            },
+        };
+
+        // Generated projects resolve imports through Vite; without their node_modules the
+        // TypeScript service would flag every import, so keep only syntax diagnostics.
+        const ts = monaco.typescript ?? monaco.languages.typescript;
+        for (const defaults of [ts.typescriptDefaults, ts.javascriptDefaults]) {
+            defaults.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: false });
+            defaults.setCompilerOptions({ jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ESNext, allowJs: true });
+        }
+
+        return monaco;
+    });
+
+    return monacoPromise;
+}
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('codeEditor', ($wire) => {
+        // Monaco objects stay outside Alpine's reactive state: proxying them freezes the page.
+        let editor = null;
+        let monaco = null;
+
+        return {
+            path: null,
+            readOnly: true,
+            dirty: false,
+            savedContent: '',
+
+            init() {
+                window.addEventListener('code-open', (event) => this.show(event.detail));
+                window.addEventListener('code-saved', (event) => {
+                    if (event.detail.path === this.path) {
+                        this.savedContent = editor?.getValue() ?? '';
+                        this.dirty = false;
+                    }
+                });
+            },
+
+            async show({ path, content, language, read_only }) {
+                monaco ??= await loadMonaco();
+                const dark = document.documentElement.classList.contains('dark');
+
+                if (! editor) {
+                    editor = monaco.editor.create(this.$refs.editor, {
+                        automaticLayout: true,
+                        minimap: { enabled: false },
+                        fontSize: 13,
+                        tabSize: 2,
+                        theme: dark ? 'vs-dark' : 'vs',
+                    });
+                    editor.onDidChangeModelContent(() => {
+                        this.dirty = editor.getValue() !== this.savedContent;
+                    });
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => this.save());
+                }
+
+                const uri = monaco.Uri.parse('file:///' + path);
+                monaco.editor.getModel(uri)?.dispose();
+                editor.setModel(monaco.editor.createModel(content, language, uri));
+                editor.updateOptions({ readOnly: read_only });
+
+                this.path = path;
+                this.readOnly = read_only;
+                this.savedContent = content;
+                this.dirty = false;
+            },
+
+            save() {
+                if (! editor || this.readOnly || ! this.dirty) return;
+
+                $wire.save(this.path, editor.getValue());
+            },
+        };
+    });
+});

@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Chat;
+
+use App\Actions\Versions\RecordVersion;
+use App\Ai\Agents\CodeAgent;
+use App\Enums\MessageKind;
+use App\Enums\MessageRole;
+use App\Enums\MessageStatus;
+use App\Enums\VersionSource;
+use App\Events\GenerationUpdated;
+use App\Models\Message;
+use App\Models\Project;
+use App\Models\Version;
+use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Laravel\Ai\Messages\AssistantMessage;
+use Laravel\Ai\Messages\Message as AiMessage;
+use Laravel\Ai\Messages\UserMessage;
+use Laravel\Ai\Responses\Data\Step;
+use Laravel\Ai\Streaming\Events\StreamEnd;
+use Laravel\Ai\Streaming\Events\StreamStart;
+use Laravel\Ai\Streaming\Events\TextDelta;
+use Laravel\Ai\Streaming\Events\ToolCall;
+use Throwable;
+
+/**
+ * Runs the coding agent for one prompt, commits its edits and records the new version.
+ */
+final readonly class GenerateChange
+{
+    /**
+     * Streamed text is pushed to the browser in chunks, not per token.
+     */
+    private const int BROADCAST_EVERY_CHARS = 40;
+
+    public function __construct(
+        private ProjectWorkspace $workspace,
+        private RecordVersion $recordVersion,
+        private RecordTokenUsage $recordTokenUsage,
+    ) {}
+
+    public function handle(Message $prompt, Message $answer): void
+    {
+        if ($answer->status->isFinal()) {
+            return;
+        }
+
+        $project = $prompt->project()->firstOrFail();
+
+        // A crashed earlier run may have left edits behind; never commit them under this prompt.
+        $this->workspace->discardChanges($project);
+
+        $answer->update(['status' => MessageStatus::Running]);
+        $this->broadcast($answer, '', 'Analisando o pedido');
+
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt));
+        $isAutofix = $prompt->kind === MessageKind::Autofix;
+        $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
+        // Second repair attempt: the first model already failed once, escalate.
+        $model = (string) config($attempt >= 2 ? 'promobuilder.models.smart' : 'promobuilder.models.code');
+        $text = '';
+        $lastBroadcastLength = 0;
+
+        $steps = 0;
+        $toolCalls = 0;
+        $cachedInputTokens = 0;
+
+        try {
+            $response = $agent->stream($this->promptText($project, $prompt), model: $model);
+
+            foreach ($response as $event) {
+                if ($event instanceof StreamEnd) {
+                    // Each step sends the whole context again: the cost driver of an answer.
+                    $steps += $event->steps->count();
+                    $toolCalls += $event->steps->sum(fn (Step $step): int => count($step->toolCalls));
+                    $cachedInputTokens += $event->usage->cacheReadInputTokens ?? 0;
+                } elseif ($event instanceof StreamStart) {
+                    $model = $event->model;
+                } elseif ($event instanceof TextDelta) {
+                    $text .= $event->delta;
+
+                    if (strlen($text) - $lastBroadcastLength >= self::BROADCAST_EVERY_CHARS) {
+                        $lastBroadcastLength = strlen($text);
+                        $this->broadcast($answer, $text);
+                    }
+                } elseif ($event instanceof ToolCall) {
+                    $this->broadcast($answer, $text, $this->describe($event));
+                }
+            }
+
+            $text = trim($response->text ?? $text);
+            $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+        } catch (Throwable $exception) {
+            $this->workspace->discardChanges($project);
+            $answer->update(['status' => MessageStatus::Failed, 'error' => Str::limit($exception->getMessage(), 2000)]);
+            $this->broadcast($answer, $text);
+
+            throw $exception;
+        }
+
+        // From here on the edits are committed: the run counts as completed whatever happens next.
+        $inputTokens = $response->usage->inputTokens ?? 0;
+        $outputTokens = $response->usage->outputTokens ?? 0;
+
+        // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
+        // save cannot slip in between and end up older than the current version.
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens): void {
+            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+
+            if ($sha !== null) {
+                $this->recordVersion->handle(
+                    $project,
+                    $sha,
+                    $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
+                    $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
+                    $prompt->user,
+                    $answer->id,
+                    $attempt,
+                );
+            }
+
+            $answer->update([
+                'status' => MessageStatus::Completed,
+                'content' => $text === '' ? 'Pronto.' : $text,
+                'model' => $model,
+                'input_tokens' => $inputTokens,
+                'output_tokens' => $outputTokens,
+                'steps' => $steps,
+                'tool_calls' => $toolCalls,
+                'cached_input_tokens' => $cachedInputTokens,
+            ]);
+        });
+
+        if ($prompt->user_id !== null) {
+            rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $inputTokens, $outputTokens));
+        }
+
+        $this->broadcast($answer, $answer->content);
+    }
+
+    /**
+     * Completed messages before the prompt, oldest first, as the model's conversation.
+     *
+     * @return list<AiMessage>
+     */
+    private function history(Project $project, Message $prompt): array
+    {
+        return $project->messages()
+            ->where('id', '<', $prompt->id)
+            ->where('status', MessageStatus::Completed->value)
+            ->latest('id')
+            ->limit((int) config('promobuilder.history_messages'))
+            ->get(['id', 'role', 'content'])
+            ->reverse()
+            ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
+                ? new UserMessage($message->content)
+                : new AssistantMessage($message->content))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The user's prompt, preceded by the files people edited by hand since the agent last worked,
+     * so the agent rereads them instead of trusting its memory of the conversation.
+     */
+    private function promptText(Project $project, Message $prompt): string
+    {
+        $versions = $project->versions()->latest('number')->get(['id', 'number', 'commit_sha', 'source']);
+        $handEdited = [VersionSource::Manual, VersionSource::Visual];
+        $latest = $versions->first();
+        $base = $versions->first(fn (Version $version): bool => ! in_array($version->source, $handEdited, true));
+
+        if ($latest === null || $base === null || $latest->is($base)) {
+            return $prompt->content;
+        }
+
+        $files = $this->workspace->changedFiles($project, $base->commit_sha, $latest->commit_sha);
+
+        if ($files === []) {
+            return $prompt->content;
+        }
+
+        return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n".$prompt->content;
+    }
+
+    private function describe(ToolCall $event): string
+    {
+        $path = (string) ($event->toolCall->arguments['path'] ?? '');
+
+        return match ($event->toolCall->name) {
+            'write_file' => "Editando {$path}",
+            'read_file' => "Lendo {$path}",
+            'delete_file' => "Removendo {$path}",
+            default => 'Analisando os arquivos',
+        };
+    }
+
+    /**
+     * Live updates are best effort: a WebSocket outage must not fail the run.
+     */
+    private function broadcast(Message $answer, string $content, ?string $activity = null): void
+    {
+        rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, $answer->status, $content, $activity));
+    }
+}

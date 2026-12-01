@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Apps\HouseDataController;
+use App\Http\Controllers\Apps\MeController;
+use App\Http\Controllers\Apps\TableController;
+use Illuminate\Support\Facades\Route;
+
+// Gateway of the generated apps (SDK in src/lib/promobuilder.ts of the template), loaded under
+// /_api of the preview host and of the published app host.
+
+Route::get('/me', MeController::class)->name('me');
+
+Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
+    ->where('dataset', '[a-z][a-z0-9_]{0,63}')
+    ->name('datasets.list');
+Route::post('/queries/{query}', [HouseDataController::class, 'query'])
+    ->where('query', '[a-z][a-z0-9_]{0,63}')
+    ->name('queries.run');
+
+// The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").
+Route::prefix('db')->name('db.')->group(function (): void {
+    Route::post('/queries/{query}', [TableController::class, 'query'])
+        ->where('query', '[a-z][a-z0-9_]{0,62}')
+        ->name('queries.run');
+
+    Route::prefix('tables/{table}')
+        ->where(['table' => '[a-z][a-z0-9_]{0,62}', 'id' => '[1-9][0-9]{0,17}'])
+        ->name('tables.')
+        ->group(function (): void {
+            Route::get('/', [TableController::class, 'index'])->name('index');
+            Route::post('/', [TableController::class, 'store'])->name('store');
+            Route::get('/{id}', [TableController::class, 'show'])->name('show');
+            Route::patch('/{id}', [TableController::class, 'update'])->name('update');
+            Route::delete('/{id}', [TableController::class, 'destroy'])->name('destroy');
+        });
+});

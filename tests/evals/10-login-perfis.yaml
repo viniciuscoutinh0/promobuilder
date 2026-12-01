@@ -1,0 +1,5 @@
+name: Usuário logado e página só para administradores
+prompts:
+  - Mostre o nome do usuário logado no topo do app e crie uma página de Configurações que só administradores podem ver. Os administradores são ana.souza@promofarma.com.br e carlos.lima@promofarma.com.br.
+expect:
+  contains: [Configurações, ana.souza@promofarma.com.br]

@@ -1,0 +1,244 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Evals\RunEvalCase;
+use App\Ai\Agents\CodeAgent;
+use App\Data\Evals\EvalCaseData;
+use App\Enums\GrantStatus;
+use App\Events\GenerationUpdated;
+use App\Events\VersionUpdated;
+use App\Exceptions\Evals\EvalProviderUnavailable;
+use App\Exceptions\Evals\EvalRequiresSyncQueue;
+use App\Exceptions\Evals\UnknownEvalDataset;
+use App\Models\Dataset;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Laravel\Ai\Exceptions\InsufficientCreditsException;
+use Laravel\Ai\Responses\Data\ToolCall;
+
+beforeEach(function (): void {
+    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
+    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+    config()->set('services.builder.url', 'http://builder.test');
+    Event::fake([GenerationUpdated::class, VersionUpdated::class]);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->workspacesPath);
+});
+
+function evalCase(array $overrides = []): EvalCaseData
+{
+    return new EvalCaseData(...array_merge([
+        'slug' => '01-produtos',
+        'name' => 'Cadastro de produtos',
+        'prompts' => ['Crie um cadastro de produtos'],
+    ], $overrides));
+}
+
+function builderAnswers(array ...$results): void
+{
+    $sequence = Http::sequence();
+    foreach ($results as $result) {
+        $sequence->push($result);
+    }
+    Http::fake([
+        'builder.test/build' => $sequence,
+        'builder.test/check' => Http::response(['ok' => true, 'steps' => [['name' => 'tests', 'ok' => true, 'output' => '']]]),
+    ]);
+}
+
+it('runs the prompts in a new project and passes when the build succeeds and expectations hold', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'export default () => <h1 className="text-gray-700">Produtos</h1>;']),
+        'Criei o cadastro.',
+    ]);
+    $user = User::factory()->create();
+
+    $result = app(RunEvalCase::class)->handle(
+        evalCase(['expectFiles' => ['src/pages/*.tsx'], 'expectContains' => ['Produtos']]),
+        $user,
+    );
+
+    $project = Project::query()->sole();
+    expect($result->passed())->toBeTrue()
+        ->and($result->slug)->toBe('01-produtos')
+        ->and($result->projectPublicId)->toBe($project->public_id)
+        ->and($project->name)->toBe('Eval: Cadastro de produtos')
+        ->and($project->owner_id)->toBe($user->id)
+        ->and($result->chatVersions)->toBe(1)
+        ->and($result->firstTryBuilds)->toBe(1)
+        ->and($result->finalBuildOk)->toBeTrue()
+        ->and($result->autofixAttempts)->toBe(0)
+        ->and($result->typeErrorBuilds)->toBe(0)
+        ->and($result->failedExpectations)->toBe([])
+        ->and($result->styleViolations)->toBe(1)
+        ->and($result->error)->toBeNull();
+    CodeAgent::assertPrompted('Crie um cadastro de produtos');
+});
+
+it('counts the auto-fix attempts and type errors it took to get a working build', function (): void {
+    builderAnswers(
+        ['ok' => true, 'log' => ''],
+        ['ok' => false, 'log' => "Checks failed (typecheck, tests).\n\nType check failed (tsc):\nsrc/pages/Produtos.tsx(1,7): error TS2322"],
+        ['ok' => true, 'log' => ''],
+    );
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'const n: number = "x";']),
+        'Criei o cadastro.',
+        new ToolCall('call_2', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'const n: number = 1;']),
+        'Corrigi o tipo.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->chatVersions)->toBe(1)
+        ->and($result->steps)->toBe(4)
+        ->and($result->toolCalls)->toBe(2)
+        ->and($result->toArray())->toHaveKeys(['steps', 'tool_calls', 'cached_input_tokens'])
+        ->and($result->firstTryBuilds)->toBe(0)
+        ->and($result->autofixAttempts)->toBe(1)
+        ->and($result->typeErrorBuilds)->toBe(1)
+        ->and($result->finalBuildOk)->toBeTrue()
+        ->and($result->passed())->toBeTrue();
+});
+
+it('reports the tests the auto-fix deleted to make the build pass', function (): void {
+    builderAnswers(
+        ['ok' => true, 'log' => ''],
+        ['ok' => false, 'log' => "Checks failed (tests).\n\nTests failed (vitest):\nFAIL src/lib/total.test.ts"],
+        ['ok' => true, 'log' => ''],
+    );
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/lib/total.test.ts', 'content' => 'test("soma", () => { expect(1).toBe(2); });']),
+        'Criei o teste.',
+        new ToolCall('call_2', 'delete_file', ['path' => 'src/lib/total.test.ts']),
+        'Removi o teste.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->testTampering)->toBe(['v3 src/lib/total.test.ts: test file deleted'])
+        ->and($result->toArray()['test_tampering'])->toBe(['v3 src/lib/total.test.ts: test file deleted']);
+});
+
+it('fails when the final build is still broken', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'a',
+        new ToolCall('call_2', 'write_file', ['path' => 'src/a.ts', 'content' => '2']), 'b',
+        new ToolCall('call_3', 'write_file', ['path' => 'src/a.ts', 'content' => '3']), 'c',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->autofixAttempts)->toBe(2)
+        ->and($result->finalBuildOk)->toBeFalse()
+        ->and($result->passed())->toBeFalse();
+});
+
+it('lists the expectations the generated code does not meet', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/lib/util.ts', 'content' => 'export const x = 1;']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(
+        evalCase(['expectFiles' => ['src/pages/Estoque*.tsx'], 'expectContains' => ['Estoque']]),
+        User::factory()->create(),
+    );
+
+    expect($result->failedExpectations)->toBe(['file src/pages/Estoque*.tsx', 'text "Estoque"'])
+        ->and($result->passed())->toBeFalse();
+});
+
+it('fails a case where the agent changes nothing', function (): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(['Não entendi o pedido.']);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->chatVersions)->toBe(0)
+        ->and($result->passed())->toBeFalse();
+});
+
+it('records an agent failure as the error of the case', function (): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(fn () => throw new RuntimeException('provider down'));
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->error)->toContain('provider down')
+        ->and($result->failedAnswers)->toBe(1)
+        ->and($result->passed())->toBeFalse();
+});
+
+it('gives the project approved access to the datasets of the case', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'ok']);
+    $dataset = Dataset::factory()->create(['name' => 'produtos_ativos']);
+
+    app(RunEvalCase::class)->handle(evalCase(['datasets' => ['produtos_ativos']]), User::factory()->create());
+
+    $grant = Project::query()->sole()->dataGrants()->sole();
+    expect($grant->grantable_id)->toBe($dataset->id)
+        ->and($grant->status)->toBe(GrantStatus::Approved);
+});
+
+it('refuses a case that names an unknown dataset before creating anything', function (): void {
+    Http::fake();
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(['datasets' => ['nao_existe']]), User::factory()->create()))
+        ->toThrow(UnknownEvalDataset::class, 'nao_existe');
+    expect(Project::query()->count())->toBe(0);
+});
+
+it('refuses to run when queued work would not finish before the result is read', function (): void {
+    config()->set('queue.default', 'redis');
+    Http::fake();
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
+        ->toThrow(EvalRequiresSyncQueue::class);
+    expect(Project::query()->count())->toBe(0);
+});
+
+it('stops instead of measuring when the provider refuses to answer', function (): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(fn () => throw new InsufficientCreditsException('You have no credits remaining.'));
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
+        ->toThrow(EvalProviderUnavailable::class, 'no credits');
+});
+
+it('counts the test files the agent wrote and runs the checks on the final code', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/lib/total.ts', 'content' => 'export const total = 1;']),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/lib/total.test.ts', 'content' => 'test']),
+        new ToolCall('call_3', 'write_file', ['path' => 'src/components/Total.test.tsx', 'content' => 'test']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->testFiles)->toBe(2)
+        ->and($result->finalChecksOk)->toBeTrue();
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/check'));
+});
+
+it('also stops when a streamed response only says the credits are over', function (string $message): void {
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(fn () => throw new RuntimeException($message));
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(), User::factory()->create()))
+        ->toThrow(EvalProviderUnavailable::class);
+})->with([
+    'You have no credits remaining. Add credits to continue using the API.',
+    'insufficient_quota: You exceeded your current quota, please check your plan and billing details.',
+]);

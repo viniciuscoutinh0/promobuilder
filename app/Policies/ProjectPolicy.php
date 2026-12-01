@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Enums\AppAccess;
+use App\Enums\AppEnvironment;
+use App\Enums\ProjectRole;
+use App\Models\Project;
+use App\Models\User;
+
+final class ProjectPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    public function create(User $user): bool
+    {
+        if ($user->is_admin || $user->can_create_projects) {
+            return true;
+        }
+
+        return $user->groups()->where('can_create_projects', true)->exists();
+    }
+
+    public function view(User $user, Project $project): bool
+    {
+        return $user->is_admin || $this->roleOf($user, $project) instanceof ProjectRole;
+    }
+
+    /**
+     * Chatting, editing code and restoring versions.
+     */
+    public function update(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    public function delete(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Asking an admin for a dataset or named query: the owner answers for what the app reads.
+     */
+    public function requestData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Publishing a version, rolling back and taking the app offline.
+     */
+    public function publish(User $user, Project $project): bool
+    {
+        return $this->update($user, $project);
+    }
+
+    /**
+     * Choosing who may open the published app.
+     */
+    public function manageAppAccess(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Opening the published app ({slug}.{apps_domain}). Viewers of the project are not included:
+     * by default only the owner and editors open it, until the owner chooses more people.
+     */
+    public function openApp(User $user, Project $project): bool
+    {
+        if ($user->is_admin || $project->app_access === AppAccess::Company) {
+            return true;
+        }
+
+        if ($this->roleOf($user, $project)?->canEdit() ?? false) {
+            return true;
+        }
+
+        if ($project->appUsers()->whereKey($user->id)->exists()) {
+            return true;
+        }
+
+        return $project->appGroups()->whereHas('users', fn ($users) => $users->whereKey($user->id))->exists();
+    }
+
+    /**
+     * The "Banco" panel: preview data for the people who build the app, production data only for
+     * the owner (who answers for it) and admins.
+     */
+    public function viewAppData(User $user, Project $project, AppEnvironment $environment): bool
+    {
+        if ($environment === AppEnvironment::Production) {
+            return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+        }
+
+        return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    /**
+     * Downloading the whole .sqlite file (every user's rows at once).
+     */
+    public function downloadAppData(User $user, Project $project): bool
+    {
+        return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Rows changed by hand in the "Banco" panel: preview by the people who build the app, production
+     * only by the owner (and audited).
+     */
+    public function editAppData(User $user, Project $project, AppEnvironment $environment): bool
+    {
+        if ($environment === AppEnvironment::Production) {
+            return $this->roleOf($user, $project) === ProjectRole::Owner;
+        }
+
+        return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    /**
+     * Putting a nightly snapshot back in production.
+     */
+    public function restoreAppData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    /**
+     * Raising the size cap of the production database.
+     */
+    public function limitAppData(User $user, Project $project): bool
+    {
+        return $user->is_admin;
+    }
+
+    public function resetPreviewData(User $user, Project $project): bool
+    {
+        return $this->roleOf($user, $project) === ProjectRole::Owner;
+    }
+
+    private function roleOf(User $user, Project $project): ?ProjectRole
+    {
+        return $project->members()->where('user_id', $user->id)->first(['role'])?->role;
+    }
+}

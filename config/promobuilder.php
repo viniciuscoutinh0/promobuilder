@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+
+    /*
+    | Local-only login without Entra ID (/dev/login/{user}). Ignored outside APP_ENV=local.
+    */
+    'dev_login' => (bool) env('PROMOBUILDER_DEV_LOGIN', false),
+
+    /*
+    | Template copied into every new project (React + Vite + shadcn/ui).
+    */
+    'template_path' => resource_path('project-template'),
+
+    /*
+    | One Git repository per project, shared with the builder container.
+    */
+    'workspaces_path' => env('PROMOBUILDER_WORKSPACES_PATH', storage_path('app/workspaces')),
+
+    /*
+    | Build output (dist) per project and version, served as the preview.
+    */
+    'builds_path' => env('PROMOBUILDER_BUILDS_PATH', storage_path('app/builds')),
+
+    /*
+    | Host suffix for previews: {public_id}.{preview_domain}. Must share the platform's registrable
+    | domain (same site), otherwise browsers block the preview cookie inside the iframe.
+    */
+    'preview_domain' => env('PROMOBUILDER_PREVIEW_DOMAIN', 'preview.promobuilder.localhost'),
+
+    /*
+    | Host suffix for published apps: {slug}.{apps_domain}. Same site rule as preview_domain.
+    */
+    'apps_domain' => env('PROMOBUILDER_APPS_DOMAIN', 'apps.promobuilder.localhost'),
+
+    /*
+    | Largest file the agent or the editor may write, in bytes.
+    */
+    'max_file_bytes' => (int) env('PROMOBUILDER_MAX_FILE_BYTES', 200_000),
+
+    /*
+    | OpenAI models per task (see docs/design.md, Q12).
+    */
+    'models' => [
+        'code' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
+        'smart' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
+        'cheap' => env('PROMOBUILDER_MODEL_CHEAP', 'gpt-6-luna'),
+    ],
+
+    /*
+    | Previous chat messages sent to the model with each prompt.
+    */
+    'history_messages' => (int) env('PROMOBUILDER_HISTORY_MESSAGES', 20),
+
+    /*
+    | Daily token quota per user when the user has no limit of their own.
+    */
+    'default_daily_token_limit' => (int) env('PROMOBUILDER_DAILY_TOKEN_LIMIT', 2_000_000),
+
+    /*
+    | Gateway of the generated apps (/_api on the preview and app hosts).
+    */
+    'apps' => [
+        'requests_per_minute' => (int) env('PROMOBUILDER_APPS_REQUESTS_PER_MINUTE', 600),
+    ],
+
+    /*
+    | Each project's own data: one SQLite file per environment (docs/design.md, "Dados próprios").
+    */
+    'app_databases' => [
+        'path' => env('PROMOBUILDER_APP_DATABASES_PATH', storage_path('app/databases')),
+        'max_megabytes' => [
+            'preview' => (int) env('PROMOBUILDER_APP_DB_PREVIEW_MB', 100),
+            'production' => (int) env('PROMOBUILDER_APP_DB_PRODUCTION_MB', 500),
+        ],
+        'busy_timeout_ms' => 5000,
+        'max_page_size' => 100,
+        'max_query_rows' => 1000,
+        'max_query_bytes' => 5_000_000,
+        // Nightly consistent copies of every production database, kept for backup_days.
+        'backups_path' => env('PROMOBUILDER_APP_DATABASE_BACKUPS_PATH', storage_path('app/database-backups')),
+        'backup_days' => 7,
+        'max_files' => 200,
+        'max_file_bytes' => 64_000,
+    ],
+
+    /*
+    | Agent skills (ADR 0001): one directory per skill holding SKILL.md, loaded on demand by the
+    | coding agent with the load_skill tool.
+    */
+    'agent_skills_path' => resource_path('agent-skills'),
+
+    /*
+    | Promofarma design tokens (ADR 0003): a snapshot of @promofarma/design-tokens, turned into the
+    | template's src/design-tokens.css by php artisan promobuilder:sync-design-tokens.
+    */
+    'design_tokens' => [
+        'snapshot_path' => resource_path('design-tokens/tokens.json'),
+        'css_file' => 'src/design-tokens.css',
+    ],
+
+    /*
+    | Agent evals (php artisan promobuilder:eval): fixed cases run against the real model.
+    | Each case creates a project owned by the eval user; reports are kept as JSON.
+    */
+    'evals' => [
+        'cases_path' => base_path('tests/evals'),
+        'reports_path' => storage_path('app/evals'),
+        'user_email' => env('PROMOBUILDER_EVAL_USER_EMAIL', 'evals@promobuilder.local'),
+    ],
+
+    /*
+    | House databases (SQL Server) exposed to apps as datasets and named queries.
+    */
+    'house_data' => [
+        'query_timeout_seconds' => (int) env('PROMOBUILDER_HOUSE_QUERY_TIMEOUT', 30),
+        'max_query_rows' => (int) env('PROMOBUILDER_HOUSE_MAX_QUERY_ROWS', 1000),
+        'max_page_size' => 100,
+        'max_concurrent_queries' => (int) env('PROMOBUILDER_HOUSE_MAX_CONCURRENT', 8),
+    ],
+
+];

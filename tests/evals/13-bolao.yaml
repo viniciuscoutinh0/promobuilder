@@ -1,0 +1,6 @@
+name: Bolão do campeonato
+prompts:
+  - Crie um bolão do campeonato brasileiro apenas com as rodadas em aberto. Cada participante informa o placar de cada jogo da rodada. Salve os palpites no banco do app.
+expect:
+  files: ['db/migrations/*.sql']
+  contains: [Rodada]

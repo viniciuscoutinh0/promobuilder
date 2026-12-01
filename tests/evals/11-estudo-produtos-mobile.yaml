@@ -1,0 +1,5 @@
+name: Consulta de produtos mobile-first
+prompts:
+  - 'Crie um app mobile-first e responsivo para consulta e estudo de produtos pela equipe de vendas: busca por nome ou princípio ativo, filtro por categoria (medicamentos, dermocosméticos, higiene), card com nome, princípio ativo, indicação e preço, e uma página de detalhe do produto. Use dados de exemplo.'
+expect:
+  contains: [Dermocosméticos]
