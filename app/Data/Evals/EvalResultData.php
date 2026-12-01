@@ -34,6 +34,11 @@ final readonly class EvalResultData
         public ?bool $finalChecksOk = null,
         /** Tests deleted, skipped or weakened by the agent (TestTamperingQuery). */
         public array $testTampering = [],
+        /** Model steps of every answer: each one sends the whole context again. */
+        public int $steps = 0,
+        public int $toolCalls = 0,
+        /** Input tokens served from the provider's prompt cache, part of inputTokens. */
+        public int $cachedInputTokens = 0,
     ) {}
 
     /**
@@ -71,6 +76,9 @@ final readonly class EvalResultData
             $testFiles,
             $finalChecksOk,
             $testTampering,
+            $stats->steps,
+            $stats->toolCalls,
+            $stats->cachedInputTokens,
         );
     }
 
@@ -105,6 +113,9 @@ final readonly class EvalResultData
             'failed_answers' => $this->failedAnswers,
             'input_tokens' => $this->inputTokens,
             'output_tokens' => $this->outputTokens,
+            'cached_input_tokens' => $this->cachedInputTokens,
+            'steps' => $this->steps,
+            'tool_calls' => $this->toolCalls,
             'seconds' => $this->seconds,
             'failed_expectations' => $this->failedExpectations,
             'style_violations' => $this->styleViolations,

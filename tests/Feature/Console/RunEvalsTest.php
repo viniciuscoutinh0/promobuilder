@@ -63,7 +63,11 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
         ->and($report['results'])->toHaveCount(1)
         ->and($report['results'][0]['slug'])->toBe('01-produtos')
         ->and($report['results'][0]['passed'])->toBeTrue()
-        ->and($report['totals']['passed'])->toBe(1);
+        ->and($report['totals']['passed'])->toBe(1)
+        ->and($report['totals']['steps'])->toBe(2)
+        ->and($report['totals']['tool_calls'])->toBe(1)
+        ->and($report['totals']['tool_calls_per_step'])->toBe(0.5)
+        ->and($report['totals']['input_tokens_per_step'])->toBe(intdiv($report['totals']['input_tokens'], 2));
 });
 
 it('reuses the eval user across runs', function (): void {

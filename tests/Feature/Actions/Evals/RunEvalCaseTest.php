@@ -98,6 +98,9 @@ it('counts the auto-fix attempts and type errors it took to get a working build'
     $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
 
     expect($result->chatVersions)->toBe(1)
+        ->and($result->steps)->toBe(4)
+        ->and($result->toolCalls)->toBe(2)
+        ->and($result->toArray())->toHaveKeys(['steps', 'tool_calls', 'cached_input_tokens'])
         ->and($result->firstTryBuilds)->toBe(0)
         ->and($result->autofixAttempts)->toBe(1)
         ->and($result->typeErrorBuilds)->toBe(1)

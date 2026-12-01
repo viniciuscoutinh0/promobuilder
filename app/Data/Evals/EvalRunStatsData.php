@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Data\Evals;
 
 /**
- * What the agent did in one eval project: versions, builds, auto-fixes and tokens.
+ * What the agent did in one eval project: versions, builds, auto-fixes, model steps and tokens.
  */
 final readonly class EvalRunStatsData
 {
@@ -18,5 +18,8 @@ final readonly class EvalRunStatsData
         public int $failedAnswers,
         public int $inputTokens,
         public int $outputTokens,
+        public int $steps = 0,
+        public int $toolCalls = 0,
+        public int $cachedInputTokens = 0,
     ) {}
 }

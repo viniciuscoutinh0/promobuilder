@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
 use Laravel\Ai\Messages\UserMessage;
+use Laravel\Ai\Responses\Data\Step;
+use Laravel\Ai\Streaming\Events\StreamEnd;
 use Laravel\Ai\Streaming\Events\StreamStart;
 use Laravel\Ai\Streaming\Events\TextDelta;
 use Laravel\Ai\Streaming\Events\ToolCall;
@@ -63,11 +65,20 @@ final readonly class GenerateChange
         $text = '';
         $lastBroadcastLength = 0;
 
+        $steps = 0;
+        $toolCalls = 0;
+        $cachedInputTokens = 0;
+
         try {
             $response = $agent->stream($this->promptText($project, $prompt), model: $model);
 
             foreach ($response as $event) {
-                if ($event instanceof StreamStart) {
+                if ($event instanceof StreamEnd) {
+                    // Each step sends the whole context again: the cost driver of an answer.
+                    $steps += $event->steps->count();
+                    $toolCalls += $event->steps->sum(fn (Step $step): int => count($step->toolCalls));
+                    $cachedInputTokens += $event->usage->cacheReadInputTokens ?? 0;
+                } elseif ($event instanceof StreamStart) {
                     $model = $event->model;
                 } elseif ($event instanceof TextDelta) {
                     $text .= $event->delta;
@@ -97,7 +108,7 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt): void {
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens): void {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             if ($sha !== null) {
@@ -118,6 +129,9 @@ final readonly class GenerateChange
                 'model' => $model,
                 'input_tokens' => $inputTokens,
                 'output_tokens' => $outputTokens,
+                'steps' => $steps,
+                'tool_calls' => $toolCalls,
+                'cached_input_tokens' => $cachedInputTokens,
             ]);
         });
 

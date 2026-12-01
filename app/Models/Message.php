@@ -67,6 +67,9 @@ final class Message extends Model
             'status' => MessageStatus::class,
             'input_tokens' => 'int',
             'output_tokens' => 'int',
+            'steps' => 'int',
+            'tool_calls' => 'int',
+            'cached_input_tokens' => 'int',
         ];
     }
 }

@@ -39,6 +39,9 @@ final readonly class EvalRunStatsQuery
             failedAnswers: (clone $answers)->where('status', '!=', MessageStatus::Completed->value)->count(),
             inputTokens: (int) (clone $answers)->sum('input_tokens'),
             outputTokens: (int) (clone $answers)->sum('output_tokens'),
+            steps: (int) (clone $answers)->sum('steps'),
+            toolCalls: (int) (clone $answers)->sum('tool_calls'),
+            cachedInputTokens: (int) (clone $answers)->sum('cached_input_tokens'),
         );
     }
 }

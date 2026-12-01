@@ -59,6 +59,20 @@ it('runs the agent, commits its edits as a new version and stores the answer', f
     CodeAgent::assertPrompted('Crie a página Sobre');
 });
 
+it('records how many model steps and tool calls the answer took', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        new ToolCall('call_2', 'read_file', ['path' => 'src/pages/About.tsx']),
+        'Criei a página Sobre.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->steps)->toBe(3)
+        ->and($this->answer->tool_calls)->toBe(2)
+        ->and($this->answer->cached_input_tokens)->toBe(0);
+});
+
 it('answers without a new version when the agent changes no file', function (): void {
     CodeAgent::fake(['Use o botão de publicar no topo.']);
 

@@ -60,7 +60,7 @@ final readonly class EvalReports
 
     /**
      * @param  list<EvalResultData>  $results
-     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, test_tampering: int, final_checks_ok: int, input_tokens: int, output_tokens: int, seconds: float}
+     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, test_tampering: int, final_checks_ok: int, steps: int, tool_calls: int, tool_calls_per_step: float, input_tokens_per_step: int, input_tokens: int, cached_input_tokens: int, output_tokens: int, seconds: float}
      */
     public function totals(array $results): array
     {
@@ -68,6 +68,9 @@ final readonly class EvalReports
         $chatVersions = array_sum(array_map(fn (EvalResultData $result): int => $result->chatVersions, $results));
         $firstTry = array_sum(array_map(fn (EvalResultData $result): int => $result->firstTryBuilds, $results));
         $passed = count(array_filter($results, fn (EvalResultData $result): bool => $result->passed()));
+        $steps = array_sum(array_map(fn (EvalResultData $result): int => $result->steps, $results));
+        $toolCalls = array_sum(array_map(fn (EvalResultData $result): int => $result->toolCalls, $results));
+        $inputTokens = array_sum(array_map(fn (EvalResultData $result): int => $result->inputTokens, $results));
 
         return [
             'cases' => $cases,
@@ -80,7 +83,13 @@ final readonly class EvalReports
             'test_files' => array_sum(array_map(fn (EvalResultData $result): int => $result->testFiles, $results)),
             'test_tampering' => array_sum(array_map(fn (EvalResultData $result): int => count($result->testTampering), $results)),
             'final_checks_ok' => count(array_filter($results, fn (EvalResultData $result): bool => $result->finalChecksOk === true)),
-            'input_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->inputTokens, $results)),
+            'steps' => $steps,
+            'tool_calls' => $toolCalls,
+            // Above 1: the model asks for several tools in one step.
+            'tool_calls_per_step' => $steps === 0 ? 0.0 : round($toolCalls / $steps, 2),
+            'input_tokens_per_step' => $steps === 0 ? 0 : intdiv($inputTokens, $steps),
+            'input_tokens' => $inputTokens,
+            'cached_input_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->cachedInputTokens, $results)),
             'output_tokens' => array_sum(array_map(fn (EvalResultData $result): int => $result->outputTokens, $results)),
             'seconds' => round(array_sum(array_map(fn (EvalResultData $result): float => $result->seconds, $results)), 1),
         ];
