@@ -11,18 +11,28 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Title('Projetos')]
 final class Index extends Component
 {
+    #[Url(except: '')]
+    public string $search = '';
+
+    /**
+     * all, mine (owned by the person) or shared (shared with them).
+     */
+    #[Url(except: 'all')]
+    public string $scope = 'all';
+
     /**
      * @return Collection<int, Project>
      */
     #[Computed]
     public function projects(): Collection
     {
-        return app(ProjectsForUserQuery::class)->handle(Auth::user());
+        return app(ProjectsForUserQuery::class)->handle(Auth::user(), $this->search, in_array($this->scope, ['mine', 'shared'], true) ? $this->scope : 'all');
     }
 
     #[Computed]

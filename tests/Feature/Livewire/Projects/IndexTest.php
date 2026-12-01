@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Livewire\Projects\Index;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\User;
+use App\Models\Version;
 use Livewire\Livewire;
 
 it('lists the user\'s projects only', function (): void {
@@ -23,4 +25,42 @@ it('links to the new project screen for people who create projects', function ()
 
     Livewire::actingAs(User::factory()->create())->test(Index::class)
         ->assertDontSeeHtml(route('projects.create'));
+});
+
+it('searches the projects by name', function (): void {
+    $user = User::factory()->create();
+    Project::factory()->for($user, 'owner')->create(['name' => 'Painel de Vendas']);
+    Project::factory()->for($user, 'owner')->create(['name' => 'Checklist de Loja']);
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->set('search', 'painel')
+        ->assertSee('Painel de Vendas')
+        ->assertDontSee('Checklist de Loja');
+});
+
+it('filters the projects the person owns from the ones shared with them', function (): void {
+    $user = User::factory()->create();
+    Project::factory()->for($user, 'owner')->create(['name' => 'Meu Painel']);
+    $shared = Project::factory()->create(['name' => 'Painel Compartilhado']);
+    ProjectMember::factory()->for($shared)->for($user)->create();
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->set('scope', 'mine')
+        ->assertSee('Meu Painel')
+        ->assertDontSee('Painel Compartilhado')
+        ->set('scope', 'shared')
+        ->assertSee('Painel Compartilhado')
+        ->assertDontSee('Meu Painel');
+});
+
+it('shows on each card whether the app is published, who owns it and when it changed', function (): void {
+    $user = User::factory()->create(['name' => 'Ana Souza']);
+    $project = Project::factory()->for($user, 'owner')->create(['name' => 'Trocas']);
+    $version = Version::factory()->for($project)->create();
+    $project->update(['published_version_id' => $version->id]);
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->assertSee('Publicado')
+        ->assertSee('Editado')
+        ->assertSeeHtml('data-project-thumbnail');
 });
