@@ -13,6 +13,8 @@ use App\Models\ProjectMember;
 use App\Models\TokenUsage;
 use App\Models\User;
 use App\Models\Version;
+use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -147,6 +149,182 @@ it('starts a new series of runtime fixes after a prompt of the person', function
         ->call('fixRuntimeError', 'TypeError: x', '');
 
     expect($project->messages()->where('role', 'user')->latest('id')->first()->autofix_attempt)->toBe(1);
+});
+
+function openRound(Project $project): Message
+{
+    return Message::factory()->for($project)->assistant()->create([
+        'content' => 'Antes de começar, preciso de algumas respostas.',
+        'questions' => [['id' => 'q1', 'title' => 'Quem usa o app?', 'type' => 'single', 'options' => [
+            ['id' => 'q1o1', 'label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+            ['id' => 'q1o2', 'label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+        ]]],
+    ]);
+}
+
+it('shows the open round as a questionnaire to people who edit the project', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Quem usa o app?')
+        ->assertSee('Só funcionários.')
+        ->assertSee('Recomendado')
+        ->assertSee('Outro')
+        ->assertSee('Enviar respostas');
+});
+
+it('shows the round without the questionnaire to viewers', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->assertSee('Quem usa o app?')
+        ->assertDontSee('Enviar respostas')
+        ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
+
+    expect($project->messages()->count())->toBe(1);
+});
+
+it('sends the answers of the open round', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $round = openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o2'], 'other' => null]])
+        ->assertHasNoErrors();
+
+    $request = $project->messages()->where('role', 'user')->sole();
+    expect($request->kind)->toBe(MessageKind::Answers)
+        ->and($request->content)->toContain('Quem usa o app? → Toda a empresa');
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('takes a message typed while a round is open as a free answer that closes it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Só os gerentes usam, e quero um relatório.')
+        ->call('send')
+        ->assertDontSee('Enviar respostas');
+
+    expect($project->messages()->where('role', 'user')->sole()->kind)->toBe(MessageKind::Answers);
+});
+
+it('shows answered rounds as a read-only summary', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+    Message::factory()->for($project)->create(['kind' => MessageKind::Answers, 'content' => "Respostas:\n- Quem usa o app? → Toda a empresa"]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Respostas')
+        ->assertSee('Toda a empresa')
+        ->assertDontSee('Enviar respostas');
+});
+
+it('turns the planning mode on for the first request of a new project only', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->assertSet('planMode', true);
+
+    Message::factory()->for($project)->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->assertSet('planMode', false);
+});
+
+it('sends the request in the planning mode when the switch is on, then turns it off', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Quero um app de trocas.')
+        ->call('send')
+        ->assertSet('planMode', false);
+
+    expect($project->messages()->where('role', 'user')->sole()->plan_mode)->toBeTrue();
+});
+
+it('keeps answers in the planning mode of their round', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $round = openRound($project);
+    $round->update(['plan_mode' => true]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
+
+    expect($project->messages()->where('role', 'user')->sole()->plan_mode)->toBeTrue();
+});
+
+it('skips the rest of the interview and builds from the recommendations', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $round = openRound($project);
+    $round->update(['plan_mode' => true]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Pular e gerar agora')
+        ->call('skipQuestions', $round->id);
+
+    $request = $project->messages()->where('role', 'user')->sole();
+    expect($request->kind)->toBe(MessageKind::BuildSpec)
+        ->and($request->plan_mode)->toBeFalse()
+        ->and($request->content)->toContain('Decisões assumidas');
+});
+
+it('shows the spec summary with edit and build actions after the planning', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'A spec está pronta: app de trocas para as lojas.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('A spec está pronta')
+        ->assertSee('Editar spec')
+        ->assertSee('Gerar app')
+        ->call('buildFromSpec');
+
+    $request = $project->messages()->where('role', 'user')->sole();
+    expect($request->kind)->toBe(MessageKind::BuildSpec)
+        ->and($request->content)->toBe('Construa o app seguindo o SPEC.md.');
+});
+
+it('saves the edited spec as a new version', function (): void {
+    $workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
+    config()->set('promobuilder.workspaces_path', $workspacesPath);
+    Queue::fake();
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    app(ProjectWorkspace::class)->writeFile($project, 'SPEC.md', "# Spec\n\n## Objetivo\nTrocas.");
+    app(ProjectWorkspace::class)->commit($project, 'spec');
+    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'Spec pronta.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('editSpec')
+        ->assertSet('specDraft', "# Spec\n\n## Objetivo\nTrocas.")
+        ->set('specDraft', "# Spec\n\n## Objetivo\nTrocas e devoluções.")
+        ->call('saveSpec');
+
+    expect(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas e devoluções')
+        ->and($project->versions()->latest('number')->first()->source)->toBe(VersionSource::Manual);
+    File::deleteDirectory($workspacesPath);
+});
+
+it('does not let viewers build from or edit the spec', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'Spec pronta.']);
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->assertDontSee('Gerar app')
+        ->call('buildFromSpec')
+        ->call('saveSpec');
+
+    expect($project->messages()->count())->toBe(1);
 });
 
 it('starts a fix for the failed current build on request', function (): void {

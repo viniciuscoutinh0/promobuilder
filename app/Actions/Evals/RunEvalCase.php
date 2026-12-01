@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 namespace App\Actions\Evals;
 
+use App\Actions\Chat\AnswerQuestions;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Projects\CreateProject;
+use App\Ai\Interview\Interview;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
+use App\Enums\MessageKind;
+use App\Enums\MessageRole;
+use App\Enums\MessageStatus;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
 use App\Models\Dataset;
+use App\Models\Message;
+use App\Models\Project;
 use App\Models\User;
+use App\Queries\Chat\OpenQuestionRoundQuery;
 use App\Queries\Evals\EvalRunStatsQuery;
 use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\TestTamperingQuery;
@@ -37,6 +45,11 @@ final readonly class RunEvalCase
     /**
      * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
      */
+    /**
+     * Sections the planning skill asks for (resources/agent-skills/planning/SKILL.md).
+     */
+    private const array SPEC_SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', 'Decisões assumidas'];
+
     private const string OUT_OF_CREDITS = '/no credits remaining|insufficient_quota|exceeded your current quota/i';
 
     public function __construct(
@@ -48,6 +61,8 @@ final readonly class RunEvalCase
         private TestTamperingQuery $testTampering,
         private ProjectWorkspace $workspace,
         private BuilderClient $builder,
+        private AnswerQuestions $answerQuestions,
+        private OpenQuestionRoundQuery $openRound,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -80,8 +95,9 @@ final readonly class RunEvalCase
 
         $error = null;
         try {
-            foreach ($case->prompts as $prompt) {
-                $this->sendMessage->handle($project, $user, $prompt);
+            foreach ($case->prompts as $index => $prompt) {
+                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0);
+                $this->settleInterview($project, $user);
             }
         } catch (FailoverableException $exception) {
             throw EvalProviderUnavailable::because($exception);
@@ -105,7 +121,69 @@ final readonly class RunEvalCase
             count(preg_grep('#^src/.+\.test\.tsx?$#', $this->workspace->listFiles($project)) ?: []),
             $this->finalChecks($project->public_id, $this->workspace->head($project)),
             $this->testTampering->handle($project),
+            ...$this->interviewStats($project, $case),
         );
+    }
+
+    /**
+     * Answers every round the agent asks with its recommended options, as a person who agrees with
+     * all of them would, then builds from the spec when a planning interview ends.
+     */
+    private function settleInterview(Project $project, User $user): void
+    {
+        for ($turn = 0; $turn < Interview::MAX_ROUNDS + 2; $turn++) {
+            $round = $this->openRound->handle($project);
+
+            if ($round !== null) {
+                $this->answerQuestions->handle($round, $user, $this->recommended((array) $round->questions));
+
+                continue;
+            }
+
+            $last = $project->messages()->latest('id')->first();
+
+            if ($last !== null && $last->role === MessageRole::Assistant && $last->plan_mode
+                && $last->questions === null && $last->status === MessageStatus::Completed) {
+                $this->sendMessage->handle($project, $user, 'Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+            }
+
+            return;
+        }
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, options: list<array{id: string, recommended: bool}>}>  $questions
+     * @return array<string, array{options: list<string>, other: null}>
+     */
+    private function recommended(array $questions): array
+    {
+        $answers = [];
+        foreach ($questions as $question) {
+            $ids = array_values(array_map(fn (array $option): string => $option['id'], array_filter($question['options'], fn (array $option): bool => $option['recommended'])));
+            $answers[$question['id']] = ['options' => $question['type'] === 'single' ? array_slice($ids, 0, 1) : $ids, 'other' => null];
+        }
+
+        return $answers;
+    }
+
+    /**
+     * @return array{rounds: int, questions: int, specOk: bool|null}
+     */
+    private function interviewStats(Project $project, EvalCaseData $case): array
+    {
+        $rounds = $project->messages()->whereNotNull('questions')->get(['questions']);
+        $specOk = null;
+
+        if ($case->plan) {
+            $spec = in_array('SPEC.md', $this->workspace->listFiles($project), true) ? $this->workspace->readFile($project, 'SPEC.md') : '';
+            $specOk = collect(self::SPEC_SECTIONS)->every(fn (string $section): bool => preg_match('/^## '.preg_quote($section, '/').'\s*$/mu', $spec) === 1);
+        }
+
+        return [
+            'rounds' => $rounds->count(),
+            'questions' => $rounds->sum(fn (Message $message): int => count((array) $message->questions)),
+            'specOk' => $specOk,
+        ];
     }
 
     private function finalChecks(string $projectPublicId, string $sha): ?bool

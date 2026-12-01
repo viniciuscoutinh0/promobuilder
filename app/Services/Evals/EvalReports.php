@@ -60,7 +60,7 @@ final readonly class EvalReports
 
     /**
      * @param  list<EvalResultData>  $results
-     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, test_tampering: int, final_checks_ok: int, steps: int, tool_calls: int, tool_calls_per_step: float, input_tokens_per_step: int, input_tokens: int, cached_input_tokens: int, output_tokens: int, seconds: float}
+     * @return array{cases: int, passed: int, pass_rate: float, first_try_rate: float, autofix_attempts: int, type_error_builds: int, style_violations: int, test_files: int, test_tampering: int, rounds: int, questions: int, final_checks_ok: int, steps: int, tool_calls: int, tool_calls_per_step: float, input_tokens_per_step: int, input_tokens: int, cached_input_tokens: int, output_tokens: int, seconds: float}
      */
     public function totals(array $results): array
     {
@@ -82,6 +82,8 @@ final readonly class EvalReports
             'style_violations' => array_sum(array_map(fn (EvalResultData $result): int => $result->styleViolations, $results)),
             'test_files' => array_sum(array_map(fn (EvalResultData $result): int => $result->testFiles, $results)),
             'test_tampering' => array_sum(array_map(fn (EvalResultData $result): int => count($result->testTampering), $results)),
+            'rounds' => array_sum(array_map(fn (EvalResultData $result): int => $result->rounds, $results)),
+            'questions' => array_sum(array_map(fn (EvalResultData $result): int => $result->questions, $results)),
             'final_checks_ok' => count(array_filter($results, fn (EvalResultData $result): bool => $result->finalChecksOk === true)),
             'steps' => $steps,
             'tool_calls' => $toolCalls,

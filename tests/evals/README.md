@@ -16,6 +16,7 @@ To try another model, override `PROMOBUILDER_MODEL_CODE` / `PROMOBUILDER_MODEL_S
 
 ```yaml
 name: Cadastro de produtos          # required
+plan: true                          # optional: the first prompt goes in the planning mode
 prompts:                            # required, sent in order
   - Crie um cadastro de produtos...
 datasets: [produtos]                # optional: approved datasets of the project
@@ -26,3 +27,7 @@ expect:                             # optional
 
 A case passes when the agent changed the code, every answer finished, the last build succeeded and
 every expectation holds. Keep expectations loose: they catch a missing feature, not wording.
+
+When the agent asks a round of questions (planning mode, or a vague prompt), the eval answers with
+the recommended options, as a person who agrees with all of them would. A planning case then sends
+"Gerar app" and also needs a SPEC.md with every section of the `planning` skill.

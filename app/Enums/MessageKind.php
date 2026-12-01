@@ -10,4 +10,8 @@ enum MessageKind: string
     case Autofix = 'autofix';
     // "Corrigir" on an error the preview reported (docs/design.md, 8f).
     case RuntimeFix = 'runtime_fix';
+    // A person's answers to a round of the agent's questions (docs/design.md, "Entrevista e spec").
+    case Answers = 'answers';
+    // "Gerar app" after an interview, or skipping the rest of it: build from SPEC.md, no questions.
+    case BuildSpec = 'build_spec';
 }

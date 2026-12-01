@@ -6,6 +6,7 @@ namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
@@ -14,6 +15,7 @@ use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\InterviewForRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,7 +59,8 @@ final readonly class GenerateChange
         $answer->update(['status' => MessageStatus::Running]);
         $this->broadcast($answer, '', 'Analisando o pedido');
 
-        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt));
+        $interview = app(InterviewForRequestQuery::class)->handle($prompt);
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
         // Second repair attempt: the first model already failed once, escalate.
@@ -108,7 +111,7 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens): void {
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview): void {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             if ($sha !== null) {
@@ -116,7 +119,11 @@ final readonly class GenerateChange
                     $project,
                     $sha,
                     $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
-                    $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
+                    match (true) {
+                        $isAutofix => "Correção automática do build (tentativa {$attempt})",
+                        $interview->planning => 'Spec do app',
+                        default => Str::limit($prompt->content, 250),
+                    },
                     $prompt->user,
                     $answer->id,
                     $attempt,
@@ -125,7 +132,9 @@ final readonly class GenerateChange
 
             $answer->update([
                 'status' => MessageStatus::Completed,
-                'content' => $text === '' ? 'Pronto.' : $text,
+                'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
+                'questions' => $interview->questions(),
+                'plan_mode' => $interview->planning,
                 'model' => $model,
                 'input_tokens' => $inputTokens,
                 'output_tokens' => $outputTokens,
@@ -154,11 +163,11 @@ final readonly class GenerateChange
             ->where('status', MessageStatus::Completed->value)
             ->latest('id')
             ->limit((int) config('promobuilder.history_messages'))
-            ->get(['id', 'role', 'content'])
+            ->get(['id', 'role', 'content', 'questions'])
             ->reverse()
             ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
                 ? new UserMessage($message->content)
-                : new AssistantMessage($message->content))
+                : new AssistantMessage($message->questions === null ? $message->content : $message->content."\n\n".RoundText::questions($message->questions)))
             ->values()
             ->all();
     }
@@ -195,6 +204,9 @@ final readonly class GenerateChange
             'write_file' => "Editando {$path}",
             'read_file' => "Lendo {$path}",
             'delete_file' => "Removendo {$path}",
+            'ask_questions' => 'Preparando perguntas',
+            'load_skill' => 'Carregando instruções',
+            'run_checks' => 'Rodando os testes',
             default => 'Analisando os arquivos',
         };
     }

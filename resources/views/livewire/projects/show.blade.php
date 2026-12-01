@@ -41,6 +41,11 @@
                             <flux:icon.wrench-screwdriver variant="mini" />
                             <span>Correção automática do build{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
                         </div>
+                    @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null)
+                        <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">
+                            <div class="mb-1 flex items-center gap-1.5 font-medium"><flux:icon.check-circle variant="mini" /> Respostas</div>
+                            <p class="whitespace-pre-line">{{ \Illuminate\Support\Str::after($message->content, "Respostas:\n") }}</p>
+                        </div>
                     @elseif ($message->role === \App\Enums\MessageRole::User)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)
@@ -57,6 +62,19 @@
                                 <flux:icon.loading variant="mini" />
                                 <span>{{ $liveMessageId === $message->id && $liveActivity ? $liveActivity : $message->status->label() }}…</span>
                             </div>
+                        </div>
+                    @elseif ($message->questions !== null)
+                        <x-chat.questionnaire :message="$message" :interactive="$this->canEdit && $this->openRoundId === $message->id" />
+                    @elseif ($message->plan_mode && $message->status === \App\Enums\MessageStatus::Completed)
+                        <div class="w-full space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
+                            <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white"><flux:icon.document-text variant="mini" /> Spec do app</div>
+                            <p class="text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                            @if ($this->canEdit && $this->specReadyId === $message->id)
+                                <div class="flex justify-end gap-2">
+                                    <flux:button size="sm" icon="pencil-square" wire:click="editSpec">Editar spec</flux:button>
+                                    <flux:button size="sm" variant="primary" icon="sparkles" wire:click="buildFromSpec">Gerar app</flux:button>
+                                </div>
+                            @endif
                         </div>
                     @else
                         <div class="max-w-[85%] space-y-1">
@@ -115,6 +133,12 @@
                 <form wire:submit="send">
                     <flux:composer wire:model="prompt" rows="2" max-rows="8" submit="enter"
                         placeholder="Peça uma mudança…" :disabled="$this->isGenerating">
+                        <x-slot name="actionsLeading">
+                            <flux:field variant="inline" class="ml-1">
+                                <flux:switch wire:model="planMode" :disabled="$this->isGenerating || $this->openRoundId !== null" />
+                                <flux:label class="text-sm" title="O agente faz perguntas e escreve o SPEC.md antes de gerar código.">Planejar</flux:label>
+                            </flux:field>
+                        </x-slot>
                         <x-slot name="actionsTrailing">
                             <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane" :disabled="$this->isGenerating" />
                         </x-slot>
@@ -210,4 +234,18 @@
             </form>
         </flux:modal>
     @endif
+
+    <flux:modal name="spec-editor" class="w-full max-w-3xl">
+        <form wire:submit="saveSpec" class="space-y-4">
+            <div>
+                <flux:heading size="lg">Editar spec</flux:heading>
+                <flux:text class="mt-1">O SPEC.md em markdown. Salvar cria uma nova versão do projeto.</flux:text>
+            </div>
+            <flux:textarea wire:model="specDraft" rows="18" class="font-mono text-sm" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary">Salvar spec</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 </div>

@@ -73,7 +73,7 @@ final class RunEvals extends Command
         }
 
         $this->table(
-            ['Caso', 'Passou', 'Build 1ª', 'Build final', 'Auto-fix', 'Erros de tipo', 'Cores fora do DS', 'Testes', 'Testes enfraquecidos', 'Checks finais', 'Passos', 'Tokens', 'Tempo', 'Falhas'],
+            ['Caso', 'Passou', 'Build 1ª', 'Build final', 'Auto-fix', 'Erros de tipo', 'Cores fora do DS', 'Testes', 'Testes enfraquecidos', 'Checks finais', 'Rodadas', 'Passos', 'Tokens', 'Tempo', 'Falhas'],
             array_map(fn (EvalResultData $result): array => [
                 $result->slug,
                 $result->passed() ? 'sim' : 'não',
@@ -89,6 +89,7 @@ final class RunEvals extends Command
                     false => 'falhou',
                     null => '-',
                 },
+                $result->rounds,
                 $result->steps,
                 $result->inputTokens + $result->outputTokens,
                 "{$result->seconds}s",

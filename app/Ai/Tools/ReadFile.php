@@ -28,10 +28,15 @@ final readonly class ReadFile implements Tool
     public function handle(Request $request): string
     {
         try {
-            return $this->workspace->readExcerpt($this->project, (string) $request['path']);
+            $contents = $this->workspace->readExcerpt($this->project, (string) $request['path']);
         } catch (WorkspaceException $exception) {
             return 'Error: '.$exception->getMessage();
         }
+
+        // Images and other binary files are not text: sent to the model, they break the request.
+        return mb_check_encoding($contents, 'UTF-8')
+            ? $contents
+            : 'Error: '.$request['path'].' is a binary file (image or other) and cannot be read as text.';
     }
 
     public function schema(JsonSchema $schema): array

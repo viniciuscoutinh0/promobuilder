@@ -29,6 +29,8 @@ final readonly class SendMessage
         string $content,
         MessageKind $kind = MessageKind::Prompt,
         ?int $autofixAttempt = null,
+        ?array $answers = null,
+        bool $planMode = false,
     ): Message {
         $limit = $user->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
         $used = $this->tokensUsedToday->handle($user);
@@ -37,7 +39,7 @@ final readonly class SendMessage
             throw DailyQuotaExceeded::for($user, $used, $limit);
         }
 
-        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt): array {
+        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
@@ -54,6 +56,8 @@ final readonly class SendMessage
                 'role' => MessageRole::User,
                 'kind' => $kind,
                 'autofix_attempt' => $autofixAttempt,
+                'answers' => $answers,
+                'plan_mode' => $planMode,
                 'status' => MessageStatus::Completed,
                 'content' => $content,
             ]);

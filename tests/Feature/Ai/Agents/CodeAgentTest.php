@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\Interview;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
@@ -73,6 +74,42 @@ it('tells the agent to read the columns of a query that could not be described',
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
         ->toContain('Query "ranking"')
         ->toContain('Columns unknown');
+});
+
+it('offers ask_questions only when the run may interview the person', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $names = fn (bool $allowed): array => collect((new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: $allowed)))->tools())
+        ->map(fn ($tool): string => $tool->name())->all();
+
+    expect($names(true))->toContain('ask_questions')
+        ->and($names(false))->not->toContain('ask_questions')
+        ->and((new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: true)))->instructions())->toContain('call `ask_questions` once')
+        ->and((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())->not->toContain('call `ask_questions` once');
+});
+
+it('tells the agent it is planning, which round it is and when to stop asking', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $instructions = fn (Interview $interview): string => (new CodeAgent($project, app(ProjectWorkspace::class), interview: $interview))->instructions();
+
+    expect($instructions(new Interview(allowed: true, planning: true, round: 2)))
+        ->toContain('Planning mode')
+        ->toContain('round 2 of at most 5')
+        ->and($instructions(new Interview(allowed: false, planning: true, round: 6)))
+        ->toContain('The round limit is reached')
+        ->and($instructions(new Interview(allowed: true)))
+        ->not->toContain('Planning mode');
+});
+
+it('gives the agent the SPEC.md of the project', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    app(ProjectWorkspace::class)->writeFile($project, 'SPEC.md', "# Trocas\n\n## Objetivo\nRegistrar trocas nas lojas.");
+
+    expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
+        ->toContain('Registrar trocas nas lojas.')
+        ->toContain('update SPEC.md in the same change');
 });
 
 it('says when no company data is approved', function (): void {

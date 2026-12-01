@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Ai\Agents;
 
+use App\Ai\Interview\Interview;
 use App\Ai\Skills\AgentSkills;
+use App\Ai\Tools\AskQuestions;
 use App\Ai\Tools\DeleteFile;
 use App\Ai\Tools\ListFiles;
 use App\Ai\Tools\LoadSkill;
@@ -23,8 +25,10 @@ use Laravel\Ai\Attributes\Provider;
 use Laravel\Ai\Attributes\Timeout;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
+use Laravel\Ai\Contracts\HasMiddleware;
 use Laravel\Ai\Contracts\HasTools;
 use Laravel\Ai\Messages\Message;
+use Laravel\Ai\Middleware\Stop;
 use Laravel\Ai\Promptable;
 
 /**
@@ -33,7 +37,7 @@ use Laravel\Ai\Promptable;
 #[Provider('openai')]
 #[MaxSteps(60)]
 #[Timeout(180)]
-final class CodeAgent implements Agent, Conversational, HasTools
+final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 {
     use Promptable;
 
@@ -44,12 +48,18 @@ final class CodeAgent implements Agent, Conversational, HasTools
         private readonly Project $project,
         private readonly ProjectWorkspace $workspace,
         private readonly array $history = [],
+        private readonly Interview $interview = new Interview(allowed: false),
     ) {}
 
     /**
      * DESIGN.md is read into the instructions up to this size; the rest is cut.
      */
     private const int MAX_DESIGN_CHARS = 6000;
+
+    /**
+     * SPEC.md is read into the instructions up to this size; the rest is cut.
+     */
+    private const int MAX_SPEC_CHARS = 12000;
 
     public function instructions(): string
     {
@@ -68,6 +78,13 @@ final class CodeAgent implements Agent, Conversational, HasTools
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => app(AgentSkills::class)->all(),
+            'canAsk' => $this->interview->allowed,
+            'planning' => $this->interview->planning,
+            'round' => $this->interview->round,
+            'maxRounds' => Interview::MAX_ROUNDS,
+            'spec' => in_array('SPEC.md', $paths, true)
+                ? Str::limit(trim($this->workspace->readFile($this->project, 'SPEC.md')), self::MAX_SPEC_CHARS)
+                : null,
             'design' => in_array('DESIGN.md', $paths, true)
                 ? Str::limit(trim($this->workspace->readFile($this->project, 'DESIGN.md')), self::MAX_DESIGN_CHARS)
                 : null,
@@ -82,9 +99,31 @@ final class CodeAgent implements Agent, Conversational, HasTools
         return $this->history;
     }
 
+    /**
+     * A round of questions ends the run: the answers arrive as the next request (ADR 0005).
+     */
+    public function middleware(): array
+    {
+        return [Stop::when(fn (): bool => $this->interview->asked())];
+    }
+
     public function tools(): iterable
     {
+        $interview = $this->interview->allowed ? [new AskQuestions($this->interview)] : [];
+
+        // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
+        if ($this->interview->planning) {
+            return [
+                ...$interview,
+                new ListFiles($this->project, $this->workspace),
+                new ReadFile($this->project, $this->workspace),
+                new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
+                new LoadSkill(app(AgentSkills::class)),
+            ];
+        }
+
         return [
+            ...$interview,
             new ListFiles($this->project, $this->workspace),
             new ReadFile($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),

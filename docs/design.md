@@ -120,6 +120,33 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Evals ganham `test_tampering`: arquivo de teste apagado, `.skip`/`.only`/`.todo`/`xit` adicionados e `expect(` removidos, por versão do agente comparada à anterior (`TestTamperingQuery`).
 - **Projetos existentes:** recebem só o gate `tsc`, sem `strict`. Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
 
+### Entrevista e spec (fatia 9)
+
+Objetivo: antes de gerar código, o agente entrevista quem pede o app em rodadas de perguntas de múltipla escolha, como a skill de grilling, e grava o resultado como `SPEC.md` do projeto. Decisões da sessão de 2026-12-01. ADR 0005.
+
+- **Quando:**
+  - Switch "Planejar" no campo de mensagem. Vem ligado no primeiro pedido de projeto novo e desligado nos demais. Pode ser ligado em qualquer pedido, de qualquer projeto.
+  - Fora do modo Planejar, o agente pode fazer no máximo 1 rodada de perguntas por pedido, quando o pedido está vago, e depois constrói.
+- **Quem entrevista:** o mesmo `CodeAgent`, com o mesmo modelo de código (`gpt-6.1-sol`) e a skill `planning`, que ensina a montar a árvore de decisões, a fronteira de perguntas e a recomendar uma opção. A configuração de modelo por agente fica para uma tela de admin futura.
+- **Mecanismo:** tool `ask_questions(questions)`. Ela valida a rodada, grava as perguntas na mensagem de resposta (`messages.questions`, JSON) e encerra o turno. As respostas voltam como um pedido novo, `MessageKind::Answers`, com as respostas em `messages.answers` (JSON) e um texto para o histórico do agente. Não usa a pausa por aprovação de tool do `laravel/ai` (ADR 0005).
+- **Rodada:**
+  - Até 4 perguntas. A interface mostra uma pergunta por vez (Step 1…4), com Anterior, Próximo e Enviar no último step.
+  - Cada pergunta é de escolha única ou múltipla, com 2 a 4 opções (título e descrição) e sempre "Outro" com texto livre.
+  - A opção recomendada pelo agente leva o selo "Recomendado", sem vir pré-marcada: a pessoa lê e decide. Próximo só libera com uma escolha ou com o "Outro" preenchido.
+  - Teto de 5 rodadas no modo Planejar. Ao atingir o teto, o agente vai para o resumo.
+- **Depois de enviada:** a rodada fica só leitura e colapsa num cartão "Respostas" (pergunta → escolha). Mensagem digitada no campo com uma rodada aberta vale como resposta livre e fecha a rodada.
+- **Saídas:**
+  - "Pular e gerar agora" em qualquer rodada. O agente assume as recomendações do que falta e registra em "Decisões assumidas".
+  - No fim, o agente grava o `SPEC.md` e mostra um cartão de resumo com "Editar" (modal com o markdown) e "Gerar app".
+  - O `SPEC.md` gravado vira uma versão própria ("Spec do app"), com build, restaurável.
+  - "Gerar app" envia um pedido normal ("Construa o app seguindo o SPEC.md") com o modo Planejar desligado.
+- **Modo Planejar não escreve código:** `write_file` e `delete_file` só aceitam o `SPEC.md`, e `run_checks` fica fora.
+- **`SPEC.md`:** na raiz do app, em pt-BR, com as seções Objetivo, Quem usa e acesso, Telas e fluxos, Dados (tabelas do app e dados da empresa), Regras de negócio, Fora do escopo e Decisões assumidas. Entra no system prompt como o `DESIGN.md`. O agente atualiza a spec quando um pedido muda escopo ou regra; mudança só visual não mexe nela.
+- **Dados da empresa:** as opções oferecem só datasets e queries aprovados para o projeto, mais "Preciso de outro dado". Essa escolha entra na spec como pedido de acesso pendente, e a tela usa dados de exemplo até a aprovação.
+- **Permissão:** só quem edita o projeto responde, pula, edita a spec e gera o app. Quem só visualiza vê tudo em modo leitura.
+- **Eval:** um caso com modo Planejar em que o eval responde escolhendo as opções recomendadas. Mede rodadas, perguntas, se o `SPEC.md` tem as seções e se o app final passa.
+  - Caso `14-planejar-trocas` (2026-12-01, `20261201-154044.json`): passou com 4 rodadas, 16 perguntas, `SPEC.md` com as 7 seções, builds de primeira, 4 arquivos de teste, cerca de US$ 0,65. A primeira execução falhou: a entrevista recomendou permissão por loja e perfil, que a plataforma não tem, e o "Gerar app" respondeu com uma pergunta em vez de construir. A skill `planning` passou a listar o que a plataforma constrói, e construir a partir do `SPEC.md` nunca pergunta.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -214,6 +241,7 @@ Cada fatia é utilizável sozinha.
 6. **Banco por projeto (SQLite).** 6a: motor, migrations, manifesto `tables`, SDK e queries do projeto, remoção de `app_records`. 6b: painel "Banco" para ver e exportar. 6c: edição pelo painel com auditoria, snapshots e restauração.
 7. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase; schema do Supabase vira migrations).
 8. **Qualidade do agente.** 8a: gate `tsc`. 8b: evals. 8c: feedback 👍/👎. 8d: skills e design system Promofarma. 8e: TDD com `vitest` e `run_checks`. 8f: testes e lint no gate, autofix de runtime com limite. Detalhe na seção "Qualidade do agente".
+9. **Entrevista e spec.** 9a: tool `ask_questions` e questionário no chat. 9b: modo Planejar, skill `planning`, `SPEC.md`, resumo e "Gerar app". 9c: eval da entrevista. Detalhe na seção "Entrevista e spec".
 
 ### Fatia 1 em detalhe
 

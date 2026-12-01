@@ -13,6 +13,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\Version;
+use App\Queries\Chat\InterviewForRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -71,6 +72,101 @@ it('records how many model steps and tool calls the answer took', function (): v
     expect($this->answer->refresh()->steps)->toBe(3)
         ->and($this->answer->tool_calls)->toBe(2)
         ->and($this->answer->cached_input_tokens)->toBe(0);
+});
+
+it('stores a round of questions and stops before another model step', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'ask_questions', ['questions' => [[
+            'title' => 'Quem usa o app?',
+            'type' => 'single',
+            'options' => [
+                ['label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+                ['label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+            ],
+        ]]]),
+        'Este texto viria de um passo que não deve acontecer.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $this->answer->refresh();
+    expect($this->answer->status)->toBe(MessageStatus::Completed)
+        ->and($this->answer->questions[0]['title'])->toBe('Quem usa o app?')
+        ->and($this->answer->steps)->toBe(1)
+        ->and($this->answer->content)->not->toContain('não deve acontecer')
+        ->and($this->project->versions()->count())->toBe(0);
+});
+
+function askQuestionsCall(string $id = 'call_q'): ToolCall
+{
+    return new ToolCall($id, 'ask_questions', ['questions' => [[
+        'title' => 'Quem usa o app?',
+        'type' => 'single',
+        'options' => [
+            ['label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+            ['label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+        ],
+    ]]]);
+}
+
+it('writes only SPEC.md in the planning mode and records it as the app spec version', function (): void {
+    $this->prompt->update(['plan_mode' => true]);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/App.tsx', 'content' => 'export default () => null;']),
+        new ToolCall('call_2', 'write_file', ['path' => 'SPEC.md', 'content' => "# Spec\n\n## Objetivo\nTrocas."]),
+        'Gravei a spec.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $version = $this->project->versions()->sole();
+    expect($version->summary)->toBe('Spec do app')
+        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md'))->toContain('## Objetivo')
+        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/App.tsx'))->not->toBe('export default () => null;')
+        ->and($this->answer->refresh()->plan_mode)->toBeTrue();
+});
+
+it('keeps interviewing in the planning mode until the round limit', function (int $roundsAsked, bool $allowed): void {
+    $this->prompt->update(['plan_mode' => true]);
+    $request = $this->prompt;
+    for ($round = 0; $round < $roundsAsked; $round++) {
+        Message::factory()->for($this->project)->assistant()->create(['plan_mode' => true, 'questions' => [['id' => 'q1', 'title' => 'x', 'type' => 'single', 'options' => []]]]);
+        $request = Message::factory()->for($this->project)->create(['kind' => MessageKind::Answers, 'plan_mode' => true]);
+    }
+
+    $interview = app(InterviewForRequestQuery::class)->handle($request);
+
+    expect($interview->planning)->toBeTrue()
+        ->and($interview->round)->toBe($roundsAsked + 1)
+        ->and($interview->allowed)->toBe($allowed);
+})->with([
+    'first round' => [0, true],
+    'fifth round' => [4, true],
+    'past the limit' => [5, false],
+]);
+
+it('asks one round outside the planning mode and none for answers, fixes or building from the spec', function (MessageKind $kind, bool $allowed): void {
+    $this->prompt->update(['kind' => $kind]);
+
+    $interview = app(InterviewForRequestQuery::class)->handle($this->prompt);
+
+    expect($interview->allowed)->toBe($allowed)->and($interview->planning)->toBeFalse();
+})->with([
+    'a request' => [MessageKind::Prompt, true],
+    'answers' => [MessageKind::Answers, false],
+    'an auto-fix' => [MessageKind::Autofix, false],
+    'a runtime fix' => [MessageKind::RuntimeFix, false],
+    'building from the spec' => [MessageKind::BuildSpec, false],
+]);
+
+it('asks a round in the planning mode and stores it as part of the planning', function (): void {
+    $this->prompt->update(['plan_mode' => true]);
+    CodeAgent::fake([askQuestionsCall(), 'Fim.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->questions)->not->toBeNull()
+        ->and($this->answer->plan_mode)->toBeTrue();
 });
 
 it('answers without a new version when the agent changes no file', function (): void {
