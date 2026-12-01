@@ -6,7 +6,6 @@ namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
 use App\Ai\Agents\CodeAgent;
-use App\Ai\Interview\Interview;
 use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
@@ -16,6 +15,7 @@ use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\InterviewForRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -59,9 +59,7 @@ final readonly class GenerateChange
         $answer->update(['status' => MessageStatus::Running]);
         $this->broadcast($answer, '', 'Analisando o pedido');
 
-        // Only a person's own request may start an interview; answers, auto-fixes and runtime
-        // fixes never ask again (one round per request outside the planning mode).
-        $interview = new Interview(allowed: $prompt->kind === MessageKind::Prompt);
+        $interview = app(InterviewForRequestQuery::class)->handle($prompt);
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
@@ -121,7 +119,11 @@ final readonly class GenerateChange
                     $project,
                     $sha,
                     $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
-                    $isAutofix ? "Correção automática do build (tentativa {$attempt})" : Str::limit($prompt->content, 250),
+                    match (true) {
+                        $isAutofix => "Correção automática do build (tentativa {$attempt})",
+                        $interview->planning => 'Spec do app',
+                        default => Str::limit($prompt->content, 250),
+                    },
                     $prompt->user,
                     $answer->id,
                     $attempt,
@@ -132,6 +134,7 @@ final readonly class GenerateChange
                 'status' => MessageStatus::Completed,
                 'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $interview->questions(),
+                'plan_mode' => $interview->planning,
                 'model' => $model,
                 'input_tokens' => $inputTokens,
                 'output_tokens' => $outputTokens,
@@ -201,6 +204,9 @@ final readonly class GenerateChange
             'write_file' => "Editando {$path}",
             'read_file' => "Lendo {$path}",
             'delete_file' => "Removendo {$path}",
+            'ask_questions' => 'Preparando perguntas',
+            'load_skill' => 'Carregando instruções',
+            'run_checks' => 'Rodando os testes',
             default => 'Analisando os arquivos',
         };
     }

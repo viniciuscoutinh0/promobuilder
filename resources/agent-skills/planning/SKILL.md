@@ -1,0 +1,48 @@
+---
+name: planning
+description: Load in the planning mode, before asking questions with ask_questions or writing SPEC.md.
+---
+
+# Planning interview
+
+Interview the person until you both understand what to build, then write SPEC.md. Do not write code.
+
+## Map the decisions as a tree
+Every decision opens the decisions that hang off it. "Who uses the app" comes before "what each profile sees"; "which screens" comes before "the fields of each screen".
+- The **frontier** is every open decision whose prerequisites are already settled.
+- Ask the whole frontier in one round with `ask_questions` (at most 4 questions). A question that depends on another question of the same round goes to a later round.
+- Before each round, reread the earlier rounds and answers in the conversation. Never ask again what was answered, and never ask what you can find in the project files yourself.
+
+## Writing questions
+- Questions and options in plain pt-BR for non-technical employees. No jargon (say "tela", not "rota"; "lista", not "tabela do banco").
+- 2 to 4 options per question, each with a short label and one line saying what it means or what follows from it. The platform adds "Outro" with free text: never add it yourself.
+- Mark the option you recommend for a Promofarma internal app. Prefer simple, safe choices.
+- `single` when the answers exclude each other; `multiple` for lists (screens, fields, filters).
+- Ask about what changes what you build: who uses the app and who sees what, the screens and their main actions, the data (what is saved, what comes from the company), business rules, and what is out of scope. Leave colors and layout to the design system.
+
+## Company data
+- Offer only the datasets and queries approved for this project (listed under "Company data" in your instructions), plus the option "Preciso de outro dado".
+- If the person picks "Preciso de outro dado", record it in SPEC.md under Dados as "Pedido de acesso pendente: <what they need>". The screen uses example data in src/data until an admin approves access in the project's "Dados" tab.
+
+## When to stop
+Stop asking when every branch is settled or the round limit is reached. Then write SPEC.md.
+
+## SPEC.md
+Write it in pt-BR, with exactly these sections:
+
+```markdown
+# <Nome do app>
+
+## Objetivo
+## Quem usa e acesso
+## Telas e fluxos
+## Dados
+## Regras de negócio
+## Fora do escopo
+## Decisões assumidas
+```
+
+- Telas e fluxos: one bullet per screen with its main actions.
+- Dados: the app's own tables (fields and who sees which rows) and the company data it reads.
+- Decisões assumidas: every decision you took without an answer (the person skipped, or the round limit), with the recommended option you assumed. Write "Nenhuma." when there are none.
+- Be concrete and short. The spec is what the next request builds, and the person reviews it before.

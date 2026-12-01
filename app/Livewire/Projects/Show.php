@@ -7,6 +7,7 @@ namespace App\Livewire\Projects;
 use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\AnswerQuestions;
 use App\Actions\Chat\SendMessage;
+use App\Actions\Code\SaveFileEdit;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
 use App\Actions\Preview\IssuePreviewCode;
@@ -22,6 +23,7 @@ use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Feedback\CannotRateMessage;
+use App\Exceptions\Workspace\WorkspaceException;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -29,6 +31,7 @@ use App\Models\Project;
 use App\Models\Version;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Services\Preview\PreviewUrl;
+use App\Services\Workspace\ProjectWorkspace;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -45,6 +48,16 @@ final class Show extends Component
 {
     #[Locked]
     public Project $project;
+
+    /**
+     * Planning mode for the next request (switch in the composer).
+     */
+    public bool $planMode = false;
+
+    /**
+     * SPEC.md being edited in the spec modal.
+     */
+    public string $specDraft = '';
 
     #[Validate('required|string|max:4000')]
     public string $prompt = '';
@@ -90,6 +103,8 @@ final class Show extends Component
         $this->previewBaseUrl = $previewUrl->base($project);
         $this->previewOrigin = $previewUrl->origin($project);
         $this->previewEntryUrl = $previewUrl->entry($project, app(IssuePreviewCode::class)->handle($project, Auth::user()));
+        // The first request of a new project starts with an interview (docs/design.md, "Entrevista e spec").
+        $this->planMode = ! $project->messages()->where('role', MessageRole::User->value)->exists();
     }
 
     /**
@@ -266,6 +281,92 @@ final class Show extends Component
         $this->watch($answer);
     }
 
+    /**
+     * Skips the rest of the interview: the agent assumes the recommended options and builds.
+     */
+    public function skipQuestions(int $messageId): void
+    {
+        if (! $this->canEditNow() || $this->openRoundId !== $messageId) {
+            return;
+        }
+
+        $this->queuePrompt(
+            'Pule as perguntas restantes. Para o que ainda não foi decidido, assuma as opções recomendadas e registre-as em '
+            .'"Decisões assumidas" no SPEC.md. Depois construa o app seguindo o SPEC.md.',
+            MessageKind::BuildSpec,
+        );
+    }
+
+    /**
+     * The planning answer that ends an interview: the spec is written and the app not built yet.
+     */
+    #[Computed]
+    public function specReadyId(): ?int
+    {
+        $last = $this->messages->last();
+
+        return $last !== null && $last->role === MessageRole::Assistant && $last->plan_mode
+            && $last->questions === null && $last->status === MessageStatus::Completed ? $last->id : null;
+    }
+
+    public function buildFromSpec(): void
+    {
+        if ($this->canEditNow()) {
+            $this->queuePrompt('Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+        }
+    }
+
+    public function editSpec(): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        try {
+            $this->specDraft = app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md');
+        } catch (WorkspaceException) {
+            $this->specDraft = '';
+        }
+
+        Flux::modal('spec-editor')->show();
+    }
+
+    public function saveSpec(): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        try {
+            $version = app(SaveFileEdit::class)->handle($this->project, Auth::user(), 'SPEC.md', $this->specDraft);
+        } catch (GenerationInProgress) {
+            Flux::toast('Aguarde a IA terminar antes de salvar.', variant: 'warning');
+
+            return;
+        } catch (WorkspaceException) {
+            Flux::toast('Não foi possível salvar a spec.', variant: 'danger');
+
+            return;
+        }
+
+        Flux::modal('spec-editor')->close();
+        unset($this->versions, $this->currentVersion);
+        Flux::toast($version === null ? 'Nada mudou.' : "Spec salva como versão {$version->number}.");
+    }
+
+    private function canEditNow(): bool
+    {
+        try {
+            $this->authorize('update', $this->project);
+        } catch (AuthorizationException) {
+            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
+
+            return false;
+        }
+
+        return true;
+    }
+
     #[Computed]
     public function isGenerating(): bool
     {
@@ -284,18 +385,21 @@ final class Show extends Component
 
         $this->validate();
 
-        // Text typed while a round is open answers it in free form and closes it.
-        $kind = $this->openRoundId !== null ? MessageKind::Answers : MessageKind::Prompt;
+        // Text typed while a round is open answers it in free form, in the round's mode, and closes it.
+        $round = $this->openRoundId === null ? null : $this->messages->firstWhere('id', $this->openRoundId);
+        $kind = $round !== null ? MessageKind::Answers : MessageKind::Prompt;
+        $planMode = $round !== null ? (bool) $round->plan_mode : $this->planMode;
 
-        if ($this->queuePrompt(trim($this->prompt), $kind)) {
+        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode)) {
             $this->prompt = '';
+            $this->planMode = false;
         }
     }
 
-    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null): bool
+    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false): bool
     {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt);
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode);
         } catch (GenerationInProgress) {
             Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
 
@@ -329,7 +433,7 @@ final class Show extends Component
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
-        unset($this->messages, $this->openRoundId);
+        unset($this->messages, $this->openRoundId, $this->specReadyId);
     }
 
     #[Computed]
@@ -423,7 +527,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId);
         }
     }
 
@@ -434,7 +538,7 @@ final class Show extends Component
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
-        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId);
+        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');

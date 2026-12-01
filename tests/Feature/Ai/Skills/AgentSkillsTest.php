@@ -62,5 +62,5 @@ it('ships valid skills', function (): void {
 
     $names = array_map(fn ($skill) => $skill->name, app(AgentSkills::class)->all());
 
-    expect($names)->toBe(['company-datasets', 'crud-page', 'design-system', 'forms', 'sqlite-data', 'testing']);
+    expect($names)->toBe(['company-datasets', 'crud-page', 'design-system', 'forms', 'planning', 'sqlite-data', 'testing']);
 });

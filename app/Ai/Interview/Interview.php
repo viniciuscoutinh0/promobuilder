@@ -16,7 +16,21 @@ final class Interview
      */
     private ?array $questions = null;
 
-    public function __construct(public readonly bool $allowed) {}
+    /**
+     * Rounds of questions a planning interview may ask.
+     */
+    public const int MAX_ROUNDS = 5;
+
+    /**
+     * @param  bool  $allowed  The agent may ask a round in this run.
+     * @param  bool  $planning  Planning mode: interview, then write SPEC.md and no other file.
+     * @param  int  $round  Number the next round would have in this interview.
+     */
+    public function __construct(
+        public readonly bool $allowed,
+        public readonly bool $planning = false,
+        public readonly int $round = 1,
+    ) {}
 
     /**
      * @param  list<array{id: string, title: string, type: string, options: list<array{id: string, label: string, description: string, recommended: bool}>}>  $questions

@@ -45,6 +45,7 @@ final readonly class AnswerQuestions
             RoundText::answers((array) $round->questions, $normalized),
             MessageKind::Answers,
             answers: $normalized,
+            planMode: (bool) $round->plan_mode,
         );
     }
 

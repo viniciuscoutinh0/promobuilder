@@ -13,7 +13,10 @@ use Laravel\Ai\Tools\Request;
 
 final readonly class WriteFile implements Tool
 {
-    public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
+    /**
+     * @param  string|null  $onlyPath  The one file this tool may write (planning mode: SPEC.md).
+     */
+    public function __construct(private Project $project, private ProjectWorkspace $workspace, private ?string $onlyPath = null) {}
 
     public function name(): string
     {
@@ -28,6 +31,10 @@ final readonly class WriteFile implements Tool
     public function handle(Request $request): string
     {
         $path = (string) $request['path'];
+
+        if ($this->onlyPath !== null && ltrim($path, '/') !== $this->onlyPath) {
+            return "Error: in the planning mode you write only {$this->onlyPath}. Do not write code until the person asks to build the app.";
+        }
 
         try {
             $this->workspace->writeFile($this->project, $path, (string) $request['content']);

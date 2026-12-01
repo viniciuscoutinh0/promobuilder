@@ -107,7 +107,8 @@
                         x-text="'Passo ' + (index + 1)"></button>
                 </template>
             </div>
-            <div class="ml-auto flex gap-2">
+            <div class="ml-auto flex flex-wrap justify-end gap-2">
+                <flux:button size="sm" variant="ghost" wire:click="skipQuestions({{ $message->id }})" title="O agente assume as opções recomendadas do que falta e gera o app.">Pular e gerar agora</flux:button>
                 <flux:button size="sm" x-show="questions.length > 1" x-bind:disabled="step === 0" x-on:click="step--">Anterior</flux:button>
                 <flux:button size="sm" variant="primary" x-show="! last" x-bind:disabled="! answered(question)" x-on:click="next()">Próximo</flux:button>
                 <flux:button size="sm" variant="primary" x-show="last" x-bind:disabled="! answered(question) || sending" x-on:click="submit()">Enviar respostas</flux:button>

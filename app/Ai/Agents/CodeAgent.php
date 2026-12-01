@@ -56,6 +56,11 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
      */
     private const int MAX_DESIGN_CHARS = 6000;
 
+    /**
+     * SPEC.md is read into the instructions up to this size; the rest is cut.
+     */
+    private const int MAX_SPEC_CHARS = 12000;
+
     public function instructions(): string
     {
         $paths = $this->workspace->listFiles($this->project);
@@ -74,6 +79,12 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => app(AgentSkills::class)->all(),
             'canAsk' => $this->interview->allowed,
+            'planning' => $this->interview->planning,
+            'round' => $this->interview->round,
+            'maxRounds' => Interview::MAX_ROUNDS,
+            'spec' => in_array('SPEC.md', $paths, true)
+                ? Str::limit(trim($this->workspace->readFile($this->project, 'SPEC.md')), self::MAX_SPEC_CHARS)
+                : null,
             'design' => in_array('DESIGN.md', $paths, true)
                 ? Str::limit(trim($this->workspace->readFile($this->project, 'DESIGN.md')), self::MAX_DESIGN_CHARS)
                 : null,
@@ -99,6 +110,17 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     public function tools(): iterable
     {
         $interview = $this->interview->allowed ? [new AskQuestions($this->interview)] : [];
+
+        // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
+        if ($this->interview->planning) {
+            return [
+                ...$interview,
+                new ListFiles($this->project, $this->workspace),
+                new ReadFile($this->project, $this->workspace),
+                new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
+                new LoadSkill(app(AgentSkills::class)),
+            ];
+        }
 
         return [
             ...$interview,
