@@ -94,3 +94,9 @@ it('refuses to open files above the size limit', function (): void {
         ->call('open', 'package-lock.json')
         ->assertNotDispatched('code-open');
 });
+
+it('groups the files by folder so long paths stay readable', function (): void {
+    Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
+        ->assertSeeHtml('data-folder="src/components/ui"')
+        ->assertSeeHtml('title="src/components/ui/button.tsx">button.tsx</button>');
+});

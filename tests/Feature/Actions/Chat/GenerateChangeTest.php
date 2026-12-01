@@ -256,3 +256,20 @@ it('records an autofix run as an autofix version and escalates the model on the 
         ->and($version->autofix_attempt)->toBe($attempt)
         ->and($this->answer->refresh()->model)->toBe($model);
 })->with([[1, 'code-model'], [2, 'smart-model']]);
+
+it('names a version built from interview answers after the request that started the interview', function (): void {
+    $answers = Message::factory()->for($this->project)->create([
+        'user_id' => $this->project->owner_id,
+        'kind' => MessageKind::Answers,
+        'content' => "Respostas:\n- Quem usa o app? → A equipe da loja",
+    ]);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Pronto.',
+    ]);
+
+    app(GenerateChange::class)->handle($answers, $answer);
+
+    expect($this->project->versions()->sole()->summary)->toBe('Crie a página Sobre');
+});

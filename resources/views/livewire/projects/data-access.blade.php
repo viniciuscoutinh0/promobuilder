@@ -1,7 +1,9 @@
 <div>
-    <flux:modal.trigger name="data-access">
-        <flux:button size="sm" variant="ghost" icon="circle-stack">Dados</flux:button>
-    </flux:modal.trigger>
+    <flux:tooltip content="Dados da empresa">
+        <flux:modal.trigger name="data-access">
+            <flux:button size="sm" variant="ghost" icon="circle-stack" aria-label="Dados da empresa" />
+        </flux:modal.trigger>
+    </flux:tooltip>
 
     <flux:modal name="data-access" class="w-full max-w-2xl">
         <div class="space-y-6">

@@ -23,14 +23,21 @@
                         Feedback
                     </flux:navbar.item>
                     <flux:dropdown>
-                        <flux:navbar.item icon:variant="mini" icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')">
+                        <flux:navbar.item icon:variant="mini" icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')"
+                            :badge="$pendingGrants > 0 ? $pendingGrants : null" :data-pending-grants="$pendingGrants > 0 ? $pendingGrants : null"
+                            :aria-label="$pendingGrants > 0 ? 'Dados, '.$pendingGrants.' pedidos de acesso aguardando' : null">
                             Dados
                         </flux:navbar.item>
                         <flux:navmenu>
                             <flux:navmenu.item icon="server-stack" :href="route('admin.connections')" wire:navigate>Conexões</flux:navmenu.item>
                             <flux:navmenu.item icon="table-cells" :href="route('admin.datasets')" wire:navigate>Datasets</flux:navmenu.item>
                             <flux:navmenu.item icon="code-bracket" :href="route('admin.queries')" wire:navigate>Queries</flux:navmenu.item>
-                            <flux:navmenu.item icon="key" :href="route('admin.grants')" wire:navigate>Acessos</flux:navmenu.item>
+                            <flux:navmenu.item icon="key" :href="route('admin.grants')" wire:navigate>
+                                Acessos
+                                @if ($pendingGrants > 0)
+                                    <flux:badge size="sm" class="ms-auto">{{ $pendingGrants }}</flux:badge>
+                                @endif
+                            </flux:navmenu.item>
                         </flux:navmenu>
                     </flux:dropdown>
                 @endcan

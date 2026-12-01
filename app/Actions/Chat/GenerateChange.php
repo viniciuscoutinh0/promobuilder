@@ -122,6 +122,7 @@ final readonly class GenerateChange
                     match (true) {
                         $isAutofix => "Correção automática do build (tentativa {$attempt})",
                         $interview->planning => 'Spec do app',
+                        $prompt->kind === MessageKind::Answers => Str::limit($this->startingRequest($project, $prompt), 250),
                         default => Str::limit($prompt->content, 250),
                     },
                     $prompt->user,
@@ -149,6 +150,19 @@ final readonly class GenerateChange
         }
 
         $this->broadcast($answer, $answer->content);
+    }
+
+    /**
+     * The request an interview answers: answers say little about the change, the request names it.
+     */
+    private function startingRequest(Project $project, Message $answers): string
+    {
+        return $project->messages()
+            ->where('id', '<', $answers->id)
+            ->where('role', MessageRole::User->value)
+            ->where('kind', MessageKind::Prompt->value)
+            ->latest('id')
+            ->value('content') ?? $answers->content;
     }
 
     /**

@@ -95,3 +95,20 @@ it('keeps the built preview visible with a shimmer bar while a new build runs', 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertDontSeeHtml('t-build-bar');
 });
+
+it('marks the current version in the versions menu', function (): void {
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->create(['summary' => 'Página inicial']);
+    $project->update(['current_version_id' => $version->id]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('data-current-version');
+});
+
+it('keeps the project name readable next to icon actions with tooltips', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('aria-label="Versões"')
+        ->assertSee('Dados da empresa');
+});

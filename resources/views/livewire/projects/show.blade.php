@@ -1,4 +1,4 @@
-<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_1fr]">
+<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col border-zinc-200 lg:border-e dark:border-zinc-700">
         <div class="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
@@ -6,25 +6,32 @@
 
             <div class="flex items-center gap-1">
             <livewire:projects.data-access :project="$project" />
-            <livewire:projects.publish :project="$project" />
-
             <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" variant="ghost" icon="clock">Versões</flux:button>
+                <flux:tooltip content="Versões">
+                    <flux:button size="sm" variant="ghost" icon="clock" aria-label="Versões" />
+                </flux:tooltip>
 
-                <flux:menu class="max-h-96 overflow-y-auto">
+                <flux:menu class="max-h-96 max-w-md overflow-y-auto">
                     @foreach ($this->versions as $version)
                         <flux:menu.item wire:key="version-{{ $version->id }}"
                             :disabled="! $this->canEdit || $version->id === $project->current_version_id"
                             wire:click="restore({{ $version->id }})"
                             wire:confirm="Restaurar a versão {{ $version->number }}? O código atual continua no histórico.">
-                            <div class="flex w-full items-center justify-between gap-3">
+                            <div class="flex w-full items-center justify-between gap-3" @if ($version->id === $project->current_version_id) data-current-version @endif>
                                 <span class="truncate">v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}</span>
-                                <flux:badge size="sm" :color="$version->build_status->color()">{{ $version->build_status->label() }}</flux:badge>
+                                <span class="flex shrink-0 gap-1">
+                                    @if ($version->id === $project->current_version_id)
+                                        <flux:badge size="sm" color="zinc" icon="check" icon:variant="micro">Atual</flux:badge>
+                                    @endif
+                                    <flux:badge size="sm" :color="$version->build_status->color()">{{ $version->build_status->label() }}</flux:badge>
+                                </span>
                             </div>
                         </flux:menu.item>
                     @endforeach
                 </flux:menu>
             </flux:dropdown>
+            <livewire:projects.publish :project="$project" />
+
             </div>
         </div>
 

@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-5xl space-y-6 p-6">
+<div class="mx-auto max-w-6xl space-y-6 p-6">
     <div class="flex items-end justify-between gap-4">
         <div>
             <flux:heading size="xl">Queries</flux:heading>
