@@ -17,3 +17,7 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Eval**: caso fixo (prompt e critérios) rodado com o agente real para medir qualidade. Comando `promobuilder:eval`.
 - **Feedback**: voto 👍/👎 de um usuário numa resposta do agente, com motivo e comentário opcionais.
 - **Project knowledge**: texto do dono do projeto (`projects.knowledge`) injetado no system prompt.
+- **Entrevista**: rodadas de perguntas do agente antes de construir, no modo Planejar ou quando o pedido está vago (fatia 9).
+- **Modo Planejar**: modo do pedido em que o agente entrevista e grava o `SPEC.md`, sem escrever código.
+- **Rodada**: até 4 perguntas de múltipla escolha enviadas juntas pela tool `ask_questions`.
+- **`SPEC.md`**: arquivo na raiz de um projeto com a spec funcional que saiu da entrevista. Não confundir com `DESIGN.md` (decisões visuais) nem com `docs/design.md` (design da plataforma).
