@@ -73,6 +73,29 @@ it('records how many model steps and tool calls the answer took', function (): v
         ->and($this->answer->cached_input_tokens)->toBe(0);
 });
 
+it('stores a round of questions and stops before another model step', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'ask_questions', ['questions' => [[
+            'title' => 'Quem usa o app?',
+            'type' => 'single',
+            'options' => [
+                ['label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+                ['label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+            ],
+        ]]]),
+        'Este texto viria de um passo que não deve acontecer.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $this->answer->refresh();
+    expect($this->answer->status)->toBe(MessageStatus::Completed)
+        ->and($this->answer->questions[0]['title'])->toBe('Quem usa o app?')
+        ->and($this->answer->steps)->toBe(1)
+        ->and($this->answer->content)->not->toContain('não deve acontecer')
+        ->and($this->project->versions()->count())->toBe(0);
+});
+
 it('answers without a new version when the agent changes no file', function (): void {
     CodeAgent::fake(['Use o botão de publicar no topo.']);
 

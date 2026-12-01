@@ -149,6 +149,81 @@ it('starts a new series of runtime fixes after a prompt of the person', function
     expect($project->messages()->where('role', 'user')->latest('id')->first()->autofix_attempt)->toBe(1);
 });
 
+function openRound(Project $project): Message
+{
+    return Message::factory()->for($project)->assistant()->create([
+        'content' => 'Antes de começar, preciso de algumas respostas.',
+        'questions' => [['id' => 'q1', 'title' => 'Quem usa o app?', 'type' => 'single', 'options' => [
+            ['id' => 'q1o1', 'label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+            ['id' => 'q1o2', 'label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+        ]]],
+    ]);
+}
+
+it('shows the open round as a questionnaire to people who edit the project', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Quem usa o app?')
+        ->assertSee('Só funcionários.')
+        ->assertSee('Recomendado')
+        ->assertSee('Outro')
+        ->assertSee('Enviar respostas');
+});
+
+it('shows the round without the questionnaire to viewers', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->assertSee('Quem usa o app?')
+        ->assertDontSee('Enviar respostas')
+        ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
+
+    expect($project->messages()->count())->toBe(1);
+});
+
+it('sends the answers of the open round', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $round = openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o2'], 'other' => null]])
+        ->assertHasNoErrors();
+
+    $request = $project->messages()->where('role', 'user')->sole();
+    expect($request->kind)->toBe(MessageKind::Answers)
+        ->and($request->content)->toContain('Quem usa o app? → Toda a empresa');
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('takes a message typed while a round is open as a free answer that closes it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('prompt', 'Só os gerentes usam, e quero um relatório.')
+        ->call('send')
+        ->assertDontSee('Enviar respostas');
+
+    expect($project->messages()->where('role', 'user')->sole()->kind)->toBe(MessageKind::Answers);
+});
+
+it('shows answered rounds as a read-only summary', function (): void {
+    $project = Project::factory()->create();
+    openRound($project);
+    Message::factory()->for($project)->create(['kind' => MessageKind::Answers, 'content' => "Respostas:\n- Quem usa o app? → Toda a empresa"]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Respostas')
+        ->assertSee('Toda a empresa')
+        ->assertDontSee('Enviar respostas');
+});
+
 it('starts a fix for the failed current build on request', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();

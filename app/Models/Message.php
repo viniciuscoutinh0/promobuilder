@@ -70,6 +70,8 @@ final class Message extends Model
             'steps' => 'int',
             'tool_calls' => 'int',
             'cached_input_tokens' => 'int',
+            'questions' => 'array',
+            'answers' => 'array',
         ];
     }
 }

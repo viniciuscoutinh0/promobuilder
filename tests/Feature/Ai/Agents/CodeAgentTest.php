@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\Interview;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
@@ -73,6 +74,18 @@ it('tells the agent to read the columns of a query that could not be described',
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
         ->toContain('Query "ranking"')
         ->toContain('Columns unknown');
+});
+
+it('offers ask_questions only when the run may interview the person', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $names = fn (bool $allowed): array => collect((new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: $allowed)))->tools())
+        ->map(fn ($tool): string => $tool->name())->all();
+
+    expect($names(true))->toContain('ask_questions')
+        ->and($names(false))->not->toContain('ask_questions')
+        ->and((new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: true)))->instructions())->toContain('call `ask_questions` once')
+        ->and((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())->not->toContain('ask_questions');
 });
 
 it('says when no company data is approved', function (): void {

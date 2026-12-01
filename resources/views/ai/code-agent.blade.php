@@ -59,7 +59,11 @@ DESIGN.md does not exist yet: create it with this project's visual decisions on 
 ## Language
 - All text shown to the app's users is in Brazilian Portuguese (pt-BR). Code identifiers stay in English.
 - Reply to the person in pt-BR, in 1 to 4 short sentences: what you changed and anything they should know. Do not paste code in the reply.
+@if ($canAsk)
+- If the request leaves open decisions that change what you build (who uses the app, which screens, which data, business rules), call `ask_questions` once, before writing any file, with up to 4 questions whose answers do not depend on each other, and stop. Clear or small requests (a color, a text, a fix): build without asking. If the request is impossible, say why in one short sentence and do not change files.
+@else
 - If the request is unclear or impossible, ask one short question instead of guessing, and do not change files.
+@endif
 @if ($knowledge !== '')
 
 ## Project knowledge (written by the project owner; follow it)

@@ -1,0 +1,117 @@
+{{-- A round of the agent's questions (docs/design.md, "Entrevista e spec"): one question per step,
+     option cards with a "Recomendado" badge (never preselected), a free "Outro" answer, and the
+     answers sent together on the last step. Read-only when the round is closed or the person only views. --}}
+@props(['message', 'interactive' => false])
+
+@php($questions = $message->questions ?? [])
+
+@if (! $interactive)
+    <div class="w-full space-y-2 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
+        <p class="text-sm text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+        <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
+            @foreach ($questions as $question)
+                <li>{{ $question['title'] }}</li>
+            @endforeach
+        </ol>
+    </div>
+@else
+    <div class="w-full rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-800"
+        x-data="{
+            questions: @js($questions),
+            step: 0,
+            sending: false,
+            answers: Object.fromEntries(@js($questions).map((q) => [q.id, { options: [], otherOn: false, other: '' }])),
+            get question() { return this.questions[this.step] },
+            get answer() { return this.answers[this.question.id] },
+            isChosen(id) { return this.answer.options.includes(id) },
+            choose(id) {
+                if (this.question.type === 'single') {
+                    this.answer.options = [id];
+                    this.answer.otherOn = false;
+                } else {
+                    this.answer.options = this.isChosen(id) ? this.answer.options.filter((o) => o !== id) : [...this.answer.options, id];
+                }
+            },
+            toggleOther() {
+                this.answer.otherOn = ! this.answer.otherOn;
+                if (this.answer.otherOn && this.question.type === 'single') this.answer.options = [];
+                const id = this.question.id;
+                if (this.answer.otherOn) this.$nextTick(() => this.$root.querySelector('[data-other=' + JSON.stringify(id) + ']')?.focus());
+            },
+            answered(q) {
+                const a = this.answers[q.id];
+                return a.options.length > 0 || (a.otherOn && a.other.trim() !== '');
+            },
+            get last() { return this.step === this.questions.length - 1 },
+            next() { if (this.answered(this.question) && ! this.last) this.step++ },
+            submit() {
+                if (! this.questions.every((q) => this.answered(q)) || this.sending) return;
+                this.sending = true;
+                const payload = Object.fromEntries(Object.entries(this.answers).map(([id, a]) => [id, { options: a.options, other: a.otherOn ? a.other : null }]));
+                $wire.answerQuestions({{ $message->id }}, payload).finally(() => this.sending = false);
+            },
+        }">
+        <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-300">{{ $message->content }}</p>
+
+        <template x-for="(q, index) in questions" :key="q.id">
+            <div x-show="step === index" class="space-y-2" role="group" :aria-label="q.title">
+                <div class="flex items-start justify-between gap-3">
+                    <p class="font-medium text-zinc-900 dark:text-white" x-text="q.title"></p>
+                    <span class="shrink-0 text-xs text-zinc-500 dark:text-zinc-400" x-text="q.type === 'multiple' ? 'Várias respostas' : 'Uma resposta'"></span>
+                </div>
+
+                <template x-for="option in q.options" :key="option.id">
+                    <button type="button" x-on:click="choose(option.id)"
+                        class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition"
+                        :class="isChosen(option.id) ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-600 dark:hover:border-zinc-500'"
+                        :aria-pressed="isChosen(option.id)">
+                        <span class="min-w-0 flex-1">
+                            <span class="flex items-center gap-2">
+                                <span class="text-sm font-medium text-zinc-900 dark:text-white" x-text="option.label"></span>
+                                <span x-show="option.recommended" class="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-600 dark:text-zinc-200">Recomendado</span>
+                            </span>
+                            <span class="block text-sm text-zinc-500 dark:text-zinc-400" x-text="option.description"></span>
+                        </span>
+                        <span class="flex size-5 shrink-0 items-center justify-center border"
+                            :class="[q.type === 'single' ? 'rounded-full' : 'rounded', isChosen(option.id) ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
+                            <flux:icon.check variant="micro" x-show="isChosen(option.id)" />
+                        </span>
+                    </button>
+                </template>
+
+                <div class="rounded-xl border px-3 py-2.5 transition"
+                    :class="answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 dark:border-zinc-600'">
+                    <button type="button" x-on:click="toggleOther()" class="flex w-full items-center gap-3 text-left" :aria-pressed="answers[q.id].otherOn">
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-medium text-zinc-900 dark:text-white">Outro</span>
+                            <span class="block text-sm text-zinc-500 dark:text-zinc-400" x-show="! answers[q.id].otherOn">Escreva sua resposta</span>
+                        </span>
+                        <span class="flex size-5 shrink-0 items-center justify-center border"
+                            :class="[q.type === 'single' ? 'rounded-full' : 'rounded', answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
+                            <flux:icon.check variant="micro" x-show="answers[q.id].otherOn" />
+                        </span>
+                    </button>
+                    <textarea x-show="answers[q.id].otherOn" x-model="answers[q.id].other" :data-other="q.id" rows="2" maxlength="1000"
+                        class="mt-2 w-full rounded-lg border border-zinc-200 bg-white p-2 text-sm dark:border-zinc-600 dark:bg-zinc-800"
+                        placeholder="Sua resposta"></textarea>
+                </div>
+            </div>
+        </template>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-1" x-show="questions.length > 1">
+                <template x-for="(q, index) in questions" :key="'step-' + q.id">
+                    <button type="button" x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
+                        class="rounded-lg px-2.5 py-1 text-sm"
+                        :class="step === index ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'"
+                        x-text="'Passo ' + (index + 1)"></button>
+                </template>
+            </div>
+            <div class="ml-auto flex gap-2">
+                <flux:button size="sm" x-show="questions.length > 1" x-bind:disabled="step === 0" x-on:click="step--">Anterior</flux:button>
+                <flux:button size="sm" variant="primary" x-show="! last" x-bind:disabled="! answered(question)" x-on:click="next()">Próximo</flux:button>
+                <flux:button size="sm" variant="primary" x-show="last" x-bind:disabled="! answered(question) || sending" x-on:click="submit()">Enviar respostas</flux:button>
+            </div>
+        </div>
+    </div>
+@endif

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Autofix\StartAutofix;
+use App\Actions\Chat\AnswerQuestions;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
@@ -15,9 +16,11 @@ use App\Enums\AppEnvironment;
 use App\Enums\FeedbackRating;
 use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
+use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Feedback\CannotRateMessage;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
@@ -218,6 +221,51 @@ final class Show extends Component
             ->contains(fn (AppEnvironment $environment): bool => Auth::user()->can('viewAppData', [$this->project, $environment]));
     }
 
+    /**
+     * The agent's round of questions nobody answered yet: the last message, when it asks.
+     */
+    #[Computed]
+    public function openRoundId(): ?int
+    {
+        $last = $this->messages->last();
+
+        return $last !== null && $last->role === MessageRole::Assistant && $last->questions !== null ? $last->id : null;
+    }
+
+    /**
+     * @param  array<string, array{options?: mixed, other?: mixed}>  $answers  By question id.
+     */
+    public function answerQuestions(int $messageId, array $answers): void
+    {
+        try {
+            $this->authorize('update', $this->project);
+        } catch (AuthorizationException) {
+            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
+
+            return;
+        }
+
+        $round = $this->project->messages()->findOrFail($messageId);
+
+        try {
+            $answer = app(AnswerQuestions::class)->handle($round, Auth::user(), $answers);
+        } catch (InvalidAnswers) {
+            Flux::toast('Responda todas as perguntas desta rodada.', variant: 'warning');
+
+            return;
+        } catch (GenerationInProgress) {
+            Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
+
+            return;
+        } catch (DailyQuotaExceeded) {
+            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+
+            return;
+        }
+
+        $this->watch($answer);
+    }
+
     #[Computed]
     public function isGenerating(): bool
     {
@@ -236,7 +284,10 @@ final class Show extends Component
 
         $this->validate();
 
-        if ($this->queuePrompt(trim($this->prompt))) {
+        // Text typed while a round is open answers it in free form and closes it.
+        $kind = $this->openRoundId !== null ? MessageKind::Answers : MessageKind::Prompt;
+
+        if ($this->queuePrompt(trim($this->prompt), $kind)) {
             $this->prompt = '';
         }
     }
@@ -278,7 +329,7 @@ final class Show extends Component
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
-        unset($this->messages);
+        unset($this->messages, $this->openRoundId);
     }
 
     #[Computed]
@@ -372,7 +423,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId);
         }
     }
 
@@ -383,7 +434,7 @@ final class Show extends Component
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
-        unset($this->versions, $this->currentVersion, $this->messages);
+        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');

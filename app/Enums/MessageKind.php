@@ -10,4 +10,6 @@ enum MessageKind: string
     case Autofix = 'autofix';
     // "Corrigir" on an error the preview reported (docs/design.md, 8f).
     case RuntimeFix = 'runtime_fix';
+    // A person's answers to a round of the agent's questions (docs/design.md, "Entrevista e spec").
+    case Answers = 'answers';
 }

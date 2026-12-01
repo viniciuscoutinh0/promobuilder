@@ -6,6 +6,8 @@ namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\Interview;
+use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
@@ -57,7 +59,10 @@ final readonly class GenerateChange
         $answer->update(['status' => MessageStatus::Running]);
         $this->broadcast($answer, '', 'Analisando o pedido');
 
-        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt));
+        // Only a person's own request may start an interview; answers, auto-fixes and runtime
+        // fixes never ask again (one round per request outside the planning mode).
+        $interview = new Interview(allowed: $prompt->kind === MessageKind::Prompt);
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
         // Second repair attempt: the first model already failed once, escalate.
@@ -108,7 +113,7 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens): void {
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview): void {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             if ($sha !== null) {
@@ -125,7 +130,8 @@ final readonly class GenerateChange
 
             $answer->update([
                 'status' => MessageStatus::Completed,
-                'content' => $text === '' ? 'Pronto.' : $text,
+                'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
+                'questions' => $interview->questions(),
                 'model' => $model,
                 'input_tokens' => $inputTokens,
                 'output_tokens' => $outputTokens,
@@ -154,11 +160,11 @@ final readonly class GenerateChange
             ->where('status', MessageStatus::Completed->value)
             ->latest('id')
             ->limit((int) config('promobuilder.history_messages'))
-            ->get(['id', 'role', 'content'])
+            ->get(['id', 'role', 'content', 'questions'])
             ->reverse()
             ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
                 ? new UserMessage($message->content)
-                : new AssistantMessage($message->content))
+                : new AssistantMessage($message->questions === null ? $message->content : $message->content."\n\n".RoundText::questions($message->questions)))
             ->values()
             ->all();
     }
