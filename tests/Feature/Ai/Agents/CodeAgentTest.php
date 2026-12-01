@@ -39,6 +39,7 @@ it('tells the agent which company data the project may use', function (): void {
     $query = NamedQuery::factory()->create([
         'name' => 'vendas_por_loja',
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true], ['name' => 'inicio', 'type' => 'date', 'required' => false]],
+        'columns' => [['name' => 'loja', 'type' => 'integer'], ['name' => 'total_vendido', 'type' => 'decimal']],
     ]);
     $hidden = Dataset::factory()->create(['name' => 'salarios']);
     $pending = Dataset::factory()->create(['name' => 'clientes']);
@@ -58,8 +59,20 @@ it('tells the agent which company data the project may use', function (): void {
         ->toContain('vendas_por_loja')
         ->toContain('loja: number')
         ->toContain('inicio?: string')
+        ->toContain('Row: { loja: number | null; total_vendido: number | null }')
         ->not->toContain('salarios')
         ->not->toContain('clientes');
+});
+
+it('tells the agent to read the columns of a query that could not be described', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $query = NamedQuery::factory()->create(['name' => 'ranking', 'parameters' => [], 'columns' => null]);
+    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
+
+    expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
+        ->toContain('Query "ranking"')
+        ->toContain('Columns unknown');
 });
 
 it('says when no company data is approved', function (): void {

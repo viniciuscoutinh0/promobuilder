@@ -15,6 +15,7 @@ use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -167,14 +168,19 @@ final class HouseDatabase
         $limit = (int) config('promobuilder.house_data.max_query_rows');
         $statement = app(ReadOnlySql::class)->positional($query->sql);
         $bindings = array_map(fn (string $name): mixed => $parameters[$name] ?? null, $statement['names']);
+        // Described queries return typed values like datasets (SQL Server sends decimals as strings).
+        $types = [];
+        foreach ($query->columns ?? [] as $column) {
+            $types[$column['name']] = ColumnType::from($column['type']);
+        }
 
-        return $this->attempt($query->connection, function (ConnectionInterface $db) use ($statement, $bindings, $limit): array {
+        return $this->attempt($query->connection, function (ConnectionInterface $db) use ($statement, $bindings, $limit, $types): array {
             $rows = [];
             $db->beginTransaction();
 
             try {
                 foreach ($db->cursor($statement['sql'], $bindings) as $row) {
-                    $rows[] = (array) $row;
+                    $rows[] = $types === [] ? (array) $row : $this->typed((array) $row, $types);
 
                     if (count($rows) >= $limit) {
                         break;
@@ -186,6 +192,90 @@ final class HouseDatabase
 
             return $rows;
         });
+    }
+
+    /**
+     * Columns a named query returns, asked to the database without reading any row: SQL Server
+     * describes the statement (sp_describe_first_result_set); SQLite (dev and tests only) runs it
+     * with null parameters in a rolled back transaction and reads the column metadata.
+     *
+     * @param  list<array{name: string, type: string, required?: bool}>  $parameters
+     * @return list<array{name: string, type: string}> Columns an app cannot use as JSON are left out.
+     */
+    public function describeQuery(DbConnection $connection, string $sql, array $parameters): array
+    {
+        return $this->attempt($connection, function (ConnectionInterface $db) use ($connection, $sql, $parameters): array {
+            $described = $connection->driver === DbDriver::Sqlsrv
+                ? $this->describeOnSqlServer($db, $sql, $parameters)
+                : $this->describeOnSqlite($db, $sql);
+
+            $columns = [];
+            foreach ($described as $name => $sqlType) {
+                $type = ColumnType::fromSqlType($sqlType);
+
+                if ($type !== null) {
+                    $columns[] = ['name' => $name, 'type' => $type->value];
+                }
+            }
+
+            return $columns;
+        }, requireActive: false);
+    }
+
+    /**
+     * @param  list<array{name: string, type: string, required?: bool}>  $parameters
+     * @return array<string, string> column => SQL type
+     */
+    private function describeOnSqlServer(ConnectionInterface $db, string $sql, array $parameters): array
+    {
+        $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.match (ColumnType::from($parameter['type'])) {
+            ColumnType::Integer => 'bigint',
+            ColumnType::Decimal => 'decimal(38, 10)',
+            ColumnType::Boolean => 'bit',
+            ColumnType::Date => 'date',
+            ColumnType::DateTime => 'datetime2',
+            ColumnType::String => 'nvarchar(4000)',
+        }, $parameters));
+
+        $columns = [];
+        foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [app(ReadOnlySql::class)->atNamed($sql), $declarations]) as $row) {
+            if (! (bool) $row->is_hidden && $row->name !== null) {
+                $columns[(string) $row->name] = (string) $row->system_type_name;
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @return array<string, string> column => SQL type
+     */
+    private function describeOnSqlite(ConnectionInterface $db, string $sql): array
+    {
+        $statement = app(ReadOnlySql::class)->positional($sql);
+        /** @var Connection $db */
+        $pdo = $db->getPdo();
+        $pdo->beginTransaction();
+
+        try {
+            $prepared = $pdo->prepare($statement['sql']);
+            $prepared->execute(array_fill(0, count($statement['names']), null));
+            $columns = [];
+
+            for ($index = 0; $index < $prepared->columnCount(); $index++) {
+                $meta = $prepared->getColumnMeta($index) ?: [];
+                // Expressions have no declared type: SQLite only knows the value's storage class.
+                $columns[(string) ($meta['name'] ?? $index)] = (string) ($meta['sqlite:decl_type'] ?? match ($meta['native_type'] ?? null) {
+                    'integer' => 'integer',
+                    'double' => 'real',
+                    default => 'text',
+                });
+            }
+
+            return $columns;
+        } finally {
+            $pdo->rollBack();
+        }
     }
 
     /**

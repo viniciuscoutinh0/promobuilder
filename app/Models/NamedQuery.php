@@ -41,6 +41,7 @@ final class NamedQuery extends Model
     {
         return [
             'parameters' => 'array',
+            'columns' => 'array',
             'is_active' => 'bool',
         ];
     }

@@ -31,7 +31,7 @@ final readonly class ProjectDataCatalogQuery
 
         return [
             'datasets' => $usable(Dataset::query())->get(['id', 'db_connection_id', 'name', 'label', 'description', 'columns']),
-            'queries' => $usable(NamedQuery::query())->get(['id', 'db_connection_id', 'name', 'label', 'description', 'parameters']),
+            'queries' => $usable(NamedQuery::query())->get(['id', 'db_connection_id', 'name', 'label', 'description', 'parameters', 'columns']),
         ];
     }
 }

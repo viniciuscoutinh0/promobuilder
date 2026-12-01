@@ -39,7 +39,7 @@ Load `company-datasets` before using them. Never invent other names; if the pers
 - Dataset "{!! $dataset->name !!}" ({!! $dataset->label !!}{!! $dataset->description ? ': '.$dataset->description : '' !!}). Row: { {!! collect($dataset->columns)->map(fn (array $c): string => $c['name'].': '.App\Enums\ColumnType::from($c['type'])->typescript().' | null')->implode('; ') !!} }
 @endforeach
 @foreach ($queries as $query)
-- Query "{!! $query->name !!}" ({!! $query->label !!}{!! $query->description ? ': '.$query->description : '' !!}). Params: { {!! collect($query->parameters)->map(fn (array $p): string => $p['name'].($p['required'] ? '' : '?').': '.App\Enums\ColumnType::from($p['type'])->typescript())->implode('; ') !!} }. Columns come from its SQL; read them from the first rows.
+- Query "{!! $query->name !!}" ({!! $query->label !!}{!! $query->description ? ': '.$query->description : '' !!}). Params: { {!! collect($query->parameters)->map(fn (array $p): string => $p['name'].($p['required'] ? '' : '?').': '.App\Enums\ColumnType::from($p['type'])->typescript())->implode('; ') !!} }{!! $query->columns ? '. Row: { '.collect($query->columns)->map(fn (array $c): string => $c['name'].': '.App\Enums\ColumnType::from($c['type'])->typescript().' | null')->implode('; ').' }' : '. Columns unknown: read them from the first rows' !!}.
 @endforeach
 
 ## Skills (load with load_skill)

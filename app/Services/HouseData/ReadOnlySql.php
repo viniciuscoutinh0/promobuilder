@@ -74,6 +74,18 @@ final readonly class ReadOnlySql
     }
 
     /**
+     * Rewrites :name placeholders as @name, the form sp_describe_first_result_set declares.
+     */
+    public function atNamed(string $sql): string
+    {
+        return (string) preg_replace_callback(
+            self::TOKENS,
+            fn (array $match): string => isset($match[1]) && $match[1] !== '' ? '@'.$match[1] : $match[0],
+            $sql,
+        );
+    }
+
+    /**
      * The SQL with literals, quoted identifiers and comments blanked out; placeholders kept.
      */
     private function code(string $sql): string

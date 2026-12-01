@@ -114,6 +114,28 @@ it('caps the rows a named query returns', function (): void {
     expect(app(HouseDatabase::class)->runQuery($query, []))->toBe([['id' => 1], ['id' => 2]]);
 });
 
+it('converts the values of a described query to its column types, as datasets do', function (): void {
+    $query = NamedQuery::factory()->for(DbConnection::factory()->sqlite(houseSqlite())->create(), 'connection')->create([
+        'sql' => 'select id, cast(preco as text) as preco, ativo from produtos where id = 1',
+        'parameters' => [],
+        'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'preco', 'type' => 'decimal'], ['name' => 'ativo', 'type' => 'boolean']],
+    ]);
+
+    expect(app(HouseDatabase::class)->runQuery($query, []))->toBe([['id' => 1, 'preco' => 9.9, 'ativo' => true]]);
+});
+
+it('describes the columns a named query returns, without its rows', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+    $sql = 'select p.id, p.nome, p.preco as valor from produtos p where p.ativo = :ativo and p.id > :minimo';
+    $parameters = [['name' => 'ativo', 'type' => 'boolean', 'required' => true], ['name' => 'minimo', 'type' => 'integer', 'required' => false]];
+
+    expect(app(HouseDatabase::class)->describeQuery($connection, $sql, $parameters))->toBe([
+        ['name' => 'id', 'type' => 'integer'],
+        ['name' => 'nome', 'type' => 'string'],
+        ['name' => 'valor', 'type' => 'decimal'],
+    ]);
+});
+
 it('never filters or orders by a column the dataset does not expose', function (array $filter): void {
     expect(fn () => app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(...$filter)))
         ->toThrow(InvalidDataset::class);

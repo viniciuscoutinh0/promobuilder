@@ -31,6 +31,20 @@ it('stores a read query with its parameters', function (): void {
         ->parameters->toBe([['name' => 'loja', 'type' => 'integer', 'required' => true]]);
 });
 
+it('stores the columns the query returns, for the agent', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+    $data = namedQueryData($connection, ['sql' => 'select id, nome from produtos where id = :loja']);
+
+    expect(app(SaveNamedQuery::class)->handle(null, $data)->refresh()->columns)
+        ->toBe([['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string']]);
+});
+
+it('still saves the query when its columns cannot be described', function (): void {
+    $connection = DbConnection::factory()->sqlite('/nao/existe.sqlite')->create();
+
+    expect(app(SaveNamedQuery::class)->handle(null, namedQueryData($connection))->refresh()->columns)->toBeNull();
+});
+
 it('accepts common table expressions and comments', function (): void {
     $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
     $sql = "-- total por loja\nwith t as (select loja, total from vendas)\nselect loja, sum(total) as total from t where loja = :loja group by loja";
