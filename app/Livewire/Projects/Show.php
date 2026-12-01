@@ -563,6 +563,7 @@ final class Show extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.show', ['feedbackReasons' => FeedbackReason::cases()])->title($this->project->name);
+        return view('livewire.projects.show', ['feedbackReasons' => FeedbackReason::cases()])->title($this->project->name)
+            ->layoutData(['compactSidebar' => true]);
     }
 }
