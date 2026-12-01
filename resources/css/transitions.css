@@ -286,3 +286,108 @@
     .t-page-slide > .t-page { transition: none !important; }
     .t-check, .t-check svg path { transition: none !important; }
 }
+
+/* ── Preview (fatia 10d) ──────────────────────────────────────── */
+:root {
+    /* Skeleton loader and reveal (14); the first build is long, so it pulses until it lands. */
+    --pulse-dur: 1000ms;
+    --pulse-count: infinite;
+    --pulse-min: 0.5;
+    --reveal-dur: 400ms;
+    --reveal-blur: 2px;
+    --reveal-ease: ease-in-out;
+    /* Shimmer text (15), as a band on a bar */
+    --shimmer-dur: 2000ms;
+    --build-bar-base: var(--color-zinc-200);
+    --build-bar-highlight: var(--color-accent);
+}
+
+.dark {
+    --build-bar-base: var(--color-zinc-700);
+}
+
+/* Skeleton loader and reveal */
+.t-skel { position: relative; }
+.t-skel-skeleton,
+.t-skel-content {
+    position: absolute;
+    inset: 0;
+}
+.t-skel-skeleton {
+    z-index: 1;
+    opacity: 1;
+    filter: blur(0);
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel-content {
+    z-index: 2;
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel.is-revealed .t-skel-skeleton {
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+}
+.t-skel.is-revealed .t-skel-content {
+    opacity: 1;
+    filter: blur(0);
+}
+.t-skel.is-resetting .t-skel-skeleton,
+.t-skel.is-resetting .t-skel-content {
+    transition: none !important;
+}
+.t-skel-skeleton.is-pulsing > * {
+    animation: t-skel-pulse var(--pulse-dur) ease-in-out var(--pulse-count);
+}
+@keyframes t-skel-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: var(--pulse-min); }
+}
+
+/* A new build crosses into view over the old one (cross-blur of the skeleton reveal). */
+.t-preview-in {
+    animation: t-preview-in var(--reveal-dur) var(--reveal-ease);
+}
+@keyframes t-preview-in {
+    from { opacity: 0.4; filter: blur(var(--reveal-blur)); }
+}
+
+/* Build bar: the shimmer band sweeping a thin line on top of the preview
+   while a build runs, after the --wait-indicator wait. */
+.t-build-bar {
+    position: absolute;
+    top: 0.75rem;
+    left: 1.25rem;
+    right: 1.25rem;
+    z-index: 10;
+    height: 2px;
+    border-radius: 9999px;
+    background-color: var(--build-bar-base);
+    background-image: linear-gradient(90deg,
+        transparent 0%, transparent 40%,
+        var(--build-bar-highlight) 50%,
+        transparent 60%, transparent 100%);
+    background-size: 400% 100%;
+    background-repeat: no-repeat;
+    opacity: 0;
+    pointer-events: none;
+    animation:
+        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards,
+        t-build-bar var(--shimmer-dur) linear infinite;
+}
+@keyframes t-build-bar {
+    0%   { background-position: 100% 0; }
+    100% { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-skel-skeleton, .t-skel-content { transition: none !important; }
+    .t-skel-skeleton.is-pulsing > * { animation: none !important; }
+    .t-preview-in { animation: none !important; }
+    .t-build-bar { animation: none !important; opacity: 1; }
+}

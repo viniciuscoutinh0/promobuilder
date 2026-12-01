@@ -155,12 +155,14 @@
             origin: @js($previewOrigin),
             tab: 'preview',
             visual: false,
+            built: @js($this->hasBuiltPreview),
+            fresh: false,
             setVisual(on) {
                 this.visual = on;
                 this.$refs.frame.contentWindow?.postMessage({ type: 'promobuilder:visual-mode', enabled: on }, this.origin);
             },
         }"
-        x-on:preview-reload.window="$refs.frame.src = base + '/?t=' + Date.now()"
+        x-on:preview-reload.window="fresh = true; $refs.frame.src = base + '/?t=' + Date.now()"
         x-on:code-saved.window="setTimeout(() => $refs.frame.src = base + '/?t=' + Date.now(), 0)"
         x-on:message.window="
             if ($event.origin !== origin || $event.source !== $refs.frame.contentWindow) return;
@@ -189,10 +191,31 @@
             @if ($this->canEdit)
                 <livewire:projects.visual-edit :project="$project" />
             @endif
+            @if ($this->isBuilding)
+                <div class="t-build-bar" role="status" aria-label="Gerando o preview"></div>
+            @endif
             <div class="h-full" wire:ignore>
-            <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
-                class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                {{-- Skeleton until the first build; afterwards a new build crosses into view (docs/design.md, "Movimento e ícones"). --}}
+                <div @class(['t-skel h-full', 'is-revealed' => $this->hasBuiltPreview]) x-bind:class="{ 'is-revealed': built }">
+                    <div class="t-skel-skeleton is-pulsing flex flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800" aria-hidden="true">
+                        <div class="h-6 w-1/3 rounded-md bg-zinc-200 dark:bg-zinc-700"></div>
+                        <div class="flex flex-1 gap-4">
+                            <div class="hidden w-40 rounded-md bg-zinc-100 xl:block dark:bg-zinc-700/60"></div>
+                            <div class="flex flex-1 flex-col gap-3">
+                                <div class="h-24 rounded-md bg-zinc-100 dark:bg-zinc-700/60"></div>
+                                <div class="h-4 w-3/4 rounded-md bg-zinc-100 dark:bg-zinc-700/60"></div>
+                                <div class="h-4 w-1/2 rounded-md bg-zinc-100 dark:bg-zinc-700/60"></div>
+                                <div class="flex-1 rounded-md bg-zinc-100 dark:bg-zinc-700/60"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="t-skel-content">
+                        <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
+                            x-on:load="if (fresh) { fresh = false; built = true; $el.classList.remove('t-preview-in'); void $el.offsetWidth; $el.classList.add('t-preview-in') }"
+                            class="h-full w-full rounded-lg border border-zinc-200 bg-white dark:border-zinc-700"
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                    </div>
+                </div>
             </div>
         </div>
         <div class="min-h-0 flex-1" x-show="tab === 'code'" x-cloak>

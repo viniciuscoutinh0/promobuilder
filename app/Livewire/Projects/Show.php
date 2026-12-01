@@ -14,6 +14,7 @@ use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
 use App\Enums\AppEnvironment;
+use App\Enums\BuildStatus;
 use App\Enums\FeedbackRating;
 use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
@@ -350,7 +351,7 @@ final class Show extends Component
         }
 
         Flux::modal('spec-editor')->close();
-        unset($this->versions, $this->currentVersion);
+        unset($this->versions, $this->currentVersion, $this->isBuilding);
         Flux::toast($version === null ? 'Nada mudou.' : "Spec salva como versão {$version->number}.");
     }
 
@@ -443,6 +444,21 @@ final class Show extends Component
     }
 
     /**
+     * Whether any version ever built: until then the preview holds a skeleton.
+     */
+    #[Computed]
+    public function hasBuiltPreview(): bool
+    {
+        return $this->project->versions()->where('build_status', BuildStatus::Succeeded->value)->exists();
+    }
+
+    #[Computed]
+    public function isBuilding(): bool
+    {
+        return $this->currentVersion !== null && ! $this->currentVersion->build_status->isFinal();
+    }
+
+    /**
      * The preview posts uncaught errors to the platform (script injected by the builder).
      */
     public function fixRuntimeError(string $message, string $stack = ''): void
@@ -527,7 +543,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId, $this->isBuilding);
         }
     }
 
@@ -538,7 +554,7 @@ final class Show extends Component
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
-        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId);
+        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId, $this->hasBuiltPreview, $this->isBuilding);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');
