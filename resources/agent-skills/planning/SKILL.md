@@ -20,6 +20,13 @@ Every decision opens the decisions that hang off it. "Who uses the app" comes be
 - `single` when the answers exclude each other; `multiple` for lists (screens, fields, filters).
 - Ask about what changes what you build: who uses the app and who sees what, the screens and their main actions, the data (what is saved, what comes from the company), business rules, and what is out of scope. Leave colors and layout to the design system.
 
+## Plan only what the platform builds
+Every option you offer, and above all the one you recommend, must be buildable here. Access control works only in these ways:
+- Who opens the app: the owner chooses people and groups when publishing ("Publicar"). The app itself has no login and no roles from the platform.
+- Rows of the app's own tables: "shared" (everyone who opens the app reads and writes all rows), "per-user" (each person sees only the rows they created) or "read-only" (fixed rows from the migrations).
+- There are no profiles, per-store or per-team rules enforced by the server. Do not offer them as an option. When the person describes one, recommend the closest supported setup (for example, one published app per store, or shared rows with a store column used as a filter, not as protection) and record the limitation under "Fora do escopo".
+- No integrations with other systems beyond the company data approved for the project, and no e-mail, files or payments.
+
 ## Company data
 - Offer only the datasets and queries approved for this project (listed under "Company data" in your instructions), plus the option "Preciso de outro dado".
 - If the person picks "Preciso de outro dado", record it in SPEC.md under Dados as "Pedido de acesso pendente: <what they need>". The screen uses example data in src/data until an admin approves access in the project's "Dados" tab.

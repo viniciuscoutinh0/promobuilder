@@ -62,7 +62,7 @@ Load `company-datasets` before using them. Never invent other names; if the pers
 
 ## Functional spec
 @if ($spec !== null)
-SPEC.md, the app's functional spec agreed with the person (build what it says; when a request changes the scope, a screen or a business rule, update SPEC.md in the same change; visual-only changes do not touch it):
+SPEC.md, the app's functional spec agreed with the person (build what it says; when a request changes the scope, a screen or a business rule, update SPEC.md in the same change; visual-only changes do not touch it). When asked to build the app from SPEC.md, build all of it now without asking anything; if a part cannot be built on this platform, build the closest supported version, update SPEC.md and tell the person what differs:
 {!! $spec !!}
 @else
 SPEC.md does not exist. Requests in the planning mode create it.

@@ -145,6 +145,7 @@ Objetivo: antes de gerar código, o agente entrevista quem pede o app em rodadas
 - **Dados da empresa:** as opções oferecem só datasets e queries aprovados para o projeto, mais "Preciso de outro dado". Essa escolha entra na spec como pedido de acesso pendente, e a tela usa dados de exemplo até a aprovação.
 - **Permissão:** só quem edita o projeto responde, pula, edita a spec e gera o app. Quem só visualiza vê tudo em modo leitura.
 - **Eval:** um caso com modo Planejar em que o eval responde escolhendo as opções recomendadas. Mede rodadas, perguntas, se o `SPEC.md` tem as seções e se o app final passa.
+  - Caso `14-planejar-trocas` (2026-12-01, `20261201-154044.json`): passou com 4 rodadas, 16 perguntas, `SPEC.md` com as 7 seções, builds de primeira, 4 arquivos de teste, cerca de US$ 0,65. A primeira execução falhou: a entrevista recomendou permissão por loja e perfil, que a plataforma não tem, e o "Gerar app" respondeu com uma pergunta em vez de construir. A skill `planning` passou a listar o que a plataforma constrói, e construir a partir do `SPEC.md` nunca pergunta.
 
 ### Autenticação e autorização
 

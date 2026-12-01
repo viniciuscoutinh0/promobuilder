@@ -127,6 +127,58 @@ it('reports the tests the auto-fix deleted to make the build pass', function ():
         ->and($result->toArray()['test_tampering'])->toBe(['v3 src/lib/total.test.ts: test file deleted']);
 });
 
+it('runs a planning case: answers each round with the recommended options and builds from the spec', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    $round = fn (string $id, string $title): ToolCall => new ToolCall($id, 'ask_questions', ['questions' => [[
+        'title' => $title,
+        'type' => 'single',
+        'options' => [
+            ['label' => 'Recomendada', 'description' => 'a', 'recommended' => true],
+            ['label' => 'Outra', 'description' => 'b', 'recommended' => false],
+        ],
+    ]]]);
+    $spec = "# Trocas\n\n## Objetivo\nx\n\n## Quem usa e acesso\nx\n\n## Telas e fluxos\nx\n\n## Dados\nx\n\n## Regras de negócio\nx\n\n## Fora do escopo\nx\n\n## Decisões assumidas\nNenhuma.";
+    CodeAgent::fake([
+        $round('call_1', 'Quem usa?'),
+        $round('call_2', 'Quais telas?'),
+        new ToolCall('call_3', 'write_file', ['path' => 'SPEC.md', 'content' => $spec]),
+        'Spec pronta.',
+        new ToolCall('call_4', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'export default () => "Produtos";']),
+        'App pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(['plan' => true]), User::factory()->create());
+
+    $project = Project::query()->sole();
+    $requests = $project->messages()->where('role', 'user')->orderBy('id')->get();
+    expect($requests->pluck('kind')->map->value->all())->toBe(['prompt', 'answers', 'answers', 'build_spec'])
+        ->and($requests[0]->plan_mode)->toBeTrue()
+        ->and($requests[1]->content)->toContain('Quem usa? → Recomendada')
+        ->and($result->rounds)->toBe(2)
+        ->and($result->questions)->toBe(2)
+        ->and($result->specOk)->toBeTrue()
+        ->and($result->toArray())->toHaveKeys(['rounds', 'questions', 'spec_ok'])
+        ->and($result->passed())->toBeTrue();
+});
+
+it('answers a round the agent asks outside the planning mode too', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'ask_questions', ['questions' => [[
+            'title' => 'Quem usa?', 'type' => 'single',
+            'options' => [['label' => 'Loja', 'description' => 'a', 'recommended' => true], ['label' => 'Todos', 'description' => 'b', 'recommended' => false]],
+        ]]]),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/pages/Produtos.tsx', 'content' => 'export default () => "Produtos";']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
+
+    expect($result->rounds)->toBe(1)
+        ->and($result->specOk)->toBeNull()
+        ->and($result->chatVersions)->toBe(1);
+});
+
 it('fails when the final build is still broken', function (): void {
     builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom']);
     CodeAgent::fake([

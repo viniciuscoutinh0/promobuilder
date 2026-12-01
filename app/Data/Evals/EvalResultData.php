@@ -39,6 +39,11 @@ final readonly class EvalResultData
         public int $toolCalls = 0,
         /** Input tokens served from the provider's prompt cache, part of inputTokens. */
         public int $cachedInputTokens = 0,
+        /** Rounds of questions the agent asked, and the questions in them. */
+        public int $rounds = 0,
+        public int $questions = 0,
+        /** SPEC.md has every section the planning skill asks for; null outside planning cases. */
+        public ?bool $specOk = null,
     ) {}
 
     /**
@@ -56,6 +61,9 @@ final readonly class EvalResultData
         int $testFiles = 0,
         ?bool $finalChecksOk = null,
         array $testTampering = [],
+        int $rounds = 0,
+        int $questions = 0,
+        ?bool $specOk = null,
     ): self {
         return new self(
             $case->slug,
@@ -79,6 +87,9 @@ final readonly class EvalResultData
             $stats->steps,
             $stats->toolCalls,
             $stats->cachedInputTokens,
+            $rounds,
+            $questions,
+            $specOk,
         );
     }
 
@@ -92,7 +103,8 @@ final readonly class EvalResultData
             && $this->finalBuildOk
             && $this->failedAnswers === 0
             && $this->error === null
-            && $this->failedExpectations === [];
+            && $this->failedExpectations === []
+            && $this->specOk !== false;
     }
 
     /**
@@ -116,6 +128,9 @@ final readonly class EvalResultData
             'cached_input_tokens' => $this->cachedInputTokens,
             'steps' => $this->steps,
             'tool_calls' => $this->toolCalls,
+            'rounds' => $this->rounds,
+            'questions' => $this->questions,
+            'spec_ok' => $this->specOk,
             'seconds' => $this->seconds,
             'failed_expectations' => $this->failedExpectations,
             'style_violations' => $this->styleViolations,

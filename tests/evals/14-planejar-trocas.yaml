@@ -1,0 +1,7 @@
+name: App de trocas planejado com entrevista
+plan: true
+prompts:
+  - 'Quero um app para controlar as trocas de produtos que os clientes fazem nas lojas.'
+expect:
+  files: ['SPEC.md', 'db/migrations/*.sql']
+  contains: [Troca]

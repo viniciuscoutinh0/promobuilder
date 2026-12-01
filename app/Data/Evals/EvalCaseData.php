@@ -24,6 +24,8 @@ final readonly class EvalCaseData
         public array $datasets = [],
         public array $expectFiles = [],
         public array $expectContains = [],
+        /** The first prompt goes in the planning mode (interview, SPEC.md, then "Gerar app"). */
+        public bool $plan = false,
     ) {}
 
     public static function fromArray(string $slug, mixed $data): self
@@ -54,6 +56,7 @@ final readonly class EvalCaseData
             self::texts($slug, 'datasets', $data['datasets'] ?? []),
             self::texts($slug, 'expect.files', $expect['files'] ?? []),
             self::texts($slug, 'expect.contains', $expect['contains'] ?? []),
+            ($data['plan'] ?? false) === true,
         );
     }
 
