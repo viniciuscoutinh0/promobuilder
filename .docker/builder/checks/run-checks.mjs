@@ -22,7 +22,7 @@ export async function runChecks(workdir, { template, deadline }) {
 
   // Tests execute project code: own process group, killed when the run ends. The native config
   // loader never writes a bundled config next to the read-only node_modules.
-  const tests = await run(bin("vitest"), ["run", "--config", path.join(template, "vitest.platform.config.mjs"), "--configLoader", "native"], {
+  const tests = await run(bin("vitest"), ["run", "--config", path.join(template, "vitest.platform.config.mjs"), "--configLoader", "native", "--reporter=dot"], {
     cwd: workdir,
     env: { BUILD_ROOT: workdir, TMPDIR: tmp, HOME: tmp, NODE_ENV: "test", ...QUIET },
     timeoutMs: remaining(),
