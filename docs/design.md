@@ -79,6 +79,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
 - **8b. Evals:**
   - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
   - Mede: build ok, `tsc` ok, testes passam, tentativas de auto-fix, cores fora do design system (hex, paleta Tailwind, `bg-white`/`text-black` no código do app), tokens e tempo. Saída em JSON, comparável entre execuções.
+  - Desde 2026-12-01 mede também passos do modelo, chamadas de tool, tokens de entrada por passo e tokens servidos do cache do provedor, gravados em cada resposta (`messages.steps`, `tool_calls`, `cached_input_tokens`). Cada passo reenvia o contexto inteiro. Esses números decidem se vale juntar operações num passo só (ideia do "code mode").
   - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
   - Após 8d (`20261114-173045.json`): 13/13 casos, 0 cores fora do DS, 87,5% de builds de primeira (2 erros de tipo de `z.coerce.number()`, corrigidos pelo auto-fix; a skill `forms` foi corrigida depois), 1,3M tokens, 15% mais rápido.
   - Após 8e (`20261114-181547.json`): 11/13 casos, 100% de builds de primeira, 0 cores fora do DS, 15 arquivos de teste, checks finais ok em 13/13. As 2 falhas não vieram do agente: o caso 07 quebrou no `json_encode` de saída com UTF-8 cortado (corrigido em `run_checks`) e o caso 13 parou por falta de créditos na OpenAI.
