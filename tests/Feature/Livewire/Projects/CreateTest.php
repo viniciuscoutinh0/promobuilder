@@ -73,15 +73,19 @@ it('does not let users without permission create projects', function (): void {
     expect(Project::query()->count())->toBe(0);
 });
 
-it('still opens the new project when the request hits the daily quota', function (): void {
+it('creates no empty project when the daily quota is spent and says why', function (): void {
     $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
     Livewire::actingAs($user)->test(Create::class)
         ->set('prompt', 'Algo sem cota')
         ->call('create')
-        ->assertRedirect(route('projects.show', Project::query()->sole()));
+        ->assertHasErrors('prompt')
+        ->assertSee('limite diário')
+        ->assertSet('prompt', 'Algo sem cota')
+        ->assertNoRedirect();
 
+    expect(Project::query()->count())->toBe(0);
     Queue::assertNotPushed(GenerateChangeJob::class);
 });
 

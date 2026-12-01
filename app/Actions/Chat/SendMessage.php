@@ -7,13 +7,11 @@ namespace App\Actions\Chat;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
-use App\Queries\Usage\TokensUsedTodayQuery;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class SendMessage
 {
-    public function __construct(private TokensUsedTodayQuery $tokensUsedToday) {}
+    public function __construct(private EnsureDailyQuota $ensureDailyQuota) {}
 
     public function handle(
         Project $project,
@@ -32,12 +30,7 @@ final readonly class SendMessage
         ?array $answers = null,
         bool $planMode = false,
     ): Message {
-        $limit = $user->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
-        $used = $this->tokensUsedToday->handle($user);
-
-        if ($used >= $limit) {
-            throw DailyQuotaExceeded::for($user, $used, $limit);
-        }
+        $this->ensureDailyQuota->handle($user);
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
