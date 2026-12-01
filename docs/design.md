@@ -83,6 +83,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Baseline (2026-11-14, `storage/app/evals/20261114-170300.json`): 13/13 casos, 100% de builds de primeira, 0 auto-fix, 1540 cores fora do DS, 1,2M tokens.
   - Após 8d (`20261114-173045.json`): 13/13 casos, 0 cores fora do DS, 87,5% de builds de primeira (2 erros de tipo de `z.coerce.number()`, corrigidos pelo auto-fix; a skill `forms` foi corrigida depois), 1,3M tokens, 15% mais rápido.
   - Após 8e (`20261114-181547.json`): 11/13 casos, 100% de builds de primeira, 0 cores fora do DS, 15 arquivos de teste, checks finais ok em 13/13. As 2 falhas não vieram do agente: o caso 07 quebrou no `json_encode` de saída com UTF-8 cortado (corrigido em `run_checks`) e o caso 13 parou por falta de créditos na OpenAI.
+  - Após 8f, amostra de 3 casos (`20261201-134308.json`: 02, 03, 07): 3/3, builds de primeira, 0 testes enfraquecidos, 32 passos, 2,31 chamadas de tool por passo, 87% da entrada servida do cache, ~20k tokens de entrada por passo, cerca de US$ 0,46. Como o modelo já agrupa as tools em cada passo, uma tool `write_files` em lote não compensa.
   - Execução manual, nunca em CI. Casos rascunhados a partir de prompts reais e pedidos típicos (CRUD, dashboard de vendas, formulário, uso de dataset), revisados pelo dono.
   - Baseline medido logo após a 8a. Repetir após 8d, 8e e 8f.
 - **8c. Feedback:**
