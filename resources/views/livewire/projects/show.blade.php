@@ -82,12 +82,12 @@
                             @if ($this->canEdit)
                                 @php($vote = $this->myFeedback->get($message->id)?->rating)
                                 <div class="flex gap-1">
-                                    <flux:button size="xs" variant="subtle" square
-                                        icon="hand-thumb-up" :icon:variant="$vote === \App\Enums\FeedbackRating::Up ? 'solid' : 'outline'"
+                                    <flux:button size="xs" square :variant="$vote === \App\Enums\FeedbackRating::Up ? 'filled' : 'subtle'"
+                                        icon="hand-thumb-up" icon:variant="mini"
                                         wire:click="rate({{ $message->id }}, 'up')"
                                         aria-label="Resposta boa" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Up ? 'true' : 'false' }}" />
-                                    <flux:button size="xs" variant="subtle" square
-                                        icon="hand-thumb-down" :icon:variant="$vote === \App\Enums\FeedbackRating::Down ? 'solid' : 'outline'"
+                                    <flux:button size="xs" square :variant="$vote === \App\Enums\FeedbackRating::Down ? 'filled' : 'subtle'"
+                                        icon="hand-thumb-down" icon:variant="mini"
                                         wire:click="rate({{ $message->id }}, 'down')"
                                         aria-label="Resposta ruim" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Down ? 'true' : 'false' }}" />
                                 </div>

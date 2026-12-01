@@ -12,7 +12,7 @@
 
         <flux:navlist class="min-h-0 flex-1 overflow-y-auto">
             @forelse ($this->tables as $name => $schema)
-                <flux:navlist.item wire:key="table-{{ $name }}" icon="table-cells" :current="$name === $table" wire:click="selectTable({{ \Illuminate\Support\Js::from($name) }})">
+                <flux:navlist.item wire:key="table-{{ $name }}" icon:variant="mini" icon="table-cells" :current="$name === $table" wire:click="selectTable({{ \Illuminate\Support\Js::from($name) }})">
                     {{ $name }}
                 </flux:navlist.item>
             @empty

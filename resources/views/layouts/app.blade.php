@@ -9,21 +9,21 @@
             <flux:brand :href="route('projects.index')" name="PromoBuilder" wire:navigate />
 
             <flux:navbar class="ms-4">
-                <flux:navbar.item icon="squares-2x2" :href="route('projects.index')" :current="request()->routeIs('projects.*')" wire:navigate>
+                <flux:navbar.item icon:variant="mini" icon="squares-2x2" :href="route('projects.index')" :current="request()->routeIs('projects.*')" wire:navigate>
                     Projetos
                 </flux:navbar.item>
                 @can('admin')
-                    <flux:navbar.item icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
+                    <flux:navbar.item icon:variant="mini" icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>
                         Usuários
                     </flux:navbar.item>
-                    <flux:navbar.item icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>
+                    <flux:navbar.item icon:variant="mini" icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>
                         Grupos
                     </flux:navbar.item>
-                    <flux:navbar.item icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>
+                    <flux:navbar.item icon:variant="mini" icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>
                         Feedback
                     </flux:navbar.item>
                     <flux:dropdown>
-                        <flux:navbar.item icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')">
+                        <flux:navbar.item icon:variant="mini" icon="circle-stack" icon:trailing="chevron-down" :current="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants')">
                             Dados
                         </flux:navbar.item>
                         <flux:navmenu>
