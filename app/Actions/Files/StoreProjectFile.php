@@ -8,6 +8,7 @@ use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
 use App\Exceptions\Files\FileTypeNotAllowed;
 use App\Exceptions\Files\ProjectStorageFull;
+use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\User;
@@ -48,16 +49,19 @@ final readonly class StoreProjectFile
                 config('promobuilder.files.disk'),
             );
 
-            return $project->files()->create([
+            $file = $project->files()->create([
                 'uploaded_by' => $user->id,
                 'name' => $name,
                 'extension' => $extension,
                 'kind' => $kind,
                 'size' => $size,
                 'path' => $path,
-                // Text extraction comes with the agent's reading tools (slice 13b).
-                'status' => ProjectFileStatus::Ready,
+                'status' => ProjectFileStatus::Processing,
             ]);
+
+            ExtractProjectFileJob::dispatch($file->id)->afterCommit();
+
+            return $file;
         });
     }
 }

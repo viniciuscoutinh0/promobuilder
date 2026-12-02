@@ -1,5 +1,6 @@
 {{-- The Arquivos tab (docs/design.md, "Arquivos do projeto"): files the agent can read, import or copy into the app. --}}
-<div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
+<div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4"
+    @if ($this->files->contains(fn ($file) => $file->status === \App\Enums\ProjectFileStatus::Processing)) wire:poll.2s @endif>
     @if ($this->canEdit)
         <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only>
             <flux:file-upload.dropzone
@@ -21,7 +22,10 @@
     @else
         <div class="space-y-2">
             @foreach ($this->files as $file)
-                <flux:file-item wire:key="file-{{ $file->id }}" :heading="$file->name" :size="$file->size" :icon="$file->kind->icon()">
+                <flux:file-item wire:key="file-{{ $file->id }}-{{ $file->status->value }}" :heading="$file->name" :icon="$file->kind->icon()"
+                    :text="$file->status === \App\Enums\ProjectFileStatus::Failed
+                        ? 'Não foi possível ler este arquivo. Apague e envie de novo, ou em outro formato.'
+                        : collect([$file->summary ?? $file->kind->label(), \Illuminate\Support\Number::fileSize($file->size)])->implode(' · ')">
                     <x-slot name="actions">
                         @if ($file->status !== \App\Enums\ProjectFileStatus::Ready)
                             <flux:badge size="sm" :color="$file->status->color()">{{ $file->status->label() }}</flux:badge>

@@ -161,17 +161,22 @@
             @if ($this->canEdit)
                 <form wire:submit="send">
                     @if ($this->attachedFiles->isNotEmpty())
-                        <div class="mb-2 flex flex-wrap gap-1.5" data-attachments>
+                        <div class="mb-2 flex flex-wrap gap-1.5" data-attachments @if ($this->attachmentsPending) wire:poll.2s @endif>
                             @foreach ($this->attachedFiles as $file)
-                                <flux:badge size="sm" color="zinc" :icon="$file->kind->icon()" icon:variant="micro" wire:key="attached-{{ $file->id }}">
+                                <flux:badge size="sm" :color="$file->status === \App\Enums\ProjectFileStatus::Ready ? 'zinc' : $file->status->color()"
+                                    :icon="$file->status === \App\Enums\ProjectFileStatus::Processing ? 'arrow-path' : $file->kind->icon()" icon:variant="micro"
+                                    wire:key="attached-{{ $file->id }}-{{ $file->status->value }}" :title="$file->status === \App\Enums\ProjectFileStatus::Failed ? 'Não foi possível ler o arquivo' : null">
                                     <span class="max-w-40 truncate">{{ $file->name }}</span>
+                                    @if ($file->status !== \App\Enums\ProjectFileStatus::Ready)
+                                        <span>· {{ $file->status->label() }}{{ $file->status === \App\Enums\ProjectFileStatus::Processing ? '…' : '' }}</span>
+                                    @endif
                                     <flux:badge.close wire:click="detach({{ $file->id }})" aria-label="Tirar {{ $file->name }} do pedido" />
                                 </flux:badge>
                             @endforeach
                         </div>
                     @endif
                     <x-chat.composer attachable class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
-                        :busy="$this->isGenerating" :plan-disabled="$this->openRoundId !== null">
+                        :busy="$this->isGenerating" :send-disabled="$this->attachmentsPending" :plan-disabled="$this->openRoundId !== null">
                         <x-slot name="menu">
                             <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
                             @if ($this->specReadyId !== null)

@@ -26,6 +26,7 @@ use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\ProjectFileStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
@@ -544,6 +545,15 @@ final class Show extends Component
     }
 
     /**
+     * Whether an attached file is still being read: the chips refresh and sending waits.
+     */
+    #[Computed]
+    public function attachmentsPending(): bool
+    {
+        return $this->attachedFiles->contains(fn (ProjectFile $file): bool => $file->status === ProjectFileStatus::Processing);
+    }
+
+    /**
      * The files the requests in the chat attached, keyed by id.
      *
      * @return Collection<int, ProjectFile>
@@ -607,6 +617,13 @@ final class Show extends Component
         }
 
         $this->validate();
+
+        // The agent must get the attached files' text: wait until they are read.
+        if ($this->attachedFiles->contains(fn (ProjectFile $file): bool => $file->status !== ProjectFileStatus::Ready)) {
+            Flux::toast('Aguarde os anexos ficarem prontos, ou tire o que falhou.', variant: 'warning');
+
+            return;
+        }
 
         // Text typed while a round is open answers it in free form, in the round's mode, and closes it.
         $round = $this->openRoundId === null ? null : $this->messages->firstWhere('id', $this->openRoundId);

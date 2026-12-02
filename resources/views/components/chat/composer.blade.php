@@ -10,6 +10,7 @@
     'rows' => 2,
     'menu' => null,
     'attachable' => false,
+    'sendDisabled' => false,
 ])
 
 {{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`. --}}
@@ -54,7 +55,7 @@
                     <flux:icon.stop variant="mini" class="size-4" />
                 </flux:button>
             @else
-                <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :aria-label="$sendLabel">
+                <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :aria-label="$sendLabel" :disabled="$sendDisabled">
                     <flux:icon.arrow-up variant="mini" class="size-4" />
                 </flux:button>
             @endif

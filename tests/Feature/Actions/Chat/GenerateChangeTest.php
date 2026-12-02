@@ -14,6 +14,7 @@ use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\ProjectFile;
 use App\Models\TokenUsage;
 use App\Models\Version;
 use App\Queries\Chat\InterviewForRequestQuery;
@@ -21,6 +22,7 @@ use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 beforeEach(function (): void {
@@ -390,4 +392,30 @@ it('undoes the commit and keeps the answer cancelled when the stop lands while c
     expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
         ->and($this->project->versions()->count())->toBe(0)
         ->and(app(ProjectWorkspace::class)->head($this->project))->toBe($headBefore);
+});
+
+it('tells the agent which files the request attached and shows it the images', function (): void {
+    Storage::fake('local');
+    Storage::disk('local')->put('project-files/1/tela.png', 'png');
+    $image = ProjectFile::factory()->for($this->project)->image()->create(['name' => 'tela.png', 'path' => 'project-files/1/tela.png']);
+    $sheet = ProjectFile::factory()->for($this->project)->create(['name' => 'Metas.xlsx', 'kind' => 'spreadsheet', 'extension' => 'xlsx', 'content' => '## Aba: Lojas']);
+    $this->prompt->update(['attachments' => [$image->id, $sheet->id]]);
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, '[Files attached to this request (read them with read_upload; images are shown to you): tela.png, Metas.xlsx]')
+        && $agentPrompt->attachments->count() === 1);
+});
+
+it('shows the agent a scanned PDF attached to the request as a document', function (): void {
+    Storage::fake('local');
+    Storage::disk('local')->put('project-files/1/scan.pdf', '%PDF');
+    $scan = ProjectFile::factory()->for($this->project)->create(['name' => 'scan.pdf', 'kind' => 'pdf', 'extension' => 'pdf', 'path' => 'project-files/1/scan.pdf', 'content' => null]);
+    $this->prompt->update(['attachments' => [$scan->id]]);
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => $agentPrompt->attachments->count() === 1);
 });

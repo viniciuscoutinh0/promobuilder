@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 use App\Actions\Files\StoreProjectFile;
 use App\Enums\FileKind;
+use App\Enums\ProjectFileStatus;
 use App\Exceptions\Files\FileTypeNotAllowed;
 use App\Exceptions\Files\ProjectStorageFull;
+use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     Storage::fake('local');
+    Queue::fake([ExtractProjectFileJob::class]);
     $this->project = Project::factory()->create();
 });
 
@@ -24,8 +28,10 @@ it('keeps the original outside the project code and records it', function (): vo
         ->and($file->extension)->toBe('xlsx')
         ->and($file->uploaded_by)->toBe($this->project->owner_id)
         ->and($file->size)->toBe(12 * 1024)
-        ->and($file->path)->toStartWith("project-files/{$this->project->id}/");
+        ->and($file->path)->toStartWith("project-files/{$this->project->id}/")
+        ->and($file->status)->toBe(ProjectFileStatus::Processing);
     Storage::disk('local')->assertExists($file->path);
+    Queue::assertPushed(ExtractProjectFileJob::class, fn (ExtractProjectFileJob $job): bool => $job->fileId === $file->id);
 });
 
 it('refuses a type the platform does not read', function (): void {

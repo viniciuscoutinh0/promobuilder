@@ -1,0 +1,244 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Files;
+
+use App\Data\Files\ExtractedFileData;
+use App\Enums\FileKind;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use RuntimeException;
+use Smalot\PdfParser\Parser as PdfParser;
+use ZipArchive;
+
+/**
+ * Turns a project file into text the agent reads (docs/design.md, "Arquivos do projeto"; ADR 0007):
+ * spreadsheets into sheets, headers and sample rows; Word and PowerPoint into markdown; PDF into
+ * text per page. Images have no text.
+ */
+final class FileTextExtractor
+{
+    /**
+     * Rows of each sheet shown to the agent; the whole sheet is read only to import it.
+     */
+    public const int SAMPLE_ROWS = 20;
+
+    /**
+     * Text kept per file: enough for a long briefing, small enough for the database and a prompt.
+     */
+    public const int MAX_CHARS = 500_000;
+
+    public function extract(string $path, FileKind $kind, string $extension): ExtractedFileData
+    {
+        $data = match ($kind) {
+            FileKind::Spreadsheet => $this->spreadsheet($path, $extension),
+            FileKind::Document => $this->document($path),
+            FileKind::Presentation => $this->presentation($path),
+            FileKind::Pdf => $this->pdf($path),
+            FileKind::Image => $this->image($path, $extension),
+        };
+
+        return $data->content === null || mb_strlen($data->content) <= self::MAX_CHARS
+            ? $data
+            : new ExtractedFileData($data->summary, mb_substr($data->content, 0, self::MAX_CHARS)."\n\n[Texto cortado: o arquivo é maior que o limite.]");
+    }
+
+    private function spreadsheet(string $path, string $extension): ExtractedFileData
+    {
+        $reader = IOFactory::createReader(match ($extension) {
+            'csv' => 'Csv',
+            'xls' => 'Xls',
+            default => 'Xlsx',
+        });
+        $reader->setReadDataOnly(true);
+        $book = $reader->load($path);
+        $parts = [];
+        $sheets = [];
+
+        foreach ($book->getAllSheets() as $sheet) {
+            $rows = $this->rows($sheet);
+            $count = max(0, count($rows) - 1);
+            $sheets[] = "{$sheet->getTitle()} ({$count} linhas)";
+            $parts[] = "## Aba: {$sheet->getTitle()} ({$count} linhas de dados)\n\n".$this->markdownTable(array_slice($rows, 0, self::SAMPLE_ROWS + 1))
+                .($count > self::SAMPLE_ROWS ? "\n\n[Mostrando ".self::SAMPLE_ROWS." de {$count} linhas.]" : '');
+        }
+
+        return new ExtractedFileData('Planilha · abas: '.implode(', ', $sheets), implode("\n\n", $parts));
+    }
+
+    /**
+     * @return list<list<string>> the non-empty rows of a sheet, header first
+     */
+    private function rows(Worksheet $sheet): array
+    {
+        $rows = [];
+
+        foreach ($sheet->toArray(null, true, true, false) as $row) {
+            $cells = array_map(fn (mixed $cell): string => trim((string) $cell), $row);
+
+            if (implode('', $cells) !== '') {
+                $rows[] = $cells;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    private function markdownTable(array $rows): string
+    {
+        if ($rows === []) {
+            return '(aba vazia)';
+        }
+
+        $line = fn (array $cells): string => '| '.implode(' | ', array_map(fn (string $cell): string => str_replace(['|', "\n"], ['\|', ' '], $cell), $cells)).' |';
+        $header = array_shift($rows);
+
+        return implode("\n", [$line($header), $line(array_fill(0, count($header), '---')), ...array_map($line, $rows)]);
+    }
+
+    private function document(string $path): ExtractedFileData
+    {
+        $xpath = $this->xml($path, 'word/document.xml', ['w' => 'http://schemas.openxmlformats.org/wordprocessingml/2006/main']);
+        $lines = [];
+        $title = null;
+
+        foreach ($xpath->query('//w:body/w:p | //w:body/w:tbl') ?: [] as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+
+            if ($node->localName === 'tbl') {
+                $rows = [];
+
+                foreach ($xpath->query('.//w:tr', $node) ?: [] as $row) {
+                    $rows[] = array_map(fn ($cell): string => trim($cell->textContent), iterator_to_array($xpath->query('.//w:tc', $row) ?: []));
+                }
+
+                $lines[] = $this->markdownTable($rows);
+
+                continue;
+            }
+
+            $text = trim(implode('', array_map(fn ($run): string => $run->textContent, iterator_to_array($xpath->query('.//w:t', $node) ?: []))));
+
+            if ($text === '') {
+                continue;
+            }
+
+            $style = (string) $xpath->evaluate('string(.//w:pStyle/@w:val)', $node);
+            $level = preg_match('/^(?:Heading|T[ií]tulo)\s*([1-6])$/iu', $style, $match) === 1 ? (int) $match[1] : (strcasecmp($style, 'Title') === 0 ? 1 : 0);
+            $title ??= $level > 0 ? $text : null;
+            $lines[] = $level > 0 ? str_repeat('#', $level).' '.$text : $text;
+        }
+
+        $first = $title ?? ($lines[0] ?? '');
+
+        return new ExtractedFileData('Documento · '.mb_strimwidth($first, 0, 80, '…'), implode("\n\n", $lines));
+    }
+
+    private function presentation(string $path): ExtractedFileData
+    {
+        $zip = $this->zip($path);
+        $slides = [];
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $name = (string) $zip->getNameIndex($index);
+
+            if (preg_match('#^ppt/slides/slide(\d+)\.xml$#', $name, $match) === 1) {
+                $slides[(int) $match[1]] = $name;
+            }
+        }
+
+        ksort($slides);
+        $zip->close();
+        $parts = [];
+
+        foreach ($slides as $number => $name) {
+            $xpath = $this->xml($path, $name, ['a' => 'http://schemas.openxmlformats.org/drawingml/2006/main']);
+            $paragraphs = [];
+
+            foreach ($xpath->query('//a:p') ?: [] as $paragraph) {
+                $text = trim(implode('', array_map(fn ($run): string => $run->textContent, iterator_to_array($xpath->query('.//a:t', $paragraph) ?: []))));
+
+                if ($text !== '') {
+                    $paragraphs[] = $text;
+                }
+            }
+
+            $parts[] = "## Slide {$number}\n\n".implode("\n", $paragraphs);
+        }
+
+        return new ExtractedFileData('Apresentação · '.count($slides).(count($slides) === 1 ? ' slide' : ' slides'), implode("\n\n", $parts));
+    }
+
+    private function pdf(string $path): ExtractedFileData
+    {
+        $pages = (new PdfParser)->parseFile($path)->getPages();
+        $parts = [];
+
+        foreach ($pages as $number => $page) {
+            $text = trim($page->getText());
+
+            if ($text !== '') {
+                $parts[] = '## Página '.($number + 1)."\n\n".$text;
+            }
+        }
+
+        // A scanned PDF has no text layer: the model reads it as a document instead.
+        $count = count($pages).(count($pages) === 1 ? ' página' : ' páginas');
+
+        return $parts === []
+            ? new ExtractedFileData("PDF · {$count}, sem texto (digitalizado)", null)
+            : new ExtractedFileData("PDF · {$count}", implode("\n\n", $parts));
+    }
+
+    private function image(string $path, string $extension): ExtractedFileData
+    {
+        $size = $extension === 'svg' ? false : @getimagesize($path);
+
+        return new ExtractedFileData($size === false ? 'Imagem' : "Imagem · {$size[0]}×{$size[1]}", null);
+    }
+
+    /**
+     * @param  array<string, string>  $namespaces
+     */
+    private function xml(string $path, string $entry, array $namespaces): DOMXPath
+    {
+        $zip = $this->zip($path);
+        $contents = $zip->getFromName($entry);
+        $zip->close();
+
+        if ($contents === false) {
+            throw new RuntimeException("The file has no {$entry}.");
+        }
+
+        $document = new DOMDocument;
+        // No network and no entity expansion: an Office file is untrusted input.
+        $document->loadXML($contents, LIBXML_NONET);
+        $xpath = new DOMXPath($document);
+
+        foreach ($namespaces as $prefix => $uri) {
+            $xpath->registerNamespace($prefix, $uri);
+        }
+
+        return $xpath;
+    }
+
+    private function zip(string $path): ZipArchive
+    {
+        $zip = new ZipArchive;
+
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException('The file is not a valid Office file.');
+        }
+
+        return $zip;
+    }
+}

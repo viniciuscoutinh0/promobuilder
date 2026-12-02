@@ -24,7 +24,10 @@ final readonly class ProjectFilesByIdsQuery
 
         return $project->files()
             ->whereKey($ids)
-            ->get(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status'])
+            ->select(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status', 'path'])
+            // Whether the agent reads it as text or sees it as a file, without loading the text.
+            ->selectRaw('content is not null as has_text')
+            ->get()
             ->keyBy('id');
     }
 }

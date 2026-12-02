@@ -6,9 +6,11 @@ use App\Enums\BuildStatus;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\ProjectFileStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
+use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
@@ -840,4 +842,24 @@ it('does not let viewers attach files', function (): void {
         ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')]);
 
     expect($project->files()->count())->toBe(0);
+});
+
+it('waits for the attached files to be read before sending', function (): void {
+    Storage::fake('local');
+    Queue::fake([GenerateChangeJob::class, ExtractProjectFileJob::class]);
+    $project = Project::factory()->create();
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
+        ->assertSee('Processando')
+        ->set('prompt', 'Use a planilha')
+        ->call('send');
+
+    expect($project->messages()->count())->toBe(0);
+
+    $file = $project->files()->sole();
+    $file->update(['status' => ProjectFileStatus::Ready]);
+    $component->call('send');
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
 });
