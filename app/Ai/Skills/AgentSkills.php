@@ -6,9 +6,8 @@ namespace App\Ai\Skills;
 
 use App\Data\Agent\AgentSkillData;
 use App\Exceptions\Agent\InvalidAgentSkill;
+use App\Exceptions\Agent\MalformedSkillMarkdown;
 use Illuminate\Support\Facades\File;
-use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
 
 /**
  * The coding agent's skills: instructions for one kind of task, kept out of the system prompt
@@ -17,7 +16,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 final readonly class AgentSkills
 {
-    private const string FRONTMATTER = '/\A---\R(.*?)\R---\R(.*)\z/s';
+    public function __construct(private SkillMarkdown $markdown) {}
 
     /**
      * @return list<AgentSkillData> Sorted by name.
@@ -49,30 +48,16 @@ final readonly class AgentSkills
 
     private function parse(string $directory, string $contents): AgentSkillData
     {
-        if (! preg_match(self::FRONTMATTER, $contents, $parts)) {
-            throw InvalidAgentSkill::for($directory, 'SKILL.md must start with a --- frontmatter block.');
-        }
-
         try {
-            $meta = Yaml::parse($parts[1]);
-        } catch (ParseException $exception) {
+            $skill = $this->markdown->parse($contents);
+        } catch (MalformedSkillMarkdown $exception) {
             throw InvalidAgentSkill::for($directory, $exception->getMessage());
         }
 
-        $name = is_array($meta) ? ($meta['name'] ?? null) : null;
-        $description = is_array($meta) ? ($meta['description'] ?? null) : null;
-        $body = trim($parts[2]);
-
-        if ($name !== $directory) {
+        if ($skill['name'] !== $directory) {
             throw InvalidAgentSkill::for($directory, '"name" must match the directory name.');
         }
-        if (! is_string($description) || trim($description) === '') {
-            throw InvalidAgentSkill::for($directory, '"description" is required.');
-        }
-        if ($body === '') {
-            throw InvalidAgentSkill::for($directory, 'the body is empty.');
-        }
 
-        return new AgentSkillData($name, trim($description), $body);
+        return new AgentSkillData($skill['name'], $skill['description'], $skill['body']);
     }
 }
