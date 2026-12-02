@@ -56,8 +56,9 @@
             this.hovered = null;
         },
         onInput(event) {
-            // The Flux composer stops the textarea's input event and dispatches its own from ui-composer.
-            if (event.target.localName !== 'ui-composer') return;
+            // The Flux composer stops the textarea's input event and dispatches its own from ui-composer
+            // without bubbling: only the capture phase (x-on:input.capture) reaches this wrapper.
+            if (! event.target.closest?.('ui-composer')) return;
             const slash = (this.composerField()?.value ?? '').match(/^\/(\S*)$/);
             if (slash) this.show(slash[1], true);
             else if (this.viaSlash) this.close();
@@ -75,7 +76,7 @@
         },
     }"
     x-on:skill-picker-open.window="show()"
-    x-on:input="onInput($event)"
+    x-on:input.capture="onInput($event)"
     x-on:keydown.capture="onKeydown($event)"
     x-on:keydown.escape="open && close()">
     <div x-show="open" x-cloak x-transition.opacity.duration.150ms x-on:click.outside="close()"
