@@ -25,15 +25,17 @@ final readonly class SendMessage
         private EnsureDailyQuota $ensureDailyQuota,
         private ResolveMessageSkills $resolveSkills,
         private LatestRequestSkillsQuery $latestRequestSkills,
-        private MessageSkillsQuery $activeSkills,
+        private MessageSkillsQuery $stillActiveSkills,
     ) {}
 
     /**
      * @param  array<string, mixed>|null  $answers
      * @param  list<int>|null  $attachments  ids of the project files attached to the request
-     * @param  list<int>|null  $skills  ids of the catalog skills tagged on the request (ADR 0008). A follow-up
-     *                                  request (see MessageKind::inheritsSkills) gets those of the request it
-     *                                  continues, already checked then: only ones still active are kept.
+     * @param  list<int>|null  $skills  catalog skills the person tags now (ADR 0008): checked against them.
+     * @param  list<int>|null  $carriedSkills  skills carried from an earlier request (a retry, an automatic fix),
+     *                                         checked when they were tagged: only ones still active are kept.
+     *                                         With neither, a follow-up (MessageKind::inheritsSkills) carries
+     *                                         those of the last typed request.
      */
     public function handle(
         Project $project,
@@ -45,10 +47,12 @@ final readonly class SendMessage
         bool $planMode = false,
         ?array $attachments = null,
         ?array $skills = null,
+        ?array $carriedSkills = null,
     ): Message {
         $this->ensureDailyQuota->handle($user);
-        $skills = $kind->inheritsSkills()
-            ? $this->activeSkills->handle($skills ?? $this->latestRequestSkills->handle($project))->modelKeys()
+        $carriedSkills ??= $skills === null && $kind->inheritsSkills() ? $this->latestRequestSkills->handle($project) : null;
+        $skills = $carriedSkills !== null
+            ? $this->stillActiveSkills->handle($carriedSkills)->modelKeys()
             : $this->resolveSkills->handle($user, $skills ?? []);
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode, $attachments, $skills): array {

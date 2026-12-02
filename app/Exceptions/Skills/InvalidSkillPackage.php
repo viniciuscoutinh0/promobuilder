@@ -4,45 +4,53 @@ declare(strict_types=1);
 
 namespace App\Exceptions\Skills;
 
-use App\Ai\Skills\SkillPackageReader;
+use App\Enums\SkillPackageProblem;
 
 /**
- * A skill .zip the admin sent cannot become a catalog skill. The message is safe to show.
+ * A skill .zip the admin sent cannot become a catalog skill. The boundary shows `problem->label($detail)`.
  */
 final class InvalidSkillPackage extends SkillsException
 {
+    private function __construct(
+        string $message,
+        public readonly SkillPackageProblem $problem,
+        public readonly ?string $detail = null,
+    ) {
+        parent::__construct($message);
+    }
+
     public static function unreadable(): self
     {
-        return new self('Não foi possível abrir o .zip.');
+        return new self('The skill package is not a readable zip.', SkillPackageProblem::Unreadable);
     }
 
     public static function missingSkillFile(): self
     {
-        return new self('O .zip precisa ter um SKILL.md na raiz ou numa pasta.');
+        return new self('The skill package has no SKILL.md at its root or in one folder.', SkillPackageProblem::MissingSkillFile);
     }
 
     public static function malformedSkillFile(string $reason): self
     {
-        return new self("O SKILL.md é inválido: {$reason}");
+        return new self("The skill package's SKILL.md is malformed: {$reason}", SkillPackageProblem::MalformedSkillFile, $reason);
     }
 
     public static function skillFileTooLarge(): self
     {
-        return new self('O SKILL.md passa de '.(SkillPackageReader::MAX_BODY_BYTES / 1024).' KB.');
+        return new self("The skill package's SKILL.md is over the size limit.", SkillPackageProblem::SkillFileTooLarge, 'SKILL.md');
     }
 
     public static function referenceTooLarge(string $path): self
     {
-        return new self("A referência {$path} passa de ".(SkillPackageReader::MAX_REFERENCE_BYTES / 1024).' KB.');
+        return new self("The skill package's reference [{$path}] is over the size limit.", SkillPackageProblem::ReferenceTooLarge, $path);
     }
 
     public static function tooManyReferences(): self
     {
-        return new self('O .zip tem mais de '.SkillPackageReader::MAX_REFERENCES.' referências.');
+        return new self('The skill package has too many references.', SkillPackageProblem::TooManyReferences);
     }
 
     public static function notText(string $path): self
     {
-        return new self("O arquivo {$path} não é texto UTF-8.");
+        return new self("The skill package's file [{$path}] is not UTF-8 text.", SkillPackageProblem::NotText, $path);
     }
 }

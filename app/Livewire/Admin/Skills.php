@@ -15,6 +15,7 @@ use App\Livewire\Forms\CatalogSkillForm;
 use App\Models\AgentSkill;
 use App\Models\Group;
 use Flux\Flux;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -67,7 +68,7 @@ final class Skills extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
+        if (! $this->may('create', AgentSkill::class)) {
             return;
         }
 
@@ -79,19 +80,21 @@ final class Skills extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
+        $skill = AgentSkill::query()->findOrFail($id);
+
+        if (! $this->may('update', $skill)) {
             return;
         }
 
         $this->reset('package', 'ignoredFiles');
         $this->resetValidation();
-        $this->form->fillFrom(AgentSkill::query()->findOrFail($id));
+        $this->form->fillFrom($skill);
         Flux::modal('skill-form')->show();
     }
 
     public function updatedPackage(SkillPackageReader $reader): void
     {
-        if (! $this->allowed()) {
+        if (! $this->mayEditForm()) {
             return;
         }
 
@@ -100,7 +103,7 @@ final class Skills extends Component
         try {
             $package = $reader->read($this->package->getRealPath());
         } catch (InvalidSkillPackage $exception) {
-            $this->addError('package', $exception->getMessage());
+            $this->addError('package', $exception->problem->label($exception->detail));
 
             return;
         } finally {
@@ -115,17 +118,21 @@ final class Skills extends Component
 
     public function addReference(): void
     {
-        $this->form->addReference();
+        if ($this->mayEditForm()) {
+            $this->form->addReference();
+        }
     }
 
     public function removeReference(int $index): void
     {
-        $this->form->removeReference($index);
+        if ($this->mayEditForm()) {
+            $this->form->removeReference($index);
+        }
     }
 
     public function save(SaveCatalogSkill $save): void
     {
-        if (! $this->allowed()) {
+        if (! $this->mayEditForm()) {
             return;
         }
 
@@ -140,11 +147,12 @@ final class Skills extends Component
 
     public function toggle(int $id, SetCatalogSkillActive $setActive): void
     {
-        if (! $this->allowed()) {
+        $skill = AgentSkill::query()->findOrFail($id);
+
+        if (! $this->may('update', $skill)) {
             return;
         }
 
-        $skill = AgentSkill::query()->findOrFail($id);
         $setActive->handle($skill, ! $skill->is_active, Auth::user());
 
         unset($this->skills);
@@ -153,12 +161,14 @@ final class Skills extends Component
 
     public function delete(int $id, DeleteCatalogSkill $delete): void
     {
-        if (! $this->allowed()) {
+        $skill = AgentSkill::query()->findOrFail($id);
+
+        if (! $this->may('delete', $skill)) {
             return;
         }
 
         try {
-            $delete->handle(AgentSkill::query()->findOrFail($id));
+            $delete->handle($skill);
         } catch (CatalogSkillStillActive) {
             Flux::toast('Desative a habilidade antes de apagar.', variant: 'warning');
 
@@ -172,5 +182,26 @@ final class Skills extends Component
     public function render(): View
     {
         return view('livewire.admin.skills');
+    }
+
+    /**
+     * The skill being edited, or a new one.
+     */
+    private function mayEditForm(): bool
+    {
+        return $this->form->skill === null ? $this->may('create', AgentSkill::class) : $this->may('update', $this->form->skill);
+    }
+
+    private function may(string $ability, AgentSkill|string $arguments): bool
+    {
+        try {
+            $this->authorize($ability, $arguments);
+        } catch (AuthorizationException) {
+            Flux::toast('Sem permissão.', variant: 'danger');
+
+            return false;
+        }
+
+        return true;
     }
 }

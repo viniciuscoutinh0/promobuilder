@@ -235,6 +235,38 @@ it('retries a request with the skills tagged on it', function (): void {
     expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
 });
 
+it('carries the skills of the last typed request on the follow-ups it sends', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'kind' => MessageKind::Prompt, 'skills' => [$skill->id]]);
+    $round = openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('skipQuestions', $round->id);
+
+    expect($project->messages()->where('kind', MessageKind::BuildSpec->value)->sole()->skills)->toBe([$skill->id]);
+
+    $project->messages()->update(['status' => MessageStatus::Completed]);
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('fixRuntimeError', 'TypeError: x');
+
+    expect($project->messages()->where('kind', MessageKind::RuntimeFix->value)->sole()->skills)->toBe([$skill->id]);
+});
+
+it('retries a request with its skills even when whoever retries cannot pick them', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $skill = AgentSkill::factory()->create();
+    $skill->groups()->attach(Group::factory()->create());
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id]]);
+    $answer = Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Failed]);
+
+    Livewire::actingAs($editor)->test(Show::class, ['project' => $project])->call('retry', $answer->id);
+
+    $requests = $project->messages()->where('role', MessageRole::User->value)->oldest('id')->get();
+    expect($requests)->toHaveCount(2)->and($requests[1]->skills)->toBe([$skill->id]);
+});
+
 it('takes at most three skills and only ones the person may use, and lets one be untagged', function (): void {
     $project = Project::factory()->create();
     $skills = AgentSkill::factory()->count(4)->create();

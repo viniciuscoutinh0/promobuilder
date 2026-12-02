@@ -28,10 +28,9 @@ final readonly class VersionRequestSkillsQuery
             ->where('role', MessageRole::User->value)
             ->where('id', '<', $version->message_id)
             ->latest('id')
-            ->value('skills');
+            ->first(['id', 'skills'])
+            ?->skills;
 
-        $skills = is_string($skills) ? json_decode($skills, true) : $skills;
-
-        return is_array($skills) ? array_values(array_map(intval(...), $skills)) : [];
+        return array_values(array_map(intval(...), $skills ?? []));
     }
 }

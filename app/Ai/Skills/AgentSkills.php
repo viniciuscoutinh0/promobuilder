@@ -35,6 +35,14 @@ final readonly class AgentSkills
         return $skills;
     }
 
+    /**
+     * @return list<string>
+     */
+    public function names(): array
+    {
+        return array_map(fn (AgentSkillData $skill): string => $skill->name, $this->all());
+    }
+
     public function body(string $name): ?string
     {
         foreach ($this->all() as $skill) {

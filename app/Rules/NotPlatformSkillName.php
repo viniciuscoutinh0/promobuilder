@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Rules;
 
 use App\Ai\Skills\AgentSkills;
-use App\Data\Agent\AgentSkillData;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -16,9 +15,7 @@ final readonly class NotPlatformSkillName implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $names = array_map(fn (AgentSkillData $skill): string => $skill->name, app(AgentSkills::class)->all());
-
-        if (in_array($value, $names, true)) {
+        if (in_array($value, app(AgentSkills::class)->names(), true)) {
             $fail(__('This name belongs to a platform skill.'));
         }
     }

@@ -98,3 +98,10 @@ it('stops serving skills to an admin demoted while the page is open', function (
     $component->call('toggle', $skill->id)->assertForbidden();
     expect($skill->fresh()->is_active)->toBeTrue();
 });
+
+it('tells the admin in pt-BR why a zip was refused', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
+        ->call('create')
+        ->set('package', UploadedFile::fake()->createWithContent('nada.zip', 'not a zip'))
+        ->assertHasErrors(['package' => 'Não foi possível abrir o .zip.']);
+});

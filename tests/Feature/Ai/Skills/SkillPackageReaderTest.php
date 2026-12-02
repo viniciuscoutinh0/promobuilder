@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Skills\SkillPackageReader;
+use App\Enums\SkillPackageProblem;
 use App\Exceptions\Skills\InvalidSkillPackage;
 
 it('reads the laws-of-ux package with its five references', function (): void {
@@ -58,27 +59,31 @@ it('reads a SKILL.md at the root, takes the title from the frontmatter and lists
         ->and($package->ignored)->toBe(['references/logo.png', 'scripts/run.sh']);
 });
 
-it('refuses a package it cannot use', function (array $files, string $message): void {
-    expect(fn () => app(SkillPackageReader::class)->read(skillZip($files)))
-        ->toThrow(InvalidSkillPackage::class, $message);
+it('refuses a package it cannot use', function (array $files, SkillPackageProblem $problem, ?string $detail): void {
+    try {
+        app(SkillPackageReader::class)->read(skillZip($files));
+        $this->fail('The package was accepted.');
+    } catch (InvalidSkillPackage $exception) {
+        expect($exception->problem)->toBe($problem)->and($exception->detail)->toBe($detail);
+    }
 })->with([
-    'no SKILL.md' => [['README.md' => 'oi'], 'precisa ter um SKILL.md'],
-    'no description' => [['SKILL.md' => "---\nname: x\n---\nCorpo\n"], '"description" is required'],
-    'empty body' => [['SKILL.md' => "---\nname: x\ndescription: y\n---\n\n"], 'the body is empty'],
-    'SKILL.md too large' => [['SKILL.md' => VALID_SKILL.str_repeat('a', 20 * 1024)], 'SKILL.md passa de 20 KB'],
-    'reference too large' => [['SKILL.md' => VALID_SKILL, 'references/big.md' => str_repeat('a', 50 * 1024 + 1)], 'references/big.md passa de 50 KB'],
+    'no SKILL.md' => [['README.md' => 'oi'], SkillPackageProblem::MissingSkillFile, null],
+    'no description' => [['SKILL.md' => "---\nname: x\n---\nCorpo\n"], SkillPackageProblem::MalformedSkillFile, '"description" is required.'],
+    'empty body' => [['SKILL.md' => "---\nname: x\ndescription: y\n---\n\n"], SkillPackageProblem::MalformedSkillFile, 'the body is empty.'],
+    'SKILL.md too large' => [['SKILL.md' => VALID_SKILL.str_repeat('a', 20 * 1024)], SkillPackageProblem::SkillFileTooLarge, 'SKILL.md'],
+    'reference too large' => [['SKILL.md' => VALID_SKILL, 'references/big.md' => str_repeat('a', 50 * 1024 + 1)], SkillPackageProblem::ReferenceTooLarge, 'references/big.md'],
     'too many references' => [['SKILL.md' => VALID_SKILL] + array_combine(
         array_map(fn (int $i): string => "references/r{$i}.md", range(1, 21)),
         array_fill(0, 21, 'texto'),
-    ), 'mais de 20 referências'],
-    'reference not UTF-8' => [['SKILL.md' => VALID_SKILL, 'references/latin1.md' => "caf\xE9"], 'não é texto UTF-8'],
+    ), SkillPackageProblem::TooManyReferences, null],
+    'reference not UTF-8' => [['SKILL.md' => VALID_SKILL, 'references/latin1.md' => "caf\xE9"], SkillPackageProblem::NotText, 'references/latin1.md'],
 ]);
 
 it('refuses a file that is not a zip', function (): void {
     $path = tempnam(sys_get_temp_dir(), 'skill-');
     file_put_contents($path, 'not a zip');
 
-    expect(fn () => app(SkillPackageReader::class)->read($path))->toThrow(InvalidSkillPackage::class, 'Não foi possível abrir');
+    expect(fn () => app(SkillPackageReader::class)->read($path))->toThrow(InvalidSkillPackage::class, 'not a readable zip');
 });
 
 it('leaves out a reference whose path the form would refuse', function (): void {

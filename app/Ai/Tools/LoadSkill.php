@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Skills\AgentSkills;
-use App\Data\Agent\AgentSkillData;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -93,7 +92,7 @@ final readonly class LoadSkill implements Tool
     private function available(): string
     {
         return implode(', ', [
-            ...array_map(fn (AgentSkillData $skill): string => $skill->name, $this->skills->all()),
+            ...$this->skills->names(),
             ...$this->catalog->pluck('name')->all(),
         ]);
     }

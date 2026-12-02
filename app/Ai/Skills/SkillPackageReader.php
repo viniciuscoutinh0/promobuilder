@@ -70,10 +70,10 @@ final readonly class SkillPackageReader
                 throw InvalidSkillPackage::tooManyReferences();
             }
 
-            $references[] = new SkillReferenceData($relative, $this->text($zip, $index, $relative, self::MAX_REFERENCE_BYTES));
+            $references[] = new SkillReferenceData($relative, $this->text($zip, $index, $relative, self::MAX_REFERENCE_BYTES, fn (): InvalidSkillPackage => InvalidSkillPackage::referenceTooLarge($relative)));
         }
 
-        $skill = $this->skill($this->text($zip, $entries[$root.'SKILL.md'], 'SKILL.md', self::MAX_BODY_BYTES));
+        $skill = $this->skill($this->text($zip, $entries[$root.'SKILL.md'], 'SKILL.md', self::MAX_BODY_BYTES, InvalidSkillPackage::skillFileTooLarge(...)));
         usort($references, fn (SkillReferenceData $a, SkillReferenceData $b): int => strcmp($a->path, $b->path));
 
         return new SkillPackageData(
@@ -133,20 +133,21 @@ final readonly class SkillPackageReader
         return preg_match(self::REFERENCE_PATH, $relative) === 1 && ! str_contains($relative, '..');
     }
 
-    private function text(ZipArchive $zip, int $index, string $path, int $maxBytes): string
+    /**
+     * @param  callable(): InvalidSkillPackage  $tooLarge
+     */
+    private function text(ZipArchive $zip, int $index, string $path, int $maxBytes, callable $tooLarge): string
     {
-        // Check the declared size before reading, so a zip bomb never gets unpacked.
-        $size = (int) ($zip->statIndex($index)['size'] ?? 0);
-
-        if ($size > $maxBytes) {
-            throw $path === 'SKILL.md' ? InvalidSkillPackage::skillFileTooLarge() : InvalidSkillPackage::referenceTooLarge($path);
+        // Check the declared size before reading, so a zip bomb never gets unpacked; the declared size can
+        // lie, so what was read decides too.
+        if ((int) ($zip->statIndex($index)['size'] ?? 0) > $maxBytes) {
+            throw $tooLarge();
         }
 
         $contents = $zip->getFromIndex($index, $maxBytes + 1);
 
-        // The declared size can lie: what was read decides.
         if (is_string($contents) && strlen($contents) > $maxBytes) {
-            throw $path === 'SKILL.md' ? InvalidSkillPackage::skillFileTooLarge() : InvalidSkillPackage::referenceTooLarge($path);
+            throw $tooLarge();
         }
 
         if (! is_string($contents) || ! mb_check_encoding($contents, 'UTF-8')) {

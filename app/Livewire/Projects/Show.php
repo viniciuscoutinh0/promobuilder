@@ -518,7 +518,7 @@ final class Show extends Component
 
         if ($request !== null) {
             // Keep the mode of the request: a planning request redone in code mode would write SPEC.md and code.
-            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode, skills: $request->skills ?? []);
+            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode, carriedSkills: $request->skills ?? []);
         }
     }
 
@@ -642,7 +642,7 @@ final class Show extends Component
         $kind = $round !== null ? MessageKind::Answers : MessageKind::Prompt;
         $planMode = $round !== null ? (bool) $round->plan_mode : $this->planMode;
 
-        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds, skills: $this->skillIds)) {
+        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds, skills: $this->skillIds === [] ? null : $this->skillIds)) {
             $this->prompt = '';
             $this->planMode = false;
             $this->attachedFileIds = [];
@@ -661,12 +661,13 @@ final class Show extends Component
 
     /**
      * @param  list<int>  $attachments
-     * @param  list<int>  $skills
+     * @param  list<int>|null  $skills  tags picked now; null lets a follow-up carry the last typed request's
+     * @param  list<int>|null  $carriedSkills  tags carried from an earlier request
      */
-    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = [], array $skills = []): bool
+    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = [], ?array $skills = null, ?array $carriedSkills = null): bool
     {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments, skills: $skills);
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments, skills: $skills, carriedSkills: $carriedSkills);
         } catch (SkillNotAvailable|TooManyMessageSkills) {
             // A tagged skill was turned off or restricted after it was picked.
             $this->skillIds = [];
