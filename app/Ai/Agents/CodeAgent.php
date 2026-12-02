@@ -17,14 +17,17 @@ use App\Ai\Tools\ReadUpload;
 use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
+use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
+use App\Queries\Skills\ProjectSkillsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Provider;
@@ -69,6 +72,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
      */
     private TextUsage $completedUsage;
 
+    /** @var Collection<int, AgentSkill>|null */
+    private ?Collection $catalogSkills = null;
+
     public function completedUsage(): TextUsage
     {
         return $this->completedUsage;
@@ -102,6 +108,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => app(AgentSkills::class)->all(),
+            'companySkills' => $this->catalogSkills(),
             'canAsk' => $this->interview->allowed,
             'planning' => $this->interview->planning,
             'round' => $this->interview->round,
@@ -149,7 +156,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
                 new ReadUpload($this->project),
                 new SearchUploads($this->project),
                 new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
-                new LoadSkill(app(AgentSkills::class)),
+                new LoadSkill(app(AgentSkills::class), $this->catalogSkills()),
             ];
         }
 
@@ -163,8 +170,18 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new CopyUploadToApp($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
-            new LoadSkill(app(AgentSkills::class)),
+            new LoadSkill(app(AgentSkills::class), $this->catalogSkills()),
             new RunChecks($this->project, $this->workspace, app(BuilderClient::class)),
         ];
+    }
+
+    /**
+     * Catalog skills turned on in the project (ADR 0008), read once per run.
+     *
+     * @return Collection<int, AgentSkill>
+     */
+    private function catalogSkills(): Collection
+    {
+        return $this->catalogSkills ??= app(ProjectSkillsQuery::class)->handle($this->project);
     }
 }

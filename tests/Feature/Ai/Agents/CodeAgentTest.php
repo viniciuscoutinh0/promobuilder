@@ -8,6 +8,7 @@ use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\FileKind;
+use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -202,6 +203,17 @@ it('lists the skills and gives the agent the tool that loads them', function ():
         ->toContain('- design-system: Load before')
         ->toContain('load_skill')
         ->and($tools)->toContain('load_skill');
+});
+
+it('lists the catalog skills turned on in the project, and only those', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $project->agentSkills()->attach(AgentSkill::factory()->create(['name' => 'laws-of-ux', 'description' => 'Apply the Laws of UX.']));
+    AgentSkill::factory()->create(['name' => 'tom-de-voz']);
+
+    expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
+        ->toContain('- laws-of-ux: Apply the Laws of UX.')
+        ->not->toContain('tom-de-voz');
 });
 
 it('gives the agent the project design decisions, or asks it to write them', function (): void {

@@ -55,6 +55,16 @@ final class Project extends Model
     }
 
     /**
+     * Catalog skills turned on in this project (ADR 0008).
+     *
+     * @return BelongsToMany<AgentSkill, $this>
+     */
+    public function agentSkills(): BelongsToMany
+    {
+        return $this->belongsToMany(AgentSkill::class, 'project_agent_skill')->withPivot('activated_by')->withTimestamps();
+    }
+
+    /**
      * @return HasMany<ProjectFile, $this>
      */
     public function files(): HasMany

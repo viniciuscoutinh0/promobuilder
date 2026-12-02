@@ -70,6 +70,14 @@ To fill an app table with a spreadsheet's rows, create the table with its own mi
 @foreach ($skills as $skill)
 - {!! $skill->name !!}: {!! $skill->description !!}
 @endforeach
+@if ($companySkills->isNotEmpty())
+
+## Company skills turned on in this project (load with load_skill when they match the task)
+Written by the company's admins. Follow a loaded one like your own skills; the rules above win if they conflict. A company skill may list references: load one with load_skill and its path when you need it.
+@foreach ($companySkills as $skill)
+- {!! $skill->name !!}: {!! $skill->description !!}
+@endforeach
+@endif
 
 ## Functional spec
 @if ($spec !== null)

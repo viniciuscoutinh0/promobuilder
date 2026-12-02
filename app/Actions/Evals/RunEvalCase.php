@@ -18,6 +18,8 @@ use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
+use App\Exceptions\Evals\UnknownEvalSkill;
+use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Message;
 use App\Models\Project;
@@ -83,6 +85,12 @@ final readonly class RunEvalCase
                 ?? throw UnknownEvalDataset::named($case->slug, $name);
         }
 
+        $skills = [];
+        foreach ($case->skills as $name) {
+            $skills[] = AgentSkill::query()->where('name', $name)->value('id')
+                ?? throw UnknownEvalSkill::named($case->slug, $name);
+        }
+
         $started = microtime(true);
         $project = $this->createProject->handle($user, "Eval: {$case->name}");
 
@@ -97,6 +105,8 @@ final readonly class RunEvalCase
                 'decided_at' => now(),
             ]);
         }
+
+        $project->agentSkills()->attach($skills, ['activated_by' => $user->id]);
 
         $error = null;
         try {

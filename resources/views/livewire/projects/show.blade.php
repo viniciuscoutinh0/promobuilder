@@ -244,6 +244,9 @@
                 <flux:tooltip content="Arquivos">
                     <flux:button size="sm" square icon="paper-clip" aria-label="Arquivos" variant="subtle" x-bind:class="tab === 'files' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'files'" x-on:click="tab = 'files'" />
                 </flux:tooltip>
+                <flux:tooltip content="Habilidades">
+                    <flux:button size="sm" square icon="sparkles" aria-label="Habilidades" variant="subtle" x-bind:class="tab === 'skills' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'skills'" x-on:click="tab = 'skills'" />
+                </flux:tooltip>
                 @if ($this->canSeeData)
                     <flux:tooltip content="Banco">
                         <flux:button size="sm" square icon="circle-stack" aria-label="Banco" variant="subtle" x-bind:class="tab === 'database' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'database'" x-on:click="tab = 'database'" />
@@ -318,6 +321,9 @@
         </div>
         <div class="min-h-0 flex-1" x-show="tab === 'files'" x-cloak>
             <livewire:projects.files :project="$project" lazy />
+        </div>
+        <div class="min-h-0 flex-1" x-show="tab === 'skills'" x-cloak>
+            <livewire:projects.skills :project="$project" lazy />
         </div>
         @if ($this->canSeeData)
             <div class="min-h-0 flex-1" x-show="tab === 'database'" x-cloak>
