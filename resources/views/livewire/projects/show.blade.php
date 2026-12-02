@@ -4,9 +4,9 @@
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col">
         <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
-            <flux:dropdown position="bottom" align="start">
-                <flux:button variant="ghost" size="sm" icon:trailing="chevron-down" class="max-w-full min-w-0 font-semibold!" aria-label="Menu do projeto">
-                    <span class="truncate">{{ $project->name }}</span>
+            <flux:dropdown position="bottom" align="start" class="min-w-0">
+                <flux:button variant="ghost" size="sm" icon:trailing="chevron-down" class="max-w-full min-w-0 justify-start! font-semibold! [&>span]:min-w-0 [&>span]:truncate" aria-label="Menu do projeto">
+                    <span class="min-w-0 truncate" title="{{ $project->name }}">{{ $project->name }}</span>
                 </flux:button>
                 <flux:menu>
                     <flux:menu.item icon="arrow-left" :href="route('projects.index')" wire:navigate>Projetos</flux:menu.item>
@@ -20,7 +20,7 @@
                 </flux:menu>
             </flux:dropdown>
 
-            <div class="flex items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1">
             <livewire:projects.data-access :project="$project" />
             <flux:dropdown position="bottom" align="end">
                 <flux:tooltip content="Versões">
