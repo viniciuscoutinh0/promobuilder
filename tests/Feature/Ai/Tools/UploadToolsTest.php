@@ -34,7 +34,7 @@ it('tells the agent when a file was removed, is still being read, is unreadable 
     ProjectFile::factory()->for($project)->image()->create(['name' => 'tela.png', 'summary' => 'Imagem · 40×20']);
     $tool = new ReadUpload($project);
 
-    expect($tool->handle(new Request(['name' => 'sumiu.pdf'])))->toContain('arquivo removido')
+    expect($tool->handle(new Request(['name' => 'sumiu.pdf'])))->toContain('it was removed, or never uploaded')
         ->and($tool->handle(new Request(['name' => 'novo.pdf'])))->toContain('still being read')
         ->and($tool->handle(new Request(['name' => 'quebrado.docx'])))->toContain('zip inválido')
         ->and($tool->handle(new Request(['name' => 'tela.png'])))->toContain('is an image');

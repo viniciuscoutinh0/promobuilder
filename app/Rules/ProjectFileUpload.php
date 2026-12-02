@@ -31,13 +31,13 @@ final class ProjectFileUpload implements ValidationRule
         $extension = $value instanceof UploadedFile ? strtolower($value->getClientOriginalExtension()) : '';
 
         if ($extension === 'doc' || $extension === 'ppt') {
-            $fail("Arquivos .{$extension} não são aceitos: salve como .{$extension}x e envie de novo.");
+            $fail(__('Files of type .:extension are not accepted: save as .:format and upload again.', ['extension' => $extension, 'format' => $extension.'x']));
 
             return;
         }
 
         if (FileKind::fromExtension($extension) === null) {
-            $fail('Formato não aceito. Envie Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx), PDF ou imagens.');
+            $fail(__('Format not accepted. Upload Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx), PDF or images.'));
         }
     }
 }

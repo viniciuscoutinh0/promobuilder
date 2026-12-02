@@ -165,7 +165,7 @@
                             @foreach ($this->attachedFiles as $file)
                                 <flux:badge size="sm" :color="$file->status->isReady() ? 'zinc' : $file->status->color()"
                                     :icon="$file->status->isProcessing() ? 'arrow-path' : $file->kind->icon()" icon:variant="micro"
-                                    wire:key="attached-{{ $file->id }}-{{ $file->status->value }}" :title="$file->status->isReady() || $file->status->isProcessing() ? null : 'Não foi possível ler o arquivo'">
+                                    wire:key="attached-{{ $file->id }}-{{ $file->status->value }}" :title="$file->status->isFailed() ? 'Não foi possível ler o arquivo' : null">
                                     <span class="max-w-40 truncate">{{ $file->name }}</span>
                                     @unless ($file->status->isReady())
                                         <span>· {{ $file->status->label() }}{{ $file->status->isProcessing() ? '…' : '' }}</span>
@@ -174,10 +174,7 @@
                                 </flux:badge>
                             @endforeach
                         </div>
-                        <flux:text size="sm" class="mb-2 flex items-center gap-1.5">
-                            <flux:icon.shield-exclamation variant="micro" class="shrink-0" />
-                            O conteúdo dos anexos vai ao modelo de IA. Não envie dados pessoais de clientes.
-                        </flux:text>
+                        <x-files.privacy-notice class="mb-2" />
                     @endif
                     <x-chat.composer attachable class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
                         :busy="$this->isGenerating" :send-disabled="$this->attachmentsPending" :plan-disabled="$this->openRoundId !== null">

@@ -75,6 +75,7 @@ final class Create extends Component
 
     public function updatedPendingUploads(): void
     {
+        $this->authorize('create', Project::class);
         $this->validate(['pendingUploads.*' => ProjectFileUpload::rules()]);
 
         $this->attachments = [...$this->attachments, ...$this->pendingUploads];
@@ -86,6 +87,7 @@ final class Create extends Component
      */
     public function detach(int $index): void
     {
+        $this->authorize('create', Project::class);
         unset($this->attachments[$index]);
         $this->attachments = array_values($this->attachments);
     }
@@ -111,8 +113,8 @@ final class Create extends Component
             return;
         }
 
-        if ($started->skippedFiles !== []) {
-            Flux::toast('Não foi possível anexar: '.implode(', ', $started->skippedFiles).'.', variant: 'warning');
+        foreach ($started->refusals as $refusal) {
+            Flux::toast($refusal, variant: 'warning');
         }
 
         if (! $started->queued) {

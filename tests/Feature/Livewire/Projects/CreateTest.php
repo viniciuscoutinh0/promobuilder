@@ -136,3 +136,26 @@ it('refuses old Office formats on the new project screen', function (): void {
         ->set('pendingUploads', [UploadedFile::fake()->create('briefing.doc', 10, 'application/msword')])
         ->assertHasErrors('pendingUploads.0');
 });
+
+it('does not take attachments from users without permission to create projects', function (): void {
+    Livewire::actingAs(User::factory()->create())->test(Create::class)
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('a.csv', "x\n1\n")])
+        ->assertForbidden();
+});
+
+it('does not let users without permission take attachments off', function (): void {
+    Livewire::actingAs(User::factory()->create())->test(Create::class)
+        ->call('detach', 0)
+        ->assertForbidden();
+});
+
+it('tells why an attachment was refused when the project is created', function (): void {
+    Storage::fake('local');
+    config()->set('promobuilder.files.max_project_mb', 0);
+
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('lojas.csv', "loja\nCentro\n")])
+        ->set('prompt', 'Um app')
+        ->call('create')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'lojas.csv: o projeto não tem mais espaço'));
+});

@@ -7,10 +7,9 @@ namespace App\Actions\Projects;
 use App\Actions\Chat\EnsureDailyQuota;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\ExtractProjectFile;
-use App\Actions\Files\StoreProjectFile;
+use App\Actions\Files\StoreProjectUploads;
 use App\Data\Projects\StartedProjectData;
 use App\Exceptions\Chat\DailyQuotaExceeded;
-use App\Exceptions\Files\FilesException;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +25,7 @@ final readonly class StartProjectFromPrompt
         private CreateProject $createProject,
         private NameProjectFromPrompt $nameProject,
         private SendMessage $sendMessage,
-        private StoreProjectFile $storeProjectFile,
+        private StoreProjectUploads $storeUploads,
         private ExtractProjectFile $extractProjectFile,
     ) {}
 
@@ -40,43 +39,21 @@ final readonly class StartProjectFromPrompt
         $this->ensureDailyQuota->handle($owner);
 
         $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt));
-        [$attachments, $skipped] = $this->keep($project, $owner, $uploads);
+        $stored = $this->storeUploads->handle($project, $owner, $uploads);
+
+        // The first request runs right away and must see the text of its attachments; the queued
+        // extraction then finds each file read and stops.
+        foreach ($stored->files as $file) {
+            $this->extractProjectFile->handle($file);
+        }
 
         try {
-            $this->sendMessage->handle($project, $owner, $prompt, planMode: $planMode, attachments: $attachments);
+            $this->sendMessage->handle($project, $owner, $prompt, planMode: $planMode, attachments: $stored->ids());
         } catch (DailyQuotaExceeded) {
             // Spent by another tab in the meantime: the project exists, the request did not run.
-            return new StartedProjectData($project, queued: false, skippedFiles: $skipped);
+            return new StartedProjectData($project, queued: false, refusals: $stored->refusals);
         }
 
-        return new StartedProjectData($project, queued: true, skippedFiles: $skipped);
-    }
-
-    /**
-     * Keeps the attachments as project files and reads them now: the first request runs right away
-     * and must see their text (the queued extraction then finds nothing left to do).
-     *
-     * @param  list<UploadedFile>  $uploads
-     * @return array{0: list<int>, 1: list<string>} ids kept, names refused
-     */
-    private function keep(Project $project, User $owner, array $uploads): array
-    {
-        $kept = [];
-        $skipped = [];
-
-        foreach ($uploads as $upload) {
-            try {
-                $file = $this->storeProjectFile->handle($project, $owner, $upload);
-            } catch (FilesException) {
-                $skipped[] = $upload->getClientOriginalName();
-
-                continue;
-            }
-
-            $this->extractProjectFile->handle($file);
-            $kept[] = $file->id;
-        }
-
-        return [$kept, $skipped];
+        return new StartedProjectData($project, queued: true, refusals: $stored->refusals);
     }
 }

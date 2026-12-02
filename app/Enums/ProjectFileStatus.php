@@ -23,6 +23,11 @@ enum ProjectFileStatus: string
         return $this === self::Processing;
     }
 
+    public function isFailed(): bool
+    {
+        return $this === self::Failed;
+    }
+
     public function label(): string
     {
         return match ($this) {

@@ -62,7 +62,7 @@ final readonly class ImportSpreadsheet implements Tool
         }
 
         try {
-            $sheets = app(FileTextExtractor::class)->sheets($file->localPath(), $file->extension);
+            $sheets = app(FileTextExtractor::class)->sheets($file->local_path, $file->extension);
         } catch (Throwable $exception) {
             return "Error: {$file->name} could not be read: {$exception->getMessage()}";
         }

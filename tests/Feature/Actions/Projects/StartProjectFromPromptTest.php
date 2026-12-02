@@ -56,7 +56,7 @@ it('keeps the attached files in the new project, reads them and attaches them to
     $file = $started->project->files()->sole();
     expect($file->status)->toBe(ProjectFileStatus::Ready)
         ->and($file->content)->toContain('| Centro | 1000 |')
-        ->and($started->skippedFiles)->toBe([])
+        ->and($started->refusals)->toBe([])
         ->and($started->project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
 });
 
@@ -66,6 +66,6 @@ it('creates the project and reports a file it could not keep', function (): void
 
     $started = app(StartProjectFromPrompt::class)->handle(User::factory()->creator()->create(), 'Um app', planMode: false, uploads: [new UploadedFile($path, 'tela.png', null, null, true)]);
 
-    expect($started->skippedFiles)->toBe(['tela.png'])
+    expect($started->refusals)->toBe(['tela.png: o conteúdo não corresponde à extensão do arquivo.'])
         ->and($started->project->files()->count())->toBe(0);
 });

@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
 use Database\Factories\ProjectFileFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,23 +38,13 @@ final class ProjectFile extends Model
     }
 
     /**
-     * Where the original is on the local files disk.
+     * Where the original is on the local files disk (`$file->local_path`).
+     *
+     * @return Attribute<string, never>
      */
-    public function localPath(): string
+    protected function localPath(): Attribute
     {
-        return Storage::disk(config('promobuilder.files.disk'))->path($this->path);
-    }
-
-    /**
-     * Whether the model sees the file itself instead of its text: raster images, and PDFs without
-     * a text layer. SVG never goes to the model (it is markup, and the provider rejects it).
-     */
-    public function seenAsFile(): bool
-    {
-        $hasText = array_key_exists('has_text', $this->attributes) ? (bool) $this->attributes['has_text'] : $this->content !== null;
-
-        return ($this->kind === FileKind::Image && $this->extension !== 'svg')
-            || ($this->kind === FileKind::Pdf && ! $hasText);
+        return Attribute::get(fn (): string => Storage::disk(config('promobuilder.files.disk'))->path($this->path));
     }
 
     /**

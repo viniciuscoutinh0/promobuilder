@@ -25,7 +25,7 @@ final readonly class ExtractProjectFile
         }
 
         try {
-            $data = $this->extractor->extract($file->localPath(), $file->kind, $file->extension);
+            $data = $this->extractor->extract($file->local_path, $file->kind, $file->extension);
         } catch (Throwable $exception) {
             report($exception);
             $file->update(['status' => ProjectFileStatus::Failed, 'error' => Str::limit($exception->getMessage(), 500)]);

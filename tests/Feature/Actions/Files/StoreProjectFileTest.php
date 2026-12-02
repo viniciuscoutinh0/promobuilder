@@ -7,13 +7,16 @@ use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
 use App\Exceptions\Files\FileContentMismatch;
 use App\Exceptions\Files\FileTypeNotAllowed;
+use App\Exceptions\Files\ProjectFilesBusy;
 use App\Exceptions\Files\ProjectStorageFull;
 use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 
 beforeEach(function (): void {
     Storage::fake('local');
@@ -55,5 +58,23 @@ it('refuses a file whose contents are not what its extension says', function ():
 
     expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, $text))
         ->toThrow(FileContentMismatch::class);
+    expect($this->project->files()->count())->toBe(0);
+});
+
+it('gives up with a domain error when another upload to the project holds the lock', function (): void {
+    // Each faked sleep moves the frozen clock, so the 10 s wait for the lock passes at once.
+    $this->freezeTime();
+    Sleep::fake();
+    Sleep::syncWithCarbon();
+    $lock = Cache::lock("project-files:{$this->project->id}", 30);
+    $lock->get();
+
+    try {
+        expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->createWithContent('lojas.csv', "loja\n")))
+            ->toThrow(ProjectFilesBusy::class);
+    } finally {
+        $lock->release();
+    }
+
     expect($this->project->files()->count())->toBe(0);
 });

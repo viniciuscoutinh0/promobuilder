@@ -340,12 +340,24 @@ final readonly class GenerateChange
         $disk = (string) config('promobuilder.files.disk');
 
         return $attached
-            ->filter(fn (ProjectFile $file): bool => $file->status->isReady() && $file->seenAsFile())
+            ->filter(fn (ProjectFile $file): bool => $file->status->isReady() && $this->seenAsFile($file))
             ->map(fn (ProjectFile $file): StoredImage|StoredDocument => $file->kind === FileKind::Image
                 ? Image::fromStorage($file->path, $disk)
                 : Document::fromStorage($file->path, $disk))
             ->values()
             ->all();
+    }
+
+    /**
+     * Whether the model sees the file itself instead of its text: raster images, and PDFs without
+     * a text layer. SVG never goes to the model (it is markup, and the provider rejects it).
+     */
+    private function seenAsFile(ProjectFile $file): bool
+    {
+        $hasText = $file->hasAttribute('has_text') ? (bool) $file->getAttribute('has_text') : $file->content !== null;
+
+        return ($file->kind === FileKind::Image && ! FileKind::isVectorImage($file->extension))
+            || ($file->kind === FileKind::Pdf && ! $hasText);
     }
 
     /**

@@ -16,10 +16,7 @@
                             </flux:badge>
                         @endforeach
                     </div>
-                    <flux:text size="sm" class="mb-2 flex items-center gap-1.5">
-                        <flux:icon.shield-exclamation variant="micro" class="shrink-0" />
-                        O conteúdo dos anexos vai ao modelo de IA. Não envie dados pessoais de clientes.
-                    </flux:text>
+                    <x-files.privacy-notice class="mb-2" />
                 @endif
                 <flux:error name="pendingUploads.*" class="mb-2" />
                 <x-chat.composer attachable class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">

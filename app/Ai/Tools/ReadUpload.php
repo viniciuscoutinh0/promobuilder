@@ -41,14 +41,14 @@ final readonly class ReadUpload implements Tool
         $file = app(ProjectFileByNameQuery::class)->handle($this->project, $name);
 
         if ($file === null) {
-            return "Error: {$name} is not among the uploaded files (arquivo removido, or never uploaded). Check the list of uploaded files.";
+            return self::notUploaded($name);
         }
 
         if ($file->status->isProcessing()) {
             return "Error: {$file->name} is still being read. Try again in a moment.";
         }
 
-        if (! $file->status->isReady()) {
+        if ($file->status->isFailed()) {
             return "Error: {$file->name} could not be read ({$file->error}). Ask the person to upload it again or in another format.";
         }
 
@@ -67,6 +67,14 @@ final readonly class ReadUpload implements Tool
         return mb_strlen($text) <= self::MAX_CHARS
             ? $text
             : mb_substr($text, 0, self::MAX_CHARS)."\n\n[Cut at ".self::MAX_CHARS.' characters: read one section at a time.]';
+    }
+
+    /**
+     * The answer of the upload tools for a name that is not a project file (also copy_upload_to_app).
+     */
+    public static function notUploaded(string $name): string
+    {
+        return "Error: {$name} is not among the uploaded files (it was removed, or never uploaded). Check the list of uploaded files.";
     }
 
     public function schema(JsonSchema $schema): array

@@ -257,7 +257,7 @@ final readonly class FileTextExtractor
 
     private function image(string $path, string $extension): ExtractedFileData
     {
-        $size = $extension === 'svg' ? false : @getimagesize($path);
+        $size = FileKind::isVectorImage($extension) ? false : @getimagesize($path);
 
         return new ExtractedFileData($size === false ? 'Imagem' : "Imagem · {$size[0]}×{$size[1]}", null);
     }

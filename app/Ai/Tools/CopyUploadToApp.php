@@ -38,7 +38,7 @@ final readonly class CopyUploadToApp implements Tool
         $file = app(ProjectFileByNameQuery::class)->handle($this->project, (string) $request['name']);
 
         if ($file === null) {
-            return "Error: {$request['name']} is not among the uploaded files (arquivo removido, or never uploaded).";
+            return ReadUpload::notUploaded((string) $request['name']);
         }
 
         if (! in_array($file->kind, [FileKind::Image, FileKind::Pdf], true)) {
@@ -46,7 +46,7 @@ final readonly class CopyUploadToApp implements Tool
         }
 
         // An SVG is markup: served by the app, a script inside it would run on the app's domain.
-        if ($file->extension === 'svg') {
+        if (FileKind::isVectorImage($file->extension)) {
             return "Error: {$file->name} is an SVG, which can carry scripts, so it is not copied into the app. Ask the person for a PNG, JPG or WebP version.";
         }
 
@@ -62,7 +62,7 @@ final readonly class CopyUploadToApp implements Tool
         }
 
         try {
-            $this->workspace->copyInto($this->project, "public/{$path}", $file->localPath());
+            $this->workspace->copyInto($this->project, "public/{$path}", $file->local_path);
         } catch (WorkspaceException $exception) {
             return 'Error: '.$exception->getMessage();
         }

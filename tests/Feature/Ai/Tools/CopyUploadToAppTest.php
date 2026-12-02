@@ -50,7 +50,7 @@ it('refuses other kinds, a wrong extension, paths outside the app and removed fi
     expect(copyUpload($project, ['name' => 'briefing.docx', 'path' => 'docs/briefing.docx']))->toContain('only images and PDFs')
         ->and(copyUpload($project, ['name' => 'logo.png', 'path' => 'images/logo.jpg']))->toContain('must end with .png')
         ->and(copyUpload($project, ['name' => 'logo.png', 'path' => '../../fora.png']))->toStartWith('Error:')
-        ->and(copyUpload($project, ['name' => 'sumiu.png', 'path' => 'a.png']))->toContain('arquivo removido');
+        ->and(copyUpload($project, ['name' => 'sumiu.png', 'path' => 'a.png']))->toContain('it was removed, or never uploaded');
 });
 
 it('never copies an SVG, which could run scripts on the app domain', function (): void {

@@ -129,7 +129,7 @@ return [
 
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
-        // Project files go up to 20 MB (promobuilder.files.max_file_kb); their own rules check the type.
+        // Project files go up to 50 MB (promobuilder.files.max_file_kb); their own rules check the type.
         'rules' => ['required', 'file', 'max:'.(int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 50 * 1024)],
         'directory' => null, // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null, // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
