@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+use Symfony\Component\Finder\Finder;
+
+/**
+ * PromoBuilder icons are solid or mini, never the outline default (.ai/rules/views.md).
+ *
+ * @return array<string, string>
+ */
+function bladeViews(): array
+{
+    $views = [];
+
+    foreach (Finder::create()->files()->in(resource_path('views'))->name('*.blade.php') as $file) {
+        $views[$file->getRelativePathname()] = $file->getContents();
+    }
+
+    return $views;
+}
+
+it('renders standalone icons with an explicit solid, mini or micro variant', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        preg_match_all('/<flux:icon\.[a-z0-9-]+\b[^>]*>/', $contents, $matches);
+
+        foreach ($matches[0] as $tag) {
+            expect($tag)->toMatch('/\bvariant="(solid|mini|micro)"/', "{$path}: {$tag}");
+        }
+    }
+});
+
+it('gives outline-default navigation items a mini icon', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        preg_match_all('/<flux:(?:navbar|navlist|sidebar)\.item\b[^>]*\bicon="[^>]*>/', $contents, $matches);
+
+        foreach ($matches[0] as $tag) {
+            expect($tag)->toMatch('/icon:variant="mini"/', "{$path}: {$tag}");
+        }
+    }
+});
+
+it('never asks for the outline icon variant', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        expect($contents)->not->toMatch('/icon(?:-trailing)?:variant="[^"]*outline/', $path)
+            ->and($contents)->not->toMatch('/<flux:icon\b[^>]*variant="[^"]*outline/', $path);
+    }
+});

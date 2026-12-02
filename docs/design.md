@@ -147,6 +147,35 @@ Objetivo: antes de gerar código, o agente entrevista quem pede o app em rodadas
 - **Eval:** um caso com modo Planejar em que o eval responde escolhendo as opções recomendadas. Mede rodadas, perguntas, se o `SPEC.md` tem as seções e se o app final passa.
   - Caso `14-planejar-trocas` (2026-12-01, `20261201-154044.json`): passou com 4 rodadas, 16 perguntas, `SPEC.md` com as 7 seções, builds de primeira, 4 arquivos de teste, cerca de US$ 0,65. A primeira execução falhou: a entrevista recomendou permissão por loja e perfil, que a plataforma não tem, e o "Gerar app" respondeu com uma pergunta em vez de construir. A skill `planning` passou a listar o que a plataforma constrói, e construir a partir do `SPEC.md` nunca pergunta.
 
+### Movimento e ícones (fatia 10)
+
+Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda de estado sem cortes secos. As transições vêm das skills `transitions-dev` e `libraries-dev`, adaptadas para Livewire, Alpine e Flux. Decisões da sessão de 2026-12-01.
+
+- **Alvo:** só a interface do PromoBuilder. Os apps gerados não mudam nesta fatia.
+- **Sem React no PromoBuilder:** as libraries do `libraries-dev` são componentes React. Delas vêm só as regras de uso e dois efeitos leves, recriados em CSS e Alpine, sem pacote npm e sem copiar código:
+  - indicador de "pensando": o "Matrix dot loader" do `transitions-dev`, no lugar do spinner;
+  - Border beam: uma luz que percorre a borda do campo de mensagem enquanto o agente gera.
+- **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito. O texto da atividade ("Lendo X…") aparece na hora: é informação, não efeito; só os pontos e o brilho esperam os 2 s.
+- **Tokens:** `resources/css/transitions.css`, importado no `app.css`, com a escala de movimento (`--duration-*`, `--ease-*`, `--distance-*`, `--scale-*`, `--blur-*`) e só os snippets usados. As cores de tema escuro ficam em `.dark`, o seletor do Flux.
+- **Flux intacto:** dropdown, modal, toast e switch do Flux mantêm a animação própria. As classes `t-*` entram só no nosso markup.
+- **Pontos:**
+  - Status do agente: o texto da atividade com shimmer e troca suave a cada atividade ("Lendo X", "Editando Y") (thinking states).
+  - Resposta em streaming: só o trecho novo de cada broadcast aparece com leve desfoque. O texto já mostrado fica parado.
+  - Mensagens novas: entrada com subida e desfoque (texts reveal), só para mensagens que chegam durante a sessão. O histórico abre parado.
+  - Questionário: os passos deslizam (page side-by-side) e a marcação das opções desenha o traço (checkbox check). O Próximo continua desabilitado sem resposta; sem tremor.
+  - Preview: skeleton só enquanto o projeto ainda não tem nenhum build pronto. Num rebuild, o preview atual continua visível com uma faixa de shimmer no topo, e o novo preview aparece com cross-blur. O preview usa dois iframes: a página nova carrega no escondido e cruza por cima da antiga quando está pronta.
+- **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos.
+- **Ícones:** só `solid` e `mini`, nunca o `outline` padrão. `mini` em linha, em botões e em texto; `solid` em ícones grandes isolados. O `micro` que o Flux usa por padrão em botões pequenos é da família solid e fica. Os 👍/👎 ficam sempre `mini` e mostram o voto pela cor e pelo `aria-pressed`. Regra em `.ai/rules/views.md`.
+
+### Layout inspirado no Lovable (fatia 11)
+
+Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promofarma já conhecem (Jakob's Law), mantendo a marca PromoBuilder, o acento rosa e os componentes Flux. Decisões da sessão de 2026-12-01.
+
+- **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
+- **Tela "Novo"** (`/novo`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
+- **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
+- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -242,6 +271,8 @@ Cada fatia é utilizável sozinha.
 7. **Importar do Lovable** (Git/ZIP, reescrita das chamadas Supabase; schema do Supabase vira migrations).
 8. **Qualidade do agente.** 8a: gate `tsc`. 8b: evals. 8c: feedback 👍/👎. 8d: skills e design system Promofarma. 8e: TDD com `vitest` e `run_checks`. 8f: testes e lint no gate, autofix de runtime com limite. Detalhe na seção "Qualidade do agente".
 9. **Entrevista e spec.** 9a: tool `ask_questions` e questionário no chat. 9b: modo Planejar, skill `planning`, `SPEC.md`, resumo e "Gerar app". 9c: eval da entrevista. Detalhe na seção "Entrevista e spec".
+10. **Movimento e ícones.** 10a: tokens de movimento e regra de ícones. 10b: status do agente, streaming, mensagens novas e Border beam no chat. 10c: questionário. 10d: preview. Detalhe na seção "Movimento e ícones".
+11. **Layout inspirado no Lovable.** 11a: sidebar. 11b: tela "Novo". 11c: grade de projetos. 11d: tela do projeto. Detalhe na seção "Layout inspirado no Lovable".
 
 ### Fatia 1 em detalhe
 

@@ -1,0 +1,405 @@
+/* Motion tokens and the transitions-dev snippets the PromoBuilder UI uses
+   (docs/design.md, "Movimento e ícones"). Snippets keep their t-* selectors and
+   their prefers-reduced-motion guard; dark colors live under .dark (Flux). */
+:root {
+    /* Durations */
+    --duration-stagger: 40ms;
+    --duration-micro: 80ms;
+    --duration-quick: 150ms;
+    --duration-fast: 250ms;
+    --duration-medium: 350ms;
+    --duration-slow: 400ms;
+    --duration-very-slow: 500ms;
+    /* Easings */
+    --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: ease-in-out;
+    --ease-out: ease-out;
+    --ease-linear: linear;
+    --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+    --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1);
+    /* Distances */
+    --distance-micro: 4px;
+    --distance-small: 6px;
+    --distance-base: 8px;
+    --distance-medium: 12px;
+    --distance-large: 30px;
+    /* Scales */
+    --scale-large: 0.96;
+    --scale-medium: 0.97;
+    --scale-small: 0.98;
+    --scale-tiny: 0.99;
+    /* Blur */
+    --blur-small: 2px;
+    --blur-medium: 3px;
+    --blur-large: 8px;
+}
+
+/* ── Chat (fatia 10b) ─────────────────────────────────────────── */
+:root {
+    /* Thinking states (28) */
+    --think-swap: 150ms;
+    --think-gap: 50ms;
+    --think-distance: 8px;
+    --think-blur: 2px;
+    --think-shimmer: 2000ms;
+    --think-base: var(--color-zinc-500);
+    --think-highlight: var(--color-zinc-950);
+    --think-ease: ease-in-out;
+    /* Matrix dot loader (31) */
+    --matrix-cycle: 1200ms;
+    --matrix-base: var(--color-zinc-300);
+    --matrix-active: var(--color-zinc-500);
+    --matrix-ease: ease-in-out;
+    /* Streaming text (30) */
+    --stream-gap: 60ms;
+    --stream-fade: 350ms;
+    --stream-blur: 1px;
+    --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Texts reveal (18), as a one-shot entrance */
+    --stagger-dur: 500ms;
+    --stagger-distance: 12px;
+    --stagger-blur: 3px;
+    --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Wait rule from libraries-dev: thinking indicator from 2 s, border beam from 3 s */
+    --wait-indicator: 2s;
+    --wait-beam: 3s;
+    --beam-cycle: 3s;
+    --beam-color: var(--color-accent);
+}
+
+.dark {
+    --think-base: var(--color-zinc-400);
+    --think-highlight: var(--color-white);
+    --matrix-base: var(--color-zinc-700);
+    --matrix-active: var(--color-zinc-300);
+}
+
+/* Thinking states. Unlike the snippet, the line hugs the left edge and the
+   box clips sideways so a long file path never widens the chat. */
+.t-think { position: relative; display: inline-block; max-width: 100%; overflow-x: clip; text-align: left; }
+.t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.t-think-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: block;
+    color: var(--think-base);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: translateY(0);
+    filter: blur(0);
+    opacity: 1;
+    transition:
+        transform var(--think-swap) var(--think-ease),
+        filter var(--think-swap) var(--think-ease),
+        opacity var(--think-swap) var(--think-ease);
+    will-change: transform, filter, opacity;
+}
+.t-think-text::before {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(90deg,
+        transparent 0%, transparent 40%,
+        var(--think-highlight) 50%,
+        transparent 60%, transparent 100%);
+    background-size: 400% 100%;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: t-think-shimmer var(--think-shimmer) linear var(--wait-indicator) infinite;
+}
+@keyframes t-think-shimmer {
+    0%   { background-position: 100% 0; }
+    100% { background-position: 0% 0; }
+}
+.t-think-text.is-exit {
+    transform: translateY(calc(var(--think-distance) * -1));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+}
+.t-think-text.is-enter-start {
+    transition: none;
+    transform: translateY(var(--think-distance));
+    filter: blur(var(--think-blur));
+    opacity: 0;
+}
+
+/* Matrix dot loader, scan variant; the delays are set in Blade. It shows up
+   only once the wait passes --wait-indicator. */
+.t-matrix {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(4, 2px);
+    grid-auto-rows: 2px;
+    gap: 2px;
+    opacity: 0;
+    animation: t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards;
+}
+.t-matrix i {
+    display: block;
+    background: var(--matrix-base);
+    animation: t-matrix-pulse var(--matrix-cycle) var(--matrix-ease) infinite;
+    animation-delay: calc(var(--d, 0) * 1ms);
+}
+@keyframes t-matrix-pulse {
+    0%, 45%, 100% { background-color: var(--matrix-base); }
+    15%           { background-color: var(--matrix-active); }
+}
+@keyframes t-wait-in {
+    to { opacity: 1; }
+}
+
+/* Streaming text */
+.t-stream-w {
+    opacity: 0;
+    filter: blur(var(--stream-blur));
+    transition:
+        opacity var(--stream-fade) var(--stream-ease),
+        filter var(--stream-fade) var(--stream-ease);
+}
+.t-stream-w.is-in {
+    opacity: 1;
+    filter: blur(0);
+}
+
+/* Texts reveal as an entrance for a message that arrives during the session. */
+.t-enter {
+    animation: t-enter var(--stagger-dur) var(--stagger-ease) both;
+}
+@keyframes t-enter {
+    from {
+        opacity: 0;
+        transform: translateY(var(--stagger-distance));
+        filter: blur(var(--stagger-blur));
+    }
+}
+
+/* Border beam (libraries-dev, rebuilt in CSS): a light runs around the border
+   while the agent works, from --wait-beam on. */
+@property --t-beam-angle {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+.t-beam { position: relative; }
+.t-beam::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--t-beam-angle), transparent 0% 65%, var(--beam-color) 85%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    pointer-events: none;
+}
+.t-beam[data-beam-active]::before {
+    animation:
+        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-beam) forwards,
+        t-beam-spin var(--beam-cycle) linear var(--wait-beam) infinite;
+}
+@keyframes t-beam-spin {
+    to { --t-beam-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-think-text { transition: none !important; transform: none !important; filter: none !important; }
+    .t-think-text::before { display: none !important; }
+    .t-matrix { animation: none !important; opacity: 1; }
+    .t-matrix i { animation: none !important; }
+    .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
+    .t-enter { animation: none !important; }
+    .t-beam::before { display: none !important; }
+}
+
+/* ── Questionnaire (fatia 10c) ────────────────────────────────── */
+:root {
+    /* Page side-by-side (08) */
+    --page-slide-dur: 250ms;
+    --page-fade-dur: 250ms;
+    --page-slide-distance: 8px;
+    --page-blur: 3px;
+    --page-stagger: 0ms;
+    --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Checkbox check (25) */
+    --check-box: 150ms;
+    --check-draw: 350ms;
+    --check-delay: 0ms;
+    --check-uncheck: 150ms;
+    --check-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Page side-by-side for any number of steps: the steps share one grid cell, so
+   the box takes the tallest step without absolute positioning. Steps before
+   the current one wait on the left, the next ones on the right. */
+.t-page-slide { display: grid; }
+.t-page-slide > .t-page {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(var(--page-slide-distance));
+    filter: blur(var(--page-blur));
+    transition:
+        opacity   var(--page-fade-dur)  var(--page-fade-ease),
+        transform var(--page-slide-dur) var(--page-slide-ease),
+        filter    var(--page-slide-dur) var(--page-slide-ease);
+    will-change: opacity, transform, filter;
+}
+.t-page-slide > .t-page[data-place="before"] {
+    transform: translateX(calc(var(--page-slide-distance) * -1));
+}
+.t-page-slide > .t-page[data-place="current"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    filter: blur(0);
+    transition-delay: var(--page-stagger);
+}
+
+/* Checkbox check */
+.t-check {
+    transition:
+        background var(--check-box) var(--check-ease),
+        box-shadow var(--check-box) var(--check-ease);
+}
+.t-check svg path {
+    stroke-dasharray: var(--check-len, 15);
+    stroke-dashoffset: var(--check-len, 15);
+    transition: stroke-dashoffset var(--check-uncheck) var(--check-ease);
+}
+.t-check[aria-checked="true"] svg path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--check-draw) var(--check-ease) var(--check-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-page-slide > .t-page { transition: none !important; }
+    .t-check, .t-check svg path { transition: none !important; }
+}
+
+/* ── Preview (fatia 10d) ──────────────────────────────────────── */
+:root {
+    /* Skeleton loader and reveal (14); the first build is long, so it pulses until it lands. */
+    --pulse-dur: 1000ms;
+    --pulse-count: infinite;
+    --pulse-min: 0.5;
+    --reveal-dur: 400ms;
+    --reveal-blur: 2px;
+    --reveal-ease: ease-in-out;
+    /* Shimmer text (15), as a band on a bar */
+    --shimmer-dur: 2000ms;
+    --build-bar-base: var(--color-zinc-200);
+    --build-bar-highlight: var(--color-accent);
+}
+
+.dark {
+    --build-bar-base: var(--color-zinc-700);
+}
+
+/* Skeleton loader and reveal */
+.t-skel { position: relative; }
+.t-skel-skeleton,
+.t-skel-content {
+    position: absolute;
+    inset: 0;
+}
+.t-skel-skeleton {
+    z-index: 1;
+    opacity: 1;
+    filter: blur(0);
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel-content {
+    z-index: 2;
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-skel.is-revealed .t-skel-skeleton {
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+}
+.t-skel.is-revealed .t-skel-content {
+    opacity: 1;
+    filter: blur(0);
+}
+.t-skel.is-resetting .t-skel-skeleton,
+.t-skel.is-resetting .t-skel-content {
+    transition: none !important;
+}
+.t-skel-skeleton.is-pulsing > * {
+    animation: t-skel-pulse var(--pulse-dur) ease-in-out var(--pulse-count);
+}
+@keyframes t-skel-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: var(--pulse-min); }
+}
+
+/* Preview frames: the new page loads in the hidden frame, then crosses over the visible one with
+   the cross-blur of the skeleton reveal (docs/design.md, "Movimento e ícones"). */
+.t-preview-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+    pointer-events: none;
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-preview-frame.is-active {
+    z-index: 1;
+    opacity: 1;
+    filter: blur(0);
+    pointer-events: auto;
+}
+
+/* Build bar: the shimmer band sweeping a thin line on top of the preview
+   while a build runs, after the --wait-indicator wait. */
+.t-build-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    height: 2px;
+    background-color: var(--build-bar-base);
+    background-image: linear-gradient(90deg,
+        transparent 0%, transparent 40%,
+        var(--build-bar-highlight) 50%,
+        transparent 60%, transparent 100%);
+    background-size: 400% 100%;
+    background-repeat: no-repeat;
+    opacity: 0;
+    pointer-events: none;
+    animation:
+        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards,
+        t-build-bar var(--shimmer-dur) linear infinite;
+}
+@keyframes t-build-bar {
+    0%   { background-position: 100% 0; }
+    100% { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .t-skel-skeleton, .t-skel-content { transition: none !important; }
+    .t-skel-skeleton.is-pulsing > * { animation: none !important; }
+    .t-preview-frame { transition: none !important; }
+    .t-build-bar { animation: none !important; opacity: 1; }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
 use App\Http\Controllers\Projects\AppDataDownloadController;
+use App\Http\Controllers\Projects\HomeController;
 use App\Http\Controllers\Publishing\OpenAppController;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
@@ -13,6 +14,7 @@ use App\Livewire\Admin\Feedback as AdminFeedback;
 use App\Livewire\Admin\Groups as AdminGroups;
 use App\Livewire\Admin\NamedQueries as AdminNamedQueries;
 use App\Livewire\Admin\Users\Index as AdminUsersIndex;
+use App\Livewire\Projects\Create as ProjectsCreate;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
 use Illuminate\Support\Facades\Route;
@@ -28,7 +30,8 @@ if (config('promobuilder.dev_login') && app()->environment('local')) {
 }
 
 Route::middleware('auth')->group(function (): void {
-    Route::redirect('/', '/projetos')->name('home');
+    Route::get('/', HomeController::class)->name('home');
+    Route::livewire('/novo', ProjectsCreate::class)->name('projects.create');
     Route::livewire('/projetos', ProjectsIndex::class)->name('projects.index');
     Route::livewire('/projetos/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::prefix('/projetos/{project:slug}/banco/{environment}')

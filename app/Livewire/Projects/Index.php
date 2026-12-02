@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
-use App\Actions\Chat\SendMessage;
-use App\Actions\Projects\CreateProject;
-use App\Exceptions\Chat\DailyQuotaExceeded;
-use App\Livewire\Forms\ProjectForm;
+use App\Enums\ProjectScope;
 use App\Models\Project;
 use App\Queries\Projects\ProjectsForUserQuery;
-use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Title('Projetos')]
 final class Index extends Component
 {
-    public ProjectForm $form;
+    /**
+     * @var array{search: string, scope: string}
+     */
+    #[Url(except: ['search' => '', 'scope' => 'all'])]
+    public array $filters = ['search' => '', 'scope' => 'all'];
 
     /**
      * @return Collection<int, Project>
@@ -30,7 +30,11 @@ final class Index extends Component
     #[Computed]
     public function projects(): Collection
     {
-        return app(ProjectsForUserQuery::class)->handle(Auth::user());
+        return app(ProjectsForUserQuery::class)->handle(
+            Auth::user(),
+            (string) ($this->filters['search'] ?? ''),
+            ProjectScope::tryFrom((string) ($this->filters['scope'] ?? '')) ?? ProjectScope::All,
+        );
     }
 
     #[Computed]
@@ -39,34 +43,14 @@ final class Index extends Component
         return Auth::user()->can('create', Project::class);
     }
 
-    public function create(): void
+    #[Computed]
+    public function filtered(): bool
     {
-        try {
-            $this->authorize('create', Project::class);
-        } catch (AuthorizationException) {
-            Flux::toast('Você ainda não tem permissão para criar projetos. Peça ao administrador.', variant: 'danger');
-
-            return;
-        }
-
-        $data = $this->form->validate();
-
-        $project = app(CreateProject::class)->handle(Auth::user(), $data['name']);
-
-        if (trim($data['prompt'] ?? '') !== '') {
-            try {
-                app(SendMessage::class)->handle($project, Auth::user(), trim($data['prompt']));
-            } catch (DailyQuotaExceeded) {
-                // The project exists already: open it and explain why the prompt did not run.
-                Flux::toast('Projeto criado, mas você atingiu o limite diário de uso da IA. Envie o pedido amanhã.', variant: 'warning');
-            }
-        }
-
-        $this->redirectRoute('projects.show', $project, navigate: true);
+        return ($this->filters['search'] ?? '') !== '' || ($this->filters['scope'] ?? 'all') !== ProjectScope::All->value;
     }
 
     public function render(): View
     {
-        return view('livewire.projects.index');
+        return view('livewire.projects.index', ['scopes' => ProjectScope::cases()]);
     }
 }

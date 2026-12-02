@@ -54,6 +54,26 @@ final class Code extends Component
         return $files;
     }
 
+    /**
+     * The files chunked by folder, root files first, so the list shows short names under a folder heading.
+     *
+     * @return array<string, list<string>>
+     */
+    #[Computed]
+    public function folders(): array
+    {
+        $folders = [];
+
+        foreach ($this->files as $file) {
+            $folder = str_contains($file, '/') ? dirname($file) : '';
+            $folders[$folder][] = $file;
+        }
+
+        uksort($folders, fn (string $a, string $b): int => [$a !== '', $a] <=> [$b !== '', $b]);
+
+        return $folders;
+    }
+
     #[Computed]
     public function canEdit(): bool
     {

@@ -30,3 +30,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.docker/builder/node_modules
+
+# Playwright browser tests
+/test-results
+/playwright-report

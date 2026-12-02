@@ -11,9 +11,11 @@ use App\Actions\Code\SaveFileEdit;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
 use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Projects\RenameProject;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
 use App\Enums\AppEnvironment;
+use App\Enums\BuildStatus;
 use App\Enums\FeedbackRating;
 use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
@@ -29,6 +31,7 @@ use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Services\Preview\PreviewUrl;
 use App\Services\Workspace\ProjectWorkspace;
@@ -78,6 +81,11 @@ final class Show extends Component
     public string $previewOrigin = '';
 
     /**
+     * The name typed in the rename modal.
+     */
+    public string $newName = '';
+
+    /**
      * Text and activity of the answer being streamed right now.
      */
     public ?int $liveMessageId = null;
@@ -105,6 +113,24 @@ final class Show extends Component
         $this->previewEntryUrl = $previewUrl->entry($project, app(IssuePreviewCode::class)->handle($project, Auth::user()));
         // The first request of a new project starts with an interview (docs/design.md, "Entrevista e spec").
         $this->planMode = ! $project->messages()->where('role', MessageRole::User->value)->exists();
+        $this->newName = $project->name;
+    }
+
+    /**
+     * The project name named from the first request is often only a start: people rename it here.
+     * The slug, and so the project's address, stays.
+     */
+    public function rename(): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        $this->newName = trim($this->newName);
+        $this->validate(['newName' => 'required|string|max:80']);
+
+        app(RenameProject::class)->handle($this->project, $this->newName);
+        Flux::modal('project-rename')->close();
     }
 
     /**
@@ -273,7 +299,7 @@ final class Show extends Component
 
             return;
         } catch (DailyQuotaExceeded) {
-            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
 
             return;
         }
@@ -350,7 +376,7 @@ final class Show extends Component
         }
 
         Flux::modal('spec-editor')->close();
-        unset($this->versions, $this->currentVersion);
+        unset($this->versions, $this->currentVersion, $this->isBuilding);
         Flux::toast($version === null ? 'Nada mudou.' : "Spec salva como versão {$version->number}.");
     }
 
@@ -365,6 +391,37 @@ final class Show extends Component
         }
 
         return true;
+    }
+
+    /**
+     * The answer "Refazer" runs again: only the last one, finished, and answering a typed request.
+     */
+    #[Computed]
+    public function retryableAnswerId(): ?int
+    {
+        $answer = $this->messages->last(fn (Message $message): bool => $message->role === MessageRole::Assistant);
+
+        if ($answer === null || ! $answer->status->isFinal() || $this->isGenerating) {
+            return null;
+        }
+
+        return app(PreviousRequestQuery::class)->handle($answer)?->kind === MessageKind::Prompt ? $answer->id : null;
+    }
+
+    /**
+     * Sends the request of the last answer again, as a new request on top of the current version.
+     */
+    public function retry(int $answerId): void
+    {
+        if (! $this->canEditNow() || $answerId !== $this->retryableAnswerId) {
+            return;
+        }
+
+        $request = app(PreviousRequestQuery::class)->handle($this->messages->firstWhere('id', $answerId));
+
+        if ($request !== null) {
+            $this->queuePrompt($request->content);
+        }
     }
 
     #[Computed]
@@ -405,7 +462,7 @@ final class Show extends Component
 
             return false;
         } catch (DailyQuotaExceeded) {
-            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
 
             return false;
         }
@@ -433,13 +490,28 @@ final class Show extends Component
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
-        unset($this->messages, $this->openRoundId, $this->specReadyId);
+        unset($this->messages, $this->openRoundId, $this->specReadyId, $this->isGenerating, $this->retryableAnswerId);
     }
 
     #[Computed]
     public function currentVersion(): ?Version
     {
         return $this->project->currentVersion()->first();
+    }
+
+    /**
+     * Whether any version ever built: until then the preview holds a skeleton.
+     */
+    #[Computed]
+    public function hasBuiltPreview(): bool
+    {
+        return $this->project->versions()->where('build_status', BuildStatus::Succeeded->value)->exists();
+    }
+
+    #[Computed]
+    public function isBuilding(): bool
+    {
+        return $this->currentVersion !== null && ! $this->currentVersion->build_status->isFinal();
     }
 
     /**
@@ -527,7 +599,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId, $this->isBuilding, $this->isGenerating, $this->retryableAnswerId);
         }
     }
 
@@ -538,7 +610,7 @@ final class Show extends Component
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
-        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId);
+        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId, $this->hasBuiltPreview, $this->isBuilding);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');
@@ -547,6 +619,7 @@ final class Show extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.show', ['feedbackReasons' => FeedbackReason::cases()])->title($this->project->name);
+        return view('livewire.projects.show', ['feedbackReasons' => FeedbackReason::cases()])->title($this->project->name)
+            ->layoutData(['compactSidebar' => true]);
     }
 }

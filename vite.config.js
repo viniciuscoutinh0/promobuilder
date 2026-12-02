@@ -9,8 +9,11 @@ export default defineConfig({
             input: ["resources/css/app.css", "resources/js/app.js"],
             refresh: [...refreshPaths, "app/Livewire/**"],
             fonts: [
-                bunny("Inter", {
+                bunny("Geist", {
                     weights: [400, 500, 600],
+                }),
+                bunny("Geist Mono", {
+                    weights: [400, 500],
                 }),
             ],
         }),
@@ -22,7 +25,8 @@ export default defineConfig({
             host: "localhost",
         },
         watch: {
-            ignored: ["**/storage/framework/views/**"],
+            // Project workspaces and their builds live in storage/app: an agent edit must not reload the page.
+            ignored: ["**/storage/framework/views/**", "**/storage/app/**"],
         },
     },
 });

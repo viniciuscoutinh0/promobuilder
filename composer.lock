@@ -2602,16 +2602,16 @@
         },
         {
             "name": "livewire/flux",
-            "version": "v2.19.0",
+            "version": "v2.22.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/livewire/flux.git",
-                "reference": "f85b252e216c87e805c946f83e9b1529dbcc04bf"
+                "reference": "e287c445e5266ada565a2fa7a0b356bd238e4f6e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/livewire/flux/zipball/f85b252e216c87e805c946f83e9b1529dbcc04bf",
-                "reference": "f85b252e216c87e805c946f83e9b1529dbcc04bf",
+                "url": "https://api.github.com/repos/livewire/flux/zipball/e287c445e5266ada565a2fa7a0b356bd238e4f6e",
+                "reference": "e287c445e5266ada565a2fa7a0b356bd238e4f6e",
                 "shasum": ""
             },
             "require": {
@@ -2662,25 +2662,25 @@
             ],
             "support": {
                 "issues": "https://github.com/livewire/flux/issues",
-                "source": "https://github.com/livewire/flux/tree/v2.19.0"
+                "source": "https://github.com/livewire/flux/tree/v2.22.0"
             },
-            "time": "2026-09-07T16:33:46+00:00"
+            "time": "2026-11-19T00:29:15+00:00"
         },
         {
             "name": "livewire/flux-pro",
-            "version": "2.19.0",
+            "version": "2.22.0",
             "dist": {
                 "type": "zip",
-                "url": "https://composer.fluxui.dev/download/a2b0bccd-4fdc-4980-b614-09809cc5e325/flux-pro-2.19.0.zip",
-                "reference": "225534a61ea5c20a677df7b65b911fb83fba1dc1",
-                "shasum": "2f7f665c7f3b2d3f262eca2f9a8efbc44b4fd5ac"
+                "url": "https://composer.fluxui.dev/download/a3424336-eac7-4237-8015-2045b858f151/flux-pro-2.22.0.zip",
+                "reference": "c2965fac32e07ff452ca6c5a6f84bc6ca7800f2a",
+                "shasum": "9d45fc312d50c09c7c36c68f1c22fcecd2aac935"
             },
             "require": {
                 "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
                 "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
                 "illuminate/view": "^10.0|^11.0|^12.0|^13.0",
                 "laravel/prompts": "^0.1.24|^0.2|^0.3",
-                "livewire/flux": "2.19.0|dev-main",
+                "livewire/flux": "2.22.0|dev-main",
                 "livewire/livewire": "^3.7.4|^4.0|dev-main",
                 "php": "^8.1",
                 "symfony/console": "^6.0|^7.0|^8.0"
@@ -2737,7 +2737,7 @@
                 "livewire",
                 "ui"
             ],
-            "time": "2026-09-07T16:47:37+00:00"
+            "time": "2026-11-19T00:58:29+00:00"
         },
         {
             "name": "livewire/livewire",

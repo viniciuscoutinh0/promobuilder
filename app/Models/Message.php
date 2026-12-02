@@ -71,6 +71,7 @@ final class Message extends Model
             'tool_calls' => 'int',
             'cached_input_tokens' => 'int',
             'questions' => 'array',
+            'activity' => 'array',
             'answers' => 'array',
             'plan_mode' => 'bool',
         ];

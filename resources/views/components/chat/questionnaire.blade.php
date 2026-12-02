@@ -6,16 +6,20 @@
 @php($questions = $message->questions ?? [])
 
 @if (! $interactive)
-    <div class="w-full space-y-2 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-        <p class="text-sm text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
-        <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
-            @foreach ($questions as $question)
-                <li>{{ $question['title'] }}</li>
-            @endforeach
-        </ol>
-    </div>
+    <flux:card body="inset" variant="soft" size="sm" class="w-full">
+        <flux:card.header>
+            <x-chat.markdown :text="$message->content" />
+        </flux:card.header>
+        <flux:card.body>
+            <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
+                @foreach ($questions as $question)
+                    <li>{{ $question['title'] }}</li>
+                @endforeach
+            </ol>
+        </flux:card.body>
+    </flux:card>
 @else
-    <div class="w-full rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-800"
+    <div class="w-full"
         x-data="{
             questions: @js($questions),
             step: 0,
@@ -51,10 +55,16 @@
                 $wire.answerQuestions({{ $message->id }}, payload).finally(() => this.sending = false);
             },
         }">
-        <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-300">{{ $message->content }}</p>
+        <flux:card body="inset" variant="soft" size="sm">
+        <flux:card.header>
+            <x-chat.markdown :text="$message->content" />
+        </flux:card.header>
+        <flux:card.body>
 
+        <div class="t-page-slide">
         <template x-for="(q, index) in questions" :key="q.id">
-            <div x-show="step === index" class="space-y-2" role="group" :aria-label="q.title">
+            <div class="t-page space-y-2" role="group" :aria-label="q.title"
+                :data-place="index < step ? 'before' : (index > step ? 'after' : 'current')" :inert="step !== index">
                 <div class="flex items-start justify-between gap-3">
                     <p class="font-medium text-zinc-900 dark:text-white" x-text="q.title"></p>
                     <span class="shrink-0 text-xs text-zinc-500 dark:text-zinc-400" x-text="q.type === 'multiple' ? 'Várias respostas' : 'Uma resposta'"></span>
@@ -72,9 +82,10 @@
                             </span>
                             <span class="block text-sm text-zinc-500 dark:text-zinc-400" x-text="option.description"></span>
                         </span>
-                        <span class="flex size-5 shrink-0 items-center justify-center border"
+                        <span class="t-check flex size-5 shrink-0 items-center justify-center border" aria-hidden="true"
+                            :aria-checked="isChosen(option.id)"
                             :class="[q.type === 'single' ? 'rounded-full' : 'rounded', isChosen(option.id) ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
-                            <flux:icon.check variant="micro" x-show="isChosen(option.id)" />
+                            <x-chat.check-mark />
                         </span>
                     </button>
                 </template>
@@ -86,9 +97,10 @@
                             <span class="block text-sm font-medium text-zinc-900 dark:text-white">Outro</span>
                             <span class="block text-sm text-zinc-500 dark:text-zinc-400" x-show="! answers[q.id].otherOn">Escreva sua resposta</span>
                         </span>
-                        <span class="flex size-5 shrink-0 items-center justify-center border"
+                        <span class="t-check flex size-5 shrink-0 items-center justify-center border" aria-hidden="true"
+                            :aria-checked="answers[q.id].otherOn"
                             :class="[q.type === 'single' ? 'rounded-full' : 'rounded', answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
-                            <flux:icon.check variant="micro" x-show="answers[q.id].otherOn" />
+                            <x-chat.check-mark />
                         </span>
                     </button>
                     <textarea x-show="answers[q.id].otherOn" x-model="answers[q.id].other" :data-other="q.id" rows="2" maxlength="1000"
@@ -97,6 +109,7 @@
                 </div>
             </div>
         </template>
+        </div>
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
             <div class="flex gap-1" x-show="questions.length > 1">
@@ -114,5 +127,7 @@
                 <flux:button size="sm" variant="primary" x-show="last" x-bind:disabled="! answered(question) || sending" x-on:click="submit()">Enviar respostas</flux:button>
             </div>
         </div>
+        </flux:card.body>
+        </flux:card>
     </div>
 @endif
