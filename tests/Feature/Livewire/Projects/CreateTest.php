@@ -93,3 +93,10 @@ it('starts creators on the new project screen and everyone else on their project
     $this->actingAs(User::factory()->creator()->create())->get('/')->assertRedirect(route('projects.create'));
     $this->actingAs(User::factory()->create())->get('/')->assertRedirect(route('projects.index'));
 });
+
+it('lists the examples in the plus menu of the request field', function (): void {
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->assertSeeHtml('aria-label="Mais ações"')
+        ->assertSee('Começar de um exemplo')
+        ->assertSeeHtml('aria-label="Criar projeto"');
+});

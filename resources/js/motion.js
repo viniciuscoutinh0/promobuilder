@@ -127,3 +127,41 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+document.addEventListener('alpine:init', () => {
+    // Dictation into the request field (components/chat/composer), with the browser's speech
+    // recognition in pt-BR. The spoken text lands in `prompt` for the person to review and send.
+    window.Alpine.data('dictation', () => ({
+        supported: 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window,
+        listening: false,
+        recognition: null,
+
+        toggle() {
+            if (this.listening) {
+                this.recognition?.stop();
+
+                return;
+            }
+
+            const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const base = (this.$wire.prompt ?? '').trimEnd();
+
+            this.recognition = new Recognition();
+            this.recognition.lang = 'pt-BR';
+            this.recognition.interimResults = true;
+            this.recognition.continuous = true;
+            this.recognition.onresult = (event) => {
+                const spoken = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
+                this.$wire.prompt = base === '' ? spoken : `${base} ${spoken}`;
+            };
+            this.recognition.onend = () => (this.listening = false);
+            this.recognition.onerror = () => (this.listening = false);
+            this.listening = true;
+            this.recognition.start();
+        },
+
+        destroy() {
+            this.recognition?.abort();
+        },
+    }));
+});

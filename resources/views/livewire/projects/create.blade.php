@@ -7,18 +7,15 @@
 
         @if ($this->canCreate)
             <form wire:submit="create">
-                <flux:composer wire:model="prompt" rows="3" max-rows="10" submit="enter" class="shadow-lg"
-                    placeholder="Descreva o app que você quer construir…" label="O que vamos construir?" label:sr-only>
-                    <x-slot name="actionsLeading">
-                        <flux:field variant="inline" class="ml-1">
-                            <flux:switch wire:model="planMode" />
-                            <flux:label class="text-sm" title="O agente faz perguntas e escreve o SPEC.md antes de gerar código.">Planejar</flux:label>
-                        </flux:field>
+                <x-chat.composer class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
+                    <x-slot name="menu">
+                        <flux:menu.group heading="Começar de um exemplo">
+                            @foreach ($suggestions as $suggestion)
+                                <flux:menu.item :icon="$suggestion['icon']" wire:click="$set('prompt', {{ \Illuminate\Support\Js::from($suggestion['prompt']) }})">{{ $suggestion['label'] }}</flux:menu.item>
+                            @endforeach
+                        </flux:menu.group>
                     </x-slot>
-                    <x-slot name="actionsTrailing">
-                        <flux:button type="submit" size="sm" variant="primary" icon="arrow-up" aria-label="Criar projeto" />
-                    </x-slot>
-                </flux:composer>
+                </x-chat.composer>
                 <flux:error name="prompt" class="mt-2" />
             </form>
 

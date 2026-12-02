@@ -140,18 +140,15 @@
         <div class="border-t border-zinc-200 p-3 dark:border-zinc-700">
             @if ($this->canEdit)
                 <form wire:submit="send">
-                    <flux:composer class="t-beam" :data-beam-active="$this->isGenerating" wire:model="prompt" rows="2" max-rows="8" submit="enter"
-                        placeholder="Peça uma mudança…" :disabled="$this->isGenerating">
-                        <x-slot name="actionsLeading">
-                            <flux:field variant="inline" class="ml-1">
-                                <flux:switch wire:model="planMode" :disabled="$this->isGenerating || $this->openRoundId !== null" />
-                                <flux:label class="text-sm" title="O agente faz perguntas e escreve o SPEC.md antes de gerar código.">Planejar</flux:label>
-                            </flux:field>
+                    <x-chat.composer class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
+                        :disabled="$this->isGenerating" :plan-disabled="$this->openRoundId !== null">
+                        <x-slot name="menu">
+                            <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
+                            @if ($this->specReadyId !== null)
+                                <flux:menu.item icon="document-text" wire:click="editSpec">Editar spec</flux:menu.item>
+                            @endif
                         </x-slot>
-                        <x-slot name="actionsTrailing">
-                            <flux:button type="submit" size="sm" variant="primary" icon="paper-airplane" :disabled="$this->isGenerating" />
-                        </x-slot>
-                    </flux:composer>
+                    </x-chat.composer>
                     <flux:error name="prompt" />
                 </form>
             @else
