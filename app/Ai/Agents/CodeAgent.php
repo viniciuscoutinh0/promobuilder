@@ -19,6 +19,7 @@ use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
+use Closure;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Provider;
@@ -27,9 +28,13 @@ use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
 use Laravel\Ai\Contracts\HasMiddleware;
 use Laravel\Ai\Contracts\HasTools;
+use Laravel\Ai\Gateway\StepResponse;
+use Laravel\Ai\Gateway\StepResult;
 use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Middleware\Stop;
+use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
+use Laravel\Ai\Responses\Data\TextUsage;
 
 /**
  * Edits a project's React source code through file tools.
@@ -49,7 +54,20 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         private readonly ProjectWorkspace $workspace,
         private readonly array $history = [],
         private readonly Interview $interview = new Interview(allowed: false),
-    ) {}
+    ) {
+        $this->completedUsage = new TextUsage;
+    }
+
+    /**
+     * Token usage of the steps finished so far. The stream reports usage only at its end, so this
+     * is what a stopped answer spent (docs/design.md, "Cancelar respostas e aprovar a spec").
+     */
+    private TextUsage $completedUsage;
+
+    public function completedUsage(): TextUsage
+    {
+        return $this->completedUsage;
+    }
 
     /**
      * DESIGN.md is read into the instructions up to this size; the rest is cut.
@@ -104,7 +122,12 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
      */
     public function middleware(): array
     {
-        return [Stop::when(fn (): bool => $this->interview->asked())];
+        return [
+            Stop::when(fn (): bool => $this->interview->asked()),
+            fn (PendingStep $step, Closure $next): StepResult => $next($step)->then(function (StepResponse $response): void {
+                $this->completedUsage = $this->completedUsage->add($response->usage);
+            }),
+        ];
     }
 
     public function tools(): iterable

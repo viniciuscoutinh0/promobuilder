@@ -20,7 +20,7 @@ final readonly class FailStaleGenerations
     {
         $stale = Message::query()
             ->where('role', MessageRole::Assistant->value)
-            ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
+            ->whereIn('status', MessageStatus::activeValues())
             ->where('updated_at', '<', now()->subMinutes($olderThanMinutes))
             ->get();
 

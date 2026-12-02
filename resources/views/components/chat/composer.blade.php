@@ -1,20 +1,21 @@
 {{-- The request field of the new project screen and of the chat: "+" menu, Planejar pill
-     and a round send button. Binds the Livewire `prompt` and `planMode` properties.
-     Extra attributes (class, data-*) land on the Flux composer. --}}
+     and a round send button, which turns into Parar (wire `stop`) while the agent works (`busy`).
+     The text stays editable meanwhile: disabling the Flux composer would disable Parar too.
+     Binds the Livewire `prompt` and `planMode` properties. Extra attributes land on the composer. --}}
 @props([
     'placeholder',
     'sendLabel' => 'Enviar',
-    'disabled' => false,
+    'busy' => false,
     'planDisabled' => false,
     'rows' => 2,
     'menu' => null,
 ])
 
-<flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" :disabled="$disabled" {{ $attributes }}>
+<flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
     <x-slot name="actionsLeading">
         @if ($menu !== null && $menu->isNotEmpty())
             <flux:dropdown position="top" align="start">
-                <flux:button size="sm" variant="ghost" square class="rounded-full! border border-zinc-200 dark:border-zinc-600" aria-label="Mais ações" :disabled="$disabled">
+                <flux:button size="sm" variant="ghost" square class="rounded-full! border border-zinc-200 dark:border-zinc-600" aria-label="Mais ações" :disabled="$busy">
                     <flux:icon.plus variant="mini" class="size-4" />
                 </flux:button>
                 <flux:menu>{{ $menu }}</flux:menu>
@@ -24,7 +25,7 @@
 
     <x-slot name="actionsTrailing">
         <div class="flex items-center gap-1">
-            <flux:button size="sm" variant="ghost" class="rounded-full!" :disabled="$disabled || $planDisabled"
+            <flux:button size="sm" variant="ghost" class="rounded-full!" :disabled="$busy || $planDisabled"
                 x-on:click="$wire.planMode = ! $wire.planMode"
                 x-bind:class="$wire.planMode ? 'bg-accent/15! text-accent-content! hover:bg-accent/20!' : 'font-normal! text-zinc-500! dark:text-zinc-400!'"
                 x-bind:aria-pressed="$wire.planMode ? 'true' : 'false'"
@@ -33,9 +34,15 @@
                 Planejar
             </flux:button>
 
-            <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :disabled="$disabled" :aria-label="$sendLabel">
-                <flux:icon.arrow-up variant="mini" class="size-4" />
-            </flux:button>
+            @if ($busy)
+                <flux:button size="sm" variant="filled" square class="rounded-full!" wire:click="stop" aria-label="Parar" title="Parar a resposta">
+                    <flux:icon.stop variant="mini" class="size-4" />
+                </flux:button>
+            @else
+                <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :aria-label="$sendLabel">
+                    <flux:icon.arrow-up variant="mini" class="size-4" />
+                </flux:button>
+            @endif
         </div>
     </x-slot>
 </flux:composer>

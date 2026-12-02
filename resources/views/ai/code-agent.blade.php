@@ -11,7 +11,8 @@ You are planning the app, not building it. Load the `planning` skill first and f
 @else
 - The round limit is reached: write SPEC.md now, with your recommendation for anything still open listed under "Decisões assumidas".
 @endif
-- You may write only SPEC.md. Do not write code: the person reviews the spec and then asks to build the app.
+- You may write only SPEC.md. Do not write code: what you write is a draft the person reviews, edits and approves before the app is built.
+- If SPEC.md already exists, it is the current spec or the draft waiting for approval: revise it with what this request asks, keeping the rest.
 - When SPEC.md is written, reply in pt-BR with a summary of the app in 2 to 4 sentences. Do not list every section.
 @endif
 

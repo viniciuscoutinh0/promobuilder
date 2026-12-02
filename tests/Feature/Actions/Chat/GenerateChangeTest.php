@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
+use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
 use App\Models\Project;
@@ -109,7 +112,7 @@ function askQuestionsCall(string $id = 'call_q'): ToolCall
     ]]]);
 }
 
-it('writes only SPEC.md in the planning mode and records it as the app spec version', function (): void {
+it('keeps the SPEC.md of the planning mode as a draft, without touching the project', function (): void {
     $this->prompt->update(['plan_mode' => true]);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/App.tsx', 'content' => 'export default () => null;']),
@@ -119,11 +122,48 @@ it('writes only SPEC.md in the planning mode and records it as the app spec vers
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    $version = $this->project->versions()->sole();
-    expect($version->summary)->toBe('Spec do app')
-        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md'))->toContain('## Objetivo')
-        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/App.tsx'))->not->toBe('export default () => null;')
-        ->and($this->answer->refresh()->plan_mode)->toBeTrue();
+    $this->answer->refresh();
+    expect($this->project->versions()->count())->toBe(0)
+        ->and($this->answer->spec_state)->toBe(SpecDraftState::Pending)
+        ->and($this->answer->spec_draft)->toContain('## Objetivo')
+        ->and($this->answer->plan_mode)->toBeTrue()
+        ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('SPEC.md')
+        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/App.tsx'))->not->toBe('export default () => null;');
+});
+
+it('revises the pending draft: the agent sees it, and the new draft replaces it', function (): void {
+    $old = Message::factory()->for($this->project)->assistant()->create([
+        'plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\n## Objetivo\nTrocas.",
+    ]);
+    $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'plan_mode' => true, 'content' => 'Inclua devoluções']);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    $seen = null;
+    CodeAgent::fake([
+        function () use (&$seen): ToolCall {
+            // What the agent finds in the workspace when it starts.
+            $seen = app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md');
+
+            return new ToolCall('call_1', 'write_file', ['path' => 'SPEC.md', 'content' => "# Spec\n\n## Objetivo\nTrocas e devoluções."]);
+        },
+        'Revisei a spec.',
+    ]);
+
+    app(GenerateChange::class)->handle($prompt, $answer);
+
+    expect($seen)->toBe("# Spec\n\n## Objetivo\nTrocas.")
+        ->and($old->refresh()->spec_state)->toBe(SpecDraftState::Superseded)
+        ->and($answer->refresh()->spec_state)->toBe(SpecDraftState::Pending)
+        ->and($answer->spec_draft)->toContain('devoluções')
+        ->and($this->project->versions()->count())->toBe(0);
+});
+
+it('keeps no draft when the planning answer only asks questions', function (): void {
+    $this->prompt->update(['plan_mode' => true]);
+    CodeAgent::fake([askQuestionsCall()]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->spec_state)->toBeNull();
 });
 
 it('keeps interviewing in the planning mode until the round limit', function (int $roundsAsked, bool $allowed): void {
@@ -293,4 +333,61 @@ it('keeps no activity for an answer without tool calls', function (): void {
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
     expect($this->answer->refresh()->activity)->toBeNull();
+});
+
+it('does nothing for an answer cancelled while it waited in the queue', function (): void {
+    $this->answer->update(['status' => MessageStatus::Cancelled]);
+    CodeAgent::fake(['Não deveria rodar.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0);
+    CodeAgent::assertNeverPrompted();
+});
+
+it('stops at the next event when cancelled, discarding the edits and keeping the text so far', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Criei a página Sobre.',
+    ]);
+    app(CancelGeneration::class)->handle($this->answer);
+    $this->answer->update(['status' => MessageStatus::Pending]); // the run had started before the person stopped it
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0);
+    expect(fn () => app(ProjectWorkspace::class)->readFile($this->project, 'src/pages/About.tsx'))->toThrow(InvalidWorkspacePath::class);
+});
+
+it('leaves a cancelled answer and the request it answered out of the agent history', function (): void {
+    Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Pedido cancelado']);
+    Message::factory()->for($this->project)->assistant()->create(['status' => MessageStatus::Cancelled, 'content' => 'Comecei...']);
+    $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Crie a página Contato']);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($prompt, $answer);
+
+    CodeAgent::assertPrompted(fn ($prompt) => ! collect($prompt->agent->messages())->contains(fn ($message) => str_contains((string) $message->content, 'Pedido cancelado')));
+});
+
+it('undoes the commit and keeps the answer cancelled when the stop lands while committing', function (): void {
+    $headBefore = app(ProjectWorkspace::class)->head($this->project);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        function (): string {
+            // Cancelled in the database after the run's last check of the stop request.
+            Message::query()->whereKey($this->answer->id)->update(['status' => MessageStatus::Cancelled->value]);
+
+            return 'Criei a página Sobre.';
+        },
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0)
+        ->and(app(ProjectWorkspace::class)->head($this->project))->toBe($headBefore);
 });

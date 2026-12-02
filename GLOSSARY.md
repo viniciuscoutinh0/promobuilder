@@ -18,6 +18,8 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Feedback**: voto 👍/👎 de um usuário numa resposta do agente, com motivo e comentário opcionais.
 - **Project knowledge**: texto do dono do projeto (`projects.knowledge`) injetado no system prompt.
 - **Entrevista**: rodadas de perguntas do agente antes de construir, no modo Planejar ou quando o pedido está vago (fatia 9).
-- **Modo Planejar**: modo do pedido em que o agente entrevista e grava o `SPEC.md`, sem escrever código.
+- **Modo Planejar**: modo do pedido em que o agente entrevista e escreve o rascunho de spec, sem escrever código.
 - **Rodada**: até 4 perguntas de múltipla escolha enviadas juntas pela tool `ask_questions`.
 - **`SPEC.md`**: arquivo na raiz de um projeto com a spec funcional que saiu da entrevista. Não confundir com `DESIGN.md` (decisões visuais) nem com `docs/design.md` (design da plataforma).
+- **Rascunho de spec**: o `SPEC.md` escrito no modo Planejar, guardado na resposta até ser aprovado, descartado ou substituído (ADR 0006).
+- **Resposta cancelada**: resposta do agente interrompida pelo botão Parar; não cria versão nem entra no histórico do agente (fatia 12).

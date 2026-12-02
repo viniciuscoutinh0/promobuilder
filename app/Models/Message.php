@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +59,22 @@ final class Message extends Model
     /**
      * @return array<string, string>
      */
+    /**
+     * An agent answer the person stopped (not a cancelled round of questions, shown in its questionnaire).
+     */
+    public function isCancelledAnswer(): bool
+    {
+        return $this->status === MessageStatus::Cancelled && $this->role === MessageRole::Assistant && $this->questions === null;
+    }
+
+    /**
+     * Cache key of a stop request for this answer (CancelGeneration writes it, the run polls it).
+     */
+    public function cancellationKey(): string
+    {
+        return "generation:{$this->id}:cancelled";
+    }
+
     protected function casts(): array
     {
         return [
@@ -72,6 +89,7 @@ final class Message extends Model
             'cached_input_tokens' => 'int',
             'questions' => 'array',
             'activity' => 'array',
+            'spec_state' => SpecDraftState::class,
             'answers' => 'array',
             'plan_mode' => 'bool',
         ];

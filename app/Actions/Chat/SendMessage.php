@@ -7,7 +7,6 @@ namespace App\Actions\Chat;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 use App\Models\Project;
@@ -34,15 +33,7 @@ final readonly class SendMessage
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
-
-            $inProgress = $project->messages()
-                ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
-                ->exists();
-
-            if ($inProgress) {
-                throw GenerationInProgress::for($project);
-            }
+            app(EnsureProjectIdle::class)->handle($project);
 
             $prompt = $project->messages()->create([
                 'user_id' => $user->id,

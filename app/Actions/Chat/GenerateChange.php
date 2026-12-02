@@ -11,12 +11,15 @@ use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\CancellationRequestedQuery;
 use App\Queries\Chat\InterviewForRequestQuery;
+use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +28,7 @@ use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
 use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Responses\Data\Step;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Streaming\Events\ReasoningDelta;
 use Laravel\Ai\Streaming\Events\StreamEnd;
 use Laravel\Ai\Streaming\Events\StreamStart;
@@ -47,23 +51,32 @@ final readonly class GenerateChange
         private ProjectWorkspace $workspace,
         private RecordVersion $recordVersion,
         private RecordTokenUsage $recordTokenUsage,
+        private CancellationRequestedQuery $cancellationRequested,
     ) {}
 
     public function handle(Message $prompt, Message $answer): void
     {
-        if ($answer->status->isFinal()) {
+        // Only a queued answer starts: one stopped while it waited stays cancelled.
+        $started = Message::query()
+            ->whereKey($answer->id)
+            ->where('status', MessageStatus::Pending->value)
+            ->update(['status' => MessageStatus::Running->value]);
+
+        if ($started === 0) {
             return;
         }
 
+        $answer->refresh();
         $project = $prompt->project()->firstOrFail();
 
         // A crashed earlier run may have left edits behind; never commit them under this prompt.
         $this->workspace->discardChanges($project);
 
-        $answer->update(['status' => MessageStatus::Running]);
         $this->broadcast($answer, '', 'Analisando o pedido');
 
         $interview = app(InterviewForRequestQuery::class)->handle($prompt);
+        // The planning mode works on the pending draft, if any, written in the workspace for this run only.
+        $specBefore = $interview->planning ? $this->openSpecDraft($project) : null;
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
@@ -76,11 +89,25 @@ final readonly class GenerateChange
         $toolCalls = 0;
         $cachedInputTokens = 0;
         $activity = new ActivityLog;
+        // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e aprovar a spec").
+        $stopIfRequested = function () use ($project, $prompt, $answer, $agent, &$text, $activity): bool {
+            if (! $this->cancellationRequested->handle($answer)) {
+                return false;
+            }
+
+            $this->stop($project, $prompt, $answer, $text, $activity, $agent->completedUsage());
+
+            return true;
+        };
 
         try {
             $response = $agent->stream($this->promptText($project, $prompt), model: $model);
 
             foreach ($response as $event) {
+                if ($stopIfRequested()) {
+                    return;
+                }
+
                 if ($event instanceof StreamEnd) {
                     // Each step sends the whole context again: the cost driver of an answer.
                     $steps += $event->steps->count();
@@ -107,10 +134,34 @@ final readonly class GenerateChange
             }
 
             $text = trim($response->text ?? $text);
-            $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+
+            if ($stopIfRequested()) {
+                return;
+            }
+
+            $headBefore = $this->workspace->head($project);
+
+            if ($interview->planning) {
+                // The planning mode never changes the project: what it wrote to SPEC.md becomes a draft.
+                $spec = $this->readSpec($project);
+                $this->workspace->discardChanges($project);
+                $draft = $spec !== null && $spec !== $specBefore ? $spec : null;
+                $sha = null;
+            } else {
+                $draft = null;
+                $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+            }
         } catch (Throwable $exception) {
+            // Stopped by the person while the call was failing: a cancellation, not a failure.
+            if ($stopIfRequested()) {
+                return;
+            }
+
             $this->workspace->discardChanges($project);
-            $answer->update(['status' => MessageStatus::Failed, 'error' => Str::limit($exception->getMessage(), 2000)]);
+            // Only a running answer fails: a stop that landed meanwhile keeps it cancelled.
+            Message::query()->whereKey($answer->id)->where('status', MessageStatus::Running->value)
+                ->update(['status' => MessageStatus::Failed->value, 'error' => Str::limit($exception->getMessage(), 2000)]);
+            $answer->refresh();
             $this->broadcast($answer, $text);
 
             throw $exception;
@@ -122,8 +173,19 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview, $activity): void {
+        $completed = DB::transaction(function () use ($project, $prompt, $answer, $sha, $headBefore, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview, $activity, $draft): bool {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+
+            // A stop that landed after the last check, while committing: undo the commit, record nothing.
+            $status = Message::query()->whereKey($answer->id)->lockForUpdate()->value('status');
+
+            if ($status !== MessageStatus::Running) {
+                if ($sha !== null) {
+                    $this->workspace->resetTo($project, $headBefore);
+                }
+
+                return false;
+            }
 
             if ($sha !== null) {
                 $this->recordVersion->handle(
@@ -132,7 +194,6 @@ final readonly class GenerateChange
                     $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
                     match (true) {
                         $isAutofix => "Correção automática do build (tentativa {$attempt})",
-                        $interview->planning => 'Spec do app',
                         // Answers say little about the change; the request the interview started from names it.
                         $prompt->kind === MessageKind::Answers => Str::limit(app(PreviousRequestQuery::class)->handle($prompt, MessageKind::Prompt)?->content ?? $prompt->content, 250),
                         default => Str::limit($prompt->content, 250),
@@ -143,7 +204,15 @@ final readonly class GenerateChange
                 );
             }
 
+            if ($draft !== null) {
+                $project->messages()
+                    ->where('spec_state', SpecDraftState::Pending->value)
+                    ->update(['spec_state' => SpecDraftState::Superseded->value]);
+            }
+
             $answer->update([
+                'spec_draft' => $draft,
+                'spec_state' => $draft !== null ? SpecDraftState::Pending : null,
                 'status' => MessageStatus::Completed,
                 'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $interview->questions(),
@@ -156,10 +225,65 @@ final readonly class GenerateChange
                 'tool_calls' => $toolCalls,
                 'cached_input_tokens' => $cachedInputTokens,
             ]);
+
+            return true;
         });
+
+        if (! $completed) {
+            $this->stop($project, $prompt, $answer, $text, $activity, $response->usage);
+
+            return;
+        }
 
         if ($prompt->user_id !== null) {
             rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $inputTokens, $outputTokens));
+        }
+
+        $this->broadcast($answer, $answer->content);
+    }
+
+    /**
+     * Writes the pending spec draft into the workspace, uncommitted, so the planning agent reads and
+     * revises it. Returns the SPEC.md the run starts from.
+     */
+    private function openSpecDraft(Project $project): ?string
+    {
+        $draft = app(PendingSpecDraftQuery::class)->handle($project);
+
+        if ($draft !== null && $draft->spec_draft !== null) {
+            $this->workspace->writeFile($project, 'SPEC.md', $draft->spec_draft);
+
+            return $draft->spec_draft;
+        }
+
+        return $this->readSpec($project);
+    }
+
+    private function readSpec(Project $project): ?string
+    {
+        return in_array('SPEC.md', $this->workspace->listFiles($project), true)
+            ? $this->workspace->readFile($project, 'SPEC.md')
+            : null;
+    }
+
+    /**
+     * The person stopped the answer: nothing of this run reaches the project. The text so far stays,
+     * shown as cancelled.
+     */
+    private function stop(Project $project, Message $prompt, Message $answer, string $text, ActivityLog $activity, TextUsage $usage): void
+    {
+        $this->workspace->discardChanges($project);
+        $answer->update([
+            'status' => MessageStatus::Cancelled,
+            'content' => trim($text),
+            'activity' => $activity->toolCount() > 0 ? $activity->entries() : null,
+            'input_tokens' => $usage->inputTokens,
+            'output_tokens' => $usage->outputTokens,
+        ]);
+
+        // What the finished steps spent counts in the quota; the step in flight is not known.
+        if ($prompt->user_id !== null) {
+            rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $usage->inputTokens, $usage->outputTokens));
         }
 
         $this->broadcast($answer, $answer->content);
@@ -172,13 +296,19 @@ final readonly class GenerateChange
      */
     private function history(Project $project, Message $prompt): array
     {
-        return $project->messages()
+        $messages = $project->messages()
             ->where('id', '<', $prompt->id)
-            ->where('status', MessageStatus::Completed->value)
+            ->whereIn('status', [MessageStatus::Completed->value, MessageStatus::Cancelled->value])
             ->latest('id')
             ->limit((int) config('promobuilder.history_messages'))
-            ->get(['id', 'role', 'content', 'questions'])
+            ->get(['id', 'role', 'status', 'content', 'questions'])
             ->reverse()
+            ->values();
+
+        // A cancelled answer and the request it left unanswered are not part of the conversation.
+        return $messages
+            ->reject(fn (Message $message, int $index): bool => $message->status === MessageStatus::Cancelled
+                || ($message->role === MessageRole::User && $messages->get($index + 1)?->status === MessageStatus::Cancelled))
             ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
                 ? new UserMessage($message->content)
                 : new AssistantMessage($message->questions === null ? $message->content : $message->content."\n\n".RoundText::questions($message->questions)))

@@ -189,6 +189,16 @@ final readonly class ProjectWorkspace
     }
 
     /**
+     * Moves the branch back to an earlier commit, dropping the commits after it and any edit.
+     * Used when an answer is stopped right after its edits were committed.
+     */
+    public function resetTo(Project $project, string $sha): void
+    {
+        $this->git($project, ['reset', '--quiet', '--hard', $sha]);
+        $this->git($project, ['clean', '--quiet', '-d', '--force']);
+    }
+
+    /**
      * Makes the working tree match an earlier commit, ready to be committed as a new one.
      */
     public function checkoutTree(Project $project, string $sha): void

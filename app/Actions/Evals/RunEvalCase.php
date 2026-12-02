@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Evals;
 
 use App\Actions\Chat\AnswerQuestions;
+use App\Actions\Chat\ApproveSpecDraft;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Projects\CreateProject;
 use App\Ai\Interview\Interview;
@@ -12,8 +13,6 @@ use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
 use App\Enums\MessageKind;
-use App\Enums\MessageRole;
-use App\Enums\MessageStatus;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
@@ -23,6 +22,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
 use App\Queries\Chat\OpenQuestionRoundQuery;
+use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Evals\EvalRunStatsQuery;
 use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\TestTamperingQuery;
@@ -63,6 +63,8 @@ final readonly class RunEvalCase
         private BuilderClient $builder,
         private AnswerQuestions $answerQuestions,
         private OpenQuestionRoundQuery $openRound,
+        private PendingSpecDraftQuery $pendingDraft,
+        private ApproveSpecDraft $approveSpecDraft,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -127,7 +129,7 @@ final readonly class RunEvalCase
 
     /**
      * Answers every round the agent asks with its recommended options, as a person who agrees with
-     * all of them would, then builds from the spec when a planning interview ends.
+     * all of them would, then approves the spec draft and builds from it when a planning interview ends.
      */
     private function settleInterview(Project $project, User $user): void
     {
@@ -140,10 +142,11 @@ final readonly class RunEvalCase
                 continue;
             }
 
-            $last = $project->messages()->latest('id')->first();
+            // The interview ended with a spec draft: approve it, as the person would, and build (ADR 0006).
+            $draft = $this->pendingDraft->handle($project);
 
-            if ($last !== null && $last->role === MessageRole::Assistant && $last->plan_mode
-                && $last->questions === null && $last->status === MessageStatus::Completed) {
+            if ($draft !== null) {
+                $this->approveSpecDraft->handle($draft, $user);
                 $this->sendMessage->handle($project, $user, 'Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
             }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Visual;
 
+use App\Actions\Chat\EnsureProjectIdle;
 use App\Actions\Versions\RecordVersion;
 use App\Data\Visual\VisualTargetData;
 use App\Enums\MessageStatus;
@@ -49,9 +50,7 @@ final readonly class ApplyVisualEdit
 
         return DB::transaction(function () use ($project, $user, $target, $pickedVersionId, $source, $changed): ?Version {
             // Same project row lock as SendMessage, RestoreVersion and SaveFileEdit.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
-
-            $this->ensureIdle($project);
+            app(EnsureProjectIdle::class)->handle($project);
 
             // Code that moved while the builder worked would get an edit computed for the old code.
             $this->ensureCurrent->handle($project, $pickedVersionId);
@@ -78,13 +77,12 @@ final readonly class ApplyVisualEdit
         });
     }
 
+    /**
+     * The early check, before the builder call: no lock, so the transaction checks again.
+     */
     private function ensureIdle(Project $project): void
     {
-        $running = $project->messages()
-            ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
-            ->exists();
-
-        if ($running) {
+        if ($project->messages()->whereIn('status', MessageStatus::activeValues())->exists()) {
             throw GenerationInProgress::for($project);
         }
     }

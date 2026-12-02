@@ -176,6 +176,20 @@ Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promo
 - **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
 - **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
 
+### Cancelar respostas e aprovar a spec (fatia 12)
+
+Objetivo: a pessoa interrompe o agente e decide antes de a spec mudar o projeto. Decisões da sessão de 2026-12-02. ADR 0006.
+
+- **Parar:** enquanto o agente trabalha, o botão de enviar vira "Parar". Só quem edita o projeto vê; qualquer editor para a geração de outro.
+  - Pedido na fila: cancelado na hora; o job, quando roda, não faz nada.
+  - Pedido rodando: para no próximo evento do streaming (a chamada de ferramenta em andamento termina). As edições sem commit são descartadas, nenhuma versão é criada. Os tokens dos passos já concluídos contam na cota (um middleware do `CodeAgent` soma o uso de cada passo); só o passo em andamento no momento do Parar fica de fora. Um Parar que chega durante o commit desfaz o commit.
+  - "Refazer o pedido" refaz no mesmo modo do pedido original: um pedido do modo Planejar volta no modo Planejar.
+  - No chat, a resposta fica "Cancelada": o texto parcial acinzentado com um selo. Ela e o pedido que ficou sem resposta saem do histórico enviado ao agente.
+  - Parar uma correção automática encerra a sequência; o aviso "Corrigir" do build que falhou continua.
+- **Spec como rascunho** (ADR 0006): no modo Planejar o `SPEC.md` vira rascunho na resposta, sem commit. O cartão tem "Editar", "Descartar" e "Aprovar e gerar app". Uma nova mensagem no modo Planejar com um rascunho pendente o revisa; o anterior fica "substituído". Editar o rascunho fica bloqueado enquanto o agente trabalha (a revisão em andamento substituiria a edição). "Pular e gerar agora" numa rodada de revisão aprova o rascunho pendente antes de construir. Aprovar confere, sob a trava do projeto, que o rascunho ainda está pendente. Fora do modo Planejar o `SPEC.md` muda junto com o código, como antes.
+- **Cancelar a entrevista:** o questionário ganha "Cancelar entrevista", que fecha a rodada sem construir nem gerar spec.
+- **Eval:** o caso da entrevista aprova o rascunho no lugar do "Gerar app".
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -273,6 +287,7 @@ Cada fatia é utilizável sozinha.
 9. **Entrevista e spec.** 9a: tool `ask_questions` e questionário no chat. 9b: modo Planejar, skill `planning`, `SPEC.md`, resumo e "Gerar app". 9c: eval da entrevista. Detalhe na seção "Entrevista e spec".
 10. **Movimento e ícones.** 10a: tokens de movimento e regra de ícones. 10b: status do agente, streaming, mensagens novas e Border beam no chat. 10c: questionário. 10d: preview. Detalhe na seção "Movimento e ícones".
 11. **Layout inspirado no Lovable.** 11a: sidebar. 11b: tela "Novo". 11c: grade de projetos. 11d: tela do projeto. Detalhe na seção "Layout inspirado no Lovable".
+12. **Cancelar respostas e aprovar a spec.** 12a: Parar e status "Cancelada". 12b: spec como rascunho. 12c: cancelar a entrevista e eval. Detalhe na seção "Cancelar respostas e aprovar a spec".
 
 ### Fatia 1 em detalhe
 
