@@ -60,7 +60,7 @@
         x-on:click.outside="close(false)" x-on:keydown.escape.prevent.stop="close()"
         class="absolute bottom-full start-0 z-30 mb-2 flex w-max items-end gap-2">
         {{-- Enter picks the active option; preventing it here keeps it from submitting the request form. --}}
-        <flux:command x-ref="picker" class="w-72 shrink-0 bg-white shadow-lg dark:bg-zinc-800" aria-label="Habilidades"
+        <flux:command x-ref="picker" class="w-72! shrink-0 bg-white shadow-lg dark:bg-zinc-800" aria-label="Habilidades"
             x-on:keydown.enter.prevent=""
             x-on:keydown="$nextTick(() => syncPreview())"
             x-on:input="$nextTick(() => syncPreview())"
