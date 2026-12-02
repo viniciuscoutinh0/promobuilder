@@ -1,4 +1,5 @@
-{{-- Actions under an agent answer: copy, rate, retry. Every icon is a mini icon at size-4 so the
+{{-- Actions under an agent answer: copy, rate, retry. A vote shows through the filled variant,
+     its color (green or red) and aria-pressed. Every icon is a mini icon at size-4 so the
      row reads as one set. Copy runs in the browser; rating and retry need edit rights. --}}
 @props(['message', 'canEdit' => false, 'vote' => null, 'canRetry' => false])
 
@@ -14,13 +15,13 @@
     </flux:tooltip>
     @if ($canEdit)
         <flux:tooltip content="Resposta boa">
-            <flux:button size="xs" square :variant="$up ? 'filled' : 'subtle'" wire:click="rate({{ $message->id }}, 'up')"
+            <flux:button size="xs" square :variant="$up ? 'filled' : 'subtle'" :class="$up ? 'text-green-600! dark:text-green-400!' : ''" wire:click="rate({{ $message->id }}, 'up')"
                 aria-label="Resposta boa" aria-pressed="{{ $up ? 'true' : 'false' }}">
                 <flux:icon.hand-thumb-up variant="mini" class="size-4" />
             </flux:button>
         </flux:tooltip>
         <flux:tooltip content="Resposta ruim">
-            <flux:button size="xs" square :variant="$down ? 'filled' : 'subtle'" wire:click="rate({{ $message->id }}, 'down')"
+            <flux:button size="xs" square :variant="$down ? 'filled' : 'subtle'" :class="$down ? 'text-red-600! dark:text-red-400!' : ''" wire:click="rate({{ $message->id }}, 'down')"
                 aria-label="Resposta ruim" aria-pressed="{{ $down ? 'true' : 'false' }}">
                 <flux:icon.hand-thumb-down variant="mini" class="size-4" />
             </flux:button>

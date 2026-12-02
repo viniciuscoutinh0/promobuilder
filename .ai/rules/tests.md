@@ -19,6 +19,7 @@ Pest 5 + `pest-plugin-laravel` + `pest-plugin-livewire`. Create with `php artisa
 - Job → `tests/Feature/Jobs/...` — call `handle()` directly with the Action's dependencies in place; assert idempotency (running twice leaves one result) and the `failed()` path when it matters. The dispatch itself is asserted with `Queue::fake([TheJob::class])` in the caller's test.
 - Console command → `tests/Feature/Console/...` — `$this->artisan('name --option')->assertSuccessful()` plus an assertion on the Action's effect or a faked queue push.
 - Model → no test file of its own. A cast, a scope or a relationship is exercised through the Action or Query that uses it.
+- Rule guard over all Blade views (e.g. icon variants from `.ai/rules/views.md`) → `tests/Feature/Views/...`, scanning `resource_path('views')`.
 - Enum / DTO → no test file of its own either, unless it carries real logic (`isFinal()`, `fromResponse()` mapping); then `tests/Unit/Enums/...` or `tests/Unit/Data/...` with a dataset over `cases()`.
 - Form object → covered through its component's test.
 

@@ -349,12 +349,25 @@
     50%      { opacity: var(--pulse-min); }
 }
 
-/* A new build crosses into view over the old one (cross-blur of the skeleton reveal). */
-.t-preview-in {
-    animation: t-preview-in var(--reveal-dur) var(--reveal-ease);
+/* Preview frames: the new page loads in the hidden frame, then crosses over the visible one with
+   the cross-blur of the skeleton reveal (docs/design.md, "Movimento e ícones"). */
+.t-preview-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+    pointer-events: none;
+    transition:
+        opacity var(--reveal-dur) var(--reveal-ease),
+        filter  var(--reveal-dur) var(--reveal-ease);
 }
-@keyframes t-preview-in {
-    from { opacity: 0.4; filter: blur(var(--reveal-blur)); }
+.t-preview-frame.is-active {
+    z-index: 1;
+    opacity: 1;
+    filter: blur(0);
+    pointer-events: auto;
 }
 
 /* Build bar: the shimmer band sweeping a thin line on top of the preview
@@ -387,6 +400,6 @@
 @media (prefers-reduced-motion: reduce) {
     .t-skel-skeleton, .t-skel-content { transition: none !important; }
     .t-skel-skeleton.is-pulsing > * { animation: none !important; }
-    .t-preview-in { animation: none !important; }
+    .t-preview-frame { transition: none !important; }
     .t-build-bar { animation: none !important; opacity: 1; }
 }

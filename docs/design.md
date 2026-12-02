@@ -155,7 +155,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
 - **Sem React no PromoBuilder:** as libraries do `libraries-dev` são componentes React. Delas vêm só as regras de uso e dois efeitos leves, recriados em CSS e Alpine, sem pacote npm e sem copiar código:
   - indicador de "pensando": o "Matrix dot loader" do `transitions-dev`, no lugar do spinner;
   - Border beam: uma luz que percorre a borda do campo de mensagem enquanto o agente gera.
-- **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito.
+- **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito. O texto da atividade ("Lendo X…") aparece na hora: é informação, não efeito; só os pontos e o brilho esperam os 2 s.
 - **Tokens:** `resources/css/transitions.css`, importado no `app.css`, com a escala de movimento (`--duration-*`, `--ease-*`, `--distance-*`, `--scale-*`, `--blur-*`) e só os snippets usados. As cores de tema escuro ficam em `.dark`, o seletor do Flux.
 - **Flux intacto:** dropdown, modal, toast e switch do Flux mantêm a animação própria. As classes `t-*` entram só no nosso markup.
 - **Pontos:**
@@ -163,7 +163,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
   - Resposta em streaming: só o trecho novo de cada broadcast aparece com leve desfoque. O texto já mostrado fica parado.
   - Mensagens novas: entrada com subida e desfoque (texts reveal), só para mensagens que chegam durante a sessão. O histórico abre parado.
   - Questionário: os passos deslizam (page side-by-side) e a marcação das opções desenha o traço (checkbox check). O Próximo continua desabilitado sem resposta; sem tremor.
-  - Preview: skeleton só enquanto o projeto ainda não tem nenhum build pronto. Num rebuild, o preview atual continua visível com uma faixa de shimmer no topo, e o novo preview aparece com cross-blur.
+  - Preview: skeleton só enquanto o projeto ainda não tem nenhum build pronto. Num rebuild, o preview atual continua visível com uma faixa de shimmer no topo, e o novo preview aparece com cross-blur. O preview usa dois iframes: a página nova carrega no escondido e cruza por cima da antiga quando está pronta.
 - **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos.
 - **Ícones:** só `solid` e `mini`, nunca o `outline` padrão. `mini` em linha, em botões e em texto; `solid` em ícones grandes isolados. O `micro` que o Flux usa por padrão em botões pequenos é da família solid e fica. Os 👍/👎 ficam sempre `mini` e mostram o voto pela cor e pelo `aria-pressed`. Regra em `.ai/rules/views.md`.
 
@@ -174,7 +174,7 @@ Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promo
 - **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
 - **Tela "Novo"** (`/novo`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
 - **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
-- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (renomear, versões, dados da empresa). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
+- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
 
 ### Autenticação e autorização
 

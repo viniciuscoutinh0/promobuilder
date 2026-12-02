@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Support;
+namespace App\Actions\Projects;
 
 use Illuminate\Support\Str;
 
@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  * A short project name taken from the first request, so creating a project needs no name field.
  * The person renames it later if they want.
  */
-final class ProjectName
+final readonly class NameProjectFromPrompt
 {
     private const int MAX_WORDS = 6;
 
@@ -21,9 +21,9 @@ final class ProjectName
 
     private const array TRAILING = ['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'por', 'para', 'com', 'um', 'uma'];
 
-    public static function fromPrompt(string $prompt): string
+    public function handle(string $prompt): string
     {
-        $sentence = Str::of($prompt)->squish()->before("\n")->explode('.')->first() ?? '';
+        $sentence = Str::of(trim($prompt))->before("\n")->squish()->explode('.')->first() ?? '';
         $rest = trim((string) preg_replace(self::OPENING, '', $sentence));
         $words = array_slice(preg_split('/\s+/u', $rest, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, self::MAX_WORDS);
 

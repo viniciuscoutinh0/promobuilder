@@ -12,7 +12,7 @@ return new class extends Migration
     {
         Schema::table('messages', function (Blueprint $table): void {
             // What the agent did while answering, in order: thoughts, text and tool calls.
-            $table->json('activity')->nullable()->after('questions');
+            $table->json('activity')->nullable();
         });
     }
 

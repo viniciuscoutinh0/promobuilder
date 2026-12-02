@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Enums\ActivityEntryType;
+
 /**
  * What the agent did while answering, in order: thoughts (reasoning summaries, when the provider
  * sends them), text and tool calls with their outcome. Shown as "N ações executadas" in the chat.
@@ -22,18 +24,18 @@ final class ActivityLog
 
     public function thought(string $delta): void
     {
-        $this->append('thought', $delta);
+        $this->append(ActivityEntryType::Thought, $delta);
     }
 
     public function text(string $delta): void
     {
-        $this->append('text', $delta);
+        $this->append(ActivityEntryType::Text, $delta);
     }
 
     public function toolCall(string $id, string $name, string $label): void
     {
         $this->trimLast();
-        $this->entries[] = ['type' => 'tool', 'name' => $name, 'label' => $label, 'ok' => null];
+        $this->entries[] = ['type' => ActivityEntryType::Tool->value, 'name' => $name, 'label' => $label, 'ok' => null];
         $this->calls[$id] = array_key_last($this->entries);
     }
 
@@ -46,7 +48,18 @@ final class ActivityLog
 
     public function toolCount(): int
     {
-        return count(array_filter($this->entries, fn (array $entry): bool => $entry['type'] === 'tool'));
+        return count(self::tools($this->entries));
+    }
+
+    /**
+     * The tool calls among stored entries (messages.activity).
+     *
+     * @param  list<array<string, mixed>>  $entries
+     * @return list<array<string, mixed>>
+     */
+    public static function tools(array $entries): array
+    {
+        return array_values(array_filter($entries, fn (array $entry): bool => $entry['type'] === ActivityEntryType::Tool->value));
     }
 
     /**
@@ -59,18 +72,18 @@ final class ActivityLog
         return array_values($this->entries);
     }
 
-    private function append(string $type, string $delta): void
+    private function append(ActivityEntryType $type, string $delta): void
     {
         $last = array_key_last($this->entries);
 
-        if ($last !== null && $this->entries[$last]['type'] === $type) {
+        if ($last !== null && $this->entries[$last]['type'] === $type->value) {
             $this->entries[$last]['text'] .= $delta;
 
             return;
         }
 
         $this->trimLast();
-        $this->entries[] = ['type' => $type, 'text' => $delta];
+        $this->entries[] = ['type' => $type->value, 'text' => $delta];
     }
 
     /**
@@ -80,7 +93,7 @@ final class ActivityLog
     {
         $last = array_key_last($this->entries);
 
-        if ($last === null || $this->entries[$last]['type'] === 'tool') {
+        if ($last === null || $this->entries[$last]['type'] === ActivityEntryType::Tool->value) {
             return;
         }
 

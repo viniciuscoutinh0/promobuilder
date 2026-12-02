@@ -195,7 +195,7 @@ final class VisualEdit extends Component
 
             return;
         } catch (DailyQuotaExceeded) {
-            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
 
             return;
         }

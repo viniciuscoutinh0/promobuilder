@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Enums\ProjectScope;
 use App\Models\Project;
 use App\Queries\Projects\ProjectsForUserQuery;
 use Illuminate\Contracts\View\View;
@@ -17,14 +18,11 @@ use Livewire\Component;
 #[Title('Projetos')]
 final class Index extends Component
 {
-    #[Url(except: '')]
-    public string $search = '';
-
     /**
-     * all, mine (owned by the person) or shared (shared with them).
+     * @var array{search: string, scope: string}
      */
-    #[Url(except: 'all')]
-    public string $scope = 'all';
+    #[Url(except: ['search' => '', 'scope' => 'all'])]
+    public array $filters = ['search' => '', 'scope' => 'all'];
 
     /**
      * @return Collection<int, Project>
@@ -32,7 +30,11 @@ final class Index extends Component
     #[Computed]
     public function projects(): Collection
     {
-        return app(ProjectsForUserQuery::class)->handle(Auth::user(), $this->search, in_array($this->scope, ['mine', 'shared'], true) ? $this->scope : 'all');
+        return app(ProjectsForUserQuery::class)->handle(
+            Auth::user(),
+            (string) ($this->filters['search'] ?? ''),
+            ProjectScope::tryFrom((string) ($this->filters['scope'] ?? '')) ?? ProjectScope::All,
+        );
     }
 
     #[Computed]
@@ -41,8 +43,14 @@ final class Index extends Component
         return Auth::user()->can('create', Project::class);
     }
 
+    #[Computed]
+    public function filtered(): bool
+    {
+        return ($this->filters['search'] ?? '') !== '' || ($this->filters['scope'] ?? 'all') !== ProjectScope::All->value;
+    }
+
     public function render(): View
     {
-        return view('livewire.projects.index');
+        return view('livewire.projects.index', ['scopes' => ProjectScope::cases()]);
     }
 }

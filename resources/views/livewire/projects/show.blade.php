@@ -164,22 +164,36 @@
             path: '/',
             go() {
                 this.path = '/' + this.path.trim().replace(/^\/+/, '');
-                this.$refs.frame.src = this.base + this.path;
+                this.load(this.base + this.path);
             },
             visual: false,
             built: @js($this->hasBuiltPreview),
-            fresh: false,
+            {{-- Two frames: a new page loads in the hidden one and crosses over the visible one when ready. --}}
+            active: 0,
+            frame() { return this.$refs['frame' + this.active]; },
+            load(url) {
+                const next = 1 - this.active;
+                const incoming = this.$refs['frame' + next];
+                incoming.onload = () => {
+                    incoming.onload = null;
+                    this.active = next;
+                    this.built = true;
+                    setTimeout(() => { this.$refs['frame' + (1 - next)].src = 'about:blank'; }, 500);
+                };
+                incoming.src = url;
+            },
+            fresh(path) { return this.base + path + (path.includes('?') ? '&' : '?') + 't=' + Date.now(); },
             setVisual(on) {
                 this.visual = on;
-                this.$refs.frame.contentWindow?.postMessage({ type: 'promobuilder:visual-mode', enabled: on }, this.origin);
+                this.frame().contentWindow?.postMessage({ type: 'promobuilder:visual-mode', enabled: on }, this.origin);
             },
         }"
-        x-on:preview-reload.window="fresh = true; $refs.frame.src = base + '/?t=' + Date.now()"
-        x-on:code-saved.window="setTimeout(() => $refs.frame.src = base + '/?t=' + Date.now(), 0)"
+        x-on:preview-reload.window="load(fresh(path))"
+        x-on:code-saved.window="setTimeout(() => load(fresh(path)), 0)"
         x-on:message.window="
-            if ($event.origin !== origin || $event.source !== $refs.frame.contentWindow) return;
-            if ($event.data?.type === 'promobuilder:ready') setVisual(visual);
-            if ($event.data?.type === 'promobuilder:element-selected' && visual) $wire.$dispatch('visual-element-selected', { src: String($event.data.src), version: Number($event.data.version) || 0 });
+            if ($event.origin !== origin || ! [$refs.frame0.contentWindow, $refs.frame1.contentWindow].includes($event.source)) return;
+            if ($event.data?.type === 'promobuilder:ready') $event.source.postMessage({ type: 'promobuilder:visual-mode', enabled: visual }, origin);
+            if ($event.data?.type === 'promobuilder:element-selected' && visual && $event.source === frame().contentWindow) $wire.$dispatch('visual-element-selected', { src: String($event.data.src), version: Number($event.data.version) || 0 });
         ">
         <div class="flex h-14 shrink-0 items-center gap-2 px-2">
             <div class="flex items-center gap-0.5 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-800">
@@ -202,11 +216,20 @@
                         <flux:button size="sm" square icon="cursor-arrow-rays" aria-label="Editar visualmente" variant="ghost" x-bind:class="visual && 'bg-accent! text-accent-foreground!'" x-bind:aria-pressed="visual" x-on:click="setVisual(! visual)" />
                     </flux:tooltip>
                 @endif
-                <form class="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1 dark:border-zinc-700 dark:bg-zinc-800" x-on:submit.prevent="go()">
-                    <flux:button size="xs" variant="subtle" square icon="arrow-path" aria-label="Recarregar preview" x-on:click="$refs.frame.src = base + path + (path.includes('?') ? '&' : '?') + 't=' + Date.now()" />
-                    <input type="text" x-model="path" aria-label="Endereço da página" spellcheck="false"
-                        class="h-7 min-w-0 flex-1 bg-transparent font-mono text-xs text-zinc-700 outline-none dark:text-zinc-200" />
-                    <flux:button size="xs" variant="subtle" square icon="arrow-top-right-on-square" aria-label="Abrir em nova aba" x-bind:href="base + path" target="_blank" />
+                <form class="min-w-0 flex-1" x-on:submit.prevent="go()">
+                    <flux:input size="sm" x-model="path" aria-label="Endereço da página" spellcheck="false" class:input="font-mono text-xs">
+                        <x-slot name="iconLeading">
+                            <flux:button size="xs" variant="subtle" square class="-ms-1" aria-label="Recarregar preview"
+                                x-on:click="load(fresh(path))">
+                                <flux:icon.arrow-path variant="mini" class="size-4" />
+                            </flux:button>
+                        </x-slot>
+                        <x-slot name="iconTrailing">
+                            <flux:button size="xs" variant="subtle" square class="-me-1" aria-label="Abrir em nova aba" x-on:click="window.open(base + path, '_blank', 'noopener')">
+                                <flux:icon.arrow-top-right-on-square variant="mini" class="size-4" />
+                            </flux:button>
+                        </x-slot>
+                    </flux:input>
                 </form>
             </div>
 
@@ -239,10 +262,12 @@
                         </div>
                     </div>
                     <div class="t-skel-content">
-                        <iframe x-ref="frame" src="{{ $previewEntryUrl }}" title="Preview do projeto"
-                            x-on:load="if (fresh) { fresh = false; built = true; $el.classList.remove('t-preview-in'); void $el.offsetWidth; $el.classList.add('t-preview-in') }"
-                            class="h-full w-full bg-white"
-                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                        @foreach ([0, 1] as $index)
+                            <iframe x-ref="frame{{ $index }}" @if ($index === 0) src="{{ $previewEntryUrl }}" @endif title="Preview do projeto"
+                                @class(['t-preview-frame bg-white', 'is-active' => $index === 0]) x-bind:class="{ 'is-active': active === {{ $index }} }"
+                                x-bind:inert="active !== {{ $index }}" x-bind:aria-hidden="active !== {{ $index }} ? 'true' : 'false'"
+                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                        @endforeach
                     </div>
                 </div>
             </div>

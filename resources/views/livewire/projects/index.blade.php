@@ -8,17 +8,17 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-        <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="max-w-xs" aria-label="Buscar projetos" />
-        <flux:radio.group wire:model.live="scope" variant="segmented" size="sm" aria-label="Quais projetos">
-            <flux:radio value="all" label="Todos" />
-            <flux:radio value="mine" label="Meus" />
-            <flux:radio value="shared" label="Compartilhados comigo" />
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="max-w-xs" aria-label="Buscar projetos" />
+        <flux:radio.group wire:model.live="filters.scope" variant="segmented" size="sm" aria-label="Quais projetos">
+            @foreach ($scopes as $scope)
+                <flux:radio :value="$scope->value" :label="$scope->label()" />
+            @endforeach
         </flux:radio.group>
     </div>
 
     @if ($this->projects->isEmpty())
         <div class="py-16 text-center">
-            @if ($search !== '' || $scope !== 'all')
+            @if ($this->filtered)
                 <flux:heading>Nenhum projeto encontrado</flux:heading>
                 <flux:text class="mt-1">Tente outro nome ou mostre todos os projetos.</flux:text>
             @else

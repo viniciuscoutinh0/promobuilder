@@ -17,6 +17,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
 use App\Queries\Chat\InterviewForRequestQuery;
+use App\Queries\Chat\PreviousRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -132,7 +133,8 @@ final readonly class GenerateChange
                     match (true) {
                         $isAutofix => "Correção automática do build (tentativa {$attempt})",
                         $interview->planning => 'Spec do app',
-                        $prompt->kind === MessageKind::Answers => Str::limit($this->startingRequest($project, $prompt), 250),
+                        // Answers say little about the change; the request the interview started from names it.
+                        $prompt->kind === MessageKind::Answers => Str::limit(app(PreviousRequestQuery::class)->handle($prompt, MessageKind::Prompt)?->content ?? $prompt->content, 250),
                         default => Str::limit($prompt->content, 250),
                     },
                     $prompt->user,
@@ -161,19 +163,6 @@ final readonly class GenerateChange
         }
 
         $this->broadcast($answer, $answer->content);
-    }
-
-    /**
-     * The request an interview answers: answers say little about the change, the request names it.
-     */
-    private function startingRequest(Project $project, Message $answers): string
-    {
-        return $project->messages()
-            ->where('id', '<', $answers->id)
-            ->where('role', MessageRole::User->value)
-            ->where('kind', MessageKind::Prompt->value)
-            ->latest('id')
-            ->value('content') ?? $answers->content;
     }
 
     /**

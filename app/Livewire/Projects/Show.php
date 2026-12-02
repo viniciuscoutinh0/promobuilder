@@ -11,6 +11,7 @@ use App\Actions\Code\SaveFileEdit;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
 use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Projects\RenameProject;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
 use App\Enums\AppEnvironment;
@@ -30,6 +31,7 @@ use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Services\Preview\PreviewUrl;
 use App\Services\Workspace\ProjectWorkspace;
@@ -79,10 +81,13 @@ final class Show extends Component
     public string $previewOrigin = '';
 
     /**
-     * Text and activity of the answer being streamed right now.
+     * The name typed in the rename modal.
      */
     public string $newName = '';
 
+    /**
+     * Text and activity of the answer being streamed right now.
+     */
     public ?int $liveMessageId = null;
 
     public string $liveContent = '';
@@ -124,7 +129,7 @@ final class Show extends Component
         $this->newName = trim($this->newName);
         $this->validate(['newName' => 'required|string|max:80']);
 
-        $this->project->update(['name' => $this->newName]);
+        app(RenameProject::class)->handle($this->project, $this->newName);
         Flux::modal('project-rename')->close();
     }
 
@@ -294,7 +299,7 @@ final class Show extends Component
 
             return;
         } catch (DailyQuotaExceeded) {
-            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
 
             return;
         }
@@ -400,7 +405,7 @@ final class Show extends Component
             return null;
         }
 
-        return $this->requestOf($answer)?->kind === MessageKind::Prompt ? $answer->id : null;
+        return app(PreviousRequestQuery::class)->handle($answer)?->kind === MessageKind::Prompt ? $answer->id : null;
     }
 
     /**
@@ -412,16 +417,11 @@ final class Show extends Component
             return;
         }
 
-        $request = $this->requestOf($this->messages->firstWhere('id', $answerId));
+        $request = app(PreviousRequestQuery::class)->handle($this->messages->firstWhere('id', $answerId));
 
         if ($request !== null) {
             $this->queuePrompt($request->content);
         }
-    }
-
-    private function requestOf(Message $answer): ?Message
-    {
-        return $this->messages->last(fn (Message $message): bool => $message->id < $answer->id && $message->role === MessageRole::User);
     }
 
     #[Computed]
@@ -462,7 +462,7 @@ final class Show extends Component
 
             return false;
         } catch (DailyQuotaExceeded) {
-            Flux::toast('Você atingiu o limite diário de uso da IA. Tente novamente amanhã.', variant: 'danger');
+            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
 
             return false;
         }

@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
-use App\Actions\Chat\EnsureDailyQuota;
-use App\Actions\Chat\SendMessage;
-use App\Actions\Projects\CreateProject;
+use App\Actions\Projects\StartProjectFromPrompt;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Models\Project;
-use App\Support\ProjectName;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -70,25 +67,19 @@ final class Create extends Component
         $this->prompt = trim($this->prompt);
         $this->validate();
 
-        // Checked before creating: a spent quota would leave an empty project behind.
         try {
-            app(EnsureDailyQuota::class)->handle(Auth::user());
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode);
         } catch (DailyQuotaExceeded) {
-            $this->addError('prompt', 'Você atingiu o limite diário de uso da IA. Tente amanhã ou peça ao administrador para aumentar o seu limite.');
+            $this->addError('prompt', DailyQuotaExceeded::NOTICE);
 
             return;
         }
 
-        $project = app(CreateProject::class)->handle(Auth::user(), ProjectName::fromPrompt($this->prompt));
-
-        try {
-            app(SendMessage::class)->handle($project, Auth::user(), $this->prompt, planMode: $this->planMode);
-        } catch (DailyQuotaExceeded) {
-            // Spent by another tab in the meantime: the project exists, open it and explain.
-            Flux::toast('Projeto criado, mas você atingiu o limite diário de uso da IA. Envie o pedido amanhã.', variant: 'warning');
+        if (! $started->queued) {
+            Flux::toast('Projeto criado, mas o pedido não foi enviado: '.DailyQuotaExceeded::NOTICE, variant: 'warning');
         }
 
-        $this->redirectRoute('projects.show', $project, navigate: true);
+        $this->redirectRoute('projects.show', $started->project, navigate: true);
     }
 
     public function render(): View

@@ -33,7 +33,7 @@ it('searches the projects by name', function (): void {
     Project::factory()->for($user, 'owner')->create(['name' => 'Checklist de Loja']);
 
     Livewire::actingAs($user)->test(Index::class)
-        ->set('search', 'painel')
+        ->set('filters.search', 'painel')
         ->assertSee('Painel de Vendas')
         ->assertDontSee('Checklist de Loja');
 });
@@ -45,10 +45,10 @@ it('filters the projects the person owns from the ones shared with them', functi
     ProjectMember::factory()->for($shared)->for($user)->create();
 
     Livewire::actingAs($user)->test(Index::class)
-        ->set('scope', 'mine')
+        ->set('filters.scope', 'mine')
         ->assertSee('Meu Painel')
         ->assertDontSee('Painel Compartilhado')
-        ->set('scope', 'shared')
+        ->set('filters.scope', 'shared')
         ->assertSee('Painel Compartilhado')
         ->assertDontSee('Meu Painel');
 });
