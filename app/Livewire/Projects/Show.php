@@ -31,7 +31,10 @@ use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Exceptions\Feedback\CannotRateMessage;
+use App\Exceptions\Skills\SkillNotAvailable;
+use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\StoresProjectUploads;
+use App\Livewire\Concerns\TagsSkills;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -42,6 +45,7 @@ use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
+use App\Queries\Skills\ProjectSkillsQuery;
 use App\Rules\ProjectFileUpload;
 use App\Services\Preview\PreviewUrl;
 use Flux\Flux;
@@ -61,6 +65,7 @@ use Livewire\WithFileUploads;
 final class Show extends Component
 {
     use StoresProjectUploads;
+    use TagsSkills;
     use WithFileUploads;
 
     #[Locked]
@@ -623,21 +628,38 @@ final class Show extends Component
         $kind = $round !== null ? MessageKind::Answers : MessageKind::Prompt;
         $planMode = $round !== null ? (bool) $round->plan_mode : $this->planMode;
 
-        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds)) {
+        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds, skills: $this->skillIds)) {
             $this->prompt = '';
             $this->planMode = false;
             $this->attachedFileIds = [];
-            unset($this->attachedFiles);
+            $this->skillIds = [];
+            unset($this->attachedFiles, $this->taggedSkills);
         }
     }
 
     /**
      * @param  list<int>  $attachments
+     * @param  list<int>  $skills
      */
-    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = []): bool
+    /**
+     * @return list<int>
+     */
+    protected function projectSkillIds(): array
+    {
+        return app(ProjectSkillsQuery::class)->handle($this->project)->modelKeys();
+    }
+
+    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = [], array $skills = []): bool
     {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments);
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments, skills: $skills);
+        } catch (SkillNotAvailable|TooManyMessageSkills) {
+            // A tagged skill was turned off or restricted after it was picked.
+            $this->skillIds = [];
+            unset($this->taggedSkills, $this->catalogSkills);
+            Flux::toast('Uma habilidade escolhida não está mais disponível. Escolha de novo.', variant: 'warning');
+
+            return false;
         } catch (GenerationInProgress) {
             Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
 

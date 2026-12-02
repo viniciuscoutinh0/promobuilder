@@ -176,7 +176,8 @@
                         </div>
                         <x-files.privacy-notice class="mb-2" />
                     @endif
-                    <x-chat.composer attachable class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
+                    <x-chat.skill-tags :skills="$this->taggedSkills" />
+                    <x-chat.composer attachable :skills="$this->skillPicker" class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
                         :busy="$this->isGenerating" :send-disabled="$this->attachmentsPending" :plan-disabled="$this->openRoundId !== null">
                         <x-slot name="menu">
                             <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>

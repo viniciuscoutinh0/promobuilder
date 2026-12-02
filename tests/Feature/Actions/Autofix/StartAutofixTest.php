@@ -7,6 +7,7 @@ use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Jobs\GenerateChangeJob;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\TokenUsage;
@@ -28,6 +29,21 @@ it('asks the agent to fix a failed build with the build log', function (): void 
         ->and($prompt->user_id)->toBe($version->project->owner_id)
         ->and($prompt->content)->toContain('Unexpected token');
     Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('carries the skills tagged on the request that produced the broken version', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $skill = AgentSkill::factory()->create();
+    $version = Version::factory()->failedBuild()->create();
+    $project = $version->project;
+    $version->update(['created_by' => $project->owner_id]);
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'skills' => [$skill->id], 'content' => 'Crie uma tela']);
+    $answer = Message::factory()->for($project)->assistant()->create();
+    $version->update(['message_id' => $answer->id]);
+
+    app(StartAutofix::class)->handle($version->refresh());
+
+    expect(Message::query()->where('kind', MessageKind::Autofix->value)->sole()->skills)->toBe([$skill->id]);
 });
 
 it('counts attempts from the failed autofix version', function (): void {

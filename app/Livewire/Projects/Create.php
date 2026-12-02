@@ -6,6 +6,9 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Skills\SkillNotAvailable;
+use App\Exceptions\Skills\TooManyMessageSkills;
+use App\Livewire\Concerns\TagsSkills;
 use App\Models\Project;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
@@ -26,6 +29,7 @@ use Livewire\WithFileUploads;
 #[Title('Novo projeto')]
 final class Create extends Component
 {
+    use TagsSkills;
     use WithFileUploads;
 
     #[Validate('required|string|max:4000')]
@@ -106,9 +110,16 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments);
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
         } catch (DailyQuotaExceeded) {
             $this->addError('prompt', DailyQuotaExceeded::NOTICE);
+
+            return;
+        } catch (SkillNotAvailable|TooManyMessageSkills) {
+            // A tagged skill was turned off or restricted after it was picked.
+            $this->skillIds = [];
+            unset($this->taggedSkills, $this->catalogSkills);
+            Flux::toast('Uma habilidade escolhida não está mais disponível. Escolha de novo.', variant: 'warning');
 
             return;
         }

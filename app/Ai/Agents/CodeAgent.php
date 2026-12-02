@@ -56,12 +56,15 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 
     /**
      * @param  list<Message>  $history
+     * @param  Collection<int, AgentSkill>  $requestSkills
      */
     public function __construct(
         private readonly Project $project,
         private readonly ProjectWorkspace $workspace,
         private readonly array $history = [],
         private readonly Interview $interview = new Interview(allowed: false),
+        /** Catalog skills tagged on this request: their bodies are in the prompt, their references load on demand. */
+        private readonly Collection $requestSkills = new Collection,
     ) {
         $this->completedUsage = new TextUsage;
     }
@@ -156,7 +159,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
                 new ReadUpload($this->project),
                 new SearchUploads($this->project),
                 new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
-                new LoadSkill(app(AgentSkills::class), $this->catalogSkills()),
+                new LoadSkill(app(AgentSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
             ];
         }
 
@@ -170,7 +173,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new CopyUploadToApp($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
-            new LoadSkill(app(AgentSkills::class), $this->catalogSkills()),
+            new LoadSkill(app(AgentSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
             new RunChecks($this->project, $this->workspace, app(BuilderClient::class)),
         ];
     }

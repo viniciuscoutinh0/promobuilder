@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use App\Actions\Chat\SendMessage;
+use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\GenerateChangeJob;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\TokenUsage;
@@ -66,4 +69,33 @@ it('keeps the files attached to the request', function (): void {
     app(SendMessage::class)->handle($project, $project->owner, 'Use a planilha', attachments: [3, 7]);
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([3, 7]);
+});
+
+it('keeps the catalog skills tagged on the request', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+
+    app(SendMessage::class)->handle($project, $project->owner, 'Crie uma tela', skills: [$skill->id]);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
+});
+
+it('refuses a tagged skill the author cannot use before storing anything', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, 'Crie', skills: [AgentSkill::factory()->inactive()->create()->id]))
+        ->toThrow(SkillNotAvailable::class);
+    expect($project->messages()->count())->toBe(0);
+});
+
+it('lets an automatic fix carry the skills of the request it repairs without checking them again', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->inactive()->create();
+
+    app(SendMessage::class)->handle($project, $project->owner, 'Corrija', MessageKind::Autofix, 1, skills: [$skill->id]);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });

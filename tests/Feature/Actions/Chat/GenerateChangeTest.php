@@ -12,6 +12,8 @@ use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
+use App\Models\AgentSkill;
+use App\Models\AgentSkillReference;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Responses\Data\ToolCall;
+use Laravel\Ai\Tools\Request;
 
 beforeEach(function (): void {
     $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
@@ -392,6 +395,32 @@ it('undoes the commit and keeps the answer cancelled when the stop lands while c
     expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
         ->and($this->project->versions()->count())->toBe(0)
         ->and(app(ProjectWorkspace::class)->head($this->project))->toBe($headBefore);
+});
+
+it('puts the body of the skills tagged on the request in the prompt, under the agent rules, and lets it load their references', function (): void {
+    $skill = AgentSkill::factory()->create(['name' => 'laws-of-ux', 'title' => 'Laws of UX', 'body' => "# Laws of UX\nUse Fitts."]);
+    AgentSkillReference::factory()->for($skill, 'skill')->create(['path' => 'references/perception.md', 'content' => 'Proximity']);
+    $this->prompt->update(['skills' => [$skill->id]]);
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, "# Laws of UX\nUse Fitts.")
+        && str_contains($agentPrompt->prompt, 'rules in your instructions win')
+        && str_contains($agentPrompt->prompt, 'references/perception.md')
+        && str_ends_with($agentPrompt->prompt, (string) $this->prompt->content)
+        && collect($agentPrompt->agent->tools())->first(fn ($tool) => $tool->name() === 'load_skill')
+            ->handle(new Request(['name' => 'laws-of-ux', 'reference' => 'references/perception.md'])) === 'Proximity');
+});
+
+it('leaves out a tagged skill turned off in the catalog since the request was sent', function (): void {
+    $skill = AgentSkill::factory()->inactive()->create(['body' => 'Corpo desligado']);
+    $this->prompt->update(['skills' => [$skill->id]]);
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => ! str_contains($agentPrompt->prompt, 'Corpo desligado'));
 });
 
 it('tells the agent which files the request attached and shows it the images', function (): void {

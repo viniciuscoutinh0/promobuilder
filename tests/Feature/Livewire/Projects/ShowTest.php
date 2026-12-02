@@ -13,6 +13,8 @@ use App\Jobs\BuildVersionJob;
 use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
+use App\Models\AgentSkill;
+use App\Models\Group;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -194,6 +196,39 @@ it('shows the round without the questionnaire to viewers', function (): void {
         ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
 
     expect($project->messages()->count())->toBe(1);
+});
+
+it('tags skills on the request, sends them with it and clears the tags', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('tagSkill', $skill->id)
+        ->assertSet('skillIds', [$skill->id])
+        ->assertSee('Laws of UX')
+        ->set('prompt', 'Crie uma tela')
+        ->call('send')
+        ->assertSet('skillIds', []);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
+});
+
+it('takes at most three skills and only ones the person may use, and lets one be untagged', function (): void {
+    $project = Project::factory()->create();
+    $skills = AgentSkill::factory()->count(4)->create();
+    $hidden = AgentSkill::factory()->create();
+    $hidden->groups()->attach(Group::factory()->create());
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project]);
+    foreach ($skills as $skill) {
+        $component->call('tagSkill', $skill->id);
+    }
+
+    $component->assertSet('skillIds', $skills->take(3)->modelKeys())
+        ->call('untagSkill', $skills[0]->id)
+        ->call('tagSkill', $hidden->id)
+        ->assertSet('skillIds', [$skills[1]->id, $skills[2]->id]);
 });
 
 it('sends the answers of the open round', function (): void {

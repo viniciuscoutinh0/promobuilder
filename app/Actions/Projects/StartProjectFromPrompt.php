@@ -8,6 +8,7 @@ use App\Actions\Chat\EnsureDailyQuota;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\ExtractProjectFile;
 use App\Actions\Files\StoreProjectUploads;
+use App\Actions\Skills\ResolveMessageSkills;
 use App\Data\Projects\StartedProjectData;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Models\Project;
@@ -27,16 +28,20 @@ final readonly class StartProjectFromPrompt
         private SendMessage $sendMessage,
         private StoreProjectUploads $storeUploads,
         private ExtractProjectFile $extractProjectFile,
+        private ResolveMessageSkills $resolveSkills,
     ) {}
 
     /**
      * @param  list<UploadedFile>  $uploads  files attached on the new project screen
+     * @param  list<int>  $skills  catalog skills tagged on the first request (ADR 0008)
      *
      * @throws DailyQuotaExceeded when the quota is spent: checked first, so no empty project is left behind
      */
-    public function handle(User $owner, string $prompt, bool $planMode, array $uploads = []): StartedProjectData
+    public function handle(User $owner, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
     {
         $this->ensureDailyQuota->handle($owner);
+        // Checked before anything is created, so a refused skill leaves no empty project behind.
+        $skills = $this->resolveSkills->handle($owner, $skills);
 
         $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt));
         $stored = $this->storeUploads->handle($project, $owner, $uploads);
@@ -48,7 +53,7 @@ final readonly class StartProjectFromPrompt
         }
 
         try {
-            $this->sendMessage->handle($project, $owner, $prompt, planMode: $planMode, attachments: $stored->ids());
+            $this->sendMessage->handle($project, $owner, $prompt, planMode: $planMode, attachments: $stored->ids(), skills: $skills);
         } catch (DailyQuotaExceeded) {
             // Spent by another tab in the meantime: the project exists, the request did not run.
             return new StartedProjectData($project, queued: false, refusals: $stored->refusals);

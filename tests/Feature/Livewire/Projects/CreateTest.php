@@ -6,6 +6,7 @@ use App\Enums\MessageRole;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Create;
+use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
@@ -46,6 +47,17 @@ it('creates the project from the request, in the planning mode, and opens it', f
         ->and($project->messages()->where('role', MessageRole::User->value)->sole()->plan_mode)->toBeTrue();
     $component->assertRedirect(route('projects.show', $project));
     Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('sends the tagged skills with the first request', function (): void {
+    $skill = AgentSkill::factory()->create();
+
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->call('tagSkill', $skill->id)
+        ->set('prompt', 'Quero um app de trocas')
+        ->call('create');
+
+    expect(Project::query()->sole()->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });
 
 it('sends the request without the planning mode when the switch is off', function (): void {

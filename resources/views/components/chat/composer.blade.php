@@ -1,7 +1,8 @@
 {{-- The request field of the new project screen and of the chat: "+" menu, Planejar pill
      and a round send button, which turns into Parar (wire `stop`) while the agent works (`busy`).
      The text stays editable meanwhile: disabling the Flux composer would disable Parar too.
-     Binds the Livewire `prompt` and `planMode` properties. Extra attributes land on the composer. --}}
+     Binds the Livewire `prompt` and `planMode` properties. Extra attributes land on the composer.
+     `skills` (the TagsSkills picker data) adds the skill picker: + menu item and "/" at the start. --}}
 @props([
     'placeholder',
     'sendLabel' => 'Enviar',
@@ -11,18 +12,22 @@
     'menu' => null,
     'attachable' => false,
     'sendDisabled' => false,
+    'skills' => null,
 ])
 
 {{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`
      through the upload guard. --}}
 <x-files.upload-guard :enabled="$attachable" paste="pendingUploads">
+@if ($skills !== null)
+<x-chat.skill-picker :catalog="$skills['catalog']" :platform="$skills['platform']">
+@endif
 @if ($attachable)
     <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
         accept="{{ collect(\App\Enums\FileKind::extensions())->map(fn ($extension) => '.'.$extension)->implode(',') }}" />
 @endif
 <flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
     <x-slot name="actionsLeading">
-        @if ($attachable || ($menu !== null && $menu->isNotEmpty()))
+        @if ($attachable || $skills !== null || ($menu !== null && $menu->isNotEmpty()))
             <flux:dropdown position="top" align="start">
                 <flux:button size="sm" variant="ghost" square class="rounded-full! border border-zinc-200 dark:border-zinc-600" aria-label="Mais ações" :disabled="$busy">
                     <flux:icon.plus variant="mini" class="size-4" />
@@ -30,6 +35,9 @@
                 <flux:menu>
                     @if ($attachable)
                         <flux:menu.item icon="paper-clip" x-on:click="$refs.attach.click()">Anexar arquivo</flux:menu.item>
+                    @endif
+                    @if ($skills !== null)
+                        <flux:menu.item icon="sparkles" x-on:click="$dispatch('skill-picker-open')">Habilidades <span class="ms-auto ps-3 text-xs text-zinc-400">/</span></flux:menu.item>
                     @endif
                     {{ $menu }}
                 </flux:menu>
@@ -60,4 +68,7 @@
         </div>
     </x-slot>
 </flux:composer>
+@if ($skills !== null)
+</x-chat.skill-picker>
+@endif
 </x-files.upload-guard>

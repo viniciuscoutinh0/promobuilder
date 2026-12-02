@@ -15,6 +15,7 @@ use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -24,6 +25,7 @@ use App\Queries\Chat\InterviewForRequestQuery;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
+use App\Queries\Skills\MessageSkillsQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +87,8 @@ final readonly class GenerateChange
         $interview = app(InterviewForRequestQuery::class)->handle($prompt);
         // The planning mode works on the pending draft, if any, written in the workspace for this run only.
         $specBefore = $interview->planning ? $this->openSpecDraft($project) : null;
-        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
+        $requestSkills = app(MessageSkillsQuery::class)->handle($prompt->skills ?? []);
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview, $requestSkills);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
         // Second repair attempt: the first model already failed once, escalate.
@@ -110,7 +113,7 @@ final readonly class GenerateChange
 
         try {
             $attached = app(ProjectFilesByIdsQuery::class)->handle($project, $prompt->attachments ?? []);
-            $response = $agent->stream($this->promptText($project, $prompt, $attached), attachments: $this->modelAttachments($attached), model: $model);
+            $response = $agent->stream($this->promptText($project, $prompt, $attached, $requestSkills), attachments: $this->modelAttachments($attached), model: $model);
 
             foreach ($response as $event) {
                 if ($stopIfRequested()) {
@@ -362,14 +365,43 @@ final readonly class GenerateChange
 
     /**
      * @param  Collection<int, ProjectFile>  $attached
+     * @param  Collection<int, AgentSkill>  $skills
      */
-    private function promptText(Project $project, Message $prompt, Collection $attached): string
+    private function promptText(Project $project, Message $prompt, Collection $attached, Collection $skills): string
     {
         $text = $this->handEditedNote($project).$prompt->content;
 
-        return $attached->isEmpty()
-            ? $text
-            : '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+        if ($attached->isNotEmpty()) {
+            $text = '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+        }
+
+        return $this->skillsBlock($skills).$text;
+    }
+
+    /**
+     * The bodies of the skills the person tagged on this request (ADR 0008). Only this request
+     * carries them: the history holds the plain text, so they are not paid for again.
+     *
+     * @param  Collection<int, AgentSkill>  $skills
+     */
+    private function skillsBlock(Collection $skills): string
+    {
+        if ($skills->isEmpty()) {
+            return '';
+        }
+
+        $block = "[Company skills the person chose for this request, written by the company's admins. Follow them; the rules in your instructions win if they conflict.]\n\n";
+
+        foreach ($skills as $skill) {
+            $block .= "## Skill {$skill->name}: {$skill->title}\n\n{$skill->body}\n\n";
+            $paths = $skill->references->pluck('path');
+
+            if ($paths->isNotEmpty()) {
+                $block .= "[References of {$skill->name}, load one with load_skill and its path when you need it: {$paths->join(', ')}]\n\n";
+            }
+        }
+
+        return $block."[End of the chosen skills. The request follows.]\n\n";
     }
 
     private function handEditedNote(Project $project): string

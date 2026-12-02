@@ -16,4 +16,9 @@ final class SkillNotAvailable extends SkillsException
     {
         return new self("Catalog skill [{$skill->name}] is not available to user [{$user->id}].");
     }
+
+    public static function id(int $id, User $user): self
+    {
+        return new self("Catalog skill [{$id}] is not available to user [{$user->id}].");
+    }
 }
