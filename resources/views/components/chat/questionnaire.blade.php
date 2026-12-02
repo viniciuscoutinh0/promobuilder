@@ -7,7 +7,7 @@
 
 @if (! $interactive)
     <div class="w-full space-y-2 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-        <p class="text-sm text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+        <x-chat.markdown :text="$message->content" />
         <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
             @foreach ($questions as $question)
                 <li>{{ $question['title'] }}</li>
@@ -51,7 +51,7 @@
                 $wire.answerQuestions({{ $message->id }}, payload).finally(() => this.sending = false);
             },
         }">
-        <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-300">{{ $message->content }}</p>
+        <x-chat.markdown :text="$message->content" class="mb-3" />
 
         <div class="t-page-slide">
         <template x-for="(q, index) in questions" :key="q.id">

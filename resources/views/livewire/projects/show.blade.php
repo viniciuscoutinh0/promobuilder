@@ -87,7 +87,7 @@
                     @elseif ($message->plan_mode && $message->status === \App\Enums\MessageStatus::Completed)
                         <div class="w-full space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
                             <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white"><flux:icon.document-text variant="mini" /> Spec do app</div>
-                            <p class="text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                            <x-chat.markdown :text="$message->content" />
                             @if ($this->canEdit && $this->specReadyId === $message->id)
                                 <div class="flex justify-end gap-2">
                                     <flux:button size="sm" icon="pencil-square" wire:click="editSpec">Editar spec</flux:button>
@@ -97,7 +97,7 @@
                         </div>
                     @else
                         <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-1">
-                            <p class="text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
+                            <x-chat.markdown :text="$message->content" />
                             @if ($this->canEdit)
                                 @php($vote = $this->myFeedback->get($message->id)?->rating)
                                 <div class="flex gap-1">

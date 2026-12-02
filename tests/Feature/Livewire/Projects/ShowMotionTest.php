@@ -164,3 +164,25 @@ it('keys the streaming block apart from the finished answer so the answer text r
         ->assertSeeHtml('wire:key="running-'.$running->id.'"')
         ->assertSeeHtml('wire:key="answer-'.$done->id.'"');
 });
+
+it('renders the agent answers as markdown, without the HTML or unsafe links a model could write', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create([
+        'content' => "Adicionei o estilo **inset**:\n\n- cantos `rounded`\n- sombra\n\n<script>alert(1)</script> [link](javascript:alert(1))",
+    ]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('<strong>inset</strong>')
+        ->assertSeeHtml('<li>cantos <code>rounded</code></li>')
+        ->assertDontSeeHtml('<script>alert(1)</script>')
+        ->assertDontSeeHtml('javascript:alert');
+});
+
+it('keeps what people type as plain text', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['content' => 'Use **negrito** aqui']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Use **negrito** aqui')
+        ->assertDontSeeHtml('<strong>negrito</strong>');
+});
