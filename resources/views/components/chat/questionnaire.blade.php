@@ -60,7 +60,21 @@
         }">
         <flux:card body="inset" variant="soft" size="sm">
         <flux:card.header>
-            <x-chat.markdown :text="$message->content" />
+            {{-- The ways out of the interview stay one click away, but apart from the answering flow. --}}
+            <div class="flex items-start justify-between gap-2">
+                <x-chat.markdown :text="$message->content" />
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button size="xs" variant="subtle" square aria-label="Mais opções da entrevista" class="-me-1 -mt-0.5">
+                        <flux:icon.ellipsis-horizontal variant="mini" class="size-4" />
+                    </flux:button>
+                    <flux:menu>
+                        <flux:menu.item icon="forward" wire:click="skipQuestions({{ $message->id }})">Pular e gerar agora</flux:menu.item>
+                        <flux:menu.separator />
+                        <flux:menu.item icon="x-mark" variant="danger" wire:click="cancelInterview({{ $message->id }})"
+                            wire:confirm="Cancelar a entrevista? Nada é construído e nenhuma spec é escrita.">Cancelar entrevista</flux:menu.item>
+                    </flux:menu>
+                </flux:dropdown>
+            </div>
         </flux:card.header>
         <flux:card.body>
 
@@ -68,9 +82,12 @@
         <template x-for="(q, index) in questions" :key="q.id">
             <div class="t-page space-y-2" role="group" :aria-label="q.title"
                 :data-place="index < step ? 'before' : (index > step ? 'after' : 'current')" :inert="step !== index">
-                <div class="flex items-start justify-between gap-3">
+                <div class="space-y-1 pb-1">
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                        <span x-show="questions.length > 1" x-text="'Pergunta ' + (index + 1) + ' de ' + questions.length + ' · '"></span>
+                        <span x-text="q.type === 'multiple' ? 'Escolha uma ou mais' : 'Escolha uma'"></span>
+                    </p>
                     <p class="font-medium text-zinc-900 dark:text-white" x-text="q.title"></p>
-                    <span class="shrink-0 text-xs text-zinc-500 dark:text-zinc-400" x-text="q.type === 'multiple' ? 'Várias respostas' : 'Uma resposta'"></span>
                 </div>
 
                 <template x-for="option in q.options" :key="option.id">
@@ -114,20 +131,18 @@
         </template>
         </div>
 
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex gap-1" x-show="questions.length > 1">
+        <div class="mt-4 flex items-center justify-between gap-3">
+            {{-- Progress: one segment per question, filled up to the current one; answered ones can be revisited. --}}
+            <div class="flex flex-1 items-center gap-1" x-show="questions.length > 1">
                 <template x-for="(q, index) in questions" :key="'step-' + q.id">
-                    <button type="button" x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
-                        class="rounded-lg px-2.5 py-1 text-sm"
-                        :class="step === index ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 dark:text-zinc-400'"
-                        x-text="'Passo ' + (index + 1)"></button>
+                    <button type="button" class="h-1.5 max-w-10 flex-1 rounded-full transition-colors"
+                        x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
+                        :class="index <= step ? 'bg-zinc-800 dark:bg-zinc-200' : 'bg-zinc-200 dark:bg-zinc-600'"
+                        :aria-label="'Ir para a pergunta ' + (index + 1)" :aria-current="step === index ? 'step' : null"></button>
                 </template>
             </div>
-            <div class="ml-auto flex flex-wrap justify-end gap-2">
-                <flux:button size="sm" variant="ghost" wire:click="cancelInterview({{ $message->id }})"
-                    wire:confirm="Cancelar a entrevista? Nada é construído e nenhuma spec é escrita.">Cancelar entrevista</flux:button>
-                <flux:button size="sm" variant="ghost" wire:click="skipQuestions({{ $message->id }})" title="O agente assume as opções recomendadas do que falta e gera o app.">Pular e gerar agora</flux:button>
-                <flux:button size="sm" x-show="questions.length > 1" x-bind:disabled="step === 0" x-on:click="step--">Anterior</flux:button>
+            <div class="ms-auto flex gap-2">
+                <flux:button size="sm" variant="ghost" x-show="step > 0" x-on:click="step--">Anterior</flux:button>
                 <flux:button size="sm" variant="primary" x-show="! last" x-bind:disabled="! answered(question)" x-on:click="next()">Próximo</flux:button>
                 <flux:button size="sm" variant="primary" x-show="last" x-bind:disabled="! answered(question) || sending" x-on:click="submit()">Enviar respostas</flux:button>
             </div>
