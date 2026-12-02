@@ -59,6 +59,22 @@ final class Message extends Model
     /**
      * @return array<string, string>
      */
+    /**
+     * An agent answer the person stopped (not a cancelled round of questions, shown in its questionnaire).
+     */
+    public function isCancelledAnswer(): bool
+    {
+        return $this->status === MessageStatus::Cancelled && $this->role === MessageRole::Assistant && $this->questions === null;
+    }
+
+    /**
+     * Cache key of a stop request for this answer (CancelGeneration writes it, the run polls it).
+     */
+    public function cancellationKey(): string
+    {
+        return "generation:{$this->id}:cancelled";
+    }
+
     protected function casts(): array
     {
         return [

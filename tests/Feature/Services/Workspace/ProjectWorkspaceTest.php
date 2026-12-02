@@ -152,3 +152,16 @@ it('snapshots the working tree, new files included, without committing it', func
         ->and($workspace->readFile($project, 'src/pages/Novo.tsx'))->toBe('export default () => null;')
         ->and($workspace->commit($project, 'Real commit'))->not->toBeNull();
 });
+
+it('moves the branch back to an earlier commit, dropping the later one', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $first = $workspace->initialize($project);
+    $workspace->writeFile($project, 'src/pages/Later.tsx', 'later');
+    $workspace->commit($project, 'later');
+
+    $workspace->resetTo($project, $first);
+
+    expect($workspace->head($project))->toBe($first)
+        ->and($workspace->listFiles($project))->not->toContain('src/pages/Later.tsx');
+});

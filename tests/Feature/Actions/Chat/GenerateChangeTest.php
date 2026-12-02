@@ -372,3 +372,22 @@ it('leaves a cancelled answer and the request it answered out of the agent histo
 
     CodeAgent::assertPrompted(fn ($prompt) => ! collect($prompt->agent->messages())->contains(fn ($message) => str_contains((string) $message->content, 'Pedido cancelado')));
 });
+
+it('undoes the commit and keeps the answer cancelled when the stop lands while committing', function (): void {
+    $headBefore = app(ProjectWorkspace::class)->head($this->project);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        function (): string {
+            // Cancelled in the database after the run's last check of the stop request.
+            Message::query()->whereKey($this->answer->id)->update(['status' => MessageStatus::Cancelled->value]);
+
+            return 'Criei a página Sobre.';
+        },
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0)
+        ->and(app(ProjectWorkspace::class)->head($this->project))->toBe($headBefore);
+});

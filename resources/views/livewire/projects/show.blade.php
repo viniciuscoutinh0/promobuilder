@@ -66,7 +66,7 @@
                         <x-chat.answers :message="$message" />
                     @elseif ($message->role === \App\Enums\MessageRole::User)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
-                    @elseif ($message->status === \App\Enums\MessageStatus::Cancelled && $message->role === \App\Enums\MessageRole::Assistant && $message->questions === null)
+                    @elseif ($message->isCancelledAnswer())
                         <div wire:key="cancelled-{{ $message->id }}" class="max-w-[85%] space-y-2">
                             @if (trim($message->content) !== '')
                                 <x-chat.markdown :text="$message->content" class="opacity-60" />

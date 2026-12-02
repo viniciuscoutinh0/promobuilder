@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
-use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
@@ -31,21 +31,20 @@ final readonly class ApproveSpecDraft
      * @return Version|null Null when SPEC.md already had this text.
      *
      * @throws GenerationInProgress
+     * @throws SpecDraftNotPending
      */
     public function handle(Message $draft, User $user): ?Version
     {
         $project = $draft->project()->firstOrFail();
 
         return DB::transaction(function () use ($draft, $project, $user): ?Version {
-            // Same project row lock as SendMessage and SaveFileEdit.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+            app(EnsureProjectIdle::class)->handle($project);
 
-            $running = $project->messages()
-                ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
-                ->exists();
+            // Read again under the lock: a second approval, or a discard, may have come first.
+            $draft = Message::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
 
-            if ($running) {
-                throw GenerationInProgress::for($project);
+            if ($draft->spec_state !== SpecDraftState::Pending) {
+                throw SpecDraftNotPending::for($draft);
             }
 
             try {

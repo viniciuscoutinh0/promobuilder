@@ -68,7 +68,7 @@
                         <flux:icon.ellipsis-horizontal variant="mini" class="size-4" />
                     </flux:button>
                     <flux:menu>
-                        <flux:menu.item icon="forward" wire:click="skipQuestions({{ $message->id }})">Pular e gerar agora</flux:menu.item>
+                        <flux:menu.item icon="forward" wire:click="skipQuestions({{ $message->id }})" title="O agente assume as opções recomendadas do que falta e gera o app.">Pular e gerar agora</flux:menu.item>
                         <flux:menu.separator />
                         <flux:menu.item icon="x-mark" variant="danger" wire:click="cancelInterview({{ $message->id }})"
                             wire:confirm="Cancelar a entrevista? Nada é construído e nenhuma spec é escrita.">Cancelar entrevista</flux:menu.item>
@@ -135,7 +135,7 @@
             {{-- Progress: one segment per question, filled up to the current one; answered ones can be revisited. --}}
             <div class="flex flex-1 items-center gap-1" x-show="questions.length > 1">
                 <template x-for="(q, index) in questions" :key="'step-' + q.id">
-                    <button type="button" class="h-1.5 max-w-10 flex-1 rounded-full transition-colors"
+                    <button type="button" class="h-1.5 max-w-10 flex-1 rounded-full motion-safe:transition-colors"
                         x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
                         :class="index <= step ? 'bg-zinc-800 dark:bg-zinc-200' : 'bg-zinc-200 dark:bg-zinc-600'"
                         :aria-label="'Ir para a pergunta ' + (index + 1)" :aria-current="step === index ? 'step' : null"></button>

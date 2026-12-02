@@ -14,7 +14,7 @@
             x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'">
             <flux:icon.ellipsis-horizontal-circle variant="mini" class="size-4" />
             {{ count($tools) }} {{ count($tools) === 1 ? 'ação executada' : 'ações executadas' }}
-            <flux:icon.chevron-down variant="micro" class="size-4 transition-transform" x-bind:class="open && 'rotate-180'" />
+            <flux:icon.chevron-down variant="micro" class="size-4 motion-safe:transition-transform" x-bind:class="open && 'rotate-180'" />
         </flux:button>
 
         <ul x-show="open" x-collapse x-cloak class="ms-2 mt-1 space-y-0.5 border-s border-zinc-200 ps-3 dark:border-zinc-700">

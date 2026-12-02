@@ -28,6 +28,7 @@ use App\Enums\MessageStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
+use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Exceptions\Feedback\CannotRateMessage;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
@@ -312,9 +313,6 @@ final class Show extends Component
     }
 
     /**
-     * Skips the rest of the interview: the agent assumes the recommended options and builds.
-     */
-    /**
      * Closes the open round without building anything (docs/design.md, "Cancelar respostas e aprovar a spec").
      */
     public function cancelInterview(int $messageId): void
@@ -327,10 +325,26 @@ final class Show extends Component
         unset($this->messages, $this->openRoundId);
     }
 
+    /**
+     * Skips the rest of the interview: the agent assumes the recommended options and builds.
+     */
     public function skipQuestions(int $messageId): void
     {
         if (! $this->canEditNow() || $this->openRoundId !== $messageId) {
             return;
+        }
+
+        // A round that revises a pending draft: skipping accepts that draft, then builds from it.
+        if ($this->pendingDraft !== null) {
+            try {
+                app(ApproveSpecDraft::class)->handle($this->pendingDraft, Auth::user());
+            } catch (GenerationInProgress|SpecDraftNotPending) {
+                Flux::toast('Não foi possível aprovar o rascunho agora. Tente de novo.', variant: 'warning');
+
+                return;
+            }
+
+            unset($this->pendingDraft, $this->specReadyId);
         }
 
         $this->queuePrompt(
@@ -346,7 +360,7 @@ final class Show extends Component
     #[Computed]
     public function specReadyId(): ?int
     {
-        return app(PendingSpecDraftQuery::class)->handle($this->project)?->id;
+        return $this->pendingDraft?->id;
     }
 
     /**
@@ -354,7 +368,7 @@ final class Show extends Component
      */
     public function approveSpec(): void
     {
-        $draft = $this->pendingDraft();
+        $draft = $this->pendingDraft;
 
         if ($draft === null || ! $this->canEditNow()) {
             return;
@@ -366,30 +380,39 @@ final class Show extends Component
             Flux::toast('Aguarde a IA terminar antes de aprovar a spec.', variant: 'warning');
 
             return;
+        } catch (SpecDraftNotPending) {
+            unset($this->messages, $this->pendingDraft, $this->specReadyId);
+            Flux::toast('Este rascunho já foi decidido.', variant: 'warning');
+
+            return;
         }
 
-        unset($this->specReadyId, $this->versions, $this->currentVersion, $this->isBuilding);
+        unset($this->pendingDraft, $this->specReadyId, $this->versions, $this->currentVersion, $this->isBuilding);
         $this->queuePrompt('Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
     }
 
     public function discardSpec(): void
     {
-        $draft = $this->pendingDraft();
+        $draft = $this->pendingDraft;
 
         if ($draft !== null && $this->canEditNow()) {
             app(DiscardSpecDraft::class)->handle($draft);
-            unset($this->messages, $this->specReadyId);
+            unset($this->messages, $this->pendingDraft, $this->specReadyId);
         }
     }
 
-    private function pendingDraft(): ?Message
+    /**
+     * The spec draft waiting for the person's decision, if any (ADR 0006).
+     */
+    #[Computed]
+    public function pendingDraft(): ?Message
     {
         return app(PendingSpecDraftQuery::class)->handle($this->project);
     }
 
     public function editSpec(): void
     {
-        $draft = $this->pendingDraft();
+        $draft = $this->pendingDraft;
 
         if ($draft === null || ! $this->canEditNow()) {
             return;
@@ -404,14 +427,21 @@ final class Show extends Component
      */
     public function saveSpec(): void
     {
-        $draft = $this->pendingDraft();
+        $draft = $this->pendingDraft;
 
         if ($draft === null || ! $this->canEditNow()) {
             return;
         }
 
-        app(UpdateSpecDraft::class)->handle($draft, $this->specDraft);
-        unset($this->messages);
+        try {
+            app(UpdateSpecDraft::class)->handle($draft, $this->specDraft);
+        } catch (GenerationInProgress) {
+            Flux::toast('Aguarde a IA terminar antes de salvar o rascunho.', variant: 'warning');
+
+            return;
+        }
+
+        unset($this->messages, $this->pendingDraft);
         Flux::modal('spec-editor')->close();
         Flux::toast('Rascunho da spec salvo.');
     }
@@ -456,7 +486,8 @@ final class Show extends Component
         $request = app(PreviousRequestQuery::class)->handle($this->messages->firstWhere('id', $answerId));
 
         if ($request !== null) {
-            $this->queuePrompt($request->content);
+            // Keep the mode of the request: a planning request redone in code mode would write SPEC.md and code.
+            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode);
         }
     }
 
@@ -544,7 +575,7 @@ final class Show extends Component
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
-        unset($this->messages, $this->openRoundId, $this->specReadyId, $this->isGenerating, $this->retryableAnswerId);
+        unset($this->messages, $this->openRoundId, $this->pendingDraft, $this->specReadyId, $this->isGenerating, $this->retryableAnswerId);
     }
 
     #[Computed]
@@ -653,7 +684,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId, $this->isBuilding, $this->isGenerating, $this->retryableAnswerId);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->pendingDraft, $this->specReadyId, $this->isBuilding, $this->isGenerating, $this->retryableAnswerId);
         }
     }
 
@@ -664,7 +695,7 @@ final class Show extends Component
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
-        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->specReadyId, $this->hasBuiltPreview, $this->isBuilding);
+        unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->pendingDraft, $this->specReadyId, $this->hasBuiltPreview, $this->isBuilding);
 
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');

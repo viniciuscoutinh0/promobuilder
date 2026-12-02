@@ -20,7 +20,7 @@
             <div x-data="{ open: @js($actionable) }">
                 <flux:button size="xs" variant="ghost" class="-ms-2 font-normal! text-zinc-500! dark:text-zinc-400!"
                     x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'">
-                    <flux:icon.chevron-down variant="micro" class="size-4 transition-transform" x-bind:class="open && 'rotate-180'" />
+                    <flux:icon.chevron-down variant="micro" class="size-4 motion-safe:transition-transform" x-bind:class="open && 'rotate-180'" />
                     <span x-text="open ? 'Esconder a spec' : 'Ver a spec'"></span>
                 </flux:button>
                 <div x-show="open" x-collapse class="mt-2 max-h-96 overflow-y-auto">

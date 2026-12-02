@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions\Code;
 
+use App\Actions\Chat\EnsureProjectIdle;
 use App\Actions\Versions\RecordVersion;
-use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
-use App\Exceptions\Chat\GenerationInProgress;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
@@ -32,15 +31,7 @@ final readonly class SaveFileEdit
     {
         return DB::transaction(function () use ($project, $user, $path, $contents): ?Version {
             // Same project row lock as SendMessage and RestoreVersion.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
-
-            $running = $project->messages()
-                ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
-                ->exists();
-
-            if ($running) {
-                throw GenerationInProgress::for($project);
-            }
+            app(EnsureProjectIdle::class)->handle($project);
 
             try {
                 $this->workspace->writeFile($project, $path, $contents);

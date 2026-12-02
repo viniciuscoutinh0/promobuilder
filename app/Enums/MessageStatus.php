@@ -23,6 +23,16 @@ enum MessageStatus: string
         };
     }
 
+    /**
+     * The values of an answer still being worked on: queued or running.
+     *
+     * @return list<string>
+     */
+    public static function activeValues(): array
+    {
+        return [self::Pending->value, self::Running->value];
+    }
+
     public function isFinal(): bool
     {
         return in_array($this, [self::Completed, self::Failed, self::Cancelled], true);

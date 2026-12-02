@@ -7,6 +7,7 @@ use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
 use App\Models\Project;
@@ -41,4 +42,18 @@ it('refuses while the agent works', function (): void {
 
     expect(fn () => app(ApproveSpecDraft::class)->handle($this->draft, $this->project->owner))->toThrow(GenerationInProgress::class);
     expect($this->draft->refresh()->spec_state)->toBe(SpecDraftState::Pending);
+});
+
+it('refuses a draft that was already decided, so a second approval builds nothing', function (): void {
+    app(ApproveSpecDraft::class)->handle($this->draft, $this->project->owner);
+
+    expect(fn () => app(ApproveSpecDraft::class)->handle($this->draft, $this->project->owner))->toThrow(SpecDraftNotPending::class);
+    expect($this->project->versions()->count())->toBe(1);
+});
+
+it('refuses a discarded draft passed in from a stale page', function (): void {
+    $stale = $this->draft->replicate()->setRawAttributes($this->draft->getAttributes());
+    $this->draft->update(['spec_state' => SpecDraftState::Discarded]);
+
+    expect(fn () => app(ApproveSpecDraft::class)->handle($stale, $this->project->owner))->toThrow(SpecDraftNotPending::class);
 });

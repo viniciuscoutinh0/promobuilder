@@ -20,7 +20,7 @@ final readonly class CancelGeneration
     {
         $cancelled = Message::query()
             ->whereKey($answer->id)
-            ->whereIn('status', [MessageStatus::Pending->value, MessageStatus::Running->value])
+            ->whereIn('status', MessageStatus::activeValues())
             ->update(['status' => MessageStatus::Cancelled->value]);
 
         if ($cancelled === 0) {
@@ -28,20 +28,10 @@ final readonly class CancelGeneration
         }
 
         // The run polls this on every stream event: a cache read, not a database query.
-        Cache::put($this->key($answer), true, now()->addHour());
+        Cache::put($answer->cancellationKey(), true, now()->addHour());
         $answer->refresh();
         rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, MessageStatus::Cancelled, $answer->content));
 
         return true;
-    }
-
-    public function isRequested(Message $answer): bool
-    {
-        return Cache::has($this->key($answer));
-    }
-
-    private function key(Message $answer): string
-    {
-        return "generation:{$answer->id}:cancelled";
     }
 }
