@@ -89,6 +89,7 @@ final class Message extends Model
             'cached_input_tokens' => 'int',
             'questions' => 'array',
             'activity' => 'array',
+            'attachments' => 'array',
             'spec_state' => SpecDraftState::class,
             'answers' => 'array',
             'plan_mode' => 'bool',

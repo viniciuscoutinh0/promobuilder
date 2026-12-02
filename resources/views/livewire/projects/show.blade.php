@@ -65,7 +65,23 @@
                     @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null)
                         <x-chat.answers :message="$message" />
                     @elseif ($message->role === \App\Enums\MessageRole::User)
-                        <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
+                        <div class="flex max-w-[85%] flex-col items-end gap-1.5">
+                            <div class="rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
+                            @if ($message->attachments)
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    @foreach ($message->attachments as $fileId)
+                                        @php($file = $this->messageFiles->get($fileId))
+                                        @if ($file !== null)
+                                            <flux:badge size="sm" color="zinc" :icon="$file->kind->icon()" icon:variant="micro" wire:key="message-{{ $message->id }}-file-{{ $file->id }}">
+                                                <span class="max-w-40 truncate">{{ $file->name }}</span>
+                                            </flux:badge>
+                                        @else
+                                            <flux:badge size="sm" color="zinc" icon="trash" icon:variant="micro">Arquivo removido</flux:badge>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
                     @elseif ($message->isCancelledAnswer())
                         <div wire:key="cancelled-{{ $message->id }}" class="max-w-[85%] space-y-2">
                             @if (trim($message->content) !== '')
@@ -144,7 +160,17 @@
         <div class="p-3">
             @if ($this->canEdit)
                 <form wire:submit="send">
-                    <x-chat.composer class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
+                    @if ($this->attachedFiles->isNotEmpty())
+                        <div class="mb-2 flex flex-wrap gap-1.5" data-attachments>
+                            @foreach ($this->attachedFiles as $file)
+                                <flux:badge size="sm" color="zinc" :icon="$file->kind->icon()" icon:variant="micro" wire:key="attached-{{ $file->id }}">
+                                    <span class="max-w-40 truncate">{{ $file->name }}</span>
+                                    <flux:badge.close wire:click="detach({{ $file->id }})" aria-label="Tirar {{ $file->name }} do pedido" />
+                                </flux:badge>
+                            @endforeach
+                        </div>
+                    @endif
+                    <x-chat.composer attachable class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
                         :busy="$this->isGenerating" :plan-disabled="$this->openRoundId !== null">
                         <x-slot name="menu">
                             <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
@@ -208,6 +234,9 @@
                 </flux:tooltip>
                 <flux:tooltip content="Código">
                     <flux:button size="sm" square icon="code-bracket" aria-label="Código" variant="subtle" x-bind:class="tab === 'code' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'code'" x-on:click="tab = 'code'" />
+                </flux:tooltip>
+                <flux:tooltip content="Arquivos">
+                    <flux:button size="sm" square icon="paper-clip" aria-label="Arquivos" variant="subtle" x-bind:class="tab === 'files' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'files'" x-on:click="tab = 'files'" />
                 </flux:tooltip>
                 @if ($this->canSeeData)
                     <flux:tooltip content="Banco">
@@ -280,6 +309,9 @@
         </div>
         <div class="min-h-0 flex-1" x-show="tab === 'code'" x-cloak>
             <livewire:projects.code :project="$project" lazy />
+        </div>
+        <div class="min-h-0 flex-1" x-show="tab === 'files'" x-cloak>
+            <livewire:projects.files :project="$project" lazy />
         </div>
         @if ($this->canSeeData)
             <div class="min-h-0 flex-1" x-show="tab === 'database'" x-cloak>

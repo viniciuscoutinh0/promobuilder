@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Files\StoreProjectFile;
+use App\Enums\FileKind;
+use App\Exceptions\Files\FileTypeNotAllowed;
+use App\Exceptions\Files\ProjectStorageFull;
+use App\Models\Project;
+use App\Models\ProjectFile;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    $this->project = Project::factory()->create();
+});
+
+it('keeps the original outside the project code and records it', function (): void {
+    $file = app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->create('Metas da Loja.xlsx', 12));
+
+    expect($file->name)->toBe('Metas da Loja.xlsx')
+        ->and($file->kind)->toBe(FileKind::Spreadsheet)
+        ->and($file->extension)->toBe('xlsx')
+        ->and($file->uploaded_by)->toBe($this->project->owner_id)
+        ->and($file->size)->toBe(12 * 1024)
+        ->and($file->path)->toStartWith("project-files/{$this->project->id}/");
+    Storage::disk('local')->assertExists($file->path);
+});
+
+it('refuses a type the platform does not read', function (): void {
+    app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->create('antigo.doc', 10));
+})->throws(FileTypeNotAllowed::class);
+
+it('refuses a file that does not fit in the project storage', function (): void {
+    config()->set('promobuilder.files.max_project_mb', 1);
+    ProjectFile::factory()->for($this->project)->create(['size' => 1024 * 1024 - 10]);
+
+    expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->create('grande.pdf', 1)))
+        ->toThrow(ProjectStorageFull::class);
+    expect($this->project->files()->count())->toBe(1);
+});

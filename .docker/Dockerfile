@@ -49,6 +49,8 @@ RUN if [ "$APP_UID" != 1000 ] || [ "$APP_GID" != 1000 ]; then \
         && find / -xdev \( -user 1000 -o -group 1000 \) -exec chown -h developer:developer {} + ; \
     fi
 USER developer
+# Limites de upload dos arquivos do projeto (até 20 MB).
+COPY .docker/php/uploads.ini /etc/php84/conf.d/zz-uploads.ini
 COPY --chown=developer:developer --from=vendor /app /var/www/html
 COPY --chown=developer:developer --from=assets /app/public/build /var/www/html/public/build
 RUN php artisan package:discover --ansi \

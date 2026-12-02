@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
 use App\Http\Controllers\Projects\AppDataDownloadController;
 use App\Http\Controllers\Projects\HomeController;
+use App\Http\Controllers\Projects\ProjectFileDownloadController;
 use App\Http\Controllers\Publishing\OpenAppController;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
@@ -42,6 +43,9 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/download', [AppDataDownloadController::class, 'database'])->middleware('throttle:6,1')->name('download');
             Route::get('/{table}/csv', [AppDataDownloadController::class, 'csv'])->middleware(['signed', 'throttle:30,1'])->name('csv');
         });
+    // The file must belong to the project in the address (scoped binding).
+    Route::get('/projetos/{project:slug}/arquivos/{file}', ProjectFileDownloadController::class)
+        ->scopeBindings()->name('projects.files.download');
     Route::post('/sair', [EntraController::class, 'logout'])->name('logout');
     // Sign-in hop to a published app: hands a one-time code to {slug}.{apps_domain}.
     // Not under /app*: nginx sends that prefix to Reverb.

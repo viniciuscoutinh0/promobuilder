@@ -121,4 +121,15 @@ return [
         'max_concurrent_queries' => (int) env('PROMOBUILDER_HOUSE_MAX_CONCURRENT', 8),
     ],
 
+    /*
+    | Files people upload to a project (docs/design.md, "Arquivos do projeto"). Originals are kept on
+    | the local disk outside the project's git; the PHP and nginx upload limits match max_file_kb.
+    */
+    'files' => [
+        'disk' => 'local',
+        'directory' => 'project-files',
+        'max_file_kb' => (int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 20 * 1024),
+        'max_project_mb' => (int) env('PROMOBUILDER_FILES_MAX_PROJECT_MB', 200),
+    ],
+
 ];

@@ -20,6 +20,10 @@ final readonly class SendMessage
 {
     public function __construct(private EnsureDailyQuota $ensureDailyQuota) {}
 
+    /**
+     * @param  array<string, mixed>|null  $answers
+     * @param  list<int>|null  $attachments  ids of the project files attached to the request
+     */
     public function handle(
         Project $project,
         User $user,
@@ -28,10 +32,11 @@ final readonly class SendMessage
         ?int $autofixAttempt = null,
         ?array $answers = null,
         bool $planMode = false,
+        ?array $attachments = null,
     ): Message {
         $this->ensureDailyQuota->handle($user);
 
-        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode): array {
+        [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode, $attachments): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
             app(EnsureProjectIdle::class)->handle($project);
 
@@ -42,6 +47,7 @@ final readonly class SendMessage
                 'autofix_attempt' => $autofixAttempt,
                 'answers' => $answers,
                 'plan_mode' => $planMode,
+                'attachments' => $attachments === [] ? null : $attachments,
                 'status' => MessageStatus::Completed,
                 'content' => $content,
             ]);
