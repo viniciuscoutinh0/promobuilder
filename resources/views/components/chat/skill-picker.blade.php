@@ -58,9 +58,9 @@
         x-transition:enter="motion-safe:transition-opacity motion-safe:duration-(--duration-quick) motion-safe:ease-(--ease-out)" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
         x-transition:leave="motion-safe:transition-opacity motion-safe:duration-(--duration-micro) motion-safe:ease-(--ease-out)" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
         x-on:click.outside="close(false)" x-on:keydown.escape.prevent.stop="close()"
-        class="absolute bottom-full start-0 z-30 mb-2 flex items-end gap-2">
+        class="absolute bottom-full start-0 z-30 mb-2 flex w-max items-end gap-2">
         {{-- Enter picks the active option; preventing it here keeps it from submitting the request form. --}}
-        <flux:command x-ref="picker" class="w-72 bg-white shadow-lg dark:bg-zinc-800" aria-label="Habilidades"
+        <flux:command x-ref="picker" class="w-72 shrink-0 bg-white shadow-lg dark:bg-zinc-800" aria-label="Habilidades"
             x-on:keydown.enter.prevent=""
             x-on:keydown="$nextTick(() => syncPreview())"
             x-on:input="$nextTick(() => syncPreview())"
@@ -93,7 +93,7 @@
             </flux:command.items>
         </flux:command>
 
-        <div x-show="preview" class="hidden w-72 rounded-xl border border-zinc-200 bg-white p-4 shadow-lg sm:block dark:border-zinc-700 dark:bg-zinc-800" aria-live="polite">
+        <div x-show="preview" class="hidden w-72 shrink-0 rounded-xl border border-zinc-200 bg-white p-4 shadow-lg sm:block dark:border-zinc-700 dark:bg-zinc-800" aria-live="polite">
             <template x-if="preview">
                 <div class="space-y-2">
                     <flux:heading x-text="preview.title"></flux:heading>
