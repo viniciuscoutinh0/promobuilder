@@ -1,3 +1,5 @@
+<div class="h-full">
+{{-- Chat and canvas; the modals stay outside the grid so they never take a row of it. --}}
 <div class="grid h-full min-h-0 grid-cols-1 bg-zinc-50 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] dark:bg-zinc-900">
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col">
@@ -269,6 +271,8 @@
         @endif
         </div>
     </section>
+
+</div>
 
     @if ($this->canEdit)
         <flux:modal name="answer-feedback" class="w-full max-w-md">

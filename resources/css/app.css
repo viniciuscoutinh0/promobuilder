@@ -7,6 +7,8 @@
 @source '../../storage/framework/views/*.php';
 /* Template of the generated React apps: never part of the platform CSS. */
 @source not '../project-template';
+/* Workspaces of the generated apps: scanning them reloads the page on every agent edit in dev. */
+@source not '../../storage/app';
 
 @theme {
     --font-sans:
