@@ -45,7 +45,7 @@ final class Index extends Component
     #[Computed]
     public function users(): LengthAwarePaginator
     {
-        return app(UsersForAdminQuery::class)->handle((string) ($this->filters['search'] ?? ''));
+        return app(UsersForAdminQuery::class)->handle($this->search());
     }
 
     #[On('users::changed')]
@@ -56,6 +56,18 @@ final class Index extends Component
 
     public function render(): View
     {
-        return view('livewire.admin.users.index');
+        $search = trim($this->search());
+
+        return view('livewire.admin.users.index', [
+            'listHeading' => $search === '' ? 'Todos os usuários' : 'Resultados para “'.$search.'”',
+        ]);
+    }
+
+    /** The search term from the query string, which a hand-edited URL can leave out or turn into an array. */
+    private function search(): string
+    {
+        $search = $this->filters['search'] ?? '';
+
+        return is_string($search) ? $search : '';
     }
 }

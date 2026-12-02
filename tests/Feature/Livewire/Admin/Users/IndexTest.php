@@ -21,6 +21,23 @@ it('filters users by search', function (): void {
         ->assertDontSee('Diego Ramos');
 });
 
+it('titles the list with the search', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSee('Todos os usuários')
+        ->set('filters.search', 'carla')
+        ->assertSee('Resultados para “carla”');
+});
+
+it('survives a hand-edited filter in the URL', function (array $query): void {
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.users.index', $query))
+        ->assertOk()
+        ->assertSee('Todos os usuários');
+})->with([
+    'no search key' => [['filters' => ['foo' => '1']]],
+    'search as an array' => [['filters' => ['search' => ['x']]]],
+]);
+
 it('stops serving the list to an admin demoted while the page is open', function (): void {
     $admin = User::factory()->admin()->create();
     $component = Livewire::actingAs($admin)->test(Index::class);

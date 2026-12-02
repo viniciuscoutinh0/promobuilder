@@ -7,45 +7,58 @@
         <flux:button variant="primary" icon="plus" wire:click="create">Nova query</flux:button>
     </div>
 
-    <flux:table>
-        <flux:table.columns>
-            <flux:table.column>Nome</flux:table.column>
-            <flux:table.column>Conexão</flux:table.column>
-            <flux:table.column>Parâmetros</flux:table.column>
-            <flux:table.column />
-        </flux:table.columns>
+    <flux:card body="inset" variant="soft">
+        <flux:card.header>
+            <flux:card.heading>Queries cadastradas</flux:card.heading>
+            <flux:card.subheading>{{ $this->queries->count() }} {{ $this->queries->count() === 1 ? 'query' : 'queries' }}</flux:card.subheading>
+        </flux:card.header>
+        <flux:card.body>
+            <flux:table bleed>
+                <flux:table.columns>
+                    <flux:table.column>Nome</flux:table.column>
+                    <flux:table.column>Conexão</flux:table.column>
+                    <flux:table.column>Parâmetros</flux:table.column>
+                    <flux:table.column />
+                </flux:table.columns>
 
-        <flux:table.rows>
-            @forelse ($this->queries as $query)
-                <flux:table.row :key="$query->id">
-                    <flux:table.cell>
-                        <div class="font-medium">{{ $query->label }}</div>
-                        <div class="font-mono text-xs text-zinc-500">{{ $query->name }}</div>
-                    </flux:table.cell>
-                    <flux:table.cell>{{ $query->connection->name }}</flux:table.cell>
-                    <flux:table.cell class="font-mono text-xs">
-                        {{ implode(', ', array_map(fn (array $p): string => $p['name'].': '.$p['type'], $query->parameters)) ?: '—' }}
-                        @unless ($query->is_active)
-                            <flux:badge size="sm" color="zinc" class="ms-1">Inativa</flux:badge>
-                        @endunless
-                    </flux:table.cell>
-                    <flux:table.cell align="end">
-                        <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:button>
-                    </flux:table.cell>
-                </flux:table.row>
-            @empty
-                <flux:table.row>
-                    <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhuma query ainda.</flux:table.cell>
-                </flux:table.row>
-            @endforelse
-        </flux:table.rows>
-    </flux:table>
+                <flux:table.rows>
+                    @forelse ($this->queries as $query)
+                        <flux:table.row :key="$query->id">
+                            <flux:table.cell>
+                                <div class="font-medium">{{ $query->label }}</div>
+                                <div class="font-mono text-xs text-zinc-500">{{ $query->name }}</div>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $query->connection->name }}</flux:table.cell>
+                            <flux:table.cell class="font-mono text-xs">
+                                {{ implode(', ', array_map(fn (array $p): string => $p['name'].': '.$p['type'], $query->parameters)) ?: '—' }}
+                                @unless ($query->is_active)
+                                    <flux:badge size="sm" color="zinc" class="ms-1">Inativa</flux:badge>
+                                @endunless
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                <flux:dropdown position="bottom" align="end">
+                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $query->label }}" />
+                                    <flux:menu>
+                                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:menu.item>
+                                    </flux:menu>
+                                </flux:dropdown>
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhuma query ainda.</flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
+                </flux:table.rows>
+            </flux:table>
+        </flux:card.body>
+    </flux:card>
 
     <flux:modal name="query-form" class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $form->queryId ? 'Editar query' : 'Nova query' }}</flux:heading>
 
-            <flux:select wire:model="form.db_connection_id" label="Conexão" placeholder="Escolha a conexão">
+            <flux:select variant="listbox" wire:model="form.db_connection_id" label="Conexão" placeholder="Escolha a conexão">
                 @foreach ($this->connections as $connection)
                     <flux:select.option :value="$connection->id">{{ $connection->name }}</flux:select.option>
                 @endforeach
@@ -68,7 +81,7 @@
                 @forelse ($form->parameters as $index => $parameter)
                     <div class="grid grid-cols-3 items-center gap-3" wire:key="parameter-{{ $index }}">
                         <flux:input wire:model="form.parameters.{{ $index }}.name" readonly class="font-mono" />
-                        <flux:select wire:model="form.parameters.{{ $index }}.type">
+                        <flux:select variant="listbox" wire:model="form.parameters.{{ $index }}.type">
                             @foreach ($types as $type)
                                 <flux:select.option :value="$type->value">{{ $type->label() }}</flux:select.option>
                             @endforeach
