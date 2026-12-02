@@ -66,6 +66,7 @@ document.addEventListener('alpine:init', () => {
                         automaticLayout: true,
                         minimap: { enabled: false },
                         fontSize: 13,
+                        fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace',
                         tabSize: 2,
                         theme: dark ? 'vs-dark' : 'vs',
                     });
