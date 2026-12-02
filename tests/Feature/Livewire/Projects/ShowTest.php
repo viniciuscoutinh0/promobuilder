@@ -6,20 +6,25 @@ use App\Enums\BuildStatus;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\ProjectFileStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
+use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\ProjectFile;
 use App\Models\ProjectMember;
 use App\Models\TokenUsage;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 it('denies people outside the project', function (): void {
@@ -786,4 +791,95 @@ it('accepts the pending draft when skipping a revision round, then builds from i
         ->and(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas.')
         ->and($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->kind)->toBe(MessageKind::BuildSpec);
     File::deleteDirectory($path);
+});
+
+it('attaches files to the next request and sends them with it', function (): void {
+    Storage::fake('local');
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
+        ->assertHasNoErrors()
+        ->assertSee('tela.png')
+        ->assertDispatched('project-files::changed')
+        ->set('prompt', 'Faça a tela igual a esta')
+        ->call('send')
+        ->assertSet('attachedFileIds', []);
+
+    $file = $project->files()->sole();
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
+});
+
+it('takes a file off the request without deleting it', function (): void {
+    Storage::fake('local');
+    $project = Project::factory()->create();
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')]);
+    $component->call('detach', $project->files()->sole()->id)
+        ->assertSet('attachedFileIds', []);
+
+    expect($project->files()->count())->toBe(1);
+});
+
+it('shows the files a request attached, and marks a deleted one', function (): void {
+    $project = Project::factory()->create();
+    $file = ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx']);
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Use a planilha', 'attachments' => [$file->id, 999]]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Metas.xlsx')
+        ->assertSee('Arquivo removido');
+});
+
+it('does not let viewers attach files', function (): void {
+    Storage::fake('local');
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')]);
+
+    expect($project->files()->count())->toBe(0);
+});
+
+it('waits for the attached files to be read before sending', function (): void {
+    Storage::fake('local');
+    Queue::fake([GenerateChangeJob::class, ExtractProjectFileJob::class]);
+    $project = Project::factory()->create();
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
+        ->assertSee('Processando')
+        ->set('prompt', 'Use a planilha')
+        ->call('send');
+
+    expect($project->messages()->count())->toBe(0);
+
+    $file = $project->files()->sole();
+    $file->update(['status' => ProjectFileStatus::Ready]);
+    $component->call('send');
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
+});
+
+it('does not let viewers take files off a request', function (): void {
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->call('detach', 1)
+        ->assertSet('attachedFileIds', []);
+});
+
+it('warns about personal data when files are attached to the request', function (): void {
+    Storage::fake('local');
+    Queue::fake([ExtractProjectFileJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertDontSee('Não envie dados pessoais de clientes')
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
+        ->assertSee('Não envie dados pessoais de clientes');
 });

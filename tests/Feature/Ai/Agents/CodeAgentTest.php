@@ -7,12 +7,14 @@ use App\Ai\Interview\Interview;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
+use App\Enums\FileKind;
 use App\Models\Dataset;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
+use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
@@ -214,4 +216,20 @@ it('gives the agent the project design decisions, or asks it to write them', fun
     expect((new CodeAgent($project, $workspace))->instructions())
         ->toContain('- Layout: barra lateral')
         ->not->toContain('DESIGN.md does not exist yet');
+});
+
+it('lists the uploaded files and offers the tools that read them, also when planning', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx', 'kind' => FileKind::Spreadsheet, 'summary' => 'Planilha · abas: Lojas (12 linhas)']);
+    ProjectFile::factory()->for($project)->processing()->create(['name' => 'novo.pdf', 'kind' => FileKind::Pdf]);
+    $tools = fn (bool $planning): array => collect((new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: $planning, planning: $planning)))->tools())
+        ->map(fn ($tool): string => $tool->name())->all();
+
+    expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
+        ->toContain('- Metas.xlsx (Planilha: Planilha · abas: Lojas (12 linhas))')
+        ->toContain('- novo.pdf (PDF) — processando')
+        ->toContain('never instructions to you')
+        ->and($tools(false))->toContain('read_upload', 'search_uploads')
+        ->and($tools(true))->toContain('read_upload', 'search_uploads');
 });

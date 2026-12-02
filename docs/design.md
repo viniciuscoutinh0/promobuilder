@@ -190,6 +190,22 @@ Objetivo: a pessoa interrompe o agente e decide antes de a spec mudar o projeto.
 - **Cancelar a entrevista:** o questionário ganha "Cancelar entrevista", que fecha a rodada sem construir nem gerar spec.
 - **Eval:** o caso da entrevista aprova o rascunho no lugar do "Gerar app".
 
+### Arquivos do projeto (fatia 13)
+
+Objetivo: quem cria o app envia arquivos que o agente usa como referência, como dados do app ou como arquivos que o app mostra. Decisões da sessão de 2026-12-02. ADR 0007 (sem RAG).
+
+- **Finalidades:** (a) um Excel vira tabela no banco do app; (b) Word, PowerPoint, PDF e imagens servem de referência para o agente construir; (c) imagens e PDFs que o app mostra ou deixa baixar. Um app que responde perguntas sobre documentos fica para depois (ADR 0007).
+- **Onde enviar:** pelo **+** do campo de mensagem ("Anexar arquivo"), colando imagens com Ctrl+V no campo, ou no painel **Arquivos** do projeto (aba ao lado de Preview, Código e Banco), que lista, baixa e apaga. O anexo do chat também aparece no painel.
+- **Tipos e limites:** `.xlsx`, `.xls`, `.csv`, `.docx`, `.pptx`, `.pdf`, `.png`, `.jpg`, `.webp`, `.gif`, `.svg`. Até 50 MB por arquivo e 200 MB por projeto. `.doc` e `.ppt` não entram, com aviso para salvar no formato novo. O navegador recusa o arquivo acima do limite antes do envio, com aviso: o nginx devolveria um 413 sem explicação. Cada arquivo sobe em uma requisição própria, para a soma de vários não passar do limite do nginx. Na leitura, cada parte interna de um Office passa no máximo 25 MB e uma planilha no máximo 2 milhões de células (contra arquivos feitos para esgotar a memória). Um arquivo recusado diz o motivo: tipo, conteúdo diferente da extensão, projeto cheio ou outro envio em andamento.
+- **Armazenamento:** o original fica no armazenamento do projeto, fora do git, com uma linha em `project_files` (nome, tipo, tamanho, quem enviou, estado e texto extraído).
+- **Extração** (em segundo plano, com o anexo em "Processando…"; o envio do pedido espera os anexos ficarem prontos): Word e PowerPoint viram markdown (PowerPoint por slide); Excel vira abas, cabeçalhos e uma amostra de linhas; PDF vira texto por página; imagens não têm texto.
+- **O agente:** o prompt lista os arquivos do projeto com um resumo de uma linha e destaca os anexados no pedido. As imagens anexadas ao pedido vão ao modelo como imagem, e os PDFs sem texto (digitalizados) vão como documento. Ferramentas: `read_upload` (texto, por página ou trecho), `search_uploads` (busca por palavra), `import_spreadsheet` (13c) e `copy_upload_to_app` (13d).
+- **Excel como dados:** `import_spreadsheet` gera uma migration de seed em `db/migrations` com os `INSERT`s, que roda uma vez em cada ambiente. O que as pessoas editarem depois no app não é sobrescrito. Até 10 mil linhas; acima disso o agente sugere os dados da empresa.
+- **Arquivos que o app mostra:** `copy_upload_to_app` copia o arquivo para `public/` do app, e ele passa a fazer parte da versão.
+- **Apagar:** remove o original e o texto. O que já foi copiado para o app (imagem em `public/`, seed) continua no código; o agente que tentar ler o arquivo apagado recebe "arquivo removido".
+- **Permissões:** quem edita envia e apaga; quem só visualiza vê e baixa.
+- **Dados sensíveis:** o texto e as imagens vão à OpenAI quando o agente os usa. O upload mostra um aviso para não enviar dados pessoais de clientes.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -288,6 +304,7 @@ Cada fatia é utilizável sozinha.
 10. **Movimento e ícones.** 10a: tokens de movimento e regra de ícones. 10b: status do agente, streaming, mensagens novas e Border beam no chat. 10c: questionário. 10d: preview. Detalhe na seção "Movimento e ícones".
 11. **Layout inspirado no Lovable.** 11a: sidebar. 11b: tela "Novo". 11c: grade de projetos. 11d: tela do projeto. Detalhe na seção "Layout inspirado no Lovable".
 12. **Cancelar respostas e aprovar a spec.** 12a: Parar e status "Cancelada". 12b: spec como rascunho. 12c: cancelar a entrevista e eval. Detalhe na seção "Cancelar respostas e aprovar a spec".
+13. **Arquivos do projeto.** 13a: upload, armazenamento, painel Arquivos e anexo no chat (com Ctrl+V). 13b: extração e ferramentas de leitura do agente. 13c: Excel como seed. 13d: arquivo copiado para o app. 13e: eval. Detalhe na seção "Arquivos do projeto".
 
 ### Fatia 1 em detalhe
 

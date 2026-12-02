@@ -3,6 +3,7 @@ x-dev-code: &dev-code
   image: promobuilder-app:dev
   volumes:
     - .:/var/www/html
+    - ./.docker/php/uploads.ini:/etc/php84/conf.d/zz-uploads.ini:ro
 
 services:
   promobuilder_php:

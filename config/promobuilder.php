@@ -121,4 +121,22 @@ return [
         'max_concurrent_queries' => (int) env('PROMOBUILDER_HOUSE_MAX_CONCURRENT', 8),
     ],
 
+    /*
+    | Files people upload to a project (docs/design.md, "Arquivos do projeto"). Originals are kept on
+    | the local disk outside the project's git; the PHP and nginx upload limits match max_file_kb.
+    */
+    'files' => [
+        'disk' => 'local',
+        'directory' => 'project-files',
+        'max_file_kb' => (int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 50 * 1024),
+        'max_project_mb' => (int) env('PROMOBUILDER_FILES_MAX_PROJECT_MB', 200),
+        // Rows import_spreadsheet seeds at most; above that the data belongs in the company databases.
+        'max_seed_rows' => (int) env('PROMOBUILDER_FILES_MAX_SEED_ROWS', 10_000),
+        // A seed migration is data, not code: it may be larger than max_file_bytes.
+        'max_seed_bytes' => 5 * 1024 * 1024,
+        // Guards against files built to exhaust the reader (zip bombs, sheets that claim a million rows).
+        'max_entry_bytes' => 25 * 1024 * 1024,
+        'max_sheet_cells' => 2_000_000,
+    ],
+
 ];

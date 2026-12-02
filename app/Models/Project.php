@@ -55,6 +55,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<ProjectFile, $this>
+     */
+    public function files(): HasMany
+    {
+        return $this->hasMany(ProjectFile::class);
+    }
+
+    /**
      * @return HasMany<Version, $this>
      */
     public function versions(): HasMany

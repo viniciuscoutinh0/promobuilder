@@ -7,15 +7,20 @@ namespace App\Ai\Agents;
 use App\Ai\Interview\Interview;
 use App\Ai\Skills\AgentSkills;
 use App\Ai\Tools\AskQuestions;
+use App\Ai\Tools\CopyUploadToApp;
 use App\Ai\Tools\DeleteFile;
+use App\Ai\Tools\ImportSpreadsheet;
 use App\Ai\Tools\ListFiles;
 use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\ReadFile;
+use App\Ai\Tools\ReadUpload;
 use App\Ai\Tools\RunChecks;
+use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
+use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
@@ -94,6 +99,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'datasets' => $catalog['datasets'],
             'queries' => $catalog['queries'],
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
+            'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => app(AgentSkills::class)->all(),
             'canAsk' => $this->interview->allowed,
@@ -140,6 +146,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
                 ...$interview,
                 new ListFiles($this->project, $this->workspace),
                 new ReadFile($this->project, $this->workspace),
+                new ReadUpload($this->project),
+                new SearchUploads($this->project),
                 new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
                 new LoadSkill(app(AgentSkills::class)),
             ];
@@ -149,6 +157,10 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             ...$interview,
             new ListFiles($this->project, $this->workspace),
             new ReadFile($this->project, $this->workspace),
+            new ReadUpload($this->project),
+            new SearchUploads($this->project),
+            new ImportSpreadsheet($this->project, $this->workspace),
+            new CopyUploadToApp($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
             new LoadSkill(app(AgentSkills::class)),

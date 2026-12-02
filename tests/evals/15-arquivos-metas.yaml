@@ -1,0 +1,9 @@
+name: Painel de metas a partir de briefing e planilha anexados
+files:
+  - fixtures/briefing-metas.docx
+  - fixtures/metas-lojas.xlsx
+prompts:
+  - 'Crie o painel descrito no briefing anexado. Use a planilha anexada como os dados das lojas.'
+expect:
+  files: ['db/migrations/*seed*.sql']
+  contains: [Regional, Supervisor]

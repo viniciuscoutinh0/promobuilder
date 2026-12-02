@@ -9,16 +9,30 @@
     'planDisabled' => false,
     'rows' => 2,
     'menu' => null,
+    'attachable' => false,
+    'sendDisabled' => false,
 ])
 
+{{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`
+     through the upload guard. --}}
+<x-files.upload-guard :enabled="$attachable" paste="pendingUploads">
+@if ($attachable)
+    <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
+        accept="{{ collect(\App\Enums\FileKind::extensions())->map(fn ($extension) => '.'.$extension)->implode(',') }}" />
+@endif
 <flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
     <x-slot name="actionsLeading">
-        @if ($menu !== null && $menu->isNotEmpty())
+        @if ($attachable || ($menu !== null && $menu->isNotEmpty()))
             <flux:dropdown position="top" align="start">
                 <flux:button size="sm" variant="ghost" square class="rounded-full! border border-zinc-200 dark:border-zinc-600" aria-label="Mais ações" :disabled="$busy">
                     <flux:icon.plus variant="mini" class="size-4" />
                 </flux:button>
-                <flux:menu>{{ $menu }}</flux:menu>
+                <flux:menu>
+                    @if ($attachable)
+                        <flux:menu.item icon="paper-clip" x-on:click="$refs.attach.click()">Anexar arquivo</flux:menu.item>
+                    @endif
+                    {{ $menu }}
+                </flux:menu>
             </flux:dropdown>
         @endif
     </x-slot>
@@ -39,10 +53,11 @@
                     <flux:icon.stop variant="mini" class="size-4" />
                 </flux:button>
             @else
-                <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :aria-label="$sendLabel">
+                <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :aria-label="$sendLabel" :disabled="$sendDisabled">
                     <flux:icon.arrow-up variant="mini" class="size-4" />
                 </flux:button>
             @endif
         </div>
     </x-slot>
 </flux:composer>
+</x-files.upload-guard>

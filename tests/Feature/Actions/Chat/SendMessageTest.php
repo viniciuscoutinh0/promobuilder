@@ -58,3 +58,12 @@ it('ignores token usage from previous days', function (): void {
 
     Queue::assertPushed(GenerateChangeJob::class);
 });
+
+it('keeps the files attached to the request', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+
+    app(SendMessage::class)->handle($project, $project->owner, 'Use a planilha', attachments: [3, 7]);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([3, 7]);
+});

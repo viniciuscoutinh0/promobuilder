@@ -7,7 +7,19 @@
 
         @if ($this->canCreate)
             <form wire:submit="create">
-                <x-chat.composer class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
+                @if ($attachments !== [])
+                    <div class="mb-2 flex flex-wrap gap-1.5" data-attachments>
+                        @foreach ($attachments as $index => $upload)
+                            <flux:badge size="sm" color="zinc" icon="paper-clip" icon:variant="micro" wire:key="pending-{{ $index }}-{{ $upload->getFilename() }}">
+                                <span class="max-w-40 truncate">{{ $upload->getClientOriginalName() }}</span>
+                                <flux:badge.close wire:click="detach({{ $index }})" aria-label="Tirar {{ $upload->getClientOriginalName() }}" />
+                            </flux:badge>
+                        @endforeach
+                    </div>
+                    <x-files.privacy-notice class="mb-2" />
+                @endif
+                <flux:error name="pendingUploads.*" class="mb-2" />
+                <x-chat.composer attachable class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
                     <x-slot name="menu">
                         <flux:menu.group heading="Começar de um exemplo">
                             @foreach ($suggestions as $suggestion)

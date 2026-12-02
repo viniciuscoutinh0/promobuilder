@@ -8,6 +8,7 @@ use App\Actions\Versions\RecordVersion;
 use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\RoundText;
+use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
@@ -16,14 +17,21 @@ use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
+use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Queries\Chat\CancellationRequestedQuery;
 use App\Queries\Chat\InterviewForRequestQuery;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
+use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Ai\Files\Document;
+use Laravel\Ai\Files\Image;
+use Laravel\Ai\Files\StoredDocument;
+use Laravel\Ai\Files\StoredImage;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
 use Laravel\Ai\Messages\UserMessage;
@@ -101,7 +109,8 @@ final readonly class GenerateChange
         };
 
         try {
-            $response = $agent->stream($this->promptText($project, $prompt), model: $model);
+            $attached = app(ProjectFilesByIdsQuery::class)->handle($project, $prompt->attachments ?? []);
+            $response = $agent->stream($this->promptText($project, $prompt, $attached), attachments: $this->modelAttachments($attached), model: $model);
 
             foreach ($response as $event) {
                 if ($stopIfRequested()) {
@@ -320,7 +329,50 @@ final readonly class GenerateChange
      * The user's prompt, preceded by the files people edited by hand since the agent last worked,
      * so the agent rereads them instead of trusting its memory of the conversation.
      */
-    private function promptText(Project $project, Message $prompt): string
+    /**
+     * Images and scanned PDFs attached to the request go to the model as files; the rest is read as text.
+     *
+     * @param  Collection<int, ProjectFile>  $attached
+     * @return list<StoredImage|StoredDocument>
+     */
+    private function modelAttachments(Collection $attached): array
+    {
+        $disk = (string) config('promobuilder.files.disk');
+
+        return $attached
+            ->filter(fn (ProjectFile $file): bool => $file->status->isReady() && $this->seenAsFile($file))
+            ->map(fn (ProjectFile $file): StoredImage|StoredDocument => $file->kind === FileKind::Image
+                ? Image::fromStorage($file->path, $disk)
+                : Document::fromStorage($file->path, $disk))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Whether the model sees the file itself instead of its text: raster images, and PDFs without
+     * a text layer. SVG never goes to the model (it is markup, and the provider rejects it).
+     */
+    private function seenAsFile(ProjectFile $file): bool
+    {
+        $hasText = $file->hasAttribute('has_text') ? (bool) $file->getAttribute('has_text') : $file->content !== null;
+
+        return ($file->kind === FileKind::Image && ! FileKind::isVectorImage($file->extension))
+            || ($file->kind === FileKind::Pdf && ! $hasText);
+    }
+
+    /**
+     * @param  Collection<int, ProjectFile>  $attached
+     */
+    private function promptText(Project $project, Message $prompt, Collection $attached): string
+    {
+        $text = $this->handEditedNote($project).$prompt->content;
+
+        return $attached->isEmpty()
+            ? $text
+            : '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+    }
+
+    private function handEditedNote(Project $project): string
     {
         $versions = $project->versions()->latest('number')->get(['id', 'number', 'commit_sha', 'source']);
         $handEdited = [VersionSource::Manual, VersionSource::Visual];
@@ -328,16 +380,16 @@ final readonly class GenerateChange
         $base = $versions->first(fn (Version $version): bool => ! in_array($version->source, $handEdited, true));
 
         if ($latest === null || $base === null || $latest->is($base)) {
-            return $prompt->content;
+            return '';
         }
 
         $files = $this->workspace->changedFiles($project, $base->commit_sha, $latest->commit_sha);
 
         if ($files === []) {
-            return $prompt->content;
+            return '';
         }
 
-        return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n".$prompt->content;
+        return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n";
     }
 
     private function describe(ToolCall $event): string

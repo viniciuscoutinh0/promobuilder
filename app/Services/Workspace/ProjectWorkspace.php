@@ -118,9 +118,25 @@ final readonly class ProjectWorkspace
         return mb_strcut($contents, 0, $limit)."\n\n[Truncated: the file has ".strlen($contents).' bytes.]';
     }
 
-    public function writeFile(Project $project, string $relativePath, string $contents): void
+    /**
+     * Copies a file from outside the project into it, byte for byte: an uploaded image or PDF the
+     * app shows. Not bound by max_file_bytes, which is for code the agent writes.
+     */
+    public function copyInto(Project $project, string $relativePath, string $sourcePath): void
     {
-        $limit = (int) config('promobuilder.max_file_bytes');
+        $absolute = $this->resolve($project, $relativePath);
+
+        File::ensureDirectoryExists(dirname($absolute));
+        File::copy($sourcePath, $absolute);
+    }
+
+    /**
+     * @param  int|null  $maxBytes  a larger limit for data the platform writes (a seed migration);
+     *                              code keeps promobuilder.max_file_bytes
+     */
+    public function writeFile(Project $project, string $relativePath, string $contents, ?int $maxBytes = null): void
+    {
+        $limit = $maxBytes ?? (int) config('promobuilder.max_file_bytes');
 
         if (strlen($contents) > $limit) {
             throw InvalidWorkspacePath::tooLarge($relativePath, strlen($contents), $limit);

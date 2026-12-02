@@ -25,19 +25,24 @@ use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\ProjectFileStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Exceptions\Feedback\CannotRateMessage;
+use App\Livewire\Concerns\StoresProjectUploads;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
+use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
+use App\Queries\Files\ProjectFilesByIdsQuery;
+use App\Rules\ProjectFileUpload;
 use App\Services\Preview\PreviewUrl;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -50,9 +55,14 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 final class Show extends Component
 {
+    use StoresProjectUploads;
+    use WithFileUploads;
+
     #[Locked]
     public Project $project;
 
@@ -83,6 +93,21 @@ final class Show extends Component
      */
     #[Locked]
     public string $previewOrigin = '';
+
+    /**
+     * Files picked or pasted into the chat, kept as project files as soon as they finish uploading.
+     *
+     * @var list<TemporaryUploadedFile>
+     */
+    public array $pendingUploads = [];
+
+    /**
+     * Project files attached to the next request (docs/design.md, "Arquivos do projeto").
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $attachedFileIds = [];
 
     /**
      * The name typed in the rename modal.
@@ -509,6 +534,65 @@ final class Show extends Component
         }
     }
 
+    /**
+     * @return Collection<int, ProjectFile>
+     */
+    #[Computed]
+    public function attachedFiles(): Collection
+    {
+        return app(ProjectFilesByIdsQuery::class)->handle($this->project, $this->attachedFileIds);
+    }
+
+    /**
+     * Whether an attached file is still being read: the chips refresh and sending waits.
+     */
+    #[Computed]
+    public function attachmentsPending(): bool
+    {
+        return $this->attachedFiles->contains(fn (ProjectFile $file): bool => $file->status === ProjectFileStatus::Processing);
+    }
+
+    /**
+     * The files the requests in the chat attached, keyed by id.
+     *
+     * @return Collection<int, ProjectFile>
+     */
+    #[Computed]
+    public function messageFiles(): Collection
+    {
+        $ids = $this->messages->flatMap(fn (Message $message): array => $message->attachments ?? [])->unique()->values()->all();
+
+        return app(ProjectFilesByIdsQuery::class)->handle($this->project, $ids);
+    }
+
+    public function updatedPendingUploads(): void
+    {
+        if (! $this->canEditNow()) {
+            $this->pendingUploads = [];
+
+            return;
+        }
+
+        $this->validate(['pendingUploads.*' => ProjectFileUpload::rules()]);
+
+        $this->attachedFileIds = [...$this->attachedFileIds, ...$this->storeUploads($this->project, $this->pendingUploads)];
+        $this->pendingUploads = [];
+        unset($this->attachedFiles);
+    }
+
+    /**
+     * Takes a file off the next request. It stays in the project's files.
+     */
+    public function detach(int $fileId): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        $this->attachedFileIds = array_values(array_filter($this->attachedFileIds, fn (int $id): bool => $id !== $fileId));
+        unset($this->attachedFiles);
+    }
+
     #[Computed]
     public function isGenerating(): bool
     {
@@ -527,21 +611,33 @@ final class Show extends Component
 
         $this->validate();
 
+        // The agent must get the attached files' text: wait until they are read.
+        if ($this->attachedFiles->contains(fn (ProjectFile $file): bool => $file->status !== ProjectFileStatus::Ready)) {
+            Flux::toast('Aguarde os anexos ficarem prontos, ou tire o que falhou.', variant: 'warning');
+
+            return;
+        }
+
         // Text typed while a round is open answers it in free form, in the round's mode, and closes it.
         $round = $this->openRoundId === null ? null : $this->messages->firstWhere('id', $this->openRoundId);
         $kind = $round !== null ? MessageKind::Answers : MessageKind::Prompt;
         $planMode = $round !== null ? (bool) $round->plan_mode : $this->planMode;
 
-        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode)) {
+        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds)) {
             $this->prompt = '';
             $this->planMode = false;
+            $this->attachedFileIds = [];
+            unset($this->attachedFiles);
         }
     }
 
-    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false): bool
+    /**
+     * @param  list<int>  $attachments
+     */
+    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = []): bool
     {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode);
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments);
         } catch (GenerationInProgress) {
             Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
 

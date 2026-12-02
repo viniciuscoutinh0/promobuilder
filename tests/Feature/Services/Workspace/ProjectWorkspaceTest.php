@@ -165,3 +165,16 @@ it('moves the branch back to an earlier commit, dropping the later one', functio
     expect($workspace->head($project))->toBe($first)
         ->and($workspace->listFiles($project))->not->toContain('src/pages/Later.tsx');
 });
+
+it('copies a file from outside into the project, byte for byte, refusing paths outside it', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    file_put_contents($source = sys_get_temp_dir().'/logo-'.uniqid().'.png', "\x89PNG\x00binario");
+
+    $workspace->copyInto($project, 'public/images/logo.png', $source);
+
+    expect(file_get_contents($workspace->path($project).'/public/images/logo.png'))->toBe("\x89PNG\x00binario");
+    expect(fn () => $workspace->copyInto($project, '../fora.png', $source))->toThrow(InvalidWorkspacePath::class);
+    unlink($source);
+});

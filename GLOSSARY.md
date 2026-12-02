@@ -23,3 +23,4 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **`SPEC.md`**: arquivo na raiz de um projeto com a spec funcional que saiu da entrevista. Não confundir com `DESIGN.md` (decisões visuais) nem com `docs/design.md` (design da plataforma).
 - **Rascunho de spec**: o `SPEC.md` escrito no modo Planejar, guardado na resposta até ser aprovado, descartado ou substituído (ADR 0006).
 - **Resposta cancelada**: resposta do agente interrompida pelo botão Parar; não cria versão nem entra no histórico do agente (fatia 12).
+- **Arquivo do projeto**: arquivo enviado pela pessoa (Excel, Word, PowerPoint, PDF, imagem), guardado fora do git em `project_files`, com o texto extraído para o agente (fatia 13). Não confundir com os arquivos do código do app no workspace.
