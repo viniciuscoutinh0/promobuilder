@@ -248,3 +248,32 @@ it('gives the chat field a plus menu, the Planejar pill and a round send button'
         ->assertDontSeeHtml('aria-label="Ditar pedido"')
         ->assertDontSeeHtml('wire:click="editSpec"');
 });
+
+it('lists the actions the agent took in a collapsible line, with the whole sequence in a details modal', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create([
+        'content' => 'O build passou.',
+        'activity' => [
+            ['type' => 'text', 'text' => 'Vou examinar o formulário.'],
+            ['type' => 'tool', 'name' => 'read_file', 'label' => 'Lendo src/App.tsx', 'ok' => true],
+            ['type' => 'tool', 'name' => 'run_checks', 'label' => 'Rodando os testes', 'ok' => false],
+            ['type' => 'text', 'text' => 'O build passou.'],
+        ],
+    ]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('2 ações executadas')
+        ->assertSee('Lendo src/App.tsx')
+        ->assertSee('Detalhes')
+        ->assertSee('Vou examinar o formulário.')
+        ->assertSee('falhou');
+});
+
+it('shows no actions line for answers without tool calls', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create(['content' => 'Oi.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertDontSee('ações executadas')
+        ->assertDontSee('ação executada');
+});

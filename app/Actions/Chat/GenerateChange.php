@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Chat;
 
 use App\Actions\Versions\RecordVersion;
+use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
@@ -23,10 +24,12 @@ use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
 use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Responses\Data\Step;
+use Laravel\Ai\Streaming\Events\ReasoningDelta;
 use Laravel\Ai\Streaming\Events\StreamEnd;
 use Laravel\Ai\Streaming\Events\StreamStart;
 use Laravel\Ai\Streaming\Events\TextDelta;
 use Laravel\Ai\Streaming\Events\ToolCall;
+use Laravel\Ai\Streaming\Events\ToolResult;
 use Throwable;
 
 /**
@@ -71,6 +74,7 @@ final readonly class GenerateChange
         $steps = 0;
         $toolCalls = 0;
         $cachedInputTokens = 0;
+        $activity = new ActivityLog;
 
         try {
             $response = $agent->stream($this->promptText($project, $prompt), model: $model);
@@ -83,14 +87,20 @@ final readonly class GenerateChange
                     $cachedInputTokens += $event->usage->cacheReadInputTokens ?? 0;
                 } elseif ($event instanceof StreamStart) {
                     $model = $event->model;
+                } elseif ($event instanceof ReasoningDelta) {
+                    $activity->thought($event->delta);
+                } elseif ($event instanceof ToolResult) {
+                    $activity->toolResult($event->toolResult->id, $event->successful);
                 } elseif ($event instanceof TextDelta) {
                     $text .= $event->delta;
+                    $activity->text($event->delta);
 
                     if (strlen($text) - $lastBroadcastLength >= self::BROADCAST_EVERY_CHARS) {
                         $lastBroadcastLength = strlen($text);
                         $this->broadcast($answer, $text);
                     }
                 } elseif ($event instanceof ToolCall) {
+                    $activity->toolCall($event->toolCall->id, $event->toolCall->name, $this->describe($event));
                     $this->broadcast($answer, $text, $this->describe($event));
                 }
             }
@@ -111,7 +121,7 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview): void {
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview, $activity): void {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             if ($sha !== null) {
@@ -135,6 +145,7 @@ final readonly class GenerateChange
                 'status' => MessageStatus::Completed,
                 'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $interview->questions(),
+                'activity' => $activity->toolCount() > 0 ? $activity->entries() : null,
                 'plan_mode' => $interview->planning,
                 'model' => $model,
                 'input_tokens' => $inputTokens,

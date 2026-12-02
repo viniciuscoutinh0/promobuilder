@@ -96,7 +96,8 @@
                             @endif
                         </div>
                     @else
-                        <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-1">
+                        <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-2">
+                            <x-chat.activity :message="$message" />
                             <x-chat.markdown :text="$message->content" />
                             <x-chat.answer-actions :message="$message" :can-edit="$this->canEdit"
                                 :vote="$this->canEdit ? $this->myFeedback->get($message->id)?->rating : null"

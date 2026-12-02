@@ -273,3 +273,24 @@ it('names a version built from interview answers after the request that started 
 
     expect($this->project->versions()->sole()->summary)->toBe('Crie a página Sobre');
 });
+
+it('keeps the tool calls and the text of the answer, in order, for the activity details', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Criei a página Sobre.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    $activity = $this->answer->refresh()->activity;
+    expect($activity[0])->toBe(['type' => 'tool', 'name' => 'write_file', 'label' => 'Editando src/pages/About.tsx', 'ok' => true])
+        ->and(collect($activity)->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
+});
+
+it('keeps no activity for an answer without tool calls', function (): void {
+    CodeAgent::fake(['Só uma resposta.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->activity)->toBeNull();
+});
