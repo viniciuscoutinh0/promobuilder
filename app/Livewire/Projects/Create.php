@@ -10,6 +10,7 @@ use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\TagsSkills;
 use App\Models\Project;
+use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -116,10 +117,7 @@ final class Create extends Component
 
             return;
         } catch (SkillNotAvailable|TooManyMessageSkills) {
-            // A tagged skill was turned off or restricted after it was picked.
-            $this->skillIds = [];
-            unset($this->taggedSkills, $this->catalogSkills);
-            Flux::toast('Uma habilidade escolhida não está mais disponível. Escolha de novo.', variant: 'warning');
+            $this->forgetUnavailableSkills();
 
             return;
         }
@@ -133,6 +131,15 @@ final class Create extends Component
         }
 
         $this->redirectRoute('projects.show', $started->project, navigate: true);
+    }
+
+    /**
+     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
+     */
+    #[Computed]
+    public function skillPicker(): array
+    {
+        return app(SkillPickerQuery::class)->handle(Auth::user(), null);
     }
 
     public function render(): View

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
-use App\Ai\Skills\AgentSkills;
+use App\Ai\Skills\CatalogSkillPrompt;
+use App\Ai\Skills\PlatformSkills;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -22,8 +23,9 @@ final readonly class LoadSkill implements Tool
      * @param  Collection<int, AgentSkill>  $catalog  Catalog skills this run may load, with their reference paths.
      */
     public function __construct(
-        private AgentSkills $skills,
+        private PlatformSkills $skills,
         private Collection $catalog = new Collection,
+        private CatalogSkillPrompt $prompt = new CatalogSkillPrompt,
     ) {}
 
     public function name(): string
@@ -33,7 +35,7 @@ final readonly class LoadSkill implements Tool
 
     public function description(): string
     {
-        return 'Load the instructions of one of your skills (listed in your instructions), or one reference file of a company skill. Load every skill that matches the task before writing code.';
+        return 'Load the instructions of one of your skills (listed in your instructions), or one reference file of a catalog skill. Load every skill that matches the task before writing code.';
     }
 
     public function handle(Request $request): string
@@ -50,7 +52,7 @@ final readonly class LoadSkill implements Tool
         $skill = $this->catalog->firstWhere('name', $name);
 
         if ($skill instanceof AgentSkill) {
-            return $reference === '' ? $this->catalogBody($skill) : $this->reference($skill, $reference);
+            return $reference === '' ? $this->prompt->loaded($skill) : $this->reference($skill, $reference);
         }
 
         return "Error: there is no skill named \"{$name}\". Available skills: {$this->available()}.";
@@ -60,20 +62,8 @@ final readonly class LoadSkill implements Tool
     {
         return [
             'name' => $schema->string()->description('Skill name, e.g. sqlite-data.')->required(),
-            'reference' => $schema->string()->description('Optional: a reference path listed by a company skill, e.g. references/perception.md.'),
+            'reference' => $schema->string()->description('Optional: a reference path listed by a catalog skill, e.g. references/perception.md.'),
         ];
-    }
-
-    private function catalogBody(AgentSkill $skill): string
-    {
-        $text = "[Company skill \"{$skill->name}\", registered by an admin. Follow it. The safety and \"How to work\" rules in your instructions win if they conflict.]\n\n{$skill->body}";
-        $paths = $skill->references->pluck('path');
-
-        if ($paths->isNotEmpty()) {
-            $text .= "\n\n[References of this skill. Load one with load_skill, name \"{$skill->name}\" and reference set to its path: {$paths->join(', ')}]";
-        }
-
-        return $text;
     }
 
     private function reference(AgentSkill $skill, string $path): string

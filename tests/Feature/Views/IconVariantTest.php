@@ -32,7 +32,7 @@ it('renders standalone icons with an explicit solid, mini or micro variant', fun
 
 it('gives outline-default navigation items and tabs a mini icon', function (): void {
     foreach (bladeViews() as $path => $contents) {
-        preg_match_all('/<flux:(?:(?:navbar|navlist|sidebar)\.item|tab)\b[^>]*\bicon="[^>]*>/', $contents, $matches);
+        preg_match_all('/<flux:(?:(?:navbar|navlist|sidebar|command)\.item|tab)\b[^>]*\bicon="[^>]*>/', $contents, $matches);
 
         foreach ($matches[0] as $tag) {
             expect($tag)->toMatch('/icon:variant="mini"/', "{$path}: {$tag}");

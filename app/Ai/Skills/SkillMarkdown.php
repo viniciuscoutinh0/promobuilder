@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Skills;
 
+use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Agent\MalformedSkillMarkdown;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
@@ -17,11 +18,9 @@ final readonly class SkillMarkdown
     private const string FRONTMATTER = '/\A---\R(.*?)\R---\R(.*)\z/s';
 
     /**
-     * @return array{name: string, description: string, title: ?string, body: string}
-     *
      * @throws MalformedSkillMarkdown
      */
-    public function parse(string $contents): array
+    public function parse(string $contents): SkillMarkdownData
     {
         if (! preg_match(self::FRONTMATTER, $contents, $parts)) {
             throw MalformedSkillMarkdown::because('SKILL.md must start with a --- frontmatter block.');
@@ -36,7 +35,6 @@ final readonly class SkillMarkdown
         $meta = is_array($meta) ? $meta : [];
         $name = $meta['name'] ?? null;
         $description = $meta['description'] ?? null;
-        $title = $meta['title'] ?? null;
         $body = trim($parts[2]);
 
         if (! is_string($name) || trim($name) === '') {
@@ -49,11 +47,6 @@ final readonly class SkillMarkdown
             throw MalformedSkillMarkdown::because('the body is empty.');
         }
 
-        return [
-            'name' => trim($name),
-            'description' => trim($description),
-            'title' => is_string($title) && trim($title) !== '' ? trim($title) : null,
-            'body' => $body,
-        ];
+        return new SkillMarkdownData(trim($name), trim($description), $body);
     }
 }

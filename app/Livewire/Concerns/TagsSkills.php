@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Livewire\Concerns;
 
 use App\Actions\Skills\ResolveMessageSkills;
-use App\Ai\Skills\AgentSkills;
-use App\Data\Agent\AgentSkillData;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Models\AgentSkill;
@@ -17,8 +15,8 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 
 /**
- * Catalog skills tagged on the request being written (ADR 0008): the skill picker of the composer,
- * opened from the + menu or by typing "/". The component sends `skillIds` with the request.
+ * Catalog skills tagged on the request being written (ADR 0008), picked in the composer's skill picker
+ * (fed by SkillPickerQuery). The component sends `skillIds` with the request.
  */
 trait TagsSkills
 {
@@ -45,32 +43,6 @@ trait TagsSkills
         return new Collection(array_values(array_filter(array_map(fn (int $id): ?AgentSkill => $skills->get($id), $this->skillIds))));
     }
 
-    /**
-     * What the picker lists, as plain data for Alpine.
-     *
-     * @return array{catalog: list<array{id: int, title: string, name: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
-     */
-    #[Computed]
-    public function skillPicker(): array
-    {
-        $active = $this->projectSkillIds();
-
-        return [
-            'catalog' => $this->catalogSkills->map(fn (AgentSkill $skill): array => [
-                'id' => $skill->id,
-                'title' => $skill->title,
-                'name' => $skill->name,
-                'description' => $skill->description,
-                'author' => $skill->creator?->name,
-                'active' => in_array($skill->id, $active, true),
-            ])->values()->all(),
-            'platform' => array_map(fn (AgentSkillData $skill): array => [
-                'name' => $skill->name,
-                'description' => $skill->description,
-            ], app(AgentSkills::class)->all()),
-        ];
-    }
-
     public function tagSkill(int $id): void
     {
         try {
@@ -91,12 +63,12 @@ trait TagsSkills
     }
 
     /**
-     * Catalog skills already turned on in the project, marked in the picker. None on a new project.
-     *
-     * @return list<int>
+     * A tagged skill was turned off or restricted after it was picked: drop the tags and say so.
      */
-    protected function projectSkillIds(): array
+    private function forgetUnavailableSkills(): void
     {
-        return [];
+        $this->skillIds = [];
+        unset($this->taggedSkills, $this->catalogSkills);
+        Flux::toast('Uma habilidade escolhida não está mais disponível. Escolha de novo.', variant: 'warning');
     }
 }

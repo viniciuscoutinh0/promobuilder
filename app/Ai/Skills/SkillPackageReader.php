@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Skills;
 
+use App\Data\Skills\SkillMarkdownData;
 use App\Data\Skills\SkillPackageData;
 use App\Data\Skills\SkillReferenceData;
 use App\Exceptions\Agent\MalformedSkillMarkdown;
@@ -77,10 +78,10 @@ final readonly class SkillPackageReader
         usort($references, fn (SkillReferenceData $a, SkillReferenceData $b): int => strcmp($a->path, $b->path));
 
         return new SkillPackageData(
-            name: $skill['name'],
-            title: $skill['title'] ?? Str::headline($skill['name']),
-            description: $skill['description'],
-            body: $skill['body'],
+            name: $skill->name,
+            title: Str::headline($skill->name),
+            description: $skill->description,
+            body: $skill->body,
             references: $references,
             ignored: $ignored,
         );
@@ -157,10 +158,7 @@ final readonly class SkillPackageReader
         return $contents;
     }
 
-    /**
-     * @return array{name: string, description: string, title: ?string, body: string}
-     */
-    private function skill(string $contents): array
+    private function skill(string $contents): SkillMarkdownData
     {
         try {
             return $this->markdown->parse($contents);

@@ -8,6 +8,7 @@ use App\Actions\Versions\RecordVersion;
 use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\RoundText;
+use App\Ai\Skills\CatalogSkillPrompt;
 use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
@@ -377,33 +378,8 @@ final readonly class GenerateChange
             $text = '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
         }
 
-        return $this->skillsBlock($skills).$text;
-    }
-
-    /**
-     * The bodies of the skills the person tagged on this request (ADR 0008). Only this request
-     * carries them: the history holds the plain text, so they are not paid for again.
-     *
-     * @param  Collection<int, AgentSkill>  $skills
-     */
-    private function skillsBlock(Collection $skills): string
-    {
-        if ($skills->isEmpty()) {
-            return '';
-        }
-
-        $block = "[Company skills the person chose for this request, written by the company's admins. Follow them; the rules in your instructions win if they conflict.]\n\n";
-
-        foreach ($skills as $skill) {
-            $block .= "## Skill {$skill->name}: {$skill->title}\n\n{$skill->body}\n\n";
-            $paths = $skill->references->pluck('path');
-
-            if ($paths->isNotEmpty()) {
-                $block .= "[References of {$skill->name}, load one with load_skill and its path when you need it: {$paths->join(', ')}]\n\n";
-            }
-        }
-
-        return $block."[End of the chosen skills. The request follows.]\n\n";
+        // The bodies of the tagged skills ride on this request only: the history holds the plain text, so they are not paid for again.
+        return app(CatalogSkillPrompt::class)->tagged($skills).$text;
     }
 
     private function handEditedNote(Project $project): string

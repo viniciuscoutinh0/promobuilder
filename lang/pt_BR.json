@@ -200,5 +200,6 @@
   "Format not accepted. Upload Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx), PDF or images.": "Formato não aceito. Envie Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx), PDF ou imagens.",
   "This name belongs to a platform skill.": "Este nome é de uma habilidade da plataforma.",
   "Use lowercase letters, numbers and hyphens (e.g. tone-of-voice).": "Use letras minúsculas, números e hífens (ex.: tom-de-voz).",
-  "Use references/name.md or references/name.txt.": "Use references/nome.md ou references/nome.txt."
+  "Use references/name.md or references/name.txt.": "Use references/nome.md ou references/nome.txt.",
+  "No results found": "Nenhum resultado encontrado."
 }

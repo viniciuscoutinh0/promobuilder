@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\AgentSkills;
+use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\LoadSkill;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
@@ -21,14 +21,14 @@ afterEach(function (): void {
 });
 
 it('gives the agent the instructions of a skill', function (): void {
-    $tool = new LoadSkill(app(AgentSkills::class));
+    $tool = new LoadSkill(app(PlatformSkills::class));
 
     expect($tool->name())->toBe('load_skill')
         ->and($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
 });
 
 it('answers an unknown skill with the names it can load', function (): void {
-    $result = (new LoadSkill(app(AgentSkills::class)))->handle(new Request(['name' => 'charts']));
+    $result = (new LoadSkill(app(PlatformSkills::class)))->handle(new Request(['name' => 'charts']));
 
     expect($result)->toStartWith('Error:')->toContain('charts')->toContain('forms');
 });
@@ -37,7 +37,7 @@ it('gives the agent a catalog skill turned on in the project, framed under its o
     $skill = AgentSkill::factory()->create(['name' => 'laws-of-ux', 'body' => '# Laws of UX']);
     AgentSkillReference::factory()->for($skill, 'skill')->create(['path' => 'references/perception.md', 'content' => 'Law of Proximity']);
 
-    $tool = new LoadSkill(app(AgentSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
+    $tool = new LoadSkill(app(PlatformSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
 
     expect($tool->handle(new Request(['name' => 'laws-of-ux'])))
         ->toContain('# Laws of UX')
@@ -49,7 +49,7 @@ it('gives the agent a catalog skill turned on in the project, framed under its o
 it('answers an unknown reference with the ones the skill has', function (): void {
     $skill = AgentSkill::factory()->create(['name' => 'laws-of-ux']);
     AgentSkillReference::factory()->for($skill, 'skill')->create(['path' => 'references/perception.md']);
-    $tool = new LoadSkill(app(AgentSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
+    $tool = new LoadSkill(app(PlatformSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
 
     expect($tool->handle(new Request(['name' => 'laws-of-ux', 'reference' => 'references/nada.md'])))
         ->toStartWith('Error:')->toContain('references/perception.md')
@@ -60,13 +60,13 @@ it('answers an unknown reference with the ones the skill has', function (): void
 it('does not load a catalog skill the project has not turned on', function (): void {
     AgentSkill::factory()->create(['name' => 'laws-of-ux']);
 
-    expect((new LoadSkill(app(AgentSkills::class)))->handle(new Request(['name' => 'laws-of-ux'])))->toStartWith('Error:');
+    expect((new LoadSkill(app(PlatformSkills::class)))->handle(new Request(['name' => 'laws-of-ux'])))->toStartWith('Error:');
 });
 
 it('loads the platform skill when a catalog skill has the same name', function (): void {
     AgentSkill::factory()->create(['name' => 'forms', 'body' => 'Corpo do catálogo']);
 
-    $tool = new LoadSkill(app(AgentSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
+    $tool = new LoadSkill(app(PlatformSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
 
     expect($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
 });

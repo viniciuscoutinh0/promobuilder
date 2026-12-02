@@ -46,7 +46,7 @@ use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
-use App\Queries\Skills\ProjectSkillsQuery;
+use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use App\Services\Preview\PreviewUrl;
 use Flux\Flux;
@@ -652,14 +652,6 @@ final class Show extends Component
     }
 
     /**
-     * @return list<int>
-     */
-    protected function projectSkillIds(): array
-    {
-        return app(ProjectSkillsQuery::class)->handle($this->project)->modelKeys();
-    }
-
-    /**
      * @param  list<int>  $attachments
      * @param  list<int>|null  $skills  tags picked now; null lets a follow-up carry the last typed request's
      * @param  list<int>|null  $carriedSkills  tags carried from an earlier request
@@ -669,10 +661,7 @@ final class Show extends Component
         try {
             $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments, skills: $skills, carriedSkills: $carriedSkills);
         } catch (SkillNotAvailable|TooManyMessageSkills) {
-            // A tagged skill was turned off or restricted after it was picked.
-            $this->skillIds = [];
-            unset($this->taggedSkills, $this->catalogSkills);
-            Flux::toast('Uma habilidade escolhida não está mais disponível. Escolha de novo.', variant: 'warning');
+            $this->forgetUnavailableSkills();
 
             return false;
         } catch (GenerationInProgress) {
@@ -833,6 +822,15 @@ final class Show extends Component
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');
         }
+    }
+
+    /**
+     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
+     */
+    #[Computed]
+    public function skillPicker(): array
+    {
+        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->project);
     }
 
     public function render(): View

@@ -42,9 +42,9 @@ function skillZip(array $files): string
     return $path;
 }
 
-const VALID_SKILL = "---\nname: tom-de-voz\ndescription: Escreva no tom da marca.\ntitle: Tom de voz\n---\n\n# Tom de voz\nUse você.\n";
+const VALID_SKILL = "---\nname: tom-de-voz\ndescription: Escreva no tom da marca.\n---\n\n# Tom de voz\nUse você.\n";
 
-it('reads a SKILL.md at the root, takes the title from the frontmatter and lists the files it leaves out', function (): void {
+it('reads a SKILL.md at the root, takes the title from the name and lists the files it leaves out', function (): void {
     $package = app(SkillPackageReader::class)->read(skillZip([
         'SKILL.md' => VALID_SKILL,
         'references/exemplos.txt' => 'Olá, tudo bem?',
@@ -54,7 +54,7 @@ it('reads a SKILL.md at the root, takes the title from the frontmatter and lists
     ]));
 
     expect($package->name)->toBe('tom-de-voz')
-        ->and($package->title)->toBe('Tom de voz')
+        ->and($package->title)->toBe('Tom De Voz')
         ->and(array_map(fn ($reference) => $reference->path, $package->references))->toBe(['references/exemplos.txt'])
         ->and($package->ignored)->toBe(['references/logo.png', 'scripts/run.sh']);
 });
