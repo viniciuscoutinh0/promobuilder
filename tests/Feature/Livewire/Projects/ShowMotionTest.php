@@ -189,16 +189,16 @@ it('keeps what people type as plain text', function (): void {
         ->assertDontSeeHtml('<strong>negrito</strong>');
 });
 
-it('offers copy, listen, rating and retry actions under an answer, in that order', function (): void {
+it('offers copy, rating and retry actions under an answer, in that order', function (): void {
     $project = Project::factory()->create();
     Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
     Message::factory()->for($project)->assistant()->create(['content' => 'Criei o **painel**.']);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->assertSeeHtmlInOrder(['aria-label="Copiar resposta"', 'aria-label="Ouvir resposta"', 'aria-label="Resposta boa"', 'aria-label="Resposta ruim"', 'aria-label="Refazer"']);
+        ->assertSeeHtmlInOrder(['aria-label="Copiar resposta"', 'aria-label="Resposta boa"', 'aria-label="Resposta ruim"', 'aria-label="Refazer"']);
 });
 
-it('lets viewers copy and listen but not rate or retry', function (): void {
+it('lets viewers copy but not rate or retry', function (): void {
     $project = Project::factory()->create();
     Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
     Message::factory()->for($project)->assistant()->create(['content' => 'Criei o painel.']);
