@@ -178,7 +178,8 @@
                 </flux:tab.panel>
             </flux:tab.group>
 
-            <div class="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-end gap-2 border-t border-zinc-200 bg-white px-6 py-4 dark:border-zinc-700 dark:bg-zinc-800">
+            {{-- The flyout scrolls itself with p-8: the bar reaches its edges and sticks at the bottom of the padding. --}}
+            <div class="sticky -bottom-8 z-10 -mx-8 -mb-8 flex items-center justify-end gap-2 border-t border-zinc-200 bg-white px-8 py-4 dark:border-zinc-700 dark:bg-zinc-800">
                 <flux:modal.close>
                     <flux:button variant="ghost">Cancelar</flux:button>
                 </flux:modal.close>
