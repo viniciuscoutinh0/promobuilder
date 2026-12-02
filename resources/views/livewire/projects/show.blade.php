@@ -63,10 +63,7 @@
                             <span>Correção automática do build{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
                         </div>
                     @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null)
-                        <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">
-                            <div class="mb-1 flex items-center gap-1.5 font-medium"><flux:icon.check-circle variant="mini" class="size-4 shrink-0" /> Respostas</div>
-                            <p class="whitespace-pre-line">{{ \Illuminate\Support\Str::after($message->content, "Respostas:\n") }}</p>
-                        </div>
+                        <x-chat.answers :message="$message" />
                     @elseif ($message->role === \App\Enums\MessageRole::User)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)

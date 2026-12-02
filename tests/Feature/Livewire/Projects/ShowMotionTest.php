@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\BuildStatus;
+use App\Enums\MessageKind;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
@@ -276,4 +277,20 @@ it('shows no actions line for answers without tool calls', function (): void {
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertDontSee('ações executadas')
         ->assertDontSee('ação executada');
+});
+
+it('shows sent answers as questions over chips of the chosen options', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create([
+        'user_id' => $project->owner_id,
+        'kind' => MessageKind::Answers,
+        'answers' => ['q1' => ['options' => ['q1o1'], 'other' => null]],
+        'content' => "Respostas:\n- O que você quer ver → além do nome? → Categoria e marca; Preço; Outro: Validade",
+    ]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('<dt class="text-xs text-zinc-500 dark:text-zinc-400">O que você quer ver → além do nome?</dt>')
+        ->assertSeeHtml('shadow-xs dark:bg-zinc-800 dark:text-zinc-100">Categoria e marca</span>')
+        ->assertSeeHtml('dark:text-zinc-100">Preço</span>')
+        ->assertSeeHtml('border-dashed');
 });
