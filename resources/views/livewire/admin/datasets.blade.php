@@ -7,45 +7,58 @@
         <flux:button variant="primary" icon="plus" wire:click="create">Novo dataset</flux:button>
     </div>
 
-    <flux:table>
-        <flux:table.columns>
-            <flux:table.column>Nome</flux:table.column>
-            <flux:table.column>Origem</flux:table.column>
-            <flux:table.column>Colunas</flux:table.column>
-            <flux:table.column />
-        </flux:table.columns>
+    <flux:card body="inset" variant="soft">
+        <flux:card.header>
+            <flux:card.heading>Datasets liberados</flux:card.heading>
+            <flux:card.subheading>{{ $this->datasets->count() }} {{ $this->datasets->count() === 1 ? 'dataset' : 'datasets' }}</flux:card.subheading>
+        </flux:card.header>
+        <flux:card.body>
+            <flux:table bleed>
+                <flux:table.columns>
+                    <flux:table.column>Nome</flux:table.column>
+                    <flux:table.column>Origem</flux:table.column>
+                    <flux:table.column>Colunas</flux:table.column>
+                    <flux:table.column />
+                </flux:table.columns>
 
-        <flux:table.rows>
-            @forelse ($this->datasets as $dataset)
-                <flux:table.row :key="$dataset->id">
-                    <flux:table.cell>
-                        <div class="font-medium">{{ $dataset->label }}</div>
-                        <div class="font-mono text-xs text-zinc-500">{{ $dataset->name }}</div>
-                    </flux:table.cell>
-                    <flux:table.cell>{{ $dataset->connection->name }} · {{ $dataset->source }}</flux:table.cell>
-                    <flux:table.cell class="max-w-xs truncate">
-                        {{ implode(', ', array_column($dataset->columns, 'name')) }}
-                        @unless ($dataset->is_active)
-                            <flux:badge size="sm" color="zinc" class="ms-1">Inativo</flux:badge>
-                        @endunless
-                    </flux:table.cell>
-                    <flux:table.cell align="end">
-                        <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:button>
-                    </flux:table.cell>
-                </flux:table.row>
-            @empty
-                <flux:table.row>
-                    <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhum dataset ainda.</flux:table.cell>
-                </flux:table.row>
-            @endforelse
-        </flux:table.rows>
-    </flux:table>
+                <flux:table.rows>
+                    @forelse ($this->datasets as $dataset)
+                        <flux:table.row :key="$dataset->id">
+                            <flux:table.cell>
+                                <div class="font-medium">{{ $dataset->label }}</div>
+                                <div class="font-mono text-xs text-zinc-500">{{ $dataset->name }}</div>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $dataset->connection->name }} · {{ $dataset->source }}</flux:table.cell>
+                            <flux:table.cell class="max-w-xs truncate">
+                                {{ implode(', ', array_column($dataset->columns, 'name')) }}
+                                @unless ($dataset->is_active)
+                                    <flux:badge size="sm" color="zinc" class="ms-1">Inativo</flux:badge>
+                                @endunless
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                <flux:dropdown position="bottom" align="end">
+                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $dataset->label }}" />
+                                    <flux:menu>
+                                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:menu.item>
+                                    </flux:menu>
+                                </flux:dropdown>
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhum dataset ainda.</flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
+                </flux:table.rows>
+            </flux:table>
+        </flux:card.body>
+    </flux:card>
 
     <flux:modal name="dataset-form" class="w-full max-w-xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $form->datasetId ? 'Editar dataset' : 'Novo dataset' }}</flux:heading>
 
-            <flux:select wire:model.live="form.db_connection_id" label="Conexão" placeholder="Escolha a conexão">
+            <flux:select variant="listbox" wire:model.live="form.db_connection_id" label="Conexão" placeholder="Escolha a conexão">
                 @foreach ($this->connections as $connection)
                     <flux:select.option :value="$connection->id">{{ $connection->name }}</flux:select.option>
                 @endforeach

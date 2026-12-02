@@ -39,6 +39,15 @@ it('filters by status', function (): void {
         ->assertDontSee('pendente aqui');
 });
 
+it('titles the table with the count of requests in the chosen status', function (): void {
+    ProjectDataGrant::factory()->count(2)->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(DataGrants::class)
+        ->assertSee(['Pedidos', 'Aguardando', '2 pedidos'])
+        ->set('filters.status', 'approved')
+        ->assertSee(['Pedidos', 'Aprovado', '0 pedidos']);
+});
+
 it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.grants'))->assertForbidden();
 });

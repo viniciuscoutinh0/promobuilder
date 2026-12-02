@@ -10,6 +10,13 @@ it('shows the login page to guests', function (): void {
     $this->get(route('login'))->assertOk()->assertSee('Entrar com Microsoft');
 });
 
+it('shows a failed sign in with the way out', function (): void {
+    $this->withSession(['error' => 'Não foi possível entrar com a Microsoft. Tente novamente.'])
+        ->get(route('login'))
+        ->assertSee('Não foi possível entrar com a Microsoft. Tente novamente.')
+        ->assertSee('Se o erro continuar, fale com a TI.');
+});
+
 it('redirects guests from private pages to the login page', function (): void {
     $this->get(route('projects.index'))->assertRedirect(route('login'));
 });

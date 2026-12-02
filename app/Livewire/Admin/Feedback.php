@@ -44,16 +44,30 @@ final class Feedback extends Component
     #[Computed]
     public function downvotes(): LengthAwarePaginator
     {
-        $days = (int) ($this->filters['days'] ?? 0);
-
-        return app(DownvotedAnswersQuery::class)->handle(
-            FeedbackReason::tryFrom($this->filters['reason'] ?? ''),
-            array_key_exists($days, self::PERIODS) ? $days : null,
-        );
+        return app(DownvotedAnswersQuery::class)->handle($this->reason(), $this->days());
     }
 
     public function render(): View
     {
-        return view('livewire.admin.feedback', ['reasons' => FeedbackReason::cases(), 'periods' => self::PERIODS]);
+        $days = $this->days();
+
+        return view('livewire.admin.feedback', [
+            'reasons' => FeedbackReason::cases(),
+            'periods' => self::PERIODS,
+            'reasonLabel' => $this->reason()?->label() ?? 'Todos os motivos',
+            'periodLabel' => $days === null ? 'Todo o período' : self::PERIODS[$days],
+        ]);
+    }
+
+    private function reason(): ?FeedbackReason
+    {
+        return FeedbackReason::tryFrom($this->filters['reason'] ?? '');
+    }
+
+    private function days(): ?int
+    {
+        $days = (int) ($this->filters['days'] ?? 0);
+
+        return array_key_exists($days, self::PERIODS) ? $days : null;
     }
 }

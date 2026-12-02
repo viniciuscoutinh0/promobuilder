@@ -29,7 +29,7 @@
                         <flux:text>Nenhuma versão tem build concluído ainda.</flux:text>
                     @else
                         <div class="flex items-end gap-2">
-                            <flux:select wire:model="versionId" label="Versão" class="flex-1">
+                            <flux:select variant="listbox" wire:model="versionId" label="Versão" class="flex-1">
                                 @foreach ($this->publishableVersions as $version)
                                     <flux:select.option :value="$version->id" wire:key="publishable-{{ $version->id }}">
                                         v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}

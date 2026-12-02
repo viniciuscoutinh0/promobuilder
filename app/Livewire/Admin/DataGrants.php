@@ -46,7 +46,7 @@ final class DataGrants extends Component
     #[Computed]
     public function grants(): LengthAwarePaginator
     {
-        return app(DataGrantsForAdminQuery::class)->handle(GrantStatus::tryFrom($this->filters['status'] ?? '') ?? GrantStatus::Pending);
+        return app(DataGrantsForAdminQuery::class)->handle($this->status());
     }
 
     public function approve(int $id, DecideDataGrant $decide): void
@@ -61,7 +61,12 @@ final class DataGrants extends Component
 
     public function render(): View
     {
-        return view('livewire.admin.data-grants', ['statuses' => GrantStatus::cases()]);
+        return view('livewire.admin.data-grants', ['statuses' => GrantStatus::cases(), 'status' => $this->status()]);
+    }
+
+    private function status(): GrantStatus
+    {
+        return GrantStatus::tryFrom($this->filters['status'] ?? '') ?? GrantStatus::Pending;
     }
 
     private function decide(int $id, bool $approve, DecideDataGrant $decide): void

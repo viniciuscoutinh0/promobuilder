@@ -58,12 +58,12 @@
                     <flux:button size="sm" icon="funnel">Filtro</flux:button>
                     <flux:popover class="w-72">
                         <form wire:submit="addFilter" class="space-y-3">
-                            <flux:select wire:model="newColumn" label="Coluna" placeholder="Escolha">
+                            <flux:select variant="listbox" wire:model="newColumn" label="Coluna" placeholder="Escolha">
                                 @foreach ($this->schema->columnNames() as $column)
                                     <flux:select.option :value="$column">{{ $column }}</flux:select.option>
                                 @endforeach
                             </flux:select>
-                            <flux:select wire:model="newOperator" label="Condição">
+                            <flux:select variant="listbox" wire:model="newOperator" label="Condição">
                                 @foreach (['eq' => 'igual a', 'ne' => 'diferente de', 'gt' => 'maior que', 'gte' => 'maior ou igual a', 'lt' => 'menor que', 'lte' => 'menor ou igual a', 'contains' => 'contém', 'startsWith' => 'começa com', 'in' => 'um destes (vírgula)', 'isNull' => 'está vazio (sim/não)'] as $operator => $label)
                                     <flux:select.option :value="$operator">{{ $label }}</flux:select.option>
                                 @endforeach
@@ -198,7 +198,7 @@
             <div class="flex items-center justify-between gap-3 border-t border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
                 <div class="flex items-center gap-2">
                     <flux:text size="sm">Linhas por página</flux:text>
-                    <flux:select size="sm" wire:model.live="perPage" class="w-20">
+                    <flux:select variant="listbox" size="sm" wire:model.live="perPage" class="w-20">
                         @foreach (\App\Livewire\Projects\Database::PAGE_SIZES as $size)
                             <flux:select.option :value="$size">{{ $size }}</flux:select.option>
                         @endforeach

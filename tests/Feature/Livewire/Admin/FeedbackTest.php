@@ -28,6 +28,16 @@ it('filters by reason', function (): void {
         ->assertDontSee('quebrou');
 });
 
+it('titles the table with the active filters and the count', function (): void {
+    MessageFeedback::factory()->down(FeedbackReason::BadVisual)->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Feedback::class)
+        ->assertSee(['Todos os motivos', '1 resposta · Últimos 30 dias'])
+        ->set('filters.reason', 'bad_visual')
+        ->set('filters.days', '')
+        ->assertSee(['Visual ruim', '1 resposta · Todo o período']);
+});
+
 it('is only for admins', function (): void {
     $this->actingAs(User::factory()->create())
         ->get(route('admin.feedback'))
