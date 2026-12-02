@@ -742,3 +742,17 @@ it('does not let viewers cancel the interview', function (): void {
 
     expect($round->refresh()->status)->toBe(MessageStatus::Completed);
 });
+
+it('offers to retry the request of a cancelled answer', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
+    $cancelled = Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Cancelled, 'content' => 'Comecei...']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Refazer o pedido')
+        ->call('retry', $cancelled->id);
+
+    expect($project->messages()->where('role', 'user')->latest('id')->first()->content)->toBe('Crie um painel');
+    Queue::assertPushed(GenerateChangeJob::class);
+});

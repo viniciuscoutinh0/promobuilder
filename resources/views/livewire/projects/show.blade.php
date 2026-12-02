@@ -71,7 +71,15 @@
                             @if (trim($message->content) !== '')
                                 <x-chat.markdown :text="$message->content" class="opacity-60" />
                             @endif
-                            <flux:badge size="sm" color="zinc" icon="stop" icon:variant="micro">Cancelada</flux:badge>
+                            <div class="flex items-center gap-2">
+                                <flux:badge size="sm" color="zinc" icon="stop" icon:variant="micro">Cancelada</flux:badge>
+                                @if ($this->canEdit && $this->retryableAnswerId === $message->id)
+                                    <flux:button size="xs" variant="ghost" wire:click="retry({{ $message->id }})">
+                                        <flux:icon.arrow-path variant="mini" class="size-4" />
+                                        Refazer o pedido
+                                    </flux:button>
+                                @endif
+                            </div>
                         </div>
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)
                         <div class="w-[85%]">
