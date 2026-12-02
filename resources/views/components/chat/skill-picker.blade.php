@@ -36,9 +36,19 @@
             this.viaSlash = false;
         },
         pick(skill) {
-            if (this.viaSlash) this.$wire.prompt = '';
+            if (this.viaSlash) this.clearSlash();
             this.$wire.tagSkill(skill.id);
             this.close();
+        },
+        composerField() {
+            return this.$el.querySelector('ui-composer textarea');
+        },
+        clearSlash() {
+            const field = this.composerField();
+            if (! field) return;
+            // Through the field, so the Flux composer tells wire:model, as when the person types.
+            field.value = '';
+            field.dispatchEvent(new Event('input'));
         },
         move(step) {
             const count = this.matches.length;
@@ -46,8 +56,9 @@
             this.hovered = null;
         },
         onInput(event) {
-            if (event.target.tagName !== 'TEXTAREA') return;
-            const slash = event.target.value.match(/^\/(\S*)$/);
+            // The Flux composer stops the textarea's input event and dispatches its own from ui-composer.
+            if (event.target.localName !== 'ui-composer') return;
+            const slash = (this.composerField()?.value ?? '').match(/^\/(\S*)$/);
             if (slash) this.show(slash[1], true);
             else if (this.viaSlash) this.close();
         },
