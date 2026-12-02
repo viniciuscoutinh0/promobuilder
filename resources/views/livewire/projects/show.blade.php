@@ -66,6 +66,13 @@
                         <x-chat.answers :message="$message" />
                     @elseif ($message->role === \App\Enums\MessageRole::User)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
+                    @elseif ($message->status === \App\Enums\MessageStatus::Cancelled && $message->role === \App\Enums\MessageRole::Assistant && $message->questions === null)
+                        <div wire:key="cancelled-{{ $message->id }}" class="max-w-[85%] space-y-2">
+                            @if (trim($message->content) !== '')
+                                <x-chat.markdown :text="$message->content" class="opacity-60" />
+                            @endif
+                            <flux:badge size="sm" color="zinc" icon="stop" icon:variant="micro">Cancelada</flux:badge>
+                        </div>
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)
                         <div class="w-[85%]">
                             <flux:callout variant="danger" icon="exclamation-triangle"
@@ -139,7 +146,7 @@
             @if ($this->canEdit)
                 <form wire:submit="send">
                     <x-chat.composer class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
-                        :disabled="$this->isGenerating" :plan-disabled="$this->openRoundId !== null">
+                        :busy="$this->isGenerating" :plan-disabled="$this->openRoundId !== null">
                         <x-slot name="menu">
                             <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
                             @if ($this->specReadyId !== null)

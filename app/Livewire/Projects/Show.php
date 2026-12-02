@@ -6,6 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\AnswerQuestions;
+use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Code\SaveFileEdit;
 use App\Actions\Feedback\RateAnswer;
@@ -421,6 +422,24 @@ final class Show extends Component
 
         if ($request !== null) {
             $this->queuePrompt($request->content);
+        }
+    }
+
+    /**
+     * Stops the answer being generated (docs/design.md, "Cancelar respostas e aprovar a spec").
+     */
+    public function stop(): void
+    {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
+        $answer = $this->messages->first(fn (Message $message): bool => ! $message->status->isFinal());
+
+        if ($answer !== null && app(CancelGeneration::class)->handle($answer)) {
+            $this->liveMessageId = null;
+            $this->liveActivity = null;
+            unset($this->messages, $this->isGenerating, $this->retryableAnswerId);
         }
     }
 

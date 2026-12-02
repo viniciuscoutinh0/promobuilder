@@ -182,7 +182,7 @@ Objetivo: a pessoa interrompe o agente e decide antes de a spec mudar o projeto.
 
 - **Parar:** enquanto o agente trabalha, o botão de enviar vira "Parar". Só quem edita o projeto vê; qualquer editor para a geração de outro.
   - Pedido na fila: cancelado na hora; o job, quando roda, não faz nada.
-  - Pedido rodando: para no próximo evento do streaming (a chamada de ferramenta em andamento termina). As edições sem commit são descartadas, nenhuma versão é criada. Os tokens já gastos contam na cota.
+  - Pedido rodando: para no próximo evento do streaming (a chamada de ferramenta em andamento termina). As edições sem commit são descartadas, nenhuma versão é criada. Limitação: o `laravel/ai` só informa o uso de tokens no fim do streaming (`StreamEnd`), então os tokens de uma resposta parada não entram na cota.
   - No chat, a resposta fica "Cancelada": o texto parcial acinzentado com um selo. Ela e o pedido que ficou sem resposta saem do histórico enviado ao agente.
   - Parar uma correção automática encerra a sequência; o aviso "Corrigir" do build que falhou continua.
 - **Spec como rascunho** (ADR 0006): no modo Planejar o `SPEC.md` vira rascunho na resposta, sem commit. O cartão tem "Editar", "Descartar" e "Aprovar e gerar app". Uma nova mensagem no modo Planejar com um rascunho pendente o revisa; o anterior fica "substituído". Fora do modo Planejar o `SPEC.md` muda junto com o código, como antes.

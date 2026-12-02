@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
+use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
 use App\Models\Project;
@@ -293,4 +295,42 @@ it('keeps no activity for an answer without tool calls', function (): void {
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
     expect($this->answer->refresh()->activity)->toBeNull();
+});
+
+it('does nothing for an answer cancelled while it waited in the queue', function (): void {
+    $this->answer->update(['status' => MessageStatus::Cancelled]);
+    CodeAgent::fake(['Não deveria rodar.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0);
+    CodeAgent::assertNeverPrompted();
+});
+
+it('stops at the next event when cancelled, discarding the edits and keeping the text so far', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Criei a página Sobre.',
+    ]);
+    app(CancelGeneration::class)->handle($this->answer);
+    $this->answer->update(['status' => MessageStatus::Pending]); // the run had started before the person stopped it
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
+        ->and($this->project->versions()->count())->toBe(0);
+    expect(fn () => app(ProjectWorkspace::class)->readFile($this->project, 'src/pages/About.tsx'))->toThrow(InvalidWorkspacePath::class);
+});
+
+it('leaves a cancelled answer and the request it answered out of the agent history', function (): void {
+    Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Pedido cancelado']);
+    Message::factory()->for($this->project)->assistant()->create(['status' => MessageStatus::Cancelled, 'content' => 'Comecei...']);
+    $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Crie a página Contato']);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($prompt, $answer);
+
+    CodeAgent::assertPrompted(fn ($prompt) => ! collect($prompt->agent->messages())->contains(fn ($message) => str_contains((string) $message->content, 'Pedido cancelado')));
 });

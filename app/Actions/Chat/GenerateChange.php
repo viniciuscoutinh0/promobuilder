@@ -47,20 +47,27 @@ final readonly class GenerateChange
         private ProjectWorkspace $workspace,
         private RecordVersion $recordVersion,
         private RecordTokenUsage $recordTokenUsage,
+        private CancelGeneration $cancelGeneration,
     ) {}
 
     public function handle(Message $prompt, Message $answer): void
     {
-        if ($answer->status->isFinal()) {
+        // Only a queued answer starts: one stopped while it waited stays cancelled.
+        $started = Message::query()
+            ->whereKey($answer->id)
+            ->where('status', MessageStatus::Pending->value)
+            ->update(['status' => MessageStatus::Running->value]);
+
+        if ($started === 0) {
             return;
         }
 
+        $answer->refresh();
         $project = $prompt->project()->firstOrFail();
 
         // A crashed earlier run may have left edits behind; never commit them under this prompt.
         $this->workspace->discardChanges($project);
 
-        $answer->update(['status' => MessageStatus::Running]);
         $this->broadcast($answer, '', 'Analisando o pedido');
 
         $interview = app(InterviewForRequestQuery::class)->handle($prompt);
@@ -81,6 +88,12 @@ final readonly class GenerateChange
             $response = $agent->stream($this->promptText($project, $prompt), model: $model);
 
             foreach ($response as $event) {
+                if ($this->cancelGeneration->isRequested($answer)) {
+                    $this->stop($project, $answer, $text, $activity);
+
+                    return;
+                }
+
                 if ($event instanceof StreamEnd) {
                     // Each step sends the whole context again: the cost driver of an answer.
                     $steps += $event->steps->count();
@@ -107,8 +120,22 @@ final readonly class GenerateChange
             }
 
             $text = trim($response->text ?? $text);
+
+            if ($this->cancelGeneration->isRequested($answer)) {
+                $this->stop($project, $answer, $text, $activity);
+
+                return;
+            }
+
             $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
         } catch (Throwable $exception) {
+            // Stopped by the person while the call was failing: a cancellation, not a failure.
+            if ($this->cancelGeneration->isRequested($answer)) {
+                $this->stop($project, $answer, $text, $activity);
+
+                return;
+            }
+
             $this->workspace->discardChanges($project);
             $answer->update(['status' => MessageStatus::Failed, 'error' => Str::limit($exception->getMessage(), 2000)]);
             $this->broadcast($answer, $text);
@@ -166,19 +193,40 @@ final readonly class GenerateChange
     }
 
     /**
+     * The person stopped the answer: nothing of this run reaches the project. The text so far stays,
+     * shown as cancelled. The stream ends before StreamEnd, so the tokens of this run are not known.
+     */
+    private function stop(Project $project, Message $answer, string $text, ActivityLog $activity): void
+    {
+        $this->workspace->discardChanges($project);
+        $answer->update([
+            'status' => MessageStatus::Cancelled,
+            'content' => trim($text),
+            'activity' => $activity->toolCount() > 0 ? $activity->entries() : null,
+        ]);
+        $this->broadcast($answer, $answer->content);
+    }
+
+    /**
      * Completed messages before the prompt, oldest first, as the model's conversation.
      *
      * @return list<AiMessage>
      */
     private function history(Project $project, Message $prompt): array
     {
-        return $project->messages()
+        $messages = $project->messages()
             ->where('id', '<', $prompt->id)
-            ->where('status', MessageStatus::Completed->value)
+            ->whereIn('status', [MessageStatus::Completed->value, MessageStatus::Cancelled->value])
             ->latest('id')
             ->limit((int) config('promobuilder.history_messages'))
-            ->get(['id', 'role', 'content', 'questions'])
+            ->get(['id', 'role', 'status', 'content', 'questions'])
             ->reverse()
+            ->values();
+
+        // A cancelled answer and the request it left unanswered are not part of the conversation.
+        return $messages
+            ->reject(fn (Message $message, int $index): bool => $message->status === MessageStatus::Cancelled
+                || ($message->role === MessageRole::User && $messages->get($index + 1)?->status === MessageStatus::Cancelled))
             ->map(fn (Message $message): AiMessage => $message->role === MessageRole::User
                 ? new UserMessage($message->content)
                 : new AssistantMessage($message->questions === null ? $message->content : $message->content."\n\n".RoundText::questions($message->questions)))

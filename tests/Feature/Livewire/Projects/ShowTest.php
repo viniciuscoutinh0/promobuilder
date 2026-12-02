@@ -644,3 +644,44 @@ it('shows sent answers as questions over chips of the chosen options', function 
         ->assertSeeHtml('dark:text-zinc-100">Preço</span>')
         ->assertSeeHtml('border-dashed');
 });
+
+it('swaps send for stop while the agent works, for people who edit', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id]);
+    Message::factory()->for($project)->assistant()->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('aria-label="Parar"')
+        ->assertDontSeeHtml('aria-label="Enviar"');
+});
+
+it('stops the answer being generated', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->assistant()->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('stop');
+
+    expect($answer->refresh()->status)->toBe(MessageStatus::Cancelled);
+});
+
+it('does not let viewers stop an answer', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->assistant()->pending()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->call('stop');
+
+    expect($answer->refresh()->status)->toBe(MessageStatus::Pending);
+});
+
+it('shows a cancelled answer with its text so far and a cancelled seal', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Cancelled, 'content' => 'Comecei a criar a página']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Comecei a criar a página')
+        ->assertSee('Cancelada')
+        ->assertDontSeeHtml('aria-label="Copiar resposta"');
+});
