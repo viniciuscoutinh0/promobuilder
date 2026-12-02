@@ -128,7 +128,7 @@ return [
     'files' => [
         'disk' => 'local',
         'directory' => 'project-files',
-        'max_file_kb' => (int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 20 * 1024),
+        'max_file_kb' => (int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 50 * 1024),
         'max_project_mb' => (int) env('PROMOBUILDER_FILES_MAX_PROJECT_MB', 200),
         // Rows import_spreadsheet seeds at most; above that the data belongs in the company databases.
         'max_seed_rows' => (int) env('PROMOBUILDER_FILES_MAX_SEED_ROWS', 10_000),

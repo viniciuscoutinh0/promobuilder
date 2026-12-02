@@ -21,4 +21,4 @@ Fatos do PromoBuilder:
 
 - Nenhuma infraestrutura nova além da extração de texto.
 - A busca é por palavra, não por sentido. Para os volumes esperados, ler o texto inteiro do arquivo cabe no contexto.
-- Um projeto com muitos documentos longos gasta mais tokens por leitura; o limite de 200 MB por projeto e o de 20 MB por arquivo seguram o caso extremo.
+- Um projeto com muitos documentos longos gasta mais tokens por leitura; o limite de 200 MB por projeto e o de 50 MB por arquivo seguram o caso extremo.
