@@ -7,6 +7,7 @@ use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Exceptions\Workspace\InvalidWorkspacePath;
@@ -111,7 +112,7 @@ function askQuestionsCall(string $id = 'call_q'): ToolCall
     ]]]);
 }
 
-it('writes only SPEC.md in the planning mode and records it as the app spec version', function (): void {
+it('keeps the SPEC.md of the planning mode as a draft, without touching the project', function (): void {
     $this->prompt->update(['plan_mode' => true]);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/App.tsx', 'content' => 'export default () => null;']),
@@ -121,11 +122,48 @@ it('writes only SPEC.md in the planning mode and records it as the app spec vers
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    $version = $this->project->versions()->sole();
-    expect($version->summary)->toBe('Spec do app')
-        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md'))->toContain('## Objetivo')
-        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/App.tsx'))->not->toBe('export default () => null;')
-        ->and($this->answer->refresh()->plan_mode)->toBeTrue();
+    $this->answer->refresh();
+    expect($this->project->versions()->count())->toBe(0)
+        ->and($this->answer->spec_state)->toBe(SpecDraftState::Pending)
+        ->and($this->answer->spec_draft)->toContain('## Objetivo')
+        ->and($this->answer->plan_mode)->toBeTrue()
+        ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('SPEC.md')
+        ->and(app(ProjectWorkspace::class)->readFile($this->project, 'src/App.tsx'))->not->toBe('export default () => null;');
+});
+
+it('revises the pending draft: the agent sees it, and the new draft replaces it', function (): void {
+    $old = Message::factory()->for($this->project)->assistant()->create([
+        'plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\n## Objetivo\nTrocas.",
+    ]);
+    $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'plan_mode' => true, 'content' => 'Inclua devoluções']);
+    $answer = Message::factory()->for($this->project)->pending()->create();
+    $seen = null;
+    CodeAgent::fake([
+        function () use (&$seen): ToolCall {
+            // What the agent finds in the workspace when it starts.
+            $seen = app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md');
+
+            return new ToolCall('call_1', 'write_file', ['path' => 'SPEC.md', 'content' => "# Spec\n\n## Objetivo\nTrocas e devoluções."]);
+        },
+        'Revisei a spec.',
+    ]);
+
+    app(GenerateChange::class)->handle($prompt, $answer);
+
+    expect($seen)->toBe("# Spec\n\n## Objetivo\nTrocas.")
+        ->and($old->refresh()->spec_state)->toBe(SpecDraftState::Superseded)
+        ->and($answer->refresh()->spec_state)->toBe(SpecDraftState::Pending)
+        ->and($answer->spec_draft)->toContain('devoluções')
+        ->and($this->project->versions()->count())->toBe(0);
+});
+
+it('keeps no draft when the planning answer only asks questions', function (): void {
+    $this->prompt->update(['plan_mode' => true]);
+    CodeAgent::fake([askQuestionsCall()]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->spec_state)->toBeNull();
 });
 
 it('keeps interviewing in the planning mode until the round limit', function (int $roundsAsked, bool $allowed): void {

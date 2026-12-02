@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +73,7 @@ final class Message extends Model
             'cached_input_tokens' => 'int',
             'questions' => 'array',
             'activity' => 'array',
+            'spec_state' => SpecDraftState::class,
             'answers' => 'array',
             'plan_mode' => 'bool',
         ];

@@ -89,16 +89,7 @@
                     @elseif ($message->questions !== null)
                         <x-chat.questionnaire :message="$message" :interactive="$this->canEdit && $this->openRoundId === $message->id" />
                     @elseif ($message->plan_mode && $message->status === \App\Enums\MessageStatus::Completed)
-                        <div class="w-full space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-                            <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white"><flux:icon.document-text variant="mini" class="size-4 shrink-0" /> Spec do app</div>
-                            <x-chat.markdown :text="$message->content" />
-                            @if ($this->canEdit && $this->specReadyId === $message->id)
-                                <div class="flex justify-end gap-2">
-                                    <flux:button size="sm" icon="pencil-square" wire:click="editSpec">Editar spec</flux:button>
-                                    <flux:button size="sm" variant="primary" icon="sparkles" wire:click="buildFromSpec">Gerar app</flux:button>
-                                </div>
-                            @endif
-                        </div>
+                        <x-chat.spec-card :message="$message" :actionable="$this->canEdit && $this->specReadyId === $message->id" />
                     @else
                         <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-2">
                             <x-chat.activity :message="$message" />
@@ -338,13 +329,13 @@
     <flux:modal name="spec-editor" class="w-full max-w-3xl">
         <form wire:submit="saveSpec" class="space-y-4">
             <div>
-                <flux:heading size="lg">Editar spec</flux:heading>
-                <flux:text class="mt-1">O SPEC.md em markdown. Salvar cria uma nova versão do projeto.</flux:text>
+                <flux:heading size="lg">Editar rascunho da spec</flux:heading>
+                <flux:text class="mt-1">Em markdown. Salvar muda só o rascunho; o projeto muda quando você aprovar.</flux:text>
             </div>
             <flux:textarea wire:model="specDraft" rows="18" class="font-mono text-sm" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
-                <flux:button type="submit" variant="primary">Salvar spec</flux:button>
+                <flux:button type="submit" variant="primary">Salvar rascunho</flux:button>
             </div>
         </form>
     </flux:modal>

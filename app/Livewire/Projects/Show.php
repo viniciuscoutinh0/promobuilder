@@ -6,9 +6,11 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\AnswerQuestions;
+use App\Actions\Chat\ApproveSpecDraft;
 use App\Actions\Chat\CancelGeneration;
+use App\Actions\Chat\DiscardSpecDraft;
 use App\Actions\Chat\SendMessage;
-use App\Actions\Code\SaveFileEdit;
+use App\Actions\Chat\UpdateSpecDraft;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
 use App\Actions\Preview\IssuePreviewCode;
@@ -26,16 +28,15 @@ use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Feedback\CannotRateMessage;
-use App\Exceptions\Workspace\WorkspaceException;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Services\Preview\PreviewUrl;
-use App\Services\Workspace\ProjectWorkspace;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -330,55 +331,74 @@ final class Show extends Component
     #[Computed]
     public function specReadyId(): ?int
     {
-        $last = $this->messages->last();
-
-        return $last !== null && $last->role === MessageRole::Assistant && $last->plan_mode
-            && $last->questions === null && $last->status === MessageStatus::Completed ? $last->id : null;
+        return app(PendingSpecDraftQuery::class)->handle($this->project)?->id;
     }
 
-    public function buildFromSpec(): void
+    /**
+     * Approves the pending draft as the project's SPEC.md and builds the app from it (ADR 0006).
+     */
+    public function approveSpec(): void
     {
-        if ($this->canEditNow()) {
-            $this->queuePrompt('Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+        $draft = $this->pendingDraft();
+
+        if ($draft === null || ! $this->canEditNow()) {
+            return;
         }
+
+        try {
+            app(ApproveSpecDraft::class)->handle($draft, Auth::user());
+        } catch (GenerationInProgress) {
+            Flux::toast('Aguarde a IA terminar antes de aprovar a spec.', variant: 'warning');
+
+            return;
+        }
+
+        unset($this->specReadyId, $this->versions, $this->currentVersion, $this->isBuilding);
+        $this->queuePrompt('Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+    }
+
+    public function discardSpec(): void
+    {
+        $draft = $this->pendingDraft();
+
+        if ($draft !== null && $this->canEditNow()) {
+            app(DiscardSpecDraft::class)->handle($draft);
+            unset($this->messages, $this->specReadyId);
+        }
+    }
+
+    private function pendingDraft(): ?Message
+    {
+        return app(PendingSpecDraftQuery::class)->handle($this->project);
     }
 
     public function editSpec(): void
     {
-        if (! $this->canEditNow()) {
+        $draft = $this->pendingDraft();
+
+        if ($draft === null || ! $this->canEditNow()) {
             return;
         }
 
-        try {
-            $this->specDraft = app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md');
-        } catch (WorkspaceException) {
-            $this->specDraft = '';
-        }
-
+        $this->specDraft = (string) $draft->spec_draft;
         Flux::modal('spec-editor')->show();
     }
 
+    /**
+     * Saves the edited draft. Only the draft changes; the project waits for the approval.
+     */
     public function saveSpec(): void
     {
-        if (! $this->canEditNow()) {
+        $draft = $this->pendingDraft();
+
+        if ($draft === null || ! $this->canEditNow()) {
             return;
         }
 
-        try {
-            $version = app(SaveFileEdit::class)->handle($this->project, Auth::user(), 'SPEC.md', $this->specDraft);
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a IA terminar antes de salvar.', variant: 'warning');
-
-            return;
-        } catch (WorkspaceException) {
-            Flux::toast('Não foi possível salvar a spec.', variant: 'danger');
-
-            return;
-        }
-
+        app(UpdateSpecDraft::class)->handle($draft, $this->specDraft);
+        unset($this->messages);
         Flux::modal('spec-editor')->close();
-        unset($this->versions, $this->currentVersion, $this->isBuilding);
-        Flux::toast($version === null ? 'Nada mudou.' : "Spec salva como versão {$version->number}.");
+        Flux::toast('Rascunho da spec salvo.');
     }
 
     private function canEditNow(): bool

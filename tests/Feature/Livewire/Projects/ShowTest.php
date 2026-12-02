@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\BuildStatus;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
@@ -277,31 +278,60 @@ it('skips the rest of the interview and builds from the recommendations', functi
         ->and($request->content)->toContain('Decisões assumidas');
 });
 
-it('shows the spec summary with edit and build actions after the planning', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
+it('shows the spec draft with edit, discard and approve actions after the planning', function (): void {
     $project = Project::factory()->create();
-    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'A spec está pronta: app de trocas para as lojas.']);
+    Message::factory()->for($project)->assistant()->create([
+        'plan_mode' => true, 'content' => 'A spec está pronta: app de trocas para as lojas.',
+        'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\n## Objetivo\nTrocas nas lojas.",
+    ]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSee('A spec está pronta')
-        ->assertSee('Editar spec')
-        ->assertSee('Gerar app')
-        ->call('buildFromSpec');
-
-    $request = $project->messages()->where('role', 'user')->sole();
-    expect($request->kind)->toBe(MessageKind::BuildSpec)
-        ->and($request->content)->toBe('Construa o app seguindo o SPEC.md.');
+        ->assertSee('Trocas nas lojas.')
+        ->assertSee('Aguardando aprovação')
+        ->assertSee('Editar')
+        ->assertSee('Descartar')
+        ->assertSee('Aprovar e gerar app');
 });
 
-it('saves the edited spec as a new version', function (): void {
-    $workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $workspacesPath);
+it('approves the draft as the project SPEC.md and builds the app from it', function (): void {
+    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Queue::fake();
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
-    app(ProjectWorkspace::class)->writeFile($project, 'SPEC.md', "# Spec\n\n## Objetivo\nTrocas.");
-    app(ProjectWorkspace::class)->commit($project, 'spec');
-    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'Spec pronta.']);
+    $draft = Message::factory()->for($project)->assistant()->create([
+        'plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\n## Objetivo\nTrocas.",
+    ]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('approveSpec');
+
+    $request = $project->messages()->where('role', 'user')->sole();
+    expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Approved)
+        ->and(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas.')
+        ->and($request->kind)->toBe(MessageKind::BuildSpec)
+        ->and($request->content)->toBe('Construa o app seguindo o SPEC.md.');
+    File::deleteDirectory($path);
+});
+
+it('discards the draft without touching the project', function (): void {
+    $project = Project::factory()->create();
+    $draft = Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => '# Spec']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('discardSpec')
+        ->assertSee('Descartada')
+        ->assertDontSee('Aprovar e gerar app');
+
+    expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Discarded)
+        ->and($project->versions()->count())->toBe(0);
+});
+
+it('edits the draft only, not the project', function (): void {
+    $project = Project::factory()->create();
+    $draft = Message::factory()->for($project)->assistant()->create([
+        'plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\n## Objetivo\nTrocas.",
+    ]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->call('editSpec')
@@ -309,23 +339,26 @@ it('saves the edited spec as a new version', function (): void {
         ->set('specDraft', "# Spec\n\n## Objetivo\nTrocas e devoluções.")
         ->call('saveSpec');
 
-    expect(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas e devoluções')
-        ->and($project->versions()->latest('number')->first()->source)->toBe(VersionSource::Manual);
-    File::deleteDirectory($workspacesPath);
+    expect($draft->refresh()->spec_draft)->toContain('Trocas e devoluções')
+        ->and($project->versions()->count())->toBe(0);
 });
 
-it('does not let viewers build from or edit the spec', function (): void {
+it('does not let viewers approve, discard or edit the draft', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
-    Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'content' => 'Spec pronta.']);
+    $draft = Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => '# Spec']);
     $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
 
     Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
-        ->assertDontSee('Gerar app')
-        ->call('buildFromSpec')
+        ->assertDontSee('Aprovar e gerar app')
+        ->call('approveSpec')
+        ->call('discardSpec')
+        ->set('specDraft', 'Outra')
         ->call('saveSpec');
 
-    expect($project->messages()->count())->toBe(1);
+    expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Pending)
+        ->and($draft->spec_draft)->toBe('# Spec')
+        ->and($project->messages()->count())->toBe(1);
 });
 
 it('starts a fix for the failed current build on request', function (): void {

@@ -11,12 +11,14 @@ use App\Ai\Interview\RoundText;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
 use App\Queries\Chat\InterviewForRequestQuery;
+use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +73,8 @@ final readonly class GenerateChange
         $this->broadcast($answer, '', 'Analisando o pedido');
 
         $interview = app(InterviewForRequestQuery::class)->handle($prompt);
+        // The planning mode works on the pending draft, if any, written in the workspace for this run only.
+        $specBefore = $interview->planning ? $this->openSpecDraft($project) : null;
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
@@ -127,7 +131,16 @@ final readonly class GenerateChange
                 return;
             }
 
-            $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+            if ($interview->planning) {
+                // The planning mode never changes the project: what it wrote to SPEC.md becomes a draft.
+                $spec = $this->readSpec($project);
+                $this->workspace->discardChanges($project);
+                $draft = $spec !== null && $spec !== $specBefore ? $spec : null;
+                $sha = null;
+            } else {
+                $draft = null;
+                $sha = $this->workspace->commit($project, Str::limit($prompt->content, 72));
+            }
         } catch (Throwable $exception) {
             // Stopped by the person while the call was failing: a cancellation, not a failure.
             if ($this->cancelGeneration->isRequested($answer)) {
@@ -149,7 +162,7 @@ final readonly class GenerateChange
 
         // Version first, then Completed, under the project lock SaveFileEdit also takes: a manual
         // save cannot slip in between and end up older than the current version.
-        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview, $activity): void {
+        DB::transaction(function () use ($project, $prompt, $answer, $sha, $text, $model, $inputTokens, $outputTokens, $isAutofix, $attempt, $steps, $toolCalls, $cachedInputTokens, $interview, $activity, $draft): void {
             Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
 
             if ($sha !== null) {
@@ -159,7 +172,6 @@ final readonly class GenerateChange
                     $isAutofix ? VersionSource::Autofix : VersionSource::Chat,
                     match (true) {
                         $isAutofix => "Correção automática do build (tentativa {$attempt})",
-                        $interview->planning => 'Spec do app',
                         // Answers say little about the change; the request the interview started from names it.
                         $prompt->kind === MessageKind::Answers => Str::limit(app(PreviousRequestQuery::class)->handle($prompt, MessageKind::Prompt)?->content ?? $prompt->content, 250),
                         default => Str::limit($prompt->content, 250),
@@ -170,7 +182,15 @@ final readonly class GenerateChange
                 );
             }
 
+            if ($draft !== null) {
+                $project->messages()
+                    ->where('spec_state', SpecDraftState::Pending->value)
+                    ->update(['spec_state' => SpecDraftState::Superseded->value]);
+            }
+
             $answer->update([
+                'spec_draft' => $draft,
+                'spec_state' => $draft !== null ? SpecDraftState::Pending : null,
                 'status' => MessageStatus::Completed,
                 'content' => $text !== '' ? $text : ($interview->asked() ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $interview->questions(),
@@ -190,6 +210,30 @@ final readonly class GenerateChange
         }
 
         $this->broadcast($answer, $answer->content);
+    }
+
+    /**
+     * Writes the pending spec draft into the workspace, uncommitted, so the planning agent reads and
+     * revises it. Returns the SPEC.md the run starts from.
+     */
+    private function openSpecDraft(Project $project): ?string
+    {
+        $draft = app(PendingSpecDraftQuery::class)->handle($project);
+
+        if ($draft !== null && $draft->spec_draft !== null) {
+            $this->workspace->writeFile($project, 'SPEC.md', $draft->spec_draft);
+
+            return $draft->spec_draft;
+        }
+
+        return $this->readSpec($project);
+    }
+
+    private function readSpec(Project $project): ?string
+    {
+        return in_array('SPEC.md', $this->workspace->listFiles($project), true)
+            ? $this->workspace->readFile($project, 'SPEC.md')
+            : null;
     }
 
     /**
