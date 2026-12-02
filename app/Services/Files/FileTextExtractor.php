@@ -10,6 +10,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use RuntimeException;
 use Smalot\PdfParser\Parser as PdfParser;
@@ -47,7 +48,23 @@ final class FileTextExtractor
             : new ExtractedFileData($data->summary, mb_substr($data->content, 0, self::MAX_CHARS)."\n\n[Texto cortado: o arquivo é maior que o limite.]");
     }
 
-    private function spreadsheet(string $path, string $extension): ExtractedFileData
+    /**
+     * Every non-empty row of each sheet, header first, keyed by sheet title: what import_spreadsheet seeds.
+     *
+     * @return array<string, list<list<string>>>
+     */
+    public function sheets(string $path, string $extension): array
+    {
+        $sheets = [];
+
+        foreach ($this->book($path, $extension)->getAllSheets() as $sheet) {
+            $sheets[$sheet->getTitle()] = $this->rows($sheet);
+        }
+
+        return $sheets;
+    }
+
+    private function book(string $path, string $extension): Spreadsheet
     {
         $reader = IOFactory::createReader(match ($extension) {
             'csv' => 'Csv',
@@ -55,7 +72,13 @@ final class FileTextExtractor
             default => 'Xlsx',
         });
         $reader->setReadDataOnly(true);
-        $book = $reader->load($path);
+
+        return $reader->load($path);
+    }
+
+    private function spreadsheet(string $path, string $extension): ExtractedFileData
+    {
+        $book = $this->book($path, $extension);
         $parts = [];
         $sheets = [];
 

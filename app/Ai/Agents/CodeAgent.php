@@ -8,6 +8,7 @@ use App\Ai\Interview\Interview;
 use App\Ai\Skills\AgentSkills;
 use App\Ai\Tools\AskQuestions;
 use App\Ai\Tools\DeleteFile;
+use App\Ai\Tools\ImportSpreadsheet;
 use App\Ai\Tools\ListFiles;
 use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\ReadFile;
@@ -157,6 +158,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new ReadFile($this->project, $this->workspace),
             new ReadUpload($this->project),
             new SearchUploads($this->project),
+            new ImportSpreadsheet($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
             new LoadSkill(app(AgentSkills::class)),
