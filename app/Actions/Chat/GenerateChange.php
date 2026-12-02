@@ -12,7 +12,6 @@ use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Enums\ProjectFileStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
@@ -341,8 +340,7 @@ final readonly class GenerateChange
         $disk = (string) config('promobuilder.files.disk');
 
         return $attached
-            ->filter(fn (ProjectFile $file): bool => $file->status === ProjectFileStatus::Ready
-                && ($file->kind === FileKind::Image && $file->extension !== 'svg' || $file->kind === FileKind::Pdf && ! $file->has_text))
+            ->filter(fn (ProjectFile $file): bool => $file->status->isReady() && $file->seenAsFile())
             ->map(fn (ProjectFile $file): StoredImage|StoredDocument => $file->kind === FileKind::Image
                 ? Image::fromStorage($file->path, $disk)
                 : Document::fromStorage($file->path, $disk))

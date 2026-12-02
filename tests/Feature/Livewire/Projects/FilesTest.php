@@ -28,7 +28,7 @@ it('keeps the files an editor uploads', function (): void {
         ->set('uploads', [UploadedFile::fake()->create('briefing.docx', 20, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')])
         ->assertHasNoErrors()
         ->assertSee('briefing.docx')
-        ->assertDispatched('project-files-changed');
+        ->assertDispatched('project-files::changed');
 
     expect($project->files()->sole()->name)->toBe('briefing.docx');
 });
@@ -63,7 +63,16 @@ it('deletes a file for editors', function (): void {
 
     Livewire::actingAs($project->owner)->test(Files::class, ['project' => $project])
         ->call('delete', $file->id)
-        ->assertDispatched('project-files-changed');
+        ->assertDispatched('project-files::changed');
 
     expect($project->files()->count())->toBe(0);
+});
+
+it('tells the person to save old Office files in the new format', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Files::class, ['project' => $project])
+        ->set('uploads', [UploadedFile::fake()->create('apresentacao.ppt', 20, 'application/vnd.ms-powerpoint')])
+        ->assertHasErrors('uploads.0')
+        ->assertSee('salve como .pptx');
 });

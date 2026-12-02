@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Files\StoreProjectFile;
 use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
+use App\Exceptions\Files\FileContentMismatch;
 use App\Exceptions\Files\FileTypeNotAllowed;
 use App\Exceptions\Files\ProjectStorageFull;
 use App\Jobs\ExtractProjectFileJob;
@@ -42,7 +43,17 @@ it('refuses a file that does not fit in the project storage', function (): void 
     config()->set('promobuilder.files.max_project_mb', 1);
     ProjectFile::factory()->for($this->project)->create(['size' => 1024 * 1024 - 10]);
 
-    expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->create('grande.pdf', 1)))
+    expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, UploadedFile::fake()->create('grande.pdf', 1, 'application/pdf')))
         ->toThrow(ProjectStorageFull::class);
     expect($this->project->files()->count())->toBe(1);
+});
+
+it('refuses a file whose contents are not what its extension says', function (): void {
+    // A real upload: its MIME type comes from the bytes (fake uploads report it from the name).
+    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto, não uma imagem');
+    $text = new UploadedFile($path, 'tela.png', null, null, true);
+
+    expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, $text))
+        ->toThrow(FileContentMismatch::class);
+    expect($this->project->files()->count())->toBe(0);
 });

@@ -18,7 +18,7 @@ final class ExtractProjectFileJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 2;
+    public int $tries = 3;
 
     public int $timeout = 120;
 
@@ -29,7 +29,7 @@ final class ExtractProjectFileJob implements ShouldQueue
      */
     public function backoff(): array
     {
-        return [10];
+        return [10, 60];
     }
 
     public function handle(ExtractProjectFile $action): void

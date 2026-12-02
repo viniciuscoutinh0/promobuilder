@@ -14,7 +14,6 @@ use App\Actions\Chat\SendMessage;
 use App\Actions\Chat\UpdateSpecDraft;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
-use App\Actions\Files\StoreProjectFile;
 use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Projects\RenameProject;
 use App\Actions\Versions\RestoreVersion;
@@ -32,8 +31,7 @@ use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Exceptions\Feedback\CannotRateMessage;
-use App\Exceptions\Files\FilesException;
-use App\Exceptions\Files\ProjectStorageFull;
+use App\Livewire\Concerns\StoresProjectUploads;
 use App\Livewire\Forms\AnswerFeedbackForm;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -62,6 +60,7 @@ use Livewire\WithFileUploads;
 
 final class Show extends Component
 {
+    use StoresProjectUploads;
     use WithFileUploads;
 
     #[Locked]
@@ -576,19 +575,9 @@ final class Show extends Component
 
         $this->validate(['pendingUploads.*' => ProjectFileUpload::rules()]);
 
-        foreach ($this->pendingUploads as $upload) {
-            try {
-                $this->attachedFileIds[] = app(StoreProjectFile::class)->handle($this->project, Auth::user(), $upload)->id;
-            } catch (ProjectStorageFull) {
-                Flux::toast('O projeto não tem mais espaço para arquivos. Apague algum na aba Arquivos.', variant: 'danger');
-            } catch (FilesException) {
-                Flux::toast("Não foi possível anexar {$upload->getClientOriginalName()}.", variant: 'danger');
-            }
-        }
-
+        $this->attachedFileIds = [...$this->attachedFileIds, ...$this->storeUploads($this->project, $this->pendingUploads)];
         $this->pendingUploads = [];
         unset($this->attachedFiles);
-        $this->dispatch('project-files-changed');
     }
 
     /**
@@ -596,6 +585,10 @@ final class Show extends Component
      */
     public function detach(int $fileId): void
     {
+        if (! $this->canEditNow()) {
+            return;
+        }
+
         $this->attachedFileIds = array_values(array_filter($this->attachedFileIds, fn (int $id): bool => $id !== $fileId));
         unset($this->attachedFiles);
     }

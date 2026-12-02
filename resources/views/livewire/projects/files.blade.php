@@ -1,6 +1,6 @@
 {{-- The Arquivos tab (docs/design.md, "Arquivos do projeto"): files the agent can read, import or copy into the app. --}}
 <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4"
-    @if ($this->files->contains(fn ($file) => $file->status === \App\Enums\ProjectFileStatus::Processing)) wire:poll.2s @endif>
+    @if ($this->files->contains(fn ($file) => $file->status->isProcessing())) wire:poll.2s @endif>
     @if ($this->canEdit)
         <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only>
             <flux:file-upload.dropzone
@@ -27,9 +27,9 @@
                         ? 'Não foi possível ler este arquivo. Apague e envie de novo, ou em outro formato.'
                         : collect([$file->summary ?? $file->kind->label(), \Illuminate\Support\Number::fileSize($file->size)])->implode(' · ')">
                     <x-slot name="actions">
-                        @if ($file->status !== \App\Enums\ProjectFileStatus::Ready)
+                        @unless ($file->status->isReady())
                             <flux:badge size="sm" :color="$file->status->color()">{{ $file->status->label() }}</flux:badge>
-                        @endif
+                        @endunless
                         <flux:button size="sm" variant="subtle" square :href="route('projects.files.download', [$project, $file])" aria-label="Baixar {{ $file->name }}">
                             <flux:icon.arrow-down-tray variant="mini" class="size-4" />
                         </flux:button>

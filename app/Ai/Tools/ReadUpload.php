@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Enums\FileKind;
-use App\Enums\ProjectFileStatus;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -42,14 +41,14 @@ final readonly class ReadUpload implements Tool
         $file = app(ProjectFileByNameQuery::class)->handle($this->project, $name);
 
         if ($file === null) {
-            return "Error: there is no uploaded file named {$name}; it may have been removed. Check the list of uploaded files.";
+            return "Error: {$name} is not among the uploaded files (arquivo removido, or never uploaded). Check the list of uploaded files.";
         }
 
-        if ($file->status === ProjectFileStatus::Processing) {
+        if ($file->status->isProcessing()) {
             return "Error: {$file->name} is still being read. Try again in a moment.";
         }
 
-        if ($file->status === ProjectFileStatus::Failed) {
+        if (! $file->status->isReady()) {
             return "Error: {$file->name} could not be read ({$file->error}). Ask the person to upload it again or in another format.";
         }
 

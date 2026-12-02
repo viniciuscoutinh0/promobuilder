@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Files\DeleteProjectFile;
-use App\Actions\Files\StoreProjectFile;
-use App\Exceptions\Files\FilesException;
-use App\Exceptions\Files\ProjectStorageFull;
+use App\Livewire\Concerns\StoresProjectUploads;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Queries\Files\ProjectFilesQuery;
@@ -16,7 +14,6 @@ use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -30,6 +27,7 @@ use Livewire\WithFileUploads;
  */
 final class Files extends Component
 {
+    use StoresProjectUploads;
     use WithFileUploads;
 
     #[Locked]
@@ -60,7 +58,7 @@ final class Files extends Component
     /**
      * Files attached in the chat land in this list too.
      */
-    #[On('project-files-changed')]
+    #[On('project-files::changed')]
     public function refreshFiles(): void
     {
         unset($this->files);
@@ -82,13 +80,9 @@ final class Files extends Component
 
         $this->validate(['uploads.*' => ProjectFileUpload::rules()]);
 
-        foreach ($this->uploads as $upload) {
-            $this->keep($upload);
-        }
-
+        $this->storeUploads($this->project, $this->uploads);
         $this->uploads = [];
         unset($this->files);
-        $this->dispatch('project-files-changed');
     }
 
     public function delete(int $fileId): void
@@ -101,23 +95,12 @@ final class Files extends Component
 
         app(DeleteProjectFile::class)->handle($file);
         unset($this->files);
-        $this->dispatch('project-files-changed');
+        $this->dispatch('project-files::changed');
     }
 
     public function render(): View
     {
         return view('livewire.projects.files');
-    }
-
-    private function keep(UploadedFile $upload): void
-    {
-        try {
-            app(StoreProjectFile::class)->handle($this->project, Auth::user(), $upload);
-        } catch (ProjectStorageFull) {
-            Flux::toast('O projeto não tem mais espaço para arquivos (limite de '.config('promobuilder.files.max_project_mb').' MB). Apague algum antes.', variant: 'danger');
-        } catch (FilesException) {
-            Flux::toast("Não foi possível guardar {$upload->getClientOriginalName()}.", variant: 'danger');
-        }
     }
 
     private function canEditNow(): bool

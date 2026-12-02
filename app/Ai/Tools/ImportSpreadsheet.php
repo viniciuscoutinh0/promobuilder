@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Enums\FileKind;
-use App\Enums\ProjectFileStatus;
+use App\Exceptions\Files\InvalidSpreadsheetImport;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
 use App\Services\Files\FileTextExtractor;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 use Throwable;
@@ -45,20 +44,25 @@ final readonly class ImportSpreadsheet implements Tool
     public function handle(Request $request): string
     {
         $table = (string) $request['table'];
-        $mapping = $this->mapping((array) ($request['columns'] ?? []));
 
-        if (preg_match(self::IDENTIFIER, $table) !== 1 || is_string($mapping)) {
-            return is_string($mapping) ? $mapping : "Error: {$table} is not a valid table name (lowercase letters, digits and _).";
+        try {
+            if (preg_match(self::IDENTIFIER, $table) !== 1) {
+                throw InvalidSpreadsheetImport::badTable($table);
+            }
+
+            $mapping = $this->mapping((array) ($request['columns'] ?? []));
+        } catch (InvalidSpreadsheetImport $exception) {
+            return 'Error: '.$exception->getMessage();
         }
 
         $file = app(ProjectFileByNameQuery::class)->handle($this->project, (string) $request['name']);
 
-        if ($file === null || $file->kind !== FileKind::Spreadsheet || $file->status !== ProjectFileStatus::Ready) {
+        if ($file === null || $file->kind !== FileKind::Spreadsheet || ! $file->status->isReady()) {
             return "Error: there is no ready spreadsheet named {$request['name']} among the uploaded files.";
         }
 
         try {
-            $sheets = app(FileTextExtractor::class)->sheets(Storage::disk(config('promobuilder.files.disk'))->path($file->path), $file->extension);
+            $sheets = app(FileTextExtractor::class)->sheets($file->localPath(), $file->extension);
         } catch (Throwable $exception) {
             return "Error: {$file->name} could not be read: {$exception->getMessage()}";
         }
@@ -94,7 +98,7 @@ final readonly class ImportSpreadsheet implements Tool
         $path = $this->nextMigration($table);
 
         try {
-            $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name));
+            $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name), (int) config('promobuilder.files.max_seed_bytes'));
         } catch (WorkspaceException $exception) {
             return 'Error: '.$exception->getMessage();
         }
@@ -125,9 +129,11 @@ final readonly class ImportSpreadsheet implements Tool
 
     /**
      * @param  array<mixed>  $columns
-     * @return array<string, string>|string header => column, or the error for the agent
+     * @return array<string, string> header => column
+     *
+     * @throws InvalidSpreadsheetImport
      */
-    private function mapping(array $columns): array|string
+    private function mapping(array $columns): array
     {
         $mapping = [];
 
@@ -136,13 +142,13 @@ final readonly class ImportSpreadsheet implements Tool
             $column = trim((string) (is_array($pair) ? ($pair['column'] ?? '') : ''));
 
             if ($header === '' || preg_match(self::IDENTIFIER, $column) !== 1 || in_array($column, ['id', 'owner_id', 'created_at', 'updated_at'], true)) {
-                return "Error: map each header to a valid column name other than id, owner_id, created_at and updated_at (got \"{$column}\").";
+                throw InvalidSpreadsheetImport::badMapping($column);
             }
 
             $mapping[$header] = $column;
         }
 
-        return $mapping === [] ? 'Error: map at least one sheet header to a table column.' : $mapping;
+        return $mapping === [] ? throw InvalidSpreadsheetImport::emptyMapping() : $mapping;
     }
 
     /**
@@ -151,7 +157,8 @@ final readonly class ImportSpreadsheet implements Tool
      */
     private function sql(string $table, array $positions, array $rows, string $source): string
     {
-        $columns = implode(', ', array_keys($positions));
+        // Quoted: a valid column may still be an SQL keyword (order, group).
+        $columns = implode(', ', array_map(fn (string $column): string => "\"{$column}\"", array_keys($positions)));
         $statements = ["-- Seed of {$table} from {$source}: runs once per environment."];
 
         foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
@@ -165,7 +172,7 @@ final readonly class ImportSpreadsheet implements Tool
                 return '('.implode(', ', $cells).')';
             }, $chunk);
 
-            $statements[] = "INSERT INTO {$table} ({$columns}) VALUES\n".implode(",\n", $values).';';
+            $statements[] = "INSERT INTO \"{$table}\" ({$columns}) VALUES\n".implode(",\n", $values).';';
         }
 
         return implode("\n\n", $statements)."\n";

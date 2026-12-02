@@ -13,6 +13,16 @@ enum ProjectFileStatus: string
     case Ready = 'ready';
     case Failed = 'failed';
 
+    public function isReady(): bool
+    {
+        return $this === self::Ready;
+    }
+
+    public function isProcessing(): bool
+    {
+        return $this === self::Processing;
+    }
+
     public function label(): string
     {
         return match ($this) {

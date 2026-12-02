@@ -7,7 +7,6 @@ namespace App\Actions\Files;
 use App\Enums\ProjectFileStatus;
 use App\Models\ProjectFile;
 use App\Services\Files\FileTextExtractor;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -26,7 +25,7 @@ final readonly class ExtractProjectFile
         }
 
         try {
-            $data = $this->extractor->extract(Storage::disk(config('promobuilder.files.disk'))->path($file->path), $file->kind, $file->extension);
+            $data = $this->extractor->extract($file->localPath(), $file->kind, $file->extension);
         } catch (Throwable $exception) {
             report($exception);
             $file->update(['status' => ProjectFileStatus::Failed, 'error' => Str::limit($exception->getMessage(), 500)]);

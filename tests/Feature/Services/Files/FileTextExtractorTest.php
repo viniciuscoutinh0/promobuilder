@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\FileKind;
+use App\Exceptions\Files\UnreadableFile;
 use App\Services\Files\FileTextExtractor;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -135,3 +137,30 @@ function minimalPdf(string $text): string
 
     return $pdf.'trailer << /Size '.(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
 }
+
+it('gives dates in ISO 8601 and numbers as their raw values', function (): void {
+    $book = new Spreadsheet;
+    $sheet = $book->getActiveSheet()->setTitle('Trocas');
+    $sheet->fromArray([['Data', 'Valor']]);
+    $sheet->setCellValue('A2', Date::PHPToExcel(new DateTimeImmutable('2026-01-15')));
+    $sheet->getStyle('A2')->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+    $sheet->setCellValue('B2', 0.25);
+    $sheet->getStyle('B2')->getNumberFormat()->setFormatCode('0%');
+    (new Xlsx($book))->save($path = $this->dir.'trocas.xlsx');
+
+    expect(app(FileTextExtractor::class)->sheets($path, 'xlsx')['Trocas'])->toBe([['Data', 'Valor'], ['2026-01-15', '0.25']]);
+});
+
+it('refuses a sheet that claims more cells than the limit, before loading it', function (): void {
+    config()->set('promobuilder.files.max_sheet_cells', 10);
+    file_put_contents($path = $this->dir.'grande.csv', implode("\n", array_fill(0, 6, 'a,b')));
+
+    app(FileTextExtractor::class)->extract($path, FileKind::Spreadsheet, 'csv');
+})->throws(UnreadableFile::class, 'too large');
+
+it('refuses an Office file whose part expands beyond the limit (zip bomb)', function (): void {
+    config()->set('promobuilder.files.max_entry_bytes', 1000);
+    $path = officeFile($this->dir.'bomba.docx', ['word/document.xml' => str_repeat('<w:p/>', 1000)]);
+
+    app(FileTextExtractor::class)->extract($path, FileKind::Document, 'docx');
+})->throws(UnreadableFile::class, 'expands to');

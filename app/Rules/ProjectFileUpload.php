@@ -5,26 +5,39 @@ declare(strict_types=1);
 namespace App\Rules;
 
 use App\Enums\FileKind;
+use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Http\UploadedFile;
 
 /**
- * Validation of a file uploaded to a project, shared by the Arquivos panel and the chat attachments.
- * `extensions` checks the name the person gave; `mimes` checks the contents (a CSV reads as text).
+ * A file uploaded to a project must be of a kind the agent reads (docs/design.md, "Arquivos do
+ * projeto"). Old Office formats get a hint to save in the new one. StoreProjectFile also checks
+ * that the contents match the extension.
  */
-final class ProjectFileUpload
+final class ProjectFileUpload implements ValidationRule
 {
     /**
-     * @return list<string>
+     * The full rule set of an upload field, shared by the Arquivos panel and the chat attachments.
+     *
+     * @return list<mixed>
      */
     public static function rules(): array
     {
-        $extensions = implode(',', FileKind::extensions());
+        return ['required', 'file', 'max:'.(int) config('promobuilder.files.max_file_kb'), new self];
+    }
 
-        return [
-            'required',
-            'file',
-            'max:'.(int) config('promobuilder.files.max_file_kb'),
-            'extensions:'.$extensions,
-            'mimes:'.$extensions.',txt',
-        ];
+    public function validate(string $attribute, mixed $value, Closure $fail): void
+    {
+        $extension = $value instanceof UploadedFile ? strtolower($value->getClientOriginalExtension()) : '';
+
+        if ($extension === 'doc' || $extension === 'ppt') {
+            $fail("Arquivos .{$extension} não são aceitos: salve como .{$extension}x e envie de novo.");
+
+            return;
+        }
+
+        if (FileKind::fromExtension($extension) === null) {
+            $fail('Formato não aceito. Envie Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx), PDF ou imagens.');
+        }
     }
 }

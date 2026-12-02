@@ -23,3 +23,18 @@ it('lists every accepted extension', function (): void {
     expect(FileKind::extensions())->toContain('xlsx', 'docx', 'pptx', 'pdf', 'png')
         ->not->toContain('doc', 'ppt');
 });
+
+it('accepts contents that match the extension and refuses the rest', function (string $extension, string $mimeType, bool $matches): void {
+    expect(FileKind::fromExtension($extension)?->matchesContent($extension, $mimeType))->toBe($matches);
+})->with([
+    ['png', 'image/png', true],
+    ['jpg', 'image/jpeg', true],
+    ['png', 'text/plain', false],
+    ['pdf', 'application/pdf', true],
+    ['pdf', 'text/html', false],
+    ['csv', 'text/plain', true],
+    ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true],
+    ['docx', 'application/zip', true],
+    ['docx', 'text/plain', false],
+    ['svg', 'image/svg+xml', true],
+]);

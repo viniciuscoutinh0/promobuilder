@@ -130,9 +130,13 @@ final readonly class ProjectWorkspace
         File::copy($sourcePath, $absolute);
     }
 
-    public function writeFile(Project $project, string $relativePath, string $contents): void
+    /**
+     * @param  int|null  $maxBytes  a larger limit for data the platform writes (a seed migration);
+     *                              code keeps promobuilder.max_file_bytes
+     */
+    public function writeFile(Project $project, string $relativePath, string $contents, ?int $maxBytes = null): void
     {
-        $limit = (int) config('promobuilder.max_file_bytes');
+        $limit = $maxBytes ?? (int) config('promobuilder.max_file_bytes');
 
         if (strlen($contents) > $limit) {
             throw InvalidWorkspacePath::tooLarge($relativePath, strlen($contents), $limit);

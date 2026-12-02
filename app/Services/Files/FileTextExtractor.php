@@ -6,13 +6,15 @@ namespace App\Services\Files;
 
 use App\Data\Files\ExtractedFileData;
 use App\Enums\FileKind;
+use App\Exceptions\Files\UnreadableFile;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use RuntimeException;
 use Smalot\PdfParser\Parser as PdfParser;
 use ZipArchive;
 
@@ -21,7 +23,7 @@ use ZipArchive;
  * spreadsheets into sheets, headers and sample rows; Word and PowerPoint into markdown; PDF into
  * text per page. Images have no text.
  */
-final class FileTextExtractor
+final readonly class FileTextExtractor
 {
     /**
      * Rows of each sheet shown to the agent; the whole sheet is read only to import it.
@@ -64,6 +66,12 @@ final class FileTextExtractor
         return $sheets;
     }
 
+    /**
+     * Loads a workbook after checking its declared size, so a sheet that claims a million rows (or
+     * a cell at the far corner) is refused before it fills the memory.
+     *
+     * @throws UnreadableFile
+     */
     private function book(string $path, string $extension): Spreadsheet
     {
         $reader = IOFactory::createReader(match ($extension) {
@@ -71,8 +79,15 @@ final class FileTextExtractor
             'xls' => 'Xls',
             default => 'Xlsx',
         });
-        $reader->setReadDataOnly(true);
+        $limit = (int) config('promobuilder.files.max_sheet_cells');
 
+        foreach ($reader->listWorksheetInfo($path) as $info) {
+            if ((int) $info['totalRows'] * (int) $info['totalColumns'] > $limit) {
+                throw UnreadableFile::tooLarge("sheet {$info['worksheetName']} has {$info['totalRows']} rows and {$info['totalColumns']} columns");
+            }
+        }
+
+        // Formats are kept: they tell a date from a number.
         return $reader->load($path);
     }
 
@@ -94,14 +109,19 @@ final class FileTextExtractor
     }
 
     /**
-     * @return list<list<string>> the non-empty rows of a sheet, header first
+     * @return list<list<string>> the non-empty rows of a sheet, header first: dates in ISO 8601
+     *                            (as the app stores them), numbers and text as their raw values
      */
     private function rows(Worksheet $sheet): array
     {
         $rows = [];
 
-        foreach ($sheet->toArray(null, true, true, false) as $row) {
-            $cells = array_map(fn (mixed $cell): string => trim((string) $cell), $row);
+        foreach ($sheet->getRowIterator() as $row) {
+            $cells = [];
+
+            foreach ($row->getCellIterator() as $cell) {
+                $cells[] = $this->value($cell);
+            }
 
             if (implode('', $cells) !== '') {
                 $rows[] = $cells;
@@ -109,6 +129,19 @@ final class FileTextExtractor
         }
 
         return $rows;
+    }
+
+    private function value(Cell $cell): string
+    {
+        $value = $cell->getCalculatedValue();
+
+        if (is_numeric($value) && ExcelDate::isDateTime($cell)) {
+            $date = ExcelDate::excelToDateTimeObject((float) $value);
+
+            return $date->format('H:i:s') === '00:00:00' ? $date->format('Y-m-d') : $date->format('Y-m-d H:i:s');
+        }
+
+        return trim(is_bool($value) ? ($value ? '1' : '0') : (string) $value);
     }
 
     /**
@@ -235,15 +268,27 @@ final class FileTextExtractor
     private function xml(string $path, string $entry, array $namespaces): DOMXPath
     {
         $zip = $this->zip($path);
-        $contents = $zip->getFromName($entry);
-        $zip->close();
+        $size = $zip->statName($entry)['size'] ?? null;
 
-        if ($contents === false) {
-            throw new RuntimeException("The file has no {$entry}.");
+        if ($size === null) {
+            $zip->close();
+
+            throw UnreadableFile::missingPart($entry);
         }
 
+        // A zip bomb declares a small file that expands to gigabytes: refuse before reading it.
+        if ($size > (int) config('promobuilder.files.max_entry_bytes')) {
+            $zip->close();
+
+            throw UnreadableFile::tooLarge("{$entry} expands to {$size} bytes");
+        }
+
+        $contents = (string) $zip->getFromName($entry);
+        $zip->close();
+
         $document = new DOMDocument;
-        // No network and no entity expansion: an Office file is untrusted input.
+        // An Office file is untrusted input: no network access, and entities stay unsubstituted
+        // (no LIBXML_NOENT), so neither external nor nested entities are expanded.
         $document->loadXML($contents, LIBXML_NONET);
         $xpath = new DOMXPath($document);
 
@@ -259,7 +304,7 @@ final class FileTextExtractor
         $zip = new ZipArchive;
 
         if ($zip->open($path) !== true) {
-            throw new RuntimeException('The file is not a valid Office file.');
+            throw UnreadableFile::notOffice();
         }
 
         return $zip;

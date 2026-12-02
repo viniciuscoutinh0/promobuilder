@@ -802,7 +802,7 @@ it('attaches files to the next request and sends them with it', function (): voi
         ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
         ->assertHasNoErrors()
         ->assertSee('tela.png')
-        ->assertDispatched('project-files-changed')
+        ->assertDispatched('project-files::changed')
         ->set('prompt', 'Faça a tela igual a esta')
         ->call('send')
         ->assertSet('attachedFileIds', []);
@@ -862,4 +862,24 @@ it('waits for the attached files to be read before sending', function (): void {
     $component->call('send');
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
+});
+
+it('does not let viewers take files off a request', function (): void {
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->call('detach', 1)
+        ->assertSet('attachedFileIds', []);
+});
+
+it('warns about personal data when files are attached to the request', function (): void {
+    Storage::fake('local');
+    Queue::fake([ExtractProjectFileJob::class]);
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertDontSee('Não envie dados pessoais de clientes')
+        ->set('pendingUploads', [UploadedFile::fake()->image('tela.png')])
+        ->assertSee('Não envie dados pessoais de clientes');
 });

@@ -40,6 +40,11 @@ final class ProjectFileFactory extends Factory
         return $this->state(fn (array $attributes): array => ['status' => ProjectFileStatus::Processing]);
     }
 
+    public function failed(): static
+    {
+        return $this->state(fn (array $attributes): array => ['status' => ProjectFileStatus::Failed, 'error' => 'Não foi possível ler.']);
+    }
+
     public function image(): static
     {
         return $this->state(fn (array $attributes): array => [
