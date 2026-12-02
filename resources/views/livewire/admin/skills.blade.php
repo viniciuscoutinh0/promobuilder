@@ -100,19 +100,19 @@
 
             <flux:tab.group class="flex-1">
                 <flux:tabs size="sm">
-                    <flux:tab name="general" icon="adjustments-horizontal">
+                    <flux:tab name="general" icon:variant="mini" icon="adjustments-horizontal">
                         Geral
                         @if ($errors->hasAny(['form.title', 'form.name', 'form.description', 'form.group_ids', 'form.group_ids.*']))
                             <span class="size-1.5 rounded-full bg-red-500" aria-label="com erro"></span>
                         @endif
                     </flux:tab>
-                    <flux:tab name="instructions" icon="document-text">
+                    <flux:tab name="instructions" icon:variant="mini" icon="document-text">
                         Instruções
                         @error('form.body')
                             <span class="size-1.5 rounded-full bg-red-500" aria-label="com erro"></span>
                         @enderror
                     </flux:tab>
-                    <flux:tab name="references" icon="paper-clip">
+                    <flux:tab name="references" icon:variant="mini" icon="paper-clip">
                         Referências
                         <flux:badge size="sm" class="ms-1">{{ count($form->references) }}</flux:badge>
                         @if ($errors->has('form.references') || collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'form.references.')))
