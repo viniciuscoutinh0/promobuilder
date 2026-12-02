@@ -32,7 +32,8 @@
                 <flux:error name="prompt" class="mt-2" />
             </form>
 
-            <div class="flex flex-wrap justify-center gap-2">
+            {{-- Only while the field is empty: a suggestion must not overwrite what the person typed. --}}
+            <div class="flex flex-wrap justify-center gap-2" x-show="! $wire.prompt">
                 @foreach ($suggestions as $suggestion)
                     <flux:button size="sm" variant="filled" :icon="$suggestion['icon']" class="rounded-full!"
                         wire:click="$set('prompt', {{ \Illuminate\Support\Js::from($suggestion['prompt']) }})">

@@ -21,6 +21,7 @@
             @if ($this->filtered)
                 <flux:heading>Nenhum projeto encontrado</flux:heading>
                 <flux:text class="mt-1">Tente outro nome ou mostre todos os projetos.</flux:text>
+                <flux:button size="sm" variant="ghost" icon="x-mark" class="mt-3" wire:click="clearFilters">Mostrar todos</flux:button>
             @else
                 <flux:heading>Nenhum projeto ainda</flux:heading>
                 <flux:text class="mt-1">

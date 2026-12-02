@@ -90,7 +90,9 @@
                             text="SKILL.md com name e description, e references/ opcional. Até 1 MB. Os campos são preenchidos para você revisar." inline with-progress />
                     </flux:file-upload>
                 @endif
-                <div wire:loading wire:target="package" class="text-sm text-zinc-500">Lendo o .zip…</div>
+                <div wire:loading wire:target="package" class="text-sm" role="status">
+                    <span class="t-think"><span class="t-think-sizer" aria-hidden="true">Lendo o .zip…</span><span class="t-think-text" data-text="Lendo o .zip…">Lendo o .zip…</span></span>
+                </div>
                 <flux:error name="package" />
                 @if ($ignoredFiles !== [])
                     <flux:callout icon="information-circle" color="amber" heading="Arquivos deixados de fora"

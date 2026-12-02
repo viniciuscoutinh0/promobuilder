@@ -101,7 +101,8 @@ document.addEventListener('alpine:init', () => {
             }
 
             void this.$el.offsetWidth;
-            words.forEach((word, index) => setTimeout(() => word.classList.add('is-in'), index * gap));
+            // Cap the whole stagger near 300ms, so the end of a long chunk does not lag behind.
+            words.forEach((word, index) => setTimeout(() => word.classList.add('is-in'), Math.min(index * gap, 300)));
         },
     }));
 });

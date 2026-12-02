@@ -20,6 +20,18 @@ it('saves access changes and notifies the list', function (): void {
     expect($user->refresh()->can_create_projects)->toBeTrue()->and($user->daily_token_limit)->toBe(300000);
 });
 
+it('takes the daily quota written with dots or spaces, as the list shows it', function (): void {
+    $user = User::factory()->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Edit::class)
+        ->call('onShow', $user->id)
+        ->set('form.daily_token_limit', '1.500 000')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($user->refresh()->daily_token_limit)->toBe(1500000);
+});
+
 it('rejects a negative quota', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Edit::class)
         ->call('onShow', User::factory()->create()->id)

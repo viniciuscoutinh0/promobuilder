@@ -4,7 +4,7 @@
             <flux:heading size="xl">Usuários</flux:heading>
             <flux:text>Quem entrou pelo Entra ID. Defina quem cria projetos, a cota diária de IA e os grupos.</flux:text>
         </div>
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar por nome ou e-mail" class="w-full sm:w-72" />
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar por nome ou e-mail" clearable aria-label="Buscar usuários" class="w-full sm:w-72" />
     </div>
 
     <flux:card body="inset" variant="soft">
@@ -23,7 +23,7 @@
                 </flux:table.columns>
 
                 <flux:table.rows>
-                    @foreach ($this->users as $user)
+                    @forelse ($this->users as $user)
                         <flux:table.row :key="$user->id">
                             <flux:table.cell>
                                 <div class="font-medium text-zinc-800 dark:text-white">{{ $user->name }}</div>
@@ -51,7 +51,11 @@
                                 </flux:dropdown>
                             </flux:table.cell>
                         </flux:table.row>
-                    @endforeach
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="5" class="text-center text-zinc-500">Nenhum usuário encontrado.</flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
                 </flux:table.rows>
             </flux:table>
         </flux:card.body>

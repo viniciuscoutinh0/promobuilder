@@ -28,8 +28,14 @@
                                     <flux:badge size="sm" color="zinc" icon="lock-closed">Restrita</flux:badge>
                                 </flux:tooltip>
                             @endif
-                            <flux:switch :checked="$state['active']" :disabled="! $state['toggleable']" wire:click="toggle({{ $skill->id }})"
-                                aria-label="{{ $state['active'] ? 'Desativar' : 'Ativar' }} {{ $skill->title }} no projeto" />
+                            @if ($state['full'])
+                                <flux:tooltip content="Limite de {{ $limit }} ativas. Desative uma antes.">
+                                    <div><flux:switch :checked="false" disabled aria-label="Ativar {{ $skill->title }} no projeto: limite atingido" /></div>
+                                </flux:tooltip>
+                            @else
+                                <flux:switch :checked="$state['active']" :disabled="! $state['toggleable']" wire:click="toggle({{ $skill->id }})"
+                                    aria-label="{{ $state['active'] ? 'Desativar' : 'Ativar' }} {{ $skill->title }} no projeto" />
+                            @endif
                         </flux:item.actions>
                     </flux:item>
                 @endforeach

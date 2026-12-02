@@ -55,10 +55,10 @@
     x-on:skill-picker-open.window="show()"
     x-on:input.capture="onInput($event)">
     <div x-show="open" x-cloak
-        x-transition:enter="motion-safe:transition-opacity motion-safe:duration-(--duration-quick) motion-safe:ease-(--ease-out)" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-        x-transition:leave="motion-safe:transition-opacity motion-safe:duration-(--duration-micro) motion-safe:ease-(--ease-out)" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+        x-transition:enter="motion-safe:transition-[opacity,scale] motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-smooth-out)" x-transition:enter-start="opacity-0 scale-(--scale-medium)" x-transition:enter-end="opacity-100 scale-100"
+        x-transition:leave="motion-safe:transition-[opacity,scale] motion-safe:duration-(--duration-quick) motion-safe:ease-(--ease-smooth-out)" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-(--scale-tiny)"
         x-on:click.outside="close(false)" x-on:keydown.escape.prevent.stop="close()"
-        class="absolute bottom-full start-0 z-30 mb-2 flex w-max items-end gap-2">
+        class="absolute bottom-full start-0 z-30 mb-2 flex w-max origin-bottom-left items-end gap-2">
         {{-- Enter picks the active option; preventing it here keeps it from submitting the request form. --}}
         <flux:command x-ref="picker" class="w-72! shrink-0 bg-white shadow-lg dark:bg-zinc-800" aria-label="Habilidades"
             x-on:keydown.enter.prevent=""

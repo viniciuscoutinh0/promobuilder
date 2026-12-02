@@ -9,7 +9,7 @@
         <flux:switch wire:model="form.is_admin" label="Administrador" />
         <flux:error name="form.is_admin" />
 
-        <flux:input type="number" min="0" wire:model="form.daily_token_limit" label="Cota diária de tokens"
+        <flux:input inputmode="numeric" wire:model="form.daily_token_limit" label="Cota diária de tokens" placeholder="300.000"
             description="Vazio usa o limite padrão da plataforma." />
 
         <flux:pillbox wire:model="form.group_ids" multiple label="Grupos" placeholder="Escolha os grupos">
