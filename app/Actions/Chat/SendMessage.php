@@ -66,6 +66,7 @@ final readonly class SendMessage
                 'status' => MessageStatus::Pending,
                 'content' => '',
             ]);
+            $answer->skillsUsed()->attach($skills);
 
             return [$prompt, $answer];
         });

@@ -21,13 +21,23 @@
                     <flux:select.option value="">Todo o período</flux:select.option>
                 </flux:select>
             </div>
+            @if ($this->skills->isNotEmpty())
+                <div class="w-48">
+                    <flux:select variant="listbox" searchable wire:model.live="filters.skill">
+                        <flux:select.option value="">Todas as habilidades</flux:select.option>
+                        @foreach ($this->skills as $skill)
+                            <flux:select.option :value="(string) $skill->id">{{ $skill->title }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
+            @endif
         </div>
     </div>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>{{ $reasonLabel }}</flux:card.heading>
-            <flux:card.subheading>{{ $this->downvotes->total() }} {{ $this->downvotes->total() === 1 ? 'resposta' : 'respostas' }} · {{ $periodLabel }}</flux:card.subheading>
+            <flux:card.subheading>{{ $this->downvotes->total() }} {{ $this->downvotes->total() === 1 ? 'resposta' : 'respostas' }} · {{ $periodLabel }}{{ $skillLabel ? ' · habilidade '.$skillLabel : '' }}</flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed :paginate="$this->downvotes">
@@ -50,7 +60,16 @@
                             </flux:table.cell>
                             <flux:table.cell>{{ $vote->reason?->label() ?? '—' }}</flux:table.cell>
                             <flux:table.cell class="max-w-xs whitespace-normal">{{ $vote->comment ?? '—' }}</flux:table.cell>
-                            <flux:table.cell class="max-w-xs whitespace-normal text-zinc-500">{{ Str::limit($vote->message->content, 160) }}</flux:table.cell>
+                            <flux:table.cell class="max-w-xs whitespace-normal text-zinc-500">
+                                {{ Str::limit($vote->message->content, 160) }}
+                                @if ($vote->message->skillsUsed->isNotEmpty())
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        @foreach ($vote->message->skillsUsed as $skill)
+                                            <flux:badge size="sm" color="accent" icon="sparkles" icon:variant="micro" wire:key="vote-{{ $vote->id }}-skill-{{ $skill->id }}">{{ $skill->title }}</flux:badge>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell>
                                 <div>{{ $vote->user->name }}</div>
                                 <div class="text-xs text-zinc-500">{{ $vote->created_at->format('d/m/Y H:i') }}</div>

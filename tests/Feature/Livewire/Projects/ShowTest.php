@@ -214,6 +214,15 @@ it('tags skills on the request, sends them with it and clears the tags', functio
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });
 
+it('shows the skills tagged on each sent request, and when one was deleted', function (): void {
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id, 999]]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeInOrder(['Crie uma tela', 'Laws of UX', 'Habilidade removida']);
+});
+
 it('takes at most three skills and only ones the person may use, and lets one be untagged', function (): void {
     $project = Project::factory()->create();
     $skills = AgentSkill::factory()->count(4)->create();

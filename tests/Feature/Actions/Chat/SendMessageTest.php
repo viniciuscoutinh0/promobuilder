@@ -81,6 +81,16 @@ it('keeps the catalog skills tagged on the request', function (): void {
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });
 
+it('records on the answer which skills it follows, for the feedback page', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+
+    $answer = app(SendMessage::class)->handle($project, $project->owner, 'Crie uma tela', skills: [$skill->id]);
+
+    expect($answer->skillsUsed()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
+});
+
 it('refuses a tagged skill the author cannot use before storing anything', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();

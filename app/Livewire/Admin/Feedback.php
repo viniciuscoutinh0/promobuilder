@@ -6,10 +6,12 @@ namespace App\Livewire\Admin;
 
 use App\Enums\FeedbackReason;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Models\AgentSkill;
 use App\Models\MessageFeedback;
 use App\Queries\Feedback\DownvotedAnswersQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -27,9 +29,9 @@ final class Feedback extends Component
 
     private const array PERIODS = [7 => 'Últimos 7 dias', 30 => 'Últimos 30 dias', 90 => 'Últimos 90 dias'];
 
-    /** @var array{reason: string, days: string} */
+    /** @var array{reason: string, days: string, skill: string} */
     #[Url]
-    public array $filters = ['reason' => '', 'days' => '30'];
+    public array $filters = ['reason' => '', 'days' => '30', 'skill' => ''];
 
     public function updated(string $property): void
     {
@@ -44,7 +46,18 @@ final class Feedback extends Component
     #[Computed]
     public function downvotes(): LengthAwarePaginator
     {
-        return app(DownvotedAnswersQuery::class)->handle($this->reason(), $this->days());
+        return app(DownvotedAnswersQuery::class)->handle($this->reason(), $this->days(), $this->skill()?->id);
+    }
+
+    /**
+     * Every catalog skill, also turned off ones: old answers may have followed them.
+     *
+     * @return Collection<int, AgentSkill>
+     */
+    #[Computed]
+    public function skills(): Collection
+    {
+        return AgentSkill::query()->orderBy('title')->get(['id', 'title']);
     }
 
     public function render(): View
@@ -56,6 +69,7 @@ final class Feedback extends Component
             'periods' => self::PERIODS,
             'reasonLabel' => $this->reason()?->label() ?? 'Todos os motivos',
             'periodLabel' => $days === null ? 'Todo o período' : self::PERIODS[$days],
+            'skillLabel' => $this->skill()?->title,
         ]);
     }
 
@@ -69,5 +83,12 @@ final class Feedback extends Component
         $days = (int) ($this->filters['days'] ?? 0);
 
         return array_key_exists($days, self::PERIODS) ? $days : null;
+    }
+
+    private function skill(): ?AgentSkill
+    {
+        $id = $this->filters['skill'] ?? '';
+
+        return is_string($id) && ctype_digit($id) ? $this->skills->firstWhere('id', (int) $id) : null;
     }
 }

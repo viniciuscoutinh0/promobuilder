@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\FeedbackReason;
 use App\Livewire\Admin\Feedback;
+use App\Models\AgentSkill;
 use App\Models\MessageFeedback;
 use App\Models\User;
 use Livewire\Livewire;
@@ -36,6 +37,19 @@ it('titles the table with the active filters and the count', function (): void {
         ->set('filters.reason', 'bad_visual')
         ->set('filters.days', '')
         ->assertSee(['Visual ruim', '1 resposta · Todo o período']);
+});
+
+it('shows and filters by the skills the answer followed', function (): void {
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+    $followed = MessageFeedback::factory()->down(FeedbackReason::BadVisual)->create(['comment' => 'com habilidade']);
+    $followed->message->skillsUsed()->attach($skill);
+    MessageFeedback::factory()->down(FeedbackReason::BadVisual)->create(['comment' => 'sem habilidade']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Feedback::class)
+        ->assertSee('Laws of UX')
+        ->set('filters.skill', (string) $skill->id)
+        ->assertSee('com habilidade')
+        ->assertDontSee('sem habilidade');
 });
 
 it('is only for admins', function (): void {

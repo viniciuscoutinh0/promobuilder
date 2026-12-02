@@ -81,6 +81,16 @@
                                     @endforeach
                                 </div>
                             @endif
+                            @if ($message->skills)
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    @foreach ($message->skills as $skillId)
+                                        @php($skill = $this->messageSkills->get($skillId))
+                                        <flux:badge size="sm" :color="$skill ? 'accent' : 'zinc'" icon="sparkles" icon:variant="micro" wire:key="message-{{ $message->id }}-skill-{{ $skillId }}">
+                                            <span class="max-w-40 truncate">{{ $skill?->title ?? 'Habilidade removida' }}</span>
+                                        </flux:badge>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     @elseif ($message->isCancelledAnswer())
                         <div wire:key="cancelled-{{ $message->id }}" class="max-w-[85%] space-y-2">

@@ -36,6 +36,7 @@ use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\StoresProjectUploads;
 use App\Livewire\Concerns\TagsSkills;
 use App\Livewire\Forms\AnswerFeedbackForm;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
@@ -568,6 +569,19 @@ final class Show extends Component
         $ids = $this->messages->flatMap(fn (Message $message): array => $message->attachments ?? [])->unique()->values()->all();
 
         return app(ProjectFilesByIdsQuery::class)->handle($this->project, $ids);
+    }
+
+    /**
+     * Skills tagged on the sent requests, by id, also turned off ones. A deleted one is missing.
+     *
+     * @return Collection<int, AgentSkill>
+     */
+    #[Computed]
+    public function messageSkills(): Collection
+    {
+        $ids = $this->messages->flatMap(fn (Message $message): array => $message->skills ?? [])->unique()->values()->all();
+
+        return $ids === [] ? new Collection : AgentSkill::query()->whereKey($ids)->get(['id', 'title'])->keyBy('id');
     }
 
     public function updatedPendingUploads(): void
