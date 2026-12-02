@@ -81,16 +81,6 @@ it('keeps the catalog skills tagged on the request', function (): void {
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });
 
-it('records on the answer which skills it follows, for the feedback page', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $project = Project::factory()->create();
-    $skill = AgentSkill::factory()->create();
-
-    $answer = app(SendMessage::class)->handle($project, $project->owner, 'Crie uma tela', skills: [$skill->id]);
-
-    expect($answer->skillsUsed()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
-});
-
 it('refuses a tagged skill the author cannot use before storing anything', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
@@ -100,12 +90,25 @@ it('refuses a tagged skill the author cannot use before storing anything', funct
     expect($project->messages()->count())->toBe(0);
 });
 
-it('lets an automatic fix carry the skills of the request it repairs without checking them again', function (): void {
+it('lets an automatic fix carry the skills of the request it repairs, minus those turned off or deleted', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
-    $skill = AgentSkill::factory()->inactive()->create();
+    $kept = AgentSkill::factory()->create();
+    $off = AgentSkill::factory()->inactive()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, 'Corrija', MessageKind::Autofix, 1, skills: [$skill->id]);
+    app(SendMessage::class)->handle($project, $project->owner, 'Corrija', MessageKind::Autofix, 1, skills: [$off->id, 999, $kept->id]);
 
-    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$kept->id]);
 });
+
+it('lets a follow-up request carry the skills of the last typed request', function (MessageKind $kind): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'kind' => MessageKind::Prompt, 'skills' => [$skill->id]]);
+    Message::factory()->for($project)->assistant()->create();
+
+    app(SendMessage::class)->handle($project, $project->owner, 'Continue', $kind);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
+})->with([MessageKind::RuntimeFix, MessageKind::BuildSpec, MessageKind::Answers]);

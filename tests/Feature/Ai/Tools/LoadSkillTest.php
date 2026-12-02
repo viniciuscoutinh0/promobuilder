@@ -62,3 +62,11 @@ it('does not load a catalog skill the project has not turned on', function (): v
 
     expect((new LoadSkill(app(AgentSkills::class)))->handle(new Request(['name' => 'laws-of-ux'])))->toStartWith('Error:');
 });
+
+it('loads the platform skill when a catalog skill has the same name', function (): void {
+    AgentSkill::factory()->create(['name' => 'forms', 'body' => 'Corpo do catálogo']);
+
+    $tool = new LoadSkill(app(AgentSkills::class), AgentSkill::query()->with('references:id,agent_skill_id,path')->get());
+
+    expect($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
+});

@@ -80,3 +80,12 @@ it('refuses a file that is not a zip', function (): void {
 
     expect(fn () => app(SkillPackageReader::class)->read($path))->toThrow(InvalidSkillPackage::class, 'Não foi possível abrir');
 });
+
+it('leaves out a reference whose path the form would refuse', function (): void {
+    $package = app(SkillPackageReader::class)->read(skillZip([
+        'SKILL.md' => VALID_SKILL,
+        'references/Guia Rápido.MD' => 'texto',
+    ]));
+
+    expect($package->references)->toBe([])->and($package->ignored)->toBe(['references/Guia Rápido.MD']);
+});

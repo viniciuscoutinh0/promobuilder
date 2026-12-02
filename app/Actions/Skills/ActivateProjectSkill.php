@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Queries\Skills\VisibleCatalogSkillsQuery;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Turns a catalog skill on in a project. Who may use it is checked here, once: after that it serves
@@ -31,16 +32,20 @@ final readonly class ActivateProjectSkill
             throw SkillNotAvailable::for($skill, $actor);
         }
 
-        $active = $this->active->handle($project);
+        DB::transaction(function () use ($project, $skill, $actor): void {
+            // Lock the project row so two editors cannot both pass the limit.
+            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+            $active = $this->active->handle($project);
 
-        if ($active->contains($skill)) {
-            return;
-        }
+            if ($active->contains($skill)) {
+                return;
+            }
 
-        if ($active->count() >= self::LIMIT) {
-            throw ProjectSkillLimitReached::for($project, self::LIMIT);
-        }
+            if ($active->count() >= self::LIMIT) {
+                throw ProjectSkillLimitReached::for($project, self::LIMIT);
+            }
 
-        $project->agentSkills()->syncWithoutDetaching([$skill->id => ['activated_by' => $actor->id]]);
+            $project->agentSkills()->syncWithoutDetaching([$skill->id => ['activated_by' => $actor->id]]);
+        });
     }
 }

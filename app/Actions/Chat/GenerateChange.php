@@ -88,6 +88,8 @@ final readonly class GenerateChange
         // The planning mode works on the pending draft, if any, written in the workspace for this run only.
         $specBefore = $interview->planning ? $this->openSpecDraft($project) : null;
         $requestSkills = app(MessageSkillsQuery::class)->handle($prompt->skills ?? []);
+        // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
+        $answer->skillsUsed()->sync($requestSkills->modelKeys());
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview, $requestSkills);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;

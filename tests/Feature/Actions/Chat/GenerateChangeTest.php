@@ -413,14 +413,16 @@ it('puts the body of the skills tagged on the request in the prompt, under the a
             ->handle(new Request(['name' => 'laws-of-ux', 'reference' => 'references/perception.md'])) === 'Proximity');
 });
 
-it('leaves out a tagged skill turned off in the catalog since the request was sent', function (): void {
-    $skill = AgentSkill::factory()->inactive()->create(['body' => 'Corpo desligado']);
-    $this->prompt->update(['skills' => [$skill->id]]);
+it('leaves out a tagged skill turned off in the catalog since the request was sent, and records only what the agent got', function (): void {
+    $off = AgentSkill::factory()->inactive()->create(['body' => 'Corpo desligado']);
+    $on = AgentSkill::factory()->create();
+    $this->prompt->update(['skills' => [$off->id, $on->id]]);
     CodeAgent::fake(['Pronto.']);
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => ! str_contains($agentPrompt->prompt, 'Corpo desligado'));
+    expect($this->answer->skillsUsed()->pluck('agent_skills.id')->all())->toBe([$on->id]);
 });
 
 it('tells the agent which files the request attached and shows it the images', function (): void {

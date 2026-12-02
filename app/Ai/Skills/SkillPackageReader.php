@@ -23,6 +23,9 @@ final readonly class SkillPackageReader
 
     public const int MAX_REFERENCES = 20;
 
+    /** A reference path the form also accepts: under references/, plain ASCII name, .md or .txt. */
+    public const string REFERENCE_PATH = '/\Areferences\/[A-Za-z0-9._\/-]+\.(md|txt)\z/';
+
     public function __construct(private SkillMarkdown $markdown) {}
 
     /**
@@ -127,9 +130,7 @@ final readonly class SkillPackageReader
 
     private function isReference(string $relative): bool
     {
-        return str_starts_with($relative, 'references/')
-            && ! str_contains($relative, '..')
-            && in_array(Str::lower(pathinfo($relative, PATHINFO_EXTENSION)), ['md', 'txt'], true);
+        return preg_match(self::REFERENCE_PATH, $relative) === 1 && ! str_contains($relative, '..');
     }
 
     private function text(ZipArchive $zip, int $index, string $path, int $maxBytes): string
@@ -142,6 +143,11 @@ final readonly class SkillPackageReader
         }
 
         $contents = $zip->getFromIndex($index, $maxBytes + 1);
+
+        // The declared size can lie: what was read decides.
+        if (is_string($contents) && strlen($contents) > $maxBytes) {
+            throw $path === 'SKILL.md' ? InvalidSkillPackage::skillFileTooLarge() : InvalidSkillPackage::referenceTooLarge($path);
+        }
 
         if (! is_string($contents) || ! mb_check_encoding($contents, 'UTF-8')) {
             throw InvalidSkillPackage::notText($path);

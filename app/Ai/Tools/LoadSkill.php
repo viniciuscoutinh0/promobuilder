@@ -41,19 +41,20 @@ final readonly class LoadSkill implements Tool
     {
         $name = (string) $request['name'];
         $reference = trim((string) ($request['reference'] ?? ''));
+        // Platform skills win a name clash: a catalog name is checked against them only when it is saved.
+        $body = $this->skills->body($name);
+
+        if ($body !== null) {
+            return $reference === '' ? $body : "Error: the skill \"{$name}\" has no references.";
+        }
+
         $skill = $this->catalog->firstWhere('name', $name);
 
         if ($skill instanceof AgentSkill) {
             return $reference === '' ? $this->catalogBody($skill) : $this->reference($skill, $reference);
         }
 
-        $body = $this->skills->body($name);
-
-        if ($body === null) {
-            return "Error: there is no skill named \"{$name}\". Available skills: {$this->available()}.";
-        }
-
-        return $reference === '' ? $body : "Error: the skill \"{$name}\" has no references.";
+        return "Error: there is no skill named \"{$name}\". Available skills: {$this->available()}.";
     }
 
     public function schema(JsonSchema $schema): array

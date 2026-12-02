@@ -223,6 +223,18 @@ it('shows the skills tagged on each sent request, and when one was deleted', fun
         ->assertSeeInOrder(['Crie uma tela', 'Laws of UX', 'Habilidade removida']);
 });
 
+it('retries a request with the skills tagged on it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id]]);
+    $answer = Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Failed]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('retry', $answer->id);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
+});
+
 it('takes at most three skills and only ones the person may use, and lets one be untagged', function (): void {
     $project = Project::factory()->create();
     $skills = AgentSkill::factory()->count(4)->create();

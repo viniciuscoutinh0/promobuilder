@@ -267,11 +267,15 @@ it('turns on the catalog skills of the case in the project', function (): void {
     expect(Project::query()->sole()->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
 });
 
-it('refuses a case that names an unknown catalog skill before creating anything', function (): void {
+it('refuses a case that names an unknown or turned off catalog skill before creating anything', function (): void {
     Http::fake();
+
+    AgentSkill::factory()->inactive()->create(['name' => 'desligada']);
 
     expect(fn () => app(RunEvalCase::class)->handle(evalCase(['skills' => ['nao-existe']]), User::factory()->create()))
         ->toThrow(UnknownEvalSkill::class, 'nao-existe');
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(['skills' => ['desligada']]), User::factory()->create()))
+        ->toThrow(UnknownEvalSkill::class, 'desligada');
     expect(Project::query()->count())->toBe(0);
 });
 

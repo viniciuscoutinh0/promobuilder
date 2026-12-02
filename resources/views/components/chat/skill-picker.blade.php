@@ -3,7 +3,8 @@
      Platform skills are listed read-only: the agent loads them by itself. --}}
 @props(['catalog', 'platform'])
 
-<div class="relative" x-data="{
+{{-- The key changes with the data, so Livewire re-creates the picker instead of keeping stale Alpine state. --}}
+<div class="relative" wire:key="skill-picker-{{ md5(json_encode([$catalog, $platform])) }}" x-data="{
         open: false,
         viaSlash: false,
         query: '',

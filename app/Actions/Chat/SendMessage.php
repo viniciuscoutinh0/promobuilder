@@ -12,6 +12,8 @@ use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
+use App\Queries\Skills\LatestRequestSkillsQuery;
+use App\Queries\Skills\MessageSkillsQuery;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,13 +24,16 @@ final readonly class SendMessage
     public function __construct(
         private EnsureDailyQuota $ensureDailyQuota,
         private ResolveMessageSkills $resolveSkills,
+        private LatestRequestSkillsQuery $latestRequestSkills,
+        private MessageSkillsQuery $activeSkills,
     ) {}
 
     /**
      * @param  array<string, mixed>|null  $answers
      * @param  list<int>|null  $attachments  ids of the project files attached to the request
-     * @param  list<int>|null  $skills  ids of the catalog skills tagged on the request (ADR 0008). An automatic
-     *                                  fix carries those of the request it repairs, already checked then.
+     * @param  list<int>|null  $skills  ids of the catalog skills tagged on the request (ADR 0008). A follow-up
+     *                                  request (see MessageKind::inheritsSkills) gets those of the request it
+     *                                  continues, already checked then: only ones still active are kept.
      */
     public function handle(
         Project $project,
@@ -42,7 +47,9 @@ final readonly class SendMessage
         ?array $skills = null,
     ): Message {
         $this->ensureDailyQuota->handle($user);
-        $skills = $kind === MessageKind::Autofix ? array_values($skills ?? []) : $this->resolveSkills->handle($user, $skills ?? []);
+        $skills = $kind->inheritsSkills()
+            ? $this->activeSkills->handle($skills ?? $this->latestRequestSkills->handle($project))->modelKeys()
+            : $this->resolveSkills->handle($user, $skills ?? []);
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $content, $kind, $autofixAttempt, $answers, $planMode, $attachments, $skills): array {
             // Lock the project row so two prompts cannot both pass the in-progress check.
@@ -66,7 +73,6 @@ final readonly class SendMessage
                 'status' => MessageStatus::Pending,
                 'content' => '',
             ]);
-            $answer->skillsUsed()->attach($skills);
 
             return [$prompt, $answer];
         });

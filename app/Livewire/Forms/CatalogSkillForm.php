@@ -103,7 +103,7 @@ final class CatalogSkillForm extends Form
             'description' => ['required', 'string', 'max:2000'],
             'body' => ['required', 'string', 'max:'.SkillPackageReader::MAX_BODY_BYTES],
             'references' => ['array', 'max:'.SkillPackageReader::MAX_REFERENCES],
-            'references.*.path' => ['required', 'string', 'max:255', 'distinct', 'not_regex:/\.\./', 'regex:/\Areferences\/[A-Za-z0-9._\/-]+\.(md|txt)\z/'],
+            'references.*.path' => ['required', 'string', 'max:255', 'distinct', 'not_regex:/\.\./', 'regex:'.SkillPackageReader::REFERENCE_PATH],
             'references.*.content' => ['required', 'string', 'max:'.SkillPackageReader::MAX_REFERENCE_BYTES],
             'group_ids' => ['array'],
             'group_ids.*' => ['integer', 'exists:groups,id'],

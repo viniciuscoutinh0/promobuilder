@@ -518,7 +518,7 @@ final class Show extends Component
 
         if ($request !== null) {
             // Keep the mode of the request: a planning request redone in code mode would write SPEC.md and code.
-            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode);
+            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode, skills: $request->skills ?? []);
         }
     }
 
@@ -652,10 +652,6 @@ final class Show extends Component
     }
 
     /**
-     * @param  list<int>  $attachments
-     * @param  list<int>  $skills
-     */
-    /**
      * @return list<int>
      */
     protected function projectSkillIds(): array
@@ -663,6 +659,10 @@ final class Show extends Component
         return app(ProjectSkillsQuery::class)->handle($this->project)->modelKeys();
     }
 
+    /**
+     * @param  list<int>  $attachments
+     * @param  list<int>  $skills
+     */
     private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = [], array $skills = []): bool
     {
         try {
