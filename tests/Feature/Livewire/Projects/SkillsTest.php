@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Livewire\Projects\Skills;
+use App\Models\AgentSkill;
+use App\Models\Group;
+use App\Models\Project;
+use App\Models\ProjectMember;
+use Livewire\Livewire;
+
+it('lists the catalog and platform skills and lets an editor turn one on and off', function (): void {
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+
+    $component = Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])
+        ->assertSee('Laws of UX')
+        ->assertSee('design-system')
+        ->call('toggle', $skill->id)
+        ->assertHasNoErrors();
+
+    expect($project->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
+
+    $component->call('toggle', $skill->id);
+
+    expect($project->agentSkills()->count())->toBe(0);
+});
+
+it('shows a skill turned on by someone else even when the viewer cannot pick it, and lets them turn it off only', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $skill = AgentSkill::factory()->create(['title' => 'Tom do Marketing']);
+    $skill->groups()->attach(Group::factory()->create());
+    $project->agentSkills()->attach($skill);
+
+    $component = Livewire::actingAs($editor)->test(Skills::class, ['project' => $project])
+        ->assertSee('Tom do Marketing')
+        ->call('toggle', $skill->id);
+
+    expect($project->agentSkills()->count())->toBe(0);
+
+    $component->call('toggle', $skill->id);
+
+    expect($project->agentSkills()->count())->toBe(0);
+});
+
+it('tells the editor when the project is at the limit', function (): void {
+    $project = Project::factory()->create();
+    $project->agentSkills()->attach(AgentSkill::factory()->count(10)->create());
+    $eleventh = AgentSkill::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])->call('toggle', $eleventh->id);
+
+    expect($project->agentSkills()->count())->toBe(10);
+});
+
+it('lets a viewer see the skills but not turn them on', function (): void {
+    $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+
+    Livewire::actingAs($viewer)->test(Skills::class, ['project' => $project])
+        ->assertSee('Laws of UX')
+        ->call('toggle', $skill->id);
+
+    expect($project->agentSkills()->count())->toBe(0);
+});

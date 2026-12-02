@@ -6,7 +6,11 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Skills\SkillNotAvailable;
+use App\Exceptions\Skills\TooManyMessageSkills;
+use App\Livewire\Concerns\TagsSkills;
 use App\Models\Project;
+use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -26,6 +30,7 @@ use Livewire\WithFileUploads;
 #[Title('Novo projeto')]
 final class Create extends Component
 {
+    use TagsSkills;
     use WithFileUploads;
 
     #[Validate('required|string|max:4000')]
@@ -106,9 +111,13 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments);
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
         } catch (DailyQuotaExceeded) {
             $this->addError('prompt', DailyQuotaExceeded::NOTICE);
+
+            return;
+        } catch (SkillNotAvailable|TooManyMessageSkills) {
+            $this->forgetUnavailableSkills();
 
             return;
         }
@@ -122,6 +131,15 @@ final class Create extends Component
         }
 
         $this->redirectRoute('projects.show', $started->project, navigate: true);
+    }
+
+    /**
+     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
+     */
+    #[Computed]
+    public function skillPicker(): array
+    {
+        return app(SkillPickerQuery::class)->handle(Auth::user(), null);
     }
 
     public function render(): View

@@ -31,8 +31,12 @@ use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Exceptions\Feedback\CannotRateMessage;
+use App\Exceptions\Skills\SkillNotAvailable;
+use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\StoresProjectUploads;
+use App\Livewire\Concerns\TagsSkills;
 use App\Livewire\Forms\AnswerFeedbackForm;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
@@ -42,6 +46,7 @@ use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Chat\RuntimeFixesInARowQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
+use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use App\Services\Preview\PreviewUrl;
 use Flux\Flux;
@@ -61,6 +66,7 @@ use Livewire\WithFileUploads;
 final class Show extends Component
 {
     use StoresProjectUploads;
+    use TagsSkills;
     use WithFileUploads;
 
     #[Locked]
@@ -512,7 +518,7 @@ final class Show extends Component
 
         if ($request !== null) {
             // Keep the mode of the request: a planning request redone in code mode would write SPEC.md and code.
-            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode);
+            $this->queuePrompt($request->content, planMode: (bool) $request->plan_mode, carriedSkills: $request->skills ?? []);
         }
     }
 
@@ -563,6 +569,19 @@ final class Show extends Component
         $ids = $this->messages->flatMap(fn (Message $message): array => $message->attachments ?? [])->unique()->values()->all();
 
         return app(ProjectFilesByIdsQuery::class)->handle($this->project, $ids);
+    }
+
+    /**
+     * Skills tagged on the sent requests, by id, also turned off ones. A deleted one is missing.
+     *
+     * @return Collection<int, AgentSkill>
+     */
+    #[Computed]
+    public function messageSkills(): Collection
+    {
+        $ids = $this->messages->flatMap(fn (Message $message): array => $message->skills ?? [])->unique()->values()->all();
+
+        return $ids === [] ? new Collection : AgentSkill::query()->whereKey($ids)->get(['id', 'title'])->keyBy('id');
     }
 
     public function updatedPendingUploads(): void
@@ -623,21 +642,28 @@ final class Show extends Component
         $kind = $round !== null ? MessageKind::Answers : MessageKind::Prompt;
         $planMode = $round !== null ? (bool) $round->plan_mode : $this->planMode;
 
-        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds)) {
+        if ($this->queuePrompt(trim($this->prompt), $kind, planMode: $planMode, attachments: $this->attachedFileIds, skills: $this->skillIds === [] ? null : $this->skillIds)) {
             $this->prompt = '';
             $this->planMode = false;
             $this->attachedFileIds = [];
-            unset($this->attachedFiles);
+            $this->skillIds = [];
+            unset($this->attachedFiles, $this->taggedSkills);
         }
     }
 
     /**
      * @param  list<int>  $attachments
+     * @param  list<int>|null  $skills  tags picked now; null lets a follow-up carry the last typed request's
+     * @param  list<int>|null  $carriedSkills  tags carried from an earlier request
      */
-    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = []): bool
+    private function queuePrompt(string $content, MessageKind $kind = MessageKind::Prompt, ?int $attempt = null, bool $planMode = false, array $attachments = [], ?array $skills = null, ?array $carriedSkills = null): bool
     {
         try {
-            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments);
+            $answer = app(SendMessage::class)->handle($this->project, Auth::user(), $content, $kind, $attempt, planMode: $planMode, attachments: $attachments, skills: $skills, carriedSkills: $carriedSkills);
+        } catch (SkillNotAvailable|TooManyMessageSkills) {
+            $this->forgetUnavailableSkills();
+
+            return false;
         } catch (GenerationInProgress) {
             Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
 
@@ -796,6 +822,15 @@ final class Show extends Component
         if ($payload['build_status'] === 'succeeded') {
             $this->dispatch('preview-reload');
         }
+    }
+
+    /**
+     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
+     */
+    #[Computed]
+    public function skillPicker(): array
+    {
+        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->project);
     }
 
     public function render(): View

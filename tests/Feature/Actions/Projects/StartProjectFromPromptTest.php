@@ -6,8 +6,10 @@ use App\Actions\Projects\StartProjectFromPrompt;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
+use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
@@ -44,6 +46,23 @@ it('creates nothing when the daily quota is spent', function (): void {
         ->toThrow(DailyQuotaExceeded::class);
     expect(Project::query()->count())->toBe(0);
     Queue::assertNotPushed(GenerateChangeJob::class);
+});
+
+it('tags the first request with the chosen skills', function (): void {
+    $user = User::factory()->creator()->create();
+    $skill = AgentSkill::factory()->create();
+
+    $started = app(StartProjectFromPrompt::class)->handle($user, 'Quero um app de trocas', planMode: false, skills: [$skill->id]);
+
+    expect($started->project->messages()->where('role', 'user')->sole()->skills)->toBe([$skill->id]);
+});
+
+it('creates nothing when a chosen skill is not available', function (): void {
+    $user = User::factory()->creator()->create();
+
+    expect(fn () => app(StartProjectFromPrompt::class)->handle($user, 'Algo', planMode: false, skills: [AgentSkill::factory()->inactive()->create()->id]))
+        ->toThrow(SkillNotAvailable::class);
+    expect(Project::query()->count())->toBe(0);
 });
 
 it('keeps the attached files in the new project, reads them and attaches them to the first request', function (): void {

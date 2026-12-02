@@ -13,6 +13,8 @@ use App\Jobs\BuildVersionJob;
 use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
+use App\Models\AgentSkill;
+use App\Models\Group;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -194,6 +196,92 @@ it('shows the round without the questionnaire to viewers', function (): void {
         ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
 
     expect($project->messages()->count())->toBe(1);
+});
+
+it('tags skills on the request, sends them with it and clears the tags', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('tagSkill', $skill->id)
+        ->assertSet('skillIds', [$skill->id])
+        ->assertSee('Laws of UX')
+        ->set('prompt', 'Crie uma tela')
+        ->call('send')
+        ->assertSet('skillIds', []);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
+});
+
+it('shows the skills tagged on each sent request, and when one was deleted', function (): void {
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id, 999]]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeInOrder(['Crie uma tela', 'Laws of UX', 'Habilidade removida']);
+});
+
+it('retries a request with the skills tagged on it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id]]);
+    $answer = Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Failed]);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('retry', $answer->id);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
+});
+
+it('carries the skills of the last typed request on the follow-ups it sends', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'kind' => MessageKind::Prompt, 'skills' => [$skill->id]]);
+    $round = openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('skipQuestions', $round->id);
+
+    expect($project->messages()->where('kind', MessageKind::BuildSpec->value)->sole()->skills)->toBe([$skill->id]);
+
+    $project->messages()->update(['status' => MessageStatus::Completed]);
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->call('fixRuntimeError', 'TypeError: x');
+
+    expect($project->messages()->where('kind', MessageKind::RuntimeFix->value)->sole()->skills)->toBe([$skill->id]);
+});
+
+it('retries a request with its skills even when whoever retries cannot pick them', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $skill = AgentSkill::factory()->create();
+    $skill->groups()->attach(Group::factory()->create());
+    Message::factory()->for($project)->create(['role' => MessageRole::User, 'content' => 'Crie uma tela', 'skills' => [$skill->id]]);
+    $answer = Message::factory()->for($project)->assistant()->create(['status' => MessageStatus::Failed]);
+
+    Livewire::actingAs($editor)->test(Show::class, ['project' => $project])->call('retry', $answer->id);
+
+    $requests = $project->messages()->where('role', MessageRole::User->value)->oldest('id')->get();
+    expect($requests)->toHaveCount(2)->and($requests[1]->skills)->toBe([$skill->id]);
+});
+
+it('takes at most three skills and only ones the person may use, and lets one be untagged', function (): void {
+    $project = Project::factory()->create();
+    $skills = AgentSkill::factory()->count(4)->create();
+    $hidden = AgentSkill::factory()->create();
+    $hidden->groups()->attach(Group::factory()->create());
+
+    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project]);
+    foreach ($skills as $skill) {
+        $component->call('tagSkill', $skill->id);
+    }
+
+    $component->assertSet('skillIds', $skills->take(3)->modelKeys())
+        ->call('untagSkill', $skills[0]->id)
+        ->call('tagSkill', $hidden->id)
+        ->assertSet('skillIds', [$skills[1]->id, $skills[2]->id]);
 });
 
 it('sends the answers of the open round', function (): void {

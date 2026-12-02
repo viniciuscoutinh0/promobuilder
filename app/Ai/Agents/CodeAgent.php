@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Ai\Agents;
 
 use App\Ai\Interview\Interview;
-use App\Ai\Skills\AgentSkills;
+use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\AskQuestions;
 use App\Ai\Tools\CopyUploadToApp;
 use App\Ai\Tools\DeleteFile;
@@ -17,14 +17,17 @@ use App\Ai\Tools\ReadUpload;
 use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
+use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
+use App\Queries\Skills\ProjectSkillsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Provider;
@@ -53,12 +56,15 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 
     /**
      * @param  list<Message>  $history
+     * @param  Collection<int, AgentSkill>  $requestSkills
      */
     public function __construct(
         private readonly Project $project,
         private readonly ProjectWorkspace $workspace,
         private readonly array $history = [],
         private readonly Interview $interview = new Interview(allowed: false),
+        /** Catalog skills tagged on this request: their bodies are in the prompt, their references load on demand. */
+        private readonly Collection $requestSkills = new Collection,
     ) {
         $this->completedUsage = new TextUsage;
     }
@@ -68,6 +74,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
      * is what a stopped answer spent (docs/design.md, "Cancelar respostas e aprovar a spec").
      */
     private TextUsage $completedUsage;
+
+    /** @var Collection<int, AgentSkill>|null */
+    private ?Collection $catalogSkills = null;
 
     public function completedUsage(): TextUsage
     {
@@ -101,7 +110,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
             'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
-            'skills' => app(AgentSkills::class)->all(),
+            'skills' => app(PlatformSkills::class)->all(),
+            'catalogSkills' => $this->catalogSkills(),
             'canAsk' => $this->interview->allowed,
             'planning' => $this->interview->planning,
             'round' => $this->interview->round,
@@ -149,7 +159,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
                 new ReadUpload($this->project),
                 new SearchUploads($this->project),
                 new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
-                new LoadSkill(app(AgentSkills::class)),
+                new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
             ];
         }
 
@@ -163,8 +173,18 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new CopyUploadToApp($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
-            new LoadSkill(app(AgentSkills::class)),
+            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
             new RunChecks($this->project, $this->workspace, app(BuilderClient::class)),
         ];
+    }
+
+    /**
+     * Catalog skills turned on in the project (ADR 0008), read once per run.
+     *
+     * @return Collection<int, AgentSkill>
+     */
+    private function catalogSkills(): Collection
+    {
+        return $this->catalogSkills ??= app(ProjectSkillsQuery::class)->handle($this->project);
     }
 }

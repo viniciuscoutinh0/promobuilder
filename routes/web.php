@@ -14,6 +14,7 @@ use App\Livewire\Admin\Datasets as AdminDatasets;
 use App\Livewire\Admin\Feedback as AdminFeedback;
 use App\Livewire\Admin\Groups as AdminGroups;
 use App\Livewire\Admin\NamedQueries as AdminNamedQueries;
+use App\Livewire\Admin\Skills as AdminSkills;
 use App\Livewire\Admin\Users\Index as AdminUsersIndex;
 use App\Livewire\Projects\Create as ProjectsCreate;
 use App\Livewire\Projects\Index as ProjectsIndex;
@@ -59,5 +60,6 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/queries', AdminNamedQueries::class)->name('queries');
         Route::livewire('/acessos', AdminDataGrants::class)->name('grants');
         Route::livewire('/feedback', AdminFeedback::class)->name('feedback');
+        Route::livewire('/habilidades', AdminSkills::class)->name('skills');
     });
 });

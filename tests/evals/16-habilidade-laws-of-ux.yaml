@@ -1,0 +1,8 @@
+name: Tela de cadastro com a habilidade Laws of UX ativa
+# Needs the laws-of-ux catalog skill (tests/fixtures/skills/laws-of-ux.zip imported in Admin → Habilidades).
+skills: [laws-of-ux]
+prompts:
+  - Crie uma tela de cadastro de fornecedores com nome, CNPJ, e-mail e telefone, com lista dos cadastrados e busca. Siga as leis de UX.
+expect:
+  files: ['src/pages/*.tsx']
+  contains: [CNPJ]

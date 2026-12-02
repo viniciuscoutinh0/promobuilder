@@ -1,6 +1,6 @@
 # 0001. Skills do agente carregadas sob demanda
 
-Data: 2026-11-14. Status: aceita.
+Data: 2026-11-14. Status: aceita. Alterada pela ADR 0008 (skills do catálogo).
 
 ## Contexto
 
@@ -11,7 +11,7 @@ Todas as regras do agente de código estão num único Blade (`resources/views/a
 - Cada skill é um arquivo `resources/agent-skills/{nome}/SKILL.md` com frontmatter `name` e `description`.
 - O system prompt lista só nome e descrição de cada skill.
 - A tool `load_skill(name)` devolve o corpo da skill.
-- Skills são mantidas pela plataforma e versionadas no repo. O usuário não edita skills.
+- Skills são mantidas pela plataforma e versionadas no repo. O usuário não edita skills. (A ADR 0008 acrescenta skills do catálogo, cadastradas por admin.)
 - As regras longas do Blade migram para skills: `sqlite-data`, `company-datasets` e as regras do SDK. Skills novas: `design-system`, `forms`, `crud-page`, `testing`.
 
 ## Consequências

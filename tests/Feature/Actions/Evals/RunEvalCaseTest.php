@@ -13,6 +13,8 @@ use App\Events\VersionUpdated;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
+use App\Exceptions\Evals\UnknownEvalSkill;
+use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Message;
 use App\Models\Project;
@@ -252,6 +254,28 @@ it('refuses a case that names an unknown dataset before creating anything', func
 
     expect(fn () => app(RunEvalCase::class)->handle(evalCase(['datasets' => ['nao_existe']]), User::factory()->create()))
         ->toThrow(UnknownEvalDataset::class, 'nao_existe');
+    expect(Project::query()->count())->toBe(0);
+});
+
+it('turns on the catalog skills of the case in the project', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'ok']);
+    $skill = AgentSkill::factory()->create(['name' => 'laws-of-ux']);
+
+    app(RunEvalCase::class)->handle(evalCase(['skills' => ['laws-of-ux']]), User::factory()->create());
+
+    expect(Project::query()->sole()->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
+});
+
+it('refuses a case that names an unknown or turned off catalog skill before creating anything', function (): void {
+    Http::fake();
+
+    AgentSkill::factory()->inactive()->create(['name' => 'desligada']);
+
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(['skills' => ['nao-existe']]), User::factory()->create()))
+        ->toThrow(UnknownEvalSkill::class, 'nao-existe');
+    expect(fn () => app(RunEvalCase::class)->handle(evalCase(['skills' => ['desligada']]), User::factory()->create()))
+        ->toThrow(UnknownEvalSkill::class, 'desligada');
     expect(Project::query()->count())->toBe(0);
 });
 

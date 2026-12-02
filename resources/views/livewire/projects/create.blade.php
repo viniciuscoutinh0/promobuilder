@@ -19,7 +19,8 @@
                     <x-files.privacy-notice class="mb-2" />
                 @endif
                 <flux:error name="pendingUploads.*" class="mb-2" />
-                <x-chat.composer attachable class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
+                <x-chat.skill-tags :skills="$this->taggedSkills" />
+                <x-chat.composer attachable :skills="$this->skillPicker" class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
                     <x-slot name="menu">
                         <flux:menu.group heading="Começar de um exemplo">
                             @foreach ($suggestions as $suggestion)

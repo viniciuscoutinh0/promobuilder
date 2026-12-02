@@ -12,6 +12,7 @@ use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -34,6 +35,16 @@ final class Message extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Catalog skills this answer followed, tagged on its request (ADR 0008).
+     *
+     * @return BelongsToMany<AgentSkill, $this>
+     */
+    public function skillsUsed(): BelongsToMany
+    {
+        return $this->belongsToMany(AgentSkill::class, 'agent_skill_message');
     }
 
     /**
@@ -90,6 +101,7 @@ final class Message extends Model
             'questions' => 'array',
             'activity' => 'array',
             'attachments' => 'array',
+            'skills' => 'array',
             'spec_state' => SpecDraftState::class,
             'answers' => 'array',
             'plan_mode' => 'bool',

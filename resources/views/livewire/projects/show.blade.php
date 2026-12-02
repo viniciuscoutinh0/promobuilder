@@ -81,6 +81,16 @@
                                     @endforeach
                                 </div>
                             @endif
+                            @if ($message->skills)
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    @foreach ($message->skills as $skillId)
+                                        @php($skill = $this->messageSkills->get($skillId))
+                                        <flux:badge size="sm" :color="$skill ? 'accent' : 'zinc'" icon="sparkles" icon:variant="micro" wire:key="message-{{ $message->id }}-skill-{{ $skillId }}">
+                                            <span class="max-w-40 truncate">{{ $skill?->title ?? 'Habilidade removida' }}</span>
+                                        </flux:badge>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     @elseif ($message->isCancelledAnswer())
                         <div wire:key="cancelled-{{ $message->id }}" class="max-w-[85%] space-y-2">
@@ -176,7 +186,8 @@
                         </div>
                         <x-files.privacy-notice class="mb-2" />
                     @endif
-                    <x-chat.composer attachable class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
+                    <x-chat.skill-tags :skills="$this->taggedSkills" />
+                    <x-chat.composer attachable :skills="$this->skillPicker" class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
                         :busy="$this->isGenerating" :send-disabled="$this->attachmentsPending" :plan-disabled="$this->openRoundId !== null">
                         <x-slot name="menu">
                             <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
@@ -243,6 +254,9 @@
                 </flux:tooltip>
                 <flux:tooltip content="Arquivos">
                     <flux:button size="sm" square icon="paper-clip" aria-label="Arquivos" variant="subtle" x-bind:class="tab === 'files' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'files'" x-on:click="tab = 'files'" />
+                </flux:tooltip>
+                <flux:tooltip content="Habilidades">
+                    <flux:button size="sm" square icon="sparkles" aria-label="Habilidades" variant="subtle" x-bind:class="tab === 'skills' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'skills'" x-on:click="tab = 'skills'" />
                 </flux:tooltip>
                 @if ($this->canSeeData)
                     <flux:tooltip content="Banco">
@@ -318,6 +332,9 @@
         </div>
         <div class="min-h-0 flex-1" x-show="tab === 'files'" x-cloak>
             <livewire:projects.files :project="$project" lazy />
+        </div>
+        <div class="min-h-0 flex-1" x-show="tab === 'skills'" x-cloak>
+            <livewire:projects.skills :project="$project" lazy />
         </div>
         @if ($this->canSeeData)
             <div class="min-h-0 flex-1" x-show="tab === 'database'" x-cloak>

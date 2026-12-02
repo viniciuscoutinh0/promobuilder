@@ -11,7 +11,10 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Gate**: conjunto de checks que precisa passar para o build ter sucesso.
 - **`run_checks`**: tool do agente que roda os checks sobre o estado atual, sem criar versão.
 - **Auto-fix**: geração automática (erro de build) ou por botão (erro de runtime) que tenta corrigir uma versão falha. Até 2 tentativas.
-- **Skill**: pacote de instruções do agente em `resources/agent-skills/{nome}/SKILL.md`, carregado sob demanda com `load_skill`. Não confundir com skills do Claude Code em `.claude/skills/`.
+- **Skill** (na interface, **Habilidade**): pacote de instruções do agente. A **skill da plataforma** fica em `resources/agent-skills/{nome}/SKILL.md` e é carregada sob demanda com `load_skill`. Não confundir com skills do Claude Code em `.claude/skills/`.
+- **Skill do catálogo**: skill cadastrada por um admin no painel Admin → Habilidades (`agent_skills`), com `SKILL.md` e referências opcionais, visível a todos ou a grupos (ADR 0008).
+- **Ativar no projeto**: ligar uma skill do catálogo num projeto; o agente vê nome e descrição e carrega o corpo quando for relevante.
+- **Etiqueta de skill**: skill escolhida para uma mensagem no composer; o corpo entra naquele pedido (`messages.skills`).
 - **Design system (DS)**: tokens `@promofarma/design-tokens`, aplicados ao template via snapshot.
 - **`DESIGN.md`**: arquivo na raiz de um projeto com as decisões visuais locais dele. Não confundir com `docs/design.md`, o design da plataforma.
 - **Eval**: caso fixo (prompt e critérios) rodado com o agente real para medir qualidade. Comando `promobuilder:eval`.

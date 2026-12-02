@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\AgentSkills;
-use App\Exceptions\Agent\InvalidAgentSkill;
+use App\Ai\Skills\PlatformSkills;
+use App\Exceptions\Agent\InvalidPlatformSkill;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
@@ -25,7 +25,7 @@ it('lists every skill by name with its description', function (): void {
     skill('forms', "---\nname: forms\ndescription: Build forms with validation.\n---\n\n# Forms\nUse zod.\n");
     skill('crud-page', "---\nname: crud-page\ndescription: List, create, edit and delete records.\n---\nBody\n");
 
-    $skills = app(AgentSkills::class)->all();
+    $skills = app(PlatformSkills::class)->all();
 
     expect(array_map(fn ($skill) => [$skill->name, $skill->description], $skills))->toBe([
         ['crud-page', 'List, create, edit and delete records.'],
@@ -36,19 +36,19 @@ it('lists every skill by name with its description', function (): void {
 it('returns the body of a skill without its frontmatter', function (): void {
     skill('forms', "---\nname: forms\ndescription: Build forms.\n---\n\n# Forms\nUse zod.\n");
 
-    expect(app(AgentSkills::class)->body('forms'))->toBe("# Forms\nUse zod.");
+    expect(app(PlatformSkills::class)->body('forms'))->toBe("# Forms\nUse zod.");
 });
 
 it('returns null for a skill that does not exist', function (string $name): void {
     skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
 
-    expect(app(AgentSkills::class)->body($name))->toBeNull();
+    expect(app(PlatformSkills::class)->body($name))->toBeNull();
 })->with(['missing', '../forms', 'forms/../forms', '']);
 
 it('rejects a skill file that is not well formed', function (string $contents): void {
     skill('forms', $contents);
 
-    expect(fn () => app(AgentSkills::class)->all())->toThrow(InvalidAgentSkill::class, 'forms');
+    expect(fn () => app(PlatformSkills::class)->all())->toThrow(InvalidPlatformSkill::class, 'forms');
 })->with([
     'no frontmatter' => ["# Forms\n"],
     'name differs from the directory' => ["---\nname: form\ndescription: x\n---\nBody\n"],
@@ -60,7 +60,7 @@ it('rejects a skill file that is not well formed', function (string $contents): 
 it('ships valid skills', function (): void {
     config()->set('promobuilder.agent_skills_path', resource_path('agent-skills'));
 
-    $names = array_map(fn ($skill) => $skill->name, app(AgentSkills::class)->all());
+    $names = array_map(fn ($skill) => $skill->name, app(PlatformSkills::class)->all());
 
     expect($names)->toBe(['company-datasets', 'crud-page', 'design-system', 'forms', 'planning', 'sqlite-data', 'testing']);
 });

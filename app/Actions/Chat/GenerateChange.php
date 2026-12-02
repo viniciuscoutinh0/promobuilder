@@ -8,6 +8,7 @@ use App\Actions\Versions\RecordVersion;
 use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\RoundText;
+use App\Ai\Skills\CatalogSkillPrompt;
 use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
@@ -15,6 +16,7 @@ use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Events\GenerationUpdated;
+use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -24,6 +26,7 @@ use App\Queries\Chat\InterviewForRequestQuery;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
+use App\Queries\Skills\MessageSkillsQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +88,10 @@ final readonly class GenerateChange
         $interview = app(InterviewForRequestQuery::class)->handle($prompt);
         // The planning mode works on the pending draft, if any, written in the workspace for this run only.
         $specBefore = $interview->planning ? $this->openSpecDraft($project) : null;
-        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview);
+        $requestSkills = app(MessageSkillsQuery::class)->handle($prompt->skills ?? []);
+        // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
+        $answer->skillsUsed()->sync($requestSkills->modelKeys());
+        $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview, $requestSkills);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
         // Second repair attempt: the first model already failed once, escalate.
@@ -110,7 +116,7 @@ final readonly class GenerateChange
 
         try {
             $attached = app(ProjectFilesByIdsQuery::class)->handle($project, $prompt->attachments ?? []);
-            $response = $agent->stream($this->promptText($project, $prompt, $attached), attachments: $this->modelAttachments($attached), model: $model);
+            $response = $agent->stream($this->promptText($project, $prompt, $attached, $requestSkills), attachments: $this->modelAttachments($attached), model: $model);
 
             foreach ($response as $event) {
                 if ($stopIfRequested()) {
@@ -362,14 +368,18 @@ final readonly class GenerateChange
 
     /**
      * @param  Collection<int, ProjectFile>  $attached
+     * @param  Collection<int, AgentSkill>  $skills
      */
-    private function promptText(Project $project, Message $prompt, Collection $attached): string
+    private function promptText(Project $project, Message $prompt, Collection $attached, Collection $skills): string
     {
         $text = $this->handEditedNote($project).$prompt->content;
 
-        return $attached->isEmpty()
-            ? $text
-            : '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+        if ($attached->isNotEmpty()) {
+            $text = '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+        }
+
+        // The bodies of the tagged skills ride on this request only: the history holds the plain text, so they are not paid for again.
+        return app(CatalogSkillPrompt::class)->tagged($skills).$text;
     }
 
     private function handEditedNote(Project $project): string
