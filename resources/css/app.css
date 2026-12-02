@@ -76,3 +76,9 @@
     ::-webkit-scrollbar-thumb { border-radius: 9999px; background: var(--color-zinc-300); }
     .dark ::-webkit-scrollbar-thumb { background: var(--color-zinc-600); }
 }
+
+/* Table rules: Flux draws row and header lines with white/20 in dark mode, louder than every other edge
+   here (cards and the sidebar use white/10). Unlayered, so it wins over Flux's utility classes. */
+.dark :is([data-flux-column], [data-flux-cell]) {
+    border-color: color-mix(in oklab, var(--color-white) 8%, transparent);
+}

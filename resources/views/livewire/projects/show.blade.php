@@ -1,6 +1,6 @@
 <div class="h-full">
 {{-- Chat and canvas; the modals stay outside the grid so they never take a row of it. --}}
-<div class="grid h-full min-h-0 grid-cols-1 bg-zinc-50 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] dark:bg-zinc-900">
+<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col">
         <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
@@ -110,7 +110,13 @@
                     @elseif ($message->status === \App\Enums\MessageStatus::Failed)
                         <div class="w-[85%]">
                             <flux:callout variant="danger" icon="exclamation-triangle"
-                                heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
+                                heading="Não consegui concluir este pedido. Tente reformular ou envie novamente.">
+                                @if ($this->canEdit && $this->retryableAnswerId === $message->id)
+                                    <x-slot name="actions">
+                                        <flux:button size="sm" icon="arrow-path" wire:click="retry({{ $message->id }})">Refazer o pedido</flux:button>
+                                    </x-slot>
+                                @endif
+                            </flux:callout>
                         </div>
                     @elseif (! $message->status->isFinal())
                         {{-- Keyed apart from the finished answer: Livewire must not reuse this wire:ignore block for it. --}}
@@ -155,7 +161,9 @@
         @if ($this->canEdit)
             <div class="px-3 pt-3" wire:ignore x-data="{ error: null }"
                 x-on:message.window="if ($event.origin === @js($previewOrigin) && $event.data?.type === 'promobuilder:runtime-error') error = $event.data"
-                x-show="error" x-cloak>
+                x-show="error" x-cloak
+                x-transition:enter="motion-safe:transition-[opacity,translate,filter] motion-safe:duration-(--duration-slow) motion-safe:ease-(--ease-smooth-out)" x-transition:enter-start="opacity-0 motion-safe:translate-y-(--distance-base) motion-safe:blur-(--blur-small)" x-transition:enter-end="opacity-100 translate-y-0 blur-none"
+                x-transition:leave="motion-safe:transition-opacity motion-safe:duration-(--duration-medium) motion-safe:ease-(--ease-smooth-out)" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
                 <flux:callout variant="danger" icon="bug-ant">
                     <flux:callout.heading>O preview encontrou um erro</flux:callout.heading>
                     <flux:callout.text><span class="line-clamp-2 font-mono text-xs" x-text="error?.message"></span></flux:callout.text>
@@ -175,10 +183,14 @@
                             @foreach ($this->attachedFiles as $file)
                                 <flux:badge size="sm" :color="$file->status->isReady() ? 'zinc' : $file->status->color()"
                                     :icon="$file->status->isProcessing() ? 'arrow-path' : $file->kind->icon()" icon:variant="micro"
-                                    wire:key="attached-{{ $file->id }}-{{ $file->status->value }}" :title="$file->status->isFailed() ? 'Não foi possível ler o arquivo' : null">
+                                    class="t-enter" wire:key="attached-{{ $file->id }}" :title="$file->status->isFailed() ? 'Não foi possível ler o arquivo' : null">
                                     <span class="max-w-40 truncate">{{ $file->name }}</span>
                                     @unless ($file->status->isReady())
-                                        <span>· {{ $file->status->label() }}{{ $file->status->isProcessing() ? '…' : '' }}</span>
+                                        @if ($file->status->isProcessing())
+                                            <span class="t-think" role="status"><span class="t-think-sizer" aria-hidden="true">· {{ $file->status->label() }}…</span><span class="t-think-text" data-text="· {{ $file->status->label() }}…">· {{ $file->status->label() }}…</span></span>
+                                        @else
+                                            <span>· {{ $file->status->label() }}</span>
+                                        @endif
                                     @endunless
                                     <flux:badge.close wire:click="detach({{ $file->id }})" aria-label="Tirar {{ $file->name }} do pedido" />
                                 </flux:badge>
@@ -227,7 +239,9 @@
                     incoming.onload = null;
                     this.active = next;
                     this.built = true;
-                    setTimeout(() => { this.$refs['frame' + (1 - next)].src = 'about:blank'; }, 500);
+                    // After the reveal (--reveal-dur) has finished, with a margin.
+                    const reveal = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reveal-dur')) || 400;
+                    setTimeout(() => { this.$refs['frame' + (1 - next)].src = 'about:blank'; }, reveal + 100);
                 };
                 incoming.src = url;
             },

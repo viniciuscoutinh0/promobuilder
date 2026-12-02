@@ -8,7 +8,7 @@
                     </p>
                 @endif
                 @foreach ($files as $file)
-                    <button type="button" wire:key="file-{{ md5($file) }}" wire:click="open(@js($file))"
+                    <button type="button" wire:key="file-{{ md5($file) }}" x-on:click="(! dirty || confirm('Descartar as mudanças não salvas?')) && $wire.open(@js($file))"
                         @class([
                             'block w-full truncate py-1 pe-3 text-start font-mono hover:bg-zinc-100 dark:hover:bg-zinc-700',
                             'ps-3' => $folder === '',

@@ -9,8 +9,11 @@
 <div class="flex items-center gap-0.5 text-zinc-400" x-data="answerActions(@js($message->content))">
     <flux:tooltip content="Copiar">
         <flux:button size="xs" variant="subtle" square aria-label="Copiar resposta" x-on:click="copy()">
-            <flux:icon.document-duplicate variant="mini" class="size-4" x-show="! copied" />
-            <flux:icon.check variant="mini" class="size-4 text-green-600 dark:text-green-400" x-show="copied" x-cloak />
+            {{-- Icon swap (09): the check grows in from a quarter of its size, softened by a small blur. --}}
+            <span class="grid size-4 *:col-start-1 *:row-start-1">
+                <flux:icon.document-duplicate variant="mini" class="size-4 motion-safe:transition-[opacity,scale,filter] motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-in-out)" x-bind:class="copied && 'opacity-0 scale-25 blur-(--blur-small)'" />
+                <flux:icon.check variant="mini" class="size-4 text-green-600 motion-safe:transition-[opacity,scale,filter] motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-in-out) dark:text-green-400" x-bind:class="! copied && 'opacity-0 scale-25 blur-(--blur-small)'" />
+            </span>
         </flux:button>
     </flux:tooltip>
     @if ($canEdit)

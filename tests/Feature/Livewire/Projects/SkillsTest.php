@@ -49,7 +49,9 @@ it('tells the editor when the project is at the limit', function (): void {
     $project->agentSkills()->attach(AgentSkill::factory()->count(10)->create());
     $eleventh = AgentSkill::factory()->create();
 
-    Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])->call('toggle', $eleventh->id);
+    Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])
+        ->assertSee('Limite de 10 ativas. Desative uma antes.')
+        ->call('toggle', $eleventh->id);
 
     expect($project->agentSkills()->count())->toBe(10);
 });

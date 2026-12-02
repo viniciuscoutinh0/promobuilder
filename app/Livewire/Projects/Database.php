@@ -44,6 +44,13 @@ final class Database extends Component
 {
     public const array PAGE_SIZES = [25, 50, 100];
 
+    /** How each filter operator reads, in the picker and on the filter chips. */
+    public const array OPERATOR_LABELS = [
+        'eq' => 'igual a', 'ne' => 'diferente de', 'gt' => 'maior que', 'gte' => 'maior ou igual a',
+        'lt' => 'menor que', 'lte' => 'menor ou igual a', 'contains' => 'contém', 'startsWith' => 'começa com',
+        'in' => 'um destes (vírgula)', 'isNull' => 'está vazio (sim/não)',
+    ];
+
     public const int MAX_FILTERS = 10;
 
     #[Locked]

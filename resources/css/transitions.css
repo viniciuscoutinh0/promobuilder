@@ -98,7 +98,8 @@
     will-change: transform, filter, opacity;
 }
 .t-think-text::before {
-    content: attr(data-text);
+    /* Empty alt text: the label is already in the DOM, so screen readers must not read it twice. */
+    content: attr(data-text) / "";
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -214,11 +215,14 @@
 @media (prefers-reduced-motion: reduce) {
     .t-think-text { transition: none !important; transform: none !important; filter: none !important; }
     .t-think-text::before { display: none !important; }
-    .t-matrix { animation: none !important; opacity: 1; }
+    /* Still waits --wait-indicator, then appears at once: a short wait shows nothing, as with motion. */
+    .t-matrix { animation: t-wait-in 1ms steps(1, end) var(--wait-indicator) forwards !important; }
     .t-matrix i { animation: none !important; }
     .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
     .t-enter { animation: none !important; }
     .t-beam::before { display: none !important; }
+    /* Alpine's x-collapse animates height through inline styles; reduced motion opens and closes at once. */
+    [x-collapse] { transition: none !important; }
 }
 
 /* ── Questionnaire (fatia 10c) ────────────────────────────────── */
@@ -404,5 +408,5 @@
     .t-skel-skeleton, .t-skel-content { transition: none !important; }
     .t-skel-skeleton.is-pulsing > * { animation: none !important; }
     .t-preview-frame { transition: none !important; }
-    .t-build-bar { animation: none !important; opacity: 1; }
+    .t-build-bar { animation: t-wait-in 1ms steps(1, end) var(--wait-indicator) forwards !important; }
 }

@@ -92,13 +92,13 @@
 
                 <template x-for="option in q.options" :key="option.id">
                     <button type="button" x-on:click="choose(option.id)"
-                        class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition"
+                        class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-(--duration-quick) ease-(--ease-smooth-out)"
                         :class="isChosen(option.id) ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-600 dark:hover:border-zinc-500'"
                         :aria-pressed="isChosen(option.id)">
                         <span class="min-w-0 flex-1">
                             <span class="flex items-center gap-2">
                                 <span class="text-sm font-medium text-zinc-900 dark:text-white" x-text="option.label"></span>
-                                <span x-show="option.recommended" class="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-600 dark:text-zinc-200">Recomendado</span>
+                                <flux:badge size="sm" color="accent" x-show="option.recommended">Recomendado</flux:badge>
                             </span>
                             <span class="block text-sm text-zinc-500 dark:text-zinc-400" x-text="option.description"></span>
                         </span>
@@ -110,7 +110,7 @@
                     </button>
                 </template>
 
-                <div class="rounded-xl border px-3 py-2.5 transition"
+                <div class="rounded-xl border px-3 py-2.5 transition-colors duration-(--duration-quick) ease-(--ease-smooth-out)"
                     :class="answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 dark:border-zinc-600'">
                     <button type="button" x-on:click="toggleOther()" class="flex w-full items-center gap-3 text-left" :aria-pressed="answers[q.id].otherOn">
                         <span class="min-w-0 flex-1">
@@ -123,9 +123,9 @@
                             <x-chat.check-mark />
                         </span>
                     </button>
-                    <textarea x-show="answers[q.id].otherOn" x-model="answers[q.id].other" :data-other="q.id" rows="2" maxlength="1000"
-                        class="mt-2 w-full rounded-lg border border-zinc-200 bg-white p-2 text-sm dark:border-zinc-600 dark:bg-zinc-800"
-                        placeholder="Sua resposta"></textarea>
+                    <div x-show="answers[q.id].otherOn" x-collapse.duration.250ms>
+                        <flux:textarea x-model="answers[q.id].other" ::data-other="q.id" rows="2" maxlength="1000" class="mt-2" placeholder="Sua resposta" aria-label="Sua resposta" />
+                    </div>
                 </div>
             </div>
         </template>
@@ -135,7 +135,7 @@
             {{-- Progress: one segment per question, filled up to the current one; answered ones can be revisited. --}}
             <div class="flex flex-1 items-center gap-1" x-show="questions.length > 1">
                 <template x-for="(q, index) in questions" :key="'step-' + q.id">
-                    <button type="button" class="h-1.5 max-w-10 flex-1 rounded-full motion-safe:transition-colors"
+                    <button type="button" class="h-5.5 max-w-10 flex-1 rounded-full bg-clip-content py-2 motion-safe:transition-colors"
                         x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
                         :class="index <= step ? 'bg-zinc-800 dark:bg-zinc-200' : 'bg-zinc-200 dark:bg-zinc-600'"
                         :aria-label="'Ir para a pergunta ' + (index + 1)" :aria-current="step === index ? 'step' : null"></button>

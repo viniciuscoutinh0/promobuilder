@@ -70,17 +70,26 @@ final class Skills extends Component
      * Per catalog skill: on in the project, open to this person, and whether they may flip it now.
      * Someone else may have turned on a skill this person cannot pick: they may turn it off, not back on.
      *
-     * @return array<int, array{active: bool, restricted: bool, toggleable: bool}>
+     * At the limit, an inactive skill cannot be turned on either, and says why.
+     *
+     * @return array<int, array{active: bool, restricted: bool, toggleable: bool, full: bool}>
      */
     #[Computed]
     public function states(): array
     {
         $states = [];
+        $full = $this->active->count() >= ActivateProjectSkill::LIMIT;
 
         foreach ($this->catalog as $skill) {
             $active = $this->active->contains($skill);
             $restricted = ! $this->visible->contains($skill);
-            $states[$skill->id] = ['active' => $active, 'restricted' => $restricted, 'toggleable' => $this->canEdit && ($active || ! $restricted)];
+            $blockedByLimit = ! $active && $full;
+            $states[$skill->id] = [
+                'active' => $active,
+                'restricted' => $restricted,
+                'toggleable' => $this->canEdit && ($active || (! $restricted && ! $blockedByLimit)),
+                'full' => $blockedByLimit,
+            ];
         }
 
         return $states;

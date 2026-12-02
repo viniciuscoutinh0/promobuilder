@@ -49,6 +49,12 @@ final class Index extends Component
         return ($this->filters['search'] ?? '') !== '' || ($this->filters['scope'] ?? 'all') !== ProjectScope::All->value;
     }
 
+    public function clearFilters(): void
+    {
+        $this->reset('filters');
+        unset($this->projects, $this->filtered);
+    }
+
     public function render(): View
     {
         return view('livewire.projects.index', ['scopes' => ProjectScope::cases()]);

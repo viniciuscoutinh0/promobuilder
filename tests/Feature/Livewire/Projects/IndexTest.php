@@ -64,3 +64,14 @@ it('shows on each card whether the app is published, who owns it and when it cha
         ->assertSee('Editado')
         ->assertSeeHtml('data-project-thumbnail');
 });
+
+it('clears the search and scope from the empty result', function (): void {
+    $user = User::factory()->creator()->create();
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->set('filters.search', 'nada')
+        ->set('filters.scope', 'mine')
+        ->assertSee('Mostrar todos')
+        ->call('clearFilters')
+        ->assertSet('filters', ['search' => '', 'scope' => 'all']);
+});

@@ -47,14 +47,20 @@
 
     <x-slot name="actionsTrailing">
         <div class="flex items-center gap-1">
-            <flux:button size="sm" variant="ghost" class="rounded-full!" :disabled="$busy || $planDisabled"
-                x-on:click="$wire.planMode = ! $wire.planMode"
-                x-bind:class="$wire.planMode ? 'bg-accent/15! text-accent-content! hover:bg-accent/20!' : 'font-normal! text-zinc-500! dark:text-zinc-400!'"
-                x-bind:aria-pressed="$wire.planMode ? 'true' : 'false'"
-                title="O agente faz perguntas e escreve o SPEC.md antes de gerar código." aria-label="Planejar">
-                <flux:icon.light-bulb variant="mini" class="size-4" />
-                Planejar
-            </flux:button>
+            {{-- The tooltip says why Planejar is off during an interview, not only what it does. A disabled button
+                 gets no hover events, so the tooltip wraps a div. --}}
+            <flux:tooltip :content="$planDisabled ? 'Responda ou cancele a entrevista antes de mudar o modo.' : 'O agente faz perguntas e escreve o SPEC.md antes de gerar código.'">
+                <div>
+                    <flux:button size="sm" variant="ghost" class="rounded-full!" :disabled="$busy || $planDisabled"
+                        x-on:click="$wire.planMode = ! $wire.planMode"
+                        x-bind:class="$wire.planMode ? 'bg-accent/15! text-accent-content! hover:bg-accent/20!' : 'font-normal! text-zinc-500! dark:text-zinc-400!'"
+                        x-bind:aria-pressed="$wire.planMode ? 'true' : 'false'"
+                        aria-label="Planejar">
+                        <flux:icon.light-bulb variant="mini" class="size-4" />
+                        Planejar
+                    </flux:button>
+                </div>
+            </flux:tooltip>
 
             @if ($busy)
                 <flux:button size="sm" variant="filled" square class="rounded-full!" wire:click="stop" aria-label="Parar" title="Parar a resposta">

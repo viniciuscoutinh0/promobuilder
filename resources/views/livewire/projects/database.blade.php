@@ -64,7 +64,7 @@
                                 @endforeach
                             </flux:select>
                             <flux:select variant="listbox" wire:model="newOperator" label="Condição">
-                                @foreach (['eq' => 'igual a', 'ne' => 'diferente de', 'gt' => 'maior que', 'gte' => 'maior ou igual a', 'lt' => 'menor que', 'lte' => 'menor ou igual a', 'contains' => 'contém', 'startsWith' => 'começa com', 'in' => 'um destes (vírgula)', 'isNull' => 'está vazio (sim/não)'] as $operator => $label)
+                                @foreach (\App\Livewire\Projects\Database::OPERATOR_LABELS as $operator => $label)
                                     <flux:select.option :value="$operator">{{ $label }}</flux:select.option>
                                 @endforeach
                             </flux:select>
@@ -96,12 +96,19 @@
                         </flux:button>
                     @endif
                 @endif
-                <flux:button size="sm" icon="arrow-path" wire:click="$refresh">Atualizar</flux:button>
-                <flux:button size="sm" icon="arrow-down-tray" wire:click="exportCsv">Exportar CSV</flux:button>
-                @if ($this->canDownload)
-                    <flux:button size="sm" icon="circle-stack" wire:click="downloadDatabase">Baixar .sqlite</flux:button>
-                @endif
-                <flux:button size="sm" variant="ghost" icon="information-circle" wire:click="$toggle('showSchema')">Schema</flux:button>
+                {{-- Hick's Law: the frequent table actions stay in the row; the occasional ones go behind a menu. --}}
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Mais ações da tabela" />
+                    <flux:menu>
+                        <flux:menu.item icon="arrow-path" wire:click="$refresh">Atualizar</flux:menu.item>
+                        <flux:menu.item icon="information-circle" wire:click="$toggle('showSchema')">{{ $showSchema ? 'Esconder schema' : 'Ver schema' }}</flux:menu.item>
+                        <flux:menu.separator />
+                        <flux:menu.item icon="arrow-down-tray" wire:click="exportCsv">Exportar CSV</flux:menu.item>
+                        @if ($this->canDownload)
+                            <flux:menu.item icon="circle-stack" wire:click="downloadDatabase">Baixar .sqlite</flux:menu.item>
+                        @endif
+                    </flux:menu>
+                </flux:dropdown>
             </div>
 
             @if ($this->canEditData && $this->isProduction)
@@ -116,8 +123,8 @@
                 <div class="flex flex-wrap gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-700">
                     @foreach ($filters as $index => $filter)
                         <flux:badge size="sm" wire:key="filter-{{ $index }}">
-                            {{ $filter['column'] }} {{ $filter['operator'] }} {{ $filter['value'] }}
-                            <flux:badge.close wire:click="removeFilter({{ $index }})" />
+                            {{ $filter['column'] }} {{ \App\Livewire\Projects\Database::OPERATOR_LABELS[$filter['operator']] ?? $filter['operator'] }} {{ $filter['value'] }}
+                            <flux:badge.close wire:click="removeFilter({{ $index }})" aria-label="Remover o filtro de {{ $filter['column'] }}" />
                         </flux:badge>
                     @endforeach
                 </div>
@@ -165,14 +172,14 @@
                                     @php($editable = $this->canEditData && in_array($column, $this->editableColumns, true))
                                     <td class="max-w-xs truncate px-3 py-1.5 font-mono text-xs" title="{{ $row[$column] ?? '' }}"
                                         @if ($editable)
-                                            x-data="{ editing: false, original: @js($row[$column] === null ? '' : (string) $row[$column]), value: '' }"
+                                            x-data="{ editing: false, original: @js($row[$column] === null ? '' : (string) $row[$column]), value: '',
+                                                commit() { if (! this.editing) return; this.editing = false; if (this.value !== this.original) $wire.updateCell({{ (int) $row['id'] }}, @js($column), this.value) } }"
                                             x-on:dblclick="value = original; editing = true; $nextTick(() => $refs.input.focus())"
                                         @endif>
                                         @if ($editable)
                                             <template x-if="editing">
                                                 <input x-ref="input" x-model="value" class="w-full rounded border border-zinc-300 px-1 dark:border-zinc-600 dark:bg-zinc-900"
-                                                    x-on:keydown.enter="editing = false; if (value !== original) $wire.updateCell({{ (int) $row['id'] }}, @js($column), value)"
-                                                    x-on:keydown.escape="editing = false" x-on:blur="editing = false">
+                                                    x-on:keydown.enter="commit()" x-on:keydown.escape="editing = false" x-on:blur="commit()">
                                             </template>
                                         @endif
                                         <span @if ($editable) x-show="! editing" @endif>
