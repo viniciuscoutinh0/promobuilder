@@ -388,6 +388,42 @@ final class Show extends Component
         return true;
     }
 
+    /**
+     * The answer "Refazer" runs again: only the last one, finished, and answering a typed request.
+     */
+    #[Computed]
+    public function retryableAnswerId(): ?int
+    {
+        $answer = $this->messages->last(fn (Message $message): bool => $message->role === MessageRole::Assistant);
+
+        if ($answer === null || ! $answer->status->isFinal() || $this->isGenerating) {
+            return null;
+        }
+
+        return $this->requestOf($answer)?->kind === MessageKind::Prompt ? $answer->id : null;
+    }
+
+    /**
+     * Sends the request of the last answer again, as a new request on top of the current version.
+     */
+    public function retry(int $answerId): void
+    {
+        if (! $this->canEditNow() || $answerId !== $this->retryableAnswerId) {
+            return;
+        }
+
+        $request = $this->requestOf($this->messages->firstWhere('id', $answerId));
+
+        if ($request !== null) {
+            $this->queuePrompt($request->content);
+        }
+    }
+
+    private function requestOf(Message $answer): ?Message
+    {
+        return $this->messages->last(fn (Message $message): bool => $message->id < $answer->id && $message->role === MessageRole::User);
+    }
+
     #[Computed]
     public function isGenerating(): bool
     {
@@ -454,7 +490,7 @@ final class Show extends Component
         $this->liveMessageId = $answer->id;
         $this->liveContent = '';
         $this->liveActivity = 'Na fila';
-        unset($this->messages, $this->openRoundId, $this->specReadyId);
+        unset($this->messages, $this->openRoundId, $this->specReadyId, $this->isGenerating, $this->retryableAnswerId);
     }
 
     #[Computed]
@@ -563,7 +599,7 @@ final class Show extends Component
         if (MessageStatus::from($payload['status'])->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
-            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId, $this->isBuilding);
+            unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->specReadyId, $this->isBuilding, $this->isGenerating, $this->retryableAnswerId);
         }
     }
 

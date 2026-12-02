@@ -98,19 +98,9 @@
                     @else
                         <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-1">
                             <x-chat.markdown :text="$message->content" />
-                            @if ($this->canEdit)
-                                @php($vote = $this->myFeedback->get($message->id)?->rating)
-                                <div class="flex gap-1">
-                                    <flux:button size="xs" square :variant="$vote === \App\Enums\FeedbackRating::Up ? 'filled' : 'subtle'"
-                                        icon="hand-thumb-up" icon:variant="mini"
-                                        wire:click="rate({{ $message->id }}, 'up')"
-                                        aria-label="Resposta boa" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Up ? 'true' : 'false' }}" />
-                                    <flux:button size="xs" square :variant="$vote === \App\Enums\FeedbackRating::Down ? 'filled' : 'subtle'"
-                                        icon="hand-thumb-down" icon:variant="mini"
-                                        wire:click="rate({{ $message->id }}, 'down')"
-                                        aria-label="Resposta ruim" aria-pressed="{{ $vote === \App\Enums\FeedbackRating::Down ? 'true' : 'false' }}" />
-                                </div>
-                            @endif
+                            <x-chat.answer-actions :message="$message" :can-edit="$this->canEdit"
+                                :vote="$this->canEdit ? $this->myFeedback->get($message->id)?->rating : null"
+                                :can-retry="$this->retryableAnswerId === $message->id" />
                         </div>
                     @endif
                 </div>

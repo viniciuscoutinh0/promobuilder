@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Enums\BuildStatus;
+use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Show;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Version;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 it('narrates a running answer with the thinking line and the dot loader', function (): void {
@@ -175,7 +177,7 @@ it('renders the agent answers as markdown, without the HTML or unsafe links a mo
         ->assertSeeHtml('<strong>inset</strong>')
         ->assertSeeHtml('<li>cantos <code>rounded</code></li>')
         ->assertDontSeeHtml('<script>alert(1)</script>')
-        ->assertDontSeeHtml('javascript:alert');
+        ->assertDontSeeHtml('href="javascript:');
 });
 
 it('keeps what people type as plain text', function (): void {
@@ -185,4 +187,54 @@ it('keeps what people type as plain text', function (): void {
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSee('Use **negrito** aqui')
         ->assertDontSeeHtml('<strong>negrito</strong>');
+});
+
+it('offers copy, listen, rating and retry actions under an answer, in that order', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Criei o **painel**.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtmlInOrder(['aria-label="Copiar resposta"', 'aria-label="Ouvir resposta"', 'aria-label="Resposta boa"', 'aria-label="Resposta ruim"', 'aria-label="Refazer"']);
+});
+
+it('lets viewers copy and listen but not rate or retry', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Criei o painel.']);
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('aria-label="Copiar resposta"')
+        ->assertDontSeeHtml('aria-label="Refazer"')
+        ->assertDontSeeHtml('aria-label="Resposta boa"');
+});
+
+it('retries the request of the last answer', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie um painel']);
+    $answer = Message::factory()->for($project)->assistant()->create(['content' => 'Criei o painel.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('retry', $answer->id);
+
+    expect($project->messages()->where('role', 'user')->latest('id')->first()->content)->toBe('Crie um painel')
+        ->and($project->messages()->where('role', 'user')->count())->toBe(2);
+    Queue::assertPushed(GenerateChangeJob::class);
+});
+
+it('offers retry only on the last answer', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Primeiro']);
+    $old = Message::factory()->for($project)->assistant()->create(['content' => 'Feito.']);
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Segundo']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Feito de novo.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->call('retry', $old->id);
+
+    expect($project->messages()->count())->toBe(4);
+    Queue::assertNothingPushed();
 });

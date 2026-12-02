@@ -105,3 +105,52 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+document.addEventListener('alpine:init', () => {
+    // Copy and listen under an agent answer (components/chat/answer-actions).
+    window.Alpine.data('answerActions', (text) => ({
+        copied: false,
+        speaking: false,
+
+        async copy() {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch {
+                const field = Object.assign(document.createElement('textarea'), { value: text });
+                document.body.appendChild(field);
+                field.select();
+                document.execCommand('copy');
+                field.remove();
+            }
+
+            this.copied = true;
+            setTimeout(() => (this.copied = false), 1500);
+        },
+
+        toggleSpeech() {
+            if (!('speechSynthesis' in window)) {
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            if (this.speaking) {
+                this.speaking = false;
+
+                return;
+            }
+
+            // Read the words, not the markdown: drop code blocks and formatting marks.
+            const plain = text
+                .replace(/```[\s\S]*?```/g, ' ')
+                .replace(/[*_`#>]/g, '')
+                .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+            const utterance = new SpeechSynthesisUtterance(plain);
+            utterance.lang = 'pt-BR';
+            utterance.onend = () => (this.speaking = false);
+            utterance.onerror = () => (this.speaking = false);
+            this.speaking = true;
+            window.speechSynthesis.speak(utterance);
+        },
+    }));
+});
