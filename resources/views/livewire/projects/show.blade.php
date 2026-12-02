@@ -114,7 +114,7 @@
         </div>
 
         @if ($this->canEdit && ! $this->isGenerating && $this->currentVersion?->build_status === \App\Enums\BuildStatus::Failed)
-            <div class="border-t border-zinc-200 p-3 dark:border-zinc-700">
+            <div class="px-3 pt-3">
                 <flux:callout variant="warning" icon="exclamation-triangle" heading="O build da versão {{ $this->currentVersion->number }} falhou.">
                     <x-slot name="actions">
                         <flux:button size="sm" wire:click="fixBuild" icon="wrench-screwdriver">Corrigir</flux:button>
@@ -124,7 +124,7 @@
         @endif
 
         @if ($this->canEdit)
-            <div class="border-t border-zinc-200 p-3 dark:border-zinc-700" wire:ignore x-data="{ error: null }"
+            <div class="px-3 pt-3" wire:ignore x-data="{ error: null }"
                 x-on:message.window="if ($event.origin === @js($previewOrigin) && $event.data?.type === 'promobuilder:runtime-error') error = $event.data"
                 x-show="error" x-cloak>
                 <flux:callout variant="danger" icon="bug-ant">
@@ -138,7 +138,7 @@
             </div>
         @endif
 
-        <div class="border-t border-zinc-200 p-3 dark:border-zinc-700">
+        <div class="p-3">
             @if ($this->canEdit)
                 <form wire:submit="send">
                     <x-chat.composer class="t-beam" :data-beam-active="$this->isGenerating" placeholder="Peça uma mudança…"
