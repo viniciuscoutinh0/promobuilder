@@ -7,6 +7,7 @@ namespace App\Livewire\Projects;
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Models\Project;
+use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -15,6 +16,8 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * The start screen: one request creates the project, names it and sends the request to the agent
@@ -23,8 +26,24 @@ use Livewire\Component;
 #[Title('Novo projeto')]
 final class Create extends Component
 {
+    use WithFileUploads;
+
     #[Validate('required|string|max:4000')]
     public string $prompt = '';
+
+    /**
+     * Files just picked or pasted; once valid they join $attachments (an upload replaces this list).
+     *
+     * @var list<TemporaryUploadedFile>
+     */
+    public array $pendingUploads = [];
+
+    /**
+     * Files attached before the project exists: kept as project files when it is created.
+     *
+     * @var list<TemporaryUploadedFile>
+     */
+    public array $attachments = [];
 
     /**
      * The first request of a new project starts in the planning mode (docs/design.md, "Entrevista e spec").
@@ -54,6 +73,23 @@ final class Create extends Component
         return (string) str(Auth::user()->name)->before(' ');
     }
 
+    public function updatedPendingUploads(): void
+    {
+        $this->validate(['pendingUploads.*' => ProjectFileUpload::rules()]);
+
+        $this->attachments = [...$this->attachments, ...$this->pendingUploads];
+        $this->pendingUploads = [];
+    }
+
+    /**
+     * Takes a file off the first request.
+     */
+    public function detach(int $index): void
+    {
+        unset($this->attachments[$index]);
+        $this->attachments = array_values($this->attachments);
+    }
+
     public function create(): void
     {
         try {
@@ -68,11 +104,15 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode);
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments);
         } catch (DailyQuotaExceeded) {
             $this->addError('prompt', DailyQuotaExceeded::NOTICE);
 
             return;
+        }
+
+        if ($started->skippedFiles !== []) {
+            Flux::toast('Não foi possível anexar: '.implode(', ', $started->skippedFiles).'.', variant: 'warning');
         }
 
         if (! $started->queued) {

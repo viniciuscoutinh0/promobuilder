@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Enums\MessageRole;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Create;
 use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -40,7 +43,7 @@ it('creates the project from the request, in the planning mode, and opens it', f
 
     $project = Project::query()->sole();
     expect($project->name)->toBe('Controle de trocas nas lojas')
-        ->and($project->messages()->where('role', 'user')->sole()->plan_mode)->toBeTrue();
+        ->and($project->messages()->where('role', MessageRole::User->value)->sole()->plan_mode)->toBeTrue();
     $component->assertRedirect(route('projects.show', $project));
     Queue::assertPushed(GenerateChangeJob::class);
 });
@@ -51,7 +54,7 @@ it('sends the request without the planning mode when the switch is off', functio
         ->set('prompt', 'Uma tabela de produtos')
         ->call('create');
 
-    expect(Project::query()->sole()->messages()->where('role', 'user')->sole()->plan_mode)->toBeFalse();
+    expect(Project::query()->sole()->messages()->where('role', MessageRole::User->value)->sole()->plan_mode)->toBeFalse();
 });
 
 it('asks for a request before creating', function (): void {
@@ -99,4 +102,37 @@ it('lists the examples in the plus menu of the request field', function (): void
         ->assertSeeHtml('aria-label="Mais ações"')
         ->assertSee('Começar de um exemplo')
         ->assertSeeHtml('aria-label="Criar projeto"');
+});
+
+it('attaches files on the new project screen and sends them with the first request', function (): void {
+    Storage::fake('local');
+    $user = User::factory()->creator()->create();
+
+    Livewire::actingAs($user)->test(Create::class)
+        ->assertSee('Anexar arquivo')
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('lojas.csv', "loja\nCentro\n")])
+        ->assertHasNoErrors()
+        ->assertSee('lojas.csv')
+        ->assertSee('Não envie dados pessoais de clientes')
+        ->set('prompt', 'Um painel com a planilha anexada')
+        ->call('create');
+
+    $project = Project::query()->sole();
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$project->files()->sole()->id]);
+});
+
+it('keeps adding files across uploads and takes one off before creating the project', function (): void {
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('a.csv', "x\n1\n")])
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('b.csv', "y\n2\n")])
+        ->assertSee('a.csv')
+        ->call('detach', 0)
+        ->assertDontSee('a.csv')
+        ->assertSee('b.csv');
+});
+
+it('refuses old Office formats on the new project screen', function (): void {
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->set('pendingUploads', [UploadedFile::fake()->create('briefing.doc', 10, 'application/msword')])
+        ->assertHasErrors('pendingUploads.0');
 });

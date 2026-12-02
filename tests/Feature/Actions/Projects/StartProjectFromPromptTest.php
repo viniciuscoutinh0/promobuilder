@@ -3,14 +3,18 @@
 declare(strict_types=1);
 
 use App\Actions\Projects\StartProjectFromPrompt;
+use App\Enums\MessageRole;
+use App\Enums\ProjectFileStatus;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     config()->set('promobuilder.workspaces_path', $this->path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
@@ -40,4 +44,28 @@ it('creates nothing when the daily quota is spent', function (): void {
         ->toThrow(DailyQuotaExceeded::class);
     expect(Project::query()->count())->toBe(0);
     Queue::assertNotPushed(GenerateChangeJob::class);
+});
+
+it('keeps the attached files in the new project, reads them and attaches them to the first request', function (): void {
+    Storage::fake('local');
+    $user = User::factory()->creator()->create();
+    $csv = UploadedFile::fake()->createWithContent('lojas.csv', "loja,meta\nCentro,1000\n");
+
+    $started = app(StartProjectFromPrompt::class)->handle($user, 'Painel de metas com a planilha', planMode: false, uploads: [$csv]);
+
+    $file = $started->project->files()->sole();
+    expect($file->status)->toBe(ProjectFileStatus::Ready)
+        ->and($file->content)->toContain('| Centro | 1000 |')
+        ->and($started->skippedFiles)->toBe([])
+        ->and($started->project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([$file->id]);
+});
+
+it('creates the project and reports a file it could not keep', function (): void {
+    Storage::fake('local');
+    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto');
+
+    $started = app(StartProjectFromPrompt::class)->handle(User::factory()->creator()->create(), 'Um app', planMode: false, uploads: [new UploadedFile($path, 'tela.png', null, null, true)]);
+
+    expect($started->skippedFiles)->toBe(['tela.png'])
+        ->and($started->project->files()->count())->toBe(0);
 });
