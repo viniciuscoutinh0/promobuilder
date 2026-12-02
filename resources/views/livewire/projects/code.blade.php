@@ -28,7 +28,7 @@
                 <flux:badge size="sm" color="zinc" x-show="readOnly" x-cloak>Somente leitura</flux:badge>
                 <flux:badge size="sm" color="amber" x-show="dirty" x-cloak>Não salvo</flux:badge>
                 @if ($this->canEdit)
-                    <flux:button size="sm" variant="primary" icon="check" x-bind:disabled="! dirty || readOnly" x-on:click="save()">Salvar</flux:button>
+                    <flux:button size="xs" variant="primary" icon="check" x-bind:disabled="! dirty || readOnly" x-on:click="save()">Salvar</flux:button>
                 @endif
             </div>
         </div>
