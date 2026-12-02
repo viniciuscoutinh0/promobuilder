@@ -6,16 +6,20 @@
 @php($questions = $message->questions ?? [])
 
 @if (! $interactive)
-    <div class="w-full space-y-2 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-        <x-chat.markdown :text="$message->content" />
-        <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
-            @foreach ($questions as $question)
-                <li>{{ $question['title'] }}</li>
-            @endforeach
-        </ol>
-    </div>
+    <flux:card body="inset" variant="soft" size="sm" class="w-full">
+        <flux:card.header>
+            <x-chat.markdown :text="$message->content" />
+        </flux:card.header>
+        <flux:card.body>
+            <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
+                @foreach ($questions as $question)
+                    <li>{{ $question['title'] }}</li>
+                @endforeach
+            </ol>
+        </flux:card.body>
+    </flux:card>
 @else
-    <div class="w-full rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-800"
+    <div class="w-full"
         x-data="{
             questions: @js($questions),
             step: 0,
@@ -51,7 +55,11 @@
                 $wire.answerQuestions({{ $message->id }}, payload).finally(() => this.sending = false);
             },
         }">
-        <x-chat.markdown :text="$message->content" class="mb-3" />
+        <flux:card body="inset" variant="soft" size="sm">
+        <flux:card.header>
+            <x-chat.markdown :text="$message->content" />
+        </flux:card.header>
+        <flux:card.body>
 
         <div class="t-page-slide">
         <template x-for="(q, index) in questions" :key="q.id">
@@ -119,5 +127,7 @@
                 <flux:button size="sm" variant="primary" x-show="last" x-bind:disabled="! answered(question) || sending" x-on:click="submit()">Enviar respostas</flux:button>
             </div>
         </div>
+        </flux:card.body>
+        </flux:card>
     </div>
 @endif

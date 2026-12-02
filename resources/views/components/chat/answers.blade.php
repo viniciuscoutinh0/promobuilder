@@ -17,12 +17,15 @@
         ->values();
 @endphp
 
-<div class="w-full max-w-[85%] rounded-2xl bg-zinc-100 p-4 text-sm dark:bg-zinc-700/70">
-    <div class="mb-3 flex items-center gap-1.5 text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
-        <flux:icon.check-circle variant="mini" class="size-4 shrink-0 text-green-600 dark:text-green-400" />
-        Respostas
-    </div>
+<flux:card body="inset" variant="soft" size="sm" class="w-full max-w-[85%] text-sm">
+    <flux:card.header>
+        <div class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+            <flux:icon.check-circle variant="mini" class="size-4 shrink-0 text-green-600 dark:text-green-400" />
+            Respostas
+        </div>
+    </flux:card.header>
 
+    <flux:card.body>
     <dl class="space-y-3">
         @foreach ($items as $item)
             <div>
@@ -30,9 +33,9 @@
                 <dd class="mt-1 flex flex-wrap gap-1.5">
                     @forelse ($item['choices'] as $choice)
                         @if (str_starts_with($choice, 'Outro: '))
-                            <span class="rounded-lg border border-dashed border-zinc-300 bg-white px-2 py-0.5 text-zinc-800 dark:border-zinc-500 dark:bg-zinc-800 dark:text-zinc-100">{{ \Illuminate\Support\Str::after($choice, 'Outro: ') }}</span>
+                            <span class="rounded-lg border border-dashed border-zinc-300 px-2 py-0.5 text-zinc-800 dark:border-white/20 dark:text-zinc-100">{{ \Illuminate\Support\Str::after($choice, 'Outro: ') }}</span>
                         @else
-                            <span class="rounded-lg bg-white px-2 py-0.5 font-medium text-zinc-800 shadow-xs dark:bg-zinc-800 dark:text-zinc-100">{{ $choice }}</span>
+                            <span class="rounded-lg bg-zinc-100 px-2 py-0.5 font-medium text-zinc-800 dark:bg-white/10 dark:text-zinc-100">{{ $choice }}</span>
                         @endif
                     @empty
                         <span class="text-zinc-400">sem resposta</span>
@@ -41,4 +44,5 @@
             </div>
         @endforeach
     </dl>
-</div>
+    </flux:card.body>
+</flux:card>

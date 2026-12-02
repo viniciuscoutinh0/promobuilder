@@ -640,7 +640,7 @@ it('shows sent answers as questions over chips of the chosen options', function 
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSeeHtml('<dt class="text-xs text-zinc-500 dark:text-zinc-400">O que você quer ver → além do nome?</dt>')
-        ->assertSeeHtml('shadow-xs dark:bg-zinc-800 dark:text-zinc-100">Categoria e marca</span>')
+        ->assertSeeHtml('dark:bg-white/10 dark:text-zinc-100">Categoria e marca</span>')
         ->assertSeeHtml('dark:text-zinc-100">Preço</span>')
         ->assertSeeHtml('border-dashed');
 });
