@@ -13,11 +13,10 @@
     'sendDisabled' => false,
 ])
 
-{{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`. --}}
-<div @if ($attachable) x-data x-on:paste="
-        const files = [...($event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith('image/'));
-        if (files.length) { $event.preventDefault(); $wire.uploadMultiple('pendingUploads', files); }
-    " @endif>
+{{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`,
+     and files above the size limit are refused in the browser (resources/js/uploads.js). --}}
+<div @if ($attachable) x-data="uploadGuard({{ config('promobuilder.files.max_file_kb') * 1024 }})"
+    x-on:change.capture="guard($event)" x-on:paste="paste($event, 'pendingUploads')" @endif>
 @if ($attachable)
     <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
         accept="{{ collect(\App\Enums\FileKind::extensions())->map(fn ($extension) => '.'.$extension)->implode(',') }}" />

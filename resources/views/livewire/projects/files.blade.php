@@ -2,11 +2,14 @@
 <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4"
     @if ($this->files->contains(fn ($file) => $file->status->isProcessing())) wire:poll.2s @endif>
     @if ($this->canEdit)
-        <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only>
-            <flux:file-upload.dropzone
-                heading="Solte arquivos aqui ou clique para escolher"
-                text="Excel, Word, PowerPoint, PDF ou imagens, até {{ (int) (config('promobuilder.files.max_file_kb') / 1024) }} MB cada." with-progress inline />
-        </flux:file-upload>
+        {{-- Files above the size limit are refused in the browser (resources/js/uploads.js). --}}
+        <div x-data="uploadGuard({{ config('promobuilder.files.max_file_kb') * 1024 }})" x-on:change.capture="guard($event)">
+            <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only>
+                <flux:file-upload.dropzone
+                    heading="Solte arquivos aqui ou clique para escolher"
+                    text="Excel, Word, PowerPoint, PDF ou imagens, até {{ (int) (config('promobuilder.files.max_file_kb') / 1024) }} MB cada." with-progress inline />
+            </flux:file-upload>
+        </div>
         <flux:error name="uploads.*" />
         <flux:text size="sm" class="flex items-center gap-1.5">
             <flux:icon.shield-exclamation variant="micro" class="shrink-0" />
