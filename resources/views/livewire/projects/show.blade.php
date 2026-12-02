@@ -59,12 +59,12 @@
                 ])>
                     @if ($message->kind === \App\Enums\MessageKind::Autofix)
                         <div class="flex w-full items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                            <flux:icon.wrench-screwdriver variant="mini" />
+                            <flux:icon.wrench-screwdriver variant="mini" class="size-4 shrink-0" />
                             <span>Correção automática do build{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
                         </div>
                     @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null)
                         <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">
-                            <div class="mb-1 flex items-center gap-1.5 font-medium"><flux:icon.check-circle variant="mini" /> Respostas</div>
+                            <div class="mb-1 flex items-center gap-1.5 font-medium"><flux:icon.check-circle variant="mini" class="size-4 shrink-0" /> Respostas</div>
                             <p class="whitespace-pre-line">{{ \Illuminate\Support\Str::after($message->content, "Respostas:\n") }}</p>
                         </div>
                     @elseif ($message->role === \App\Enums\MessageRole::User)
@@ -86,7 +86,7 @@
                         <x-chat.questionnaire :message="$message" :interactive="$this->canEdit && $this->openRoundId === $message->id" />
                     @elseif ($message->plan_mode && $message->status === \App\Enums\MessageStatus::Completed)
                         <div class="w-full space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-                            <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white"><flux:icon.document-text variant="mini" /> Spec do app</div>
+                            <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white"><flux:icon.document-text variant="mini" class="size-4 shrink-0" /> Spec do app</div>
                             <x-chat.markdown :text="$message->content" />
                             @if ($this->canEdit && $this->specReadyId === $message->id)
                                 <div class="flex justify-end gap-2">
