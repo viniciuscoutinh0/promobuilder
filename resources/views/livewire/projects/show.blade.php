@@ -1,6 +1,6 @@
 <div class="h-full">
 {{-- Chat and canvas; the modals stay outside the grid so they never take a row of it. --}}
-<div class="grid h-full min-h-0 grid-cols-1 bg-zinc-50 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] dark:bg-zinc-900">
+<div class="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
     {{-- Chat --}}
     <section class="flex min-h-0 flex-col">
         <div class="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
