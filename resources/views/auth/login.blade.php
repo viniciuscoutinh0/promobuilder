@@ -25,7 +25,7 @@
 
                     <flux:button :href="route('auth.microsoft.redirect')" :loading="true" class="h-11 w-full"
                         x-data="{ busy: false }"
-                        x-on:click="if (busy) { $event.preventDefault(); return } busy = true"
+                        x-on:click="if (busy) { $event.preventDefault(); return } if (! ($event.ctrlKey || $event.metaKey || $event.shiftKey || $event.button !== 0)) busy = true"
                         x-on:pageshow.window="busy = false"
                         x-bind:data-flux-loading="busy"
                         x-bind:aria-busy="busy">

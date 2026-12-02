@@ -9,7 +9,7 @@
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
-            <flux:card.heading>{{ filled(trim($filters['search'])) ? 'Resultados para “'.trim($filters['search']).'”' : 'Todos os usuários' }}</flux:card.heading>
+            <flux:card.heading>{{ $listHeading }}</flux:card.heading>
             <flux:card.subheading>{{ $this->users->total() }} {{ $this->users->total() === 1 ? 'usuário' : 'usuários' }}</flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
