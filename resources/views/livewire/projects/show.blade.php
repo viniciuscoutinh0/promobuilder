@@ -75,7 +75,8 @@
                                 heading="Não consegui concluir este pedido. Tente reformular ou envie novamente." />
                         </div>
                     @elseif (! $message->status->isFinal())
-                        <div class="max-w-[85%] min-w-0 space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
+                        {{-- Keyed apart from the finished answer: Livewire must not reuse this wire:ignore block for it. --}}
+                        <div wire:key="running-{{ $message->id }}" class="max-w-[85%] min-w-0 space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
                             <p class="whitespace-pre-line empty:hidden" wire:ignore x-data="streamText"
                                 x-effect="sync($wire.liveMessageId === {{ $message->id }} ? $wire.liveContent : '')"></p>
                             <x-chat.thinking :message="$message" :live="$message->status->label()"
@@ -95,7 +96,7 @@
                             @endif
                         </div>
                     @else
-                        <div class="max-w-[85%] space-y-1">
+                        <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-1">
                             <p class="text-sm whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $message->content }}</p>
                             @if ($this->canEdit)
                                 @php($vote = $this->myFeedback->get($message->id)?->rating)

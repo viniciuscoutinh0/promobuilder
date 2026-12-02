@@ -154,3 +154,13 @@ it('puts the canvas views, the page address and publishing in the canvas toolbar
         ->assertSeeHtml('aria-label="Abrir em nova aba"')
         ->assertSeeHtml('data-canvas-panel');
 });
+
+it('keys the streaming block apart from the finished answer so the answer text replaces it', function (): void {
+    $project = Project::factory()->create();
+    $running = Message::factory()->for($project)->assistant()->pending()->create();
+    $done = Message::factory()->for($project)->assistant()->create(['content' => 'Pronto.']);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSeeHtml('wire:key="running-'.$running->id.'"')
+        ->assertSeeHtml('wire:key="answer-'.$done->id.'"');
+});
