@@ -80,7 +80,7 @@
     x-on:keydown.capture="onKeydown($event)"
     x-on:keydown.escape="open && close()">
     <div x-show="open" x-cloak x-transition.opacity.duration.150ms x-on:click.outside="close()"
-        class="absolute bottom-full start-0 z-30 mb-2 flex items-start gap-2">
+        class="absolute bottom-full start-0 z-30 mb-2 flex items-end gap-2">
         <div class="w-72 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800" role="dialog" aria-label="Habilidades">
             <div class="flex items-center gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-700">
                 <flux:icon.magnifying-glass variant="micro" class="text-zinc-400" />
