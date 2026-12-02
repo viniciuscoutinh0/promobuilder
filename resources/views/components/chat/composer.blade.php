@@ -1,5 +1,5 @@
-{{-- The request field of the new project screen and of the chat: "+" menu, Planejar pill,
-     dictation and a round send button. Binds the Livewire `prompt` and `planMode` properties.
+{{-- The request field of the new project screen and of the chat: "+" menu, Planejar pill
+     and a round send button. Binds the Livewire `prompt` and `planMode` properties.
      Extra attributes (class, data-*) land on the Flux composer. --}}
 @props([
     'placeholder',
@@ -32,14 +32,6 @@
                 <flux:icon.light-bulb variant="mini" class="size-4" />
                 Planejar
             </flux:button>
-
-            <span x-data="dictation" x-show="supported" x-cloak>
-                <flux:button size="sm" variant="ghost" square :disabled="$disabled" x-on:click="toggle()"
-                    x-bind:aria-pressed="listening ? 'true' : 'false'" x-bind:class="listening ? 'text-accent-content! animate-pulse' : 'text-zinc-500! dark:text-zinc-400!'"
-                    aria-label="Ditar pedido" title="Ditar por voz">
-                    <flux:icon.microphone variant="mini" class="size-4" />
-                </flux:button>
-            </span>
 
             <flux:button type="submit" size="sm" variant="primary" square class="rounded-full!" :disabled="$disabled" :aria-label="$sendLabel">
                 <flux:icon.arrow-up variant="mini" class="size-4" />

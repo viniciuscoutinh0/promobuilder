@@ -239,11 +239,12 @@ it('offers retry only on the last answer', function (): void {
     Queue::assertNothingPushed();
 });
 
-it('gives the chat field a plus menu, the Planejar pill, dictation and a round send button', function (): void {
+it('gives the chat field a plus menu, the Planejar pill and a round send button', function (): void {
     $project = Project::factory()->create();
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->assertSeeHtmlInOrder(['aria-label="Mais ações"', 'aria-label="Planejar"', 'aria-label="Ditar pedido"', 'aria-label="Enviar"'])
+        ->assertSeeHtmlInOrder(['aria-label="Mais ações"', 'aria-label="Planejar"', 'aria-label="Enviar"'])
         ->assertSee('Dados da empresa')
+        ->assertDontSeeHtml('aria-label="Ditar pedido"')
         ->assertDontSeeHtml('wire:click="editSpec"');
 });
