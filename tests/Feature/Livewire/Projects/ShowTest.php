@@ -718,3 +718,27 @@ it('shows a cancelled answer with its text so far and a cancelled seal', functio
         ->assertSee('Cancelada')
         ->assertDontSeeHtml('aria-label="Copiar resposta"');
 });
+
+it('cancels the interview from the open round, for people who edit', function (): void {
+    $project = Project::factory()->create();
+    $round = openRound($project);
+
+    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+        ->assertSee('Cancelar entrevista')
+        ->call('cancelInterview', $round->id)
+        ->assertSee('Entrevista cancelada')
+        ->assertDontSee('Enviar respostas');
+
+    expect($round->refresh()->status)->toBe(MessageStatus::Cancelled);
+});
+
+it('does not let viewers cancel the interview', function (): void {
+    $project = Project::factory()->create();
+    $round = openRound($project);
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+
+    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+        ->call('cancelInterview', $round->id);
+
+    expect($round->refresh()->status)->toBe(MessageStatus::Completed);
+});

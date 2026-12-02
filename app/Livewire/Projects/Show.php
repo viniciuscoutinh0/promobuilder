@@ -8,6 +8,7 @@ use App\Actions\Autofix\StartAutofix;
 use App\Actions\Chat\AnswerQuestions;
 use App\Actions\Chat\ApproveSpecDraft;
 use App\Actions\Chat\CancelGeneration;
+use App\Actions\Chat\CancelInterview;
 use App\Actions\Chat\DiscardSpecDraft;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Chat\UpdateSpecDraft;
@@ -272,7 +273,8 @@ final class Show extends Component
     {
         $last = $this->messages->last();
 
-        return $last !== null && $last->role === MessageRole::Assistant && $last->questions !== null ? $last->id : null;
+        return $last !== null && $last->role === MessageRole::Assistant && $last->questions !== null
+            && $last->status === MessageStatus::Completed ? $last->id : null;
     }
 
     /**
@@ -312,6 +314,19 @@ final class Show extends Component
     /**
      * Skips the rest of the interview: the agent assumes the recommended options and builds.
      */
+    /**
+     * Closes the open round without building anything (docs/design.md, "Cancelar respostas e aprovar a spec").
+     */
+    public function cancelInterview(int $messageId): void
+    {
+        if (! $this->canEditNow() || $this->openRoundId !== $messageId) {
+            return;
+        }
+
+        app(CancelInterview::class)->handle($this->messages->firstWhere('id', $messageId));
+        unset($this->messages, $this->openRoundId);
+    }
+
     public function skipQuestions(int $messageId): void
     {
         if (! $this->canEditNow() || $this->openRoundId !== $messageId) {

@@ -9,6 +9,9 @@
     <flux:card body="inset" variant="soft" size="sm" class="w-full">
         <flux:card.header>
             <x-chat.markdown :text="$message->content" />
+            @if ($message->status === \App\Enums\MessageStatus::Cancelled)
+                <div class="mt-2"><flux:badge size="sm" color="zinc" icon="stop" icon:variant="micro">Entrevista cancelada</flux:badge></div>
+            @endif
         </flux:card.header>
         <flux:card.body>
             <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
@@ -121,6 +124,8 @@
                 </template>
             </div>
             <div class="ml-auto flex flex-wrap justify-end gap-2">
+                <flux:button size="sm" variant="ghost" wire:click="cancelInterview({{ $message->id }})"
+                    wire:confirm="Cancelar a entrevista? Nada é construído e nenhuma spec é escrita.">Cancelar entrevista</flux:button>
                 <flux:button size="sm" variant="ghost" wire:click="skipQuestions({{ $message->id }})" title="O agente assume as opções recomendadas do que falta e gera o app.">Pular e gerar agora</flux:button>
                 <flux:button size="sm" x-show="questions.length > 1" x-bind:disabled="step === 0" x-on:click="step--">Anterior</flux:button>
                 <flux:button size="sm" variant="primary" x-show="! last" x-bind:disabled="! answered(question)" x-on:click="next()">Próximo</flux:button>
