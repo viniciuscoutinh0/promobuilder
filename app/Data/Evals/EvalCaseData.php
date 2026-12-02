@@ -16,6 +16,7 @@ final readonly class EvalCaseData
      * @param  list<string>  $datasets  Names of datasets the project gets approved access to.
      * @param  list<string>  $expectFiles  Path patterns (fnmatch) that must match a file of the project.
      * @param  list<string>  $expectContains  Texts that must appear in some file under src/.
+     * @param  list<string>  $files
      */
     public function __construct(
         public string $slug,
@@ -26,6 +27,8 @@ final readonly class EvalCaseData
         public array $expectContains = [],
         /** The first prompt goes in the planning mode (interview, SPEC.md, then "Gerar app"). */
         public bool $plan = false,
+        /** Files (relative to the cases folder) uploaded to the project and attached to the first prompt. */
+        public array $files = [],
     ) {}
 
     public static function fromArray(string $slug, mixed $data): self
@@ -57,6 +60,7 @@ final readonly class EvalCaseData
             self::texts($slug, 'expect.files', $expect['files'] ?? []),
             self::texts($slug, 'expect.contains', $expect['contains'] ?? []),
             ($data['plan'] ?? false) === true,
+            self::texts($slug, 'files', $data['files'] ?? []),
         );
     }
 

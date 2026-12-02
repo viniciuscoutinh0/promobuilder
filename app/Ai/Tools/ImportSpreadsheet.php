@@ -24,11 +24,6 @@ use Throwable;
  */
 final readonly class ImportSpreadsheet implements Tool
 {
-    /**
-     * Above this, the data belongs in the company databases, not in a migration.
-     */
-    public const int MAX_ROWS = 10_000;
-
     private const int ROWS_PER_INSERT = 500;
 
     private const string IDENTIFIER = '/^[a-z][a-z0-9_]{0,62}$/';
@@ -44,7 +39,7 @@ final readonly class ImportSpreadsheet implements Tool
     {
         return 'Seed an app table with the rows of an uploaded spreadsheet sheet. Create the table first with its own migration; '
             .'this writes the next db/migrations/NNN_seed_<table>.sql with INSERTs, mapping sheet headers to table columns. '
-            .'Empty cells become NULL. Up to '.self::MAX_ROWS.' rows.';
+            .'Empty cells become NULL. Up to '.$this->maxRows().' rows.';
     }
 
     public function handle(Request $request): string
@@ -88,8 +83,8 @@ final readonly class ImportSpreadsheet implements Tool
             $positions[$column] = $position;
         }
 
-        if (count($rows) > self::MAX_ROWS) {
-            return 'Error: the sheet has '.count($rows).' rows, more than '.self::MAX_ROWS.'. Suggest asking an admin to publish this data as company data instead.';
+        if (count($rows) > $this->maxRows()) {
+            return 'Error: the sheet has '.count($rows).' rows, more than '.$this->maxRows().'. Suggest asking an admin to publish this data as company data instead.';
         }
 
         if ($rows === []) {
@@ -118,6 +113,14 @@ final readonly class ImportSpreadsheet implements Tool
                 'column' => $schema->string()->description('The table column that receives it.')->required(),
             ]))->description('Which sheet column goes into which table column. Do not map id, owner_id, created_at or updated_at.')->required(),
         ];
+    }
+
+    /**
+     * Above this, the data belongs in the company databases, not in a migration.
+     */
+    private function maxRows(): int
+    {
+        return (int) config('promobuilder.files.max_seed_rows');
     }
 
     /**

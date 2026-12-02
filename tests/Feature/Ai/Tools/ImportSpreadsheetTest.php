@@ -64,11 +64,9 @@ it('explains what is wrong instead of writing a bad migration', function (array 
 ]);
 
 it('refuses a sheet above the row limit and points to company data', function (): void {
-    $book = new Spreadsheet;
-    $book->getActiveSheet()->fromArray([['Item'], ...array_map(fn (int $i): array => [$i], range(1, ImportSpreadsheet::MAX_ROWS + 1))]);
-    (new Xlsx($book))->save(Storage::disk('local')->path('project-files/1/grande.xlsx'));
-    ProjectFile::factory()->for($this->project)->create(['name' => 'Grande.xlsx', 'extension' => 'xlsx', 'kind' => FileKind::Spreadsheet, 'path' => 'project-files/1/grande.xlsx']);
+    config()->set('promobuilder.files.max_seed_rows', 1);
 
-    expect(($this->import)(['name' => 'Grande.xlsx', 'table' => 'itens', 'columns' => [['header' => 'Item', 'column' => 'item']]]))
+    expect(($this->import)(['name' => 'Metas.xlsx', 'table' => 'lojas', 'columns' => [['header' => 'Loja', 'column' => 'nome']]]))
+        ->toContain('the sheet has 2 rows, more than 1')
         ->toContain('company data');
 });

@@ -6,17 +6,21 @@ use App\Actions\Evals\RunEvalCase;
 use App\Ai\Agents\CodeAgent;
 use App\Data\Evals\EvalCaseData;
 use App\Enums\GrantStatus;
+use App\Enums\MessageRole;
+use App\Enums\ProjectFileStatus;
 use App\Events\GenerationUpdated;
 use App\Events\VersionUpdated;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
 use App\Exceptions\Evals\UnknownEvalDataset;
 use App\Models\Dataset;
+use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
@@ -294,3 +298,21 @@ it('also stops when a streamed response only says the credits are over', functio
     'You have no credits remaining. Add credits to continue using the API.',
     'insufficient_quota: You exceeded your current quota, please check your plan and billing details.',
 ]);
+
+it('uploads the case files to the project and attaches them to the first prompt', function (): void {
+    Storage::fake('local');
+    config()->set('promobuilder.evals.cases_path', $cases = sys_get_temp_dir().'/eval-cases-'.uniqid());
+    File::ensureDirectoryExists("{$cases}/fixtures");
+    file_put_contents("{$cases}/fixtures/lojas.csv", "loja,meta\nCentro,1000\n");
+    builderAnswers(['ok' => true, 'log' => '']);
+    CodeAgent::fake(['Li a planilha.']);
+
+    app(RunEvalCase::class)->handle(evalCase(['files' => ['fixtures/lojas.csv']]), User::factory()->create());
+
+    $file = Project::query()->sole()->files()->sole();
+    expect($file->name)->toBe('lojas.csv')
+        ->and($file->status)->toBe(ProjectFileStatus::Ready)
+        ->and(Message::query()->where('role', MessageRole::User->value)->oldest('id')->first()->attachments)->toBe([$file->id]);
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'lojas.csv'));
+    File::deleteDirectory($cases);
+});

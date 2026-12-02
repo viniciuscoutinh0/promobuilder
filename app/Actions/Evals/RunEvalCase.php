@@ -7,6 +7,7 @@ namespace App\Actions\Evals;
 use App\Actions\Chat\AnswerQuestions;
 use App\Actions\Chat\ApproveSpecDraft;
 use App\Actions\Chat\SendMessage;
+use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
 use App\Ai\Interview\Interview;
 use App\Data\Evals\EvalCaseData;
@@ -29,6 +30,7 @@ use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Laravel\Ai\Exceptions\FailoverableException;
 use Throwable;
@@ -65,6 +67,7 @@ final readonly class RunEvalCase
         private OpenQuestionRoundQuery $openRound,
         private PendingSpecDraftQuery $pendingDraft,
         private ApproveSpecDraft $approveSpecDraft,
+        private StoreProjectFile $storeProjectFile,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -97,8 +100,10 @@ final readonly class RunEvalCase
 
         $error = null;
         try {
+            $attachments = $this->uploadFiles($case, $project, $user);
+
             foreach ($case->prompts as $index => $prompt) {
-                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0);
+                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0, attachments: $index === 0 ? $attachments : []);
                 $this->settleInterview($project, $user);
             }
         } catch (FailoverableException $exception) {
@@ -124,6 +129,21 @@ final readonly class RunEvalCase
             $this->finalChecks($project->public_id, $this->workspace->head($project)),
             $this->testTampering->handle($project),
             ...$this->interviewStats($project, $case),
+        );
+    }
+
+    /**
+     * Uploads the case's files as the person would; extraction runs right away on the eval's sync queue.
+     *
+     * @return list<int> the ids of the project files
+     */
+    private function uploadFiles(EvalCaseData $case, Project $project, User $user): array
+    {
+        $root = rtrim((string) config('promobuilder.evals.cases_path'), '/');
+
+        return array_map(
+            fn (string $path): int => $this->storeProjectFile->handle($project, $user, new UploadedFile("{$root}/{$path}", basename($path), null, null, true))->id,
+            $case->files,
         );
     }
 
