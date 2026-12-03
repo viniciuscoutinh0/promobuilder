@@ -7,7 +7,7 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Versão**: commit do projeto registrado na plataforma, com origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`) e status de build.
 - **Build**: execução no builder que transforma uma versão em `dist` de preview e publicado. Falha de build inclui checks falhos (fatia 8).
 - **Check**: verificação automática do código do projeto: `tsc`, `vitest` ou `oxlint`. O `tsc` também roda no build; os três rodam no checker.
-- **Checker**: container isolado (`promobuilder_checker`) que roda os checks, porque os testes executam código do app.
+- **Checker**: container isolado (`builder_checker`) que roda os checks, porque os testes executam código do app.
 - **Gate**: conjunto de checks que precisa passar para o build ter sucesso.
 - **`run_checks`**: tool do agente que roda os checks sobre o estado atual, sem criar versão.
 - **Auto-fix**: geração automática (erro de build) ou por botão (erro de runtime) que tenta corrigir uma versão falha. Até 2 tentativas.

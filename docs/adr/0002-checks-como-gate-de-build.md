@@ -24,7 +24,7 @@ O builder roda só `vite build`. Erro de tipo não falha o build e quebra em run
 
 ## Adendo (2026-11-14, fatia 8e): checks em container próprio
 
-`tsc` e `vite build` não executam o código do app, mas o `vitest` executa. O builder monta os workspaces de todos os projetos e escreve nos builds de todos eles, então um teste malicioso poderia ler outro projeto ou sobrescrever um app publicado. Os checks rodam no container `promobuilder_checker`:
+`tsc` e `vite build` não executam o código do app, mas o `vitest` executa. O builder monta os workspaces de todos os projetos e escreve nos builds de todos eles, então um teste malicioso poderia ler outro projeto ou sobrescrever um app publicado. Os checks rodam no container `builder_checker`:
 - sem volumes, com raiz read-only, tmpfs e limites;
 - só na rede interna `checks`, compartilhada com o builder;
 - o builder exige um token que só a plataforma conhece.

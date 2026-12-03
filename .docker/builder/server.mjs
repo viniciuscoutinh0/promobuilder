@@ -60,7 +60,7 @@ function authorized(request) {
   return given.length === EXPECTED_AUTHORIZATION.length && timingSafeEqual(given, EXPECTED_AUTHORIZATION);
 }
 // The checker container (checker.mjs) and the time a check may take, upload included.
-const CHECKER_URL = process.env.CHECKER_URL ?? "http://promobuilder_checker:8080";
+const CHECKER_URL = process.env.CHECKER_URL ?? "http://builder_checker:8080";
 const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
 // A source file (the platform caps them at 200 KB) plus the edit, JSON-escaped.
 const MAX_VISUAL_BODY = 600_000;

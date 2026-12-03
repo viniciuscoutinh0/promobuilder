@@ -75,7 +75,7 @@ Ajuste o `.env`: `APP_URL` e a conexão de banco. `DB_CONNECTION=sqlite` é só 
 ### Servidor de desenvolvimento
 
 ```bash
-docker compose exec promobuilder_php composer run dev
+docker compose exec builder_php composer run dev
 ```
 
 Equivale a `php artisan dev` (Vite + fila + logs). Se uma alteração de frontend não aparecer, rode `npm run build` ou mantenha o `dev` rodando.
@@ -85,12 +85,12 @@ Equivale a `php artisan dev` (Vite + fila + logs). Se uma alteração de fronten
 Todo comando de projeto roda dentro do container — nunca no host. Exceções: `docker`/`docker compose` e `git`.
 
 ```bash
-docker compose exec -T promobuilder_php php artisan route:list
-docker compose exec -T promobuilder_php php artisan test --compact
-docker compose exec -T promobuilder_php php artisan migrate
-docker compose exec -T promobuilder_php composer show --direct
-docker compose exec -T promobuilder_php vendor/bin/pint --format agent app routes tests database
-docker compose exec -T promobuilder_php npm run build
+docker compose exec -T builder_php php artisan route:list
+docker compose exec -T builder_php php artisan test --compact
+docker compose exec -T builder_php php artisan migrate
+docker compose exec -T builder_php composer show --direct
+docker compose exec -T builder_php vendor/bin/pint --format agent app routes tests database
+docker compose exec -T builder_php npm run build
 ```
 
 Notas:
@@ -182,8 +182,8 @@ Dois drivers, sempre: `sqlsrv` (SQL Server) em dev/produção e `sqlite` `:memor
 ## Testes
 
 ```bash
-docker compose exec -T promobuilder_php php artisan test --compact
-docker compose exec -T promobuilder_php vendor/bin/pest --filter=nomeDoTeste
+docker compose exec -T builder_php php artisan test --compact
+docker compose exec -T builder_php vendor/bin/pest --filter=nomeDoTeste
 ```
 
 `tests/Pest.php` aplica `RefreshDatabase` em toda a suíte `Feature`. Rode o subconjunto mais estreito que cobre a mudança durante o desenvolvimento e a suíte completa antes de abrir PR. Não apague testes sem aprovação.
@@ -216,7 +216,7 @@ Três regras transversais, resumidas:
 
 - **PHP** — `declare(strict_types=1)` em todo arquivo, `final` por default (`final readonly` em Actions/Queries/Services/DTOs), tipos explícitos em parâmetros e retornos.
 - **Idioma** — identificadores, schema, nomes de rota, mensagens de log/exceção, comentários e nomes de teste em **inglês**; tudo que o usuário lê (labels, botões, toasts, mensagens de validação, slugs de URL) em **pt-BR**. Traduções em `lang/pt_BR/`.
-- **Docker** — todo comando de projeto prefixado com `docker compose exec -T promobuilder_php`.
+- **Docker** — todo comando de projeto prefixado com `docker compose exec -T builder_php`.
 
 Para gravar uma regra nova, use a ferramenta MCP `record-rule` do Boost (glob + título + nota) em vez da memória pessoal do agente: só `.ai/rules` é compartilhado com o time e persiste no repositório.
 
@@ -225,8 +225,8 @@ Para gravar uma regra nova, use a ferramenta MCP `record-rule` do Boost (glob + 
 Gerados pelo `boost:install` e **ignorados pelo Git** (como `.mcp.json`, `boost.json` e `auth.json`). Trazem as diretrizes do Laravel Boost, o resumo das regras do projeto e o ponteiro para `.ai/rules/index.md`. Ao clonar o boilerplate, regenere ou copie esses arquivos:
 
 ```bash
-docker compose exec -T promobuilder_php composer require laravel/boost --dev
-docker compose exec -T promobuilder_php php artisan boost:install
+docker compose exec -T builder_php composer require laravel/boost --dev
+docker compose exec -T builder_php php artisan boost:install
 ```
 
 ### `.mcp.json` — servidor MCP do Boost
@@ -234,7 +234,7 @@ docker compose exec -T promobuilder_php php artisan boost:install
 Expõe ao agente ferramentas do contexto real da aplicação: `database-schema`, `database-query`, `search-docs`, `read-log-entries`, `last-error`, `browser-logs`, `get-absolute-url`, `record-rule`. O comando aponta para o container do projeto, escrito pelo `init.sh`:
 
 ```json
-["compose", "exec", "-T", "promobuilder_php", "php", "artisan", "boost:mcp"]
+["compose", "exec", "-T", "builder_php", "php", "artisan", "boost:mcp"]
 ```
 
 Prefira essas ferramentas a comandos de shell equivalentes; sempre use `search-docs` antes de mexer em API do ecossistema Laravel que dependa de versão.
@@ -268,18 +268,18 @@ Arquivos na convenção do `deploy-app` (repositório `docker-alpine3.20-php83`,
 
 | Arquivo | Uso |
 | --- | --- |
-| `compose.yaml` | Comum: `promobuilder_php` (PHP-FPM), `promobuilder_http` (nginx, único com `container_name`), `promobuilder_redis`, `promobuilder_worker` (fila) |
+| `compose.yaml` | Comum: `builder_php` (PHP-FPM), `builder_http` (nginx, único com `container_name`), `builder_redis`, `builder_worker` (fila) |
 | `compose.override.yaml` | Dev, carregado automaticamente: imagem `-dev`, código montado por volume, porta `5173` do Vite, `queue:listen` |
-| `compose.prod.yaml` | Produção: código, `vendor` e `public/build` dentro das imagens `ghcr.io/promofarma-web/promobuilder:<TAG>` e `ghcr.io/promofarma-web/promobuilder-nginx:<TAG>`, Redis com AOF, `storage/` e `.env` por bind mount |
+| `compose.prod.yaml` | Produção: código, `vendor` e `public/build` dentro das imagens `ghcr.io/promofarma-web/builder:<TAG>` e `ghcr.io/promofarma-web/builder-nginx:<TAG>`, Redis com AOF, `storage/` e `.env` por bind mount |
 
 ### Desenvolvimento
 
 ```bash
 docker compose up -d --build
-docker compose exec promobuilder_php composer run dev
+docker compose exec builder_php composer run dev
 ```
 
-Xdebug: `XDEBUG_MODE=debug docker compose up -d promobuilder_php`.
+Xdebug: `XDEBUG_MODE=debug docker compose up -d builder_php`.
 
 ### Projeto novo a partir do template
 
@@ -308,4 +308,4 @@ TAG=local docker compose -f compose.yaml -f compose.prod.yaml build
 
 - Acesse por `http://promobuilder.localhost` (não `localhost`): o preview fica em `*.preview.promobuilder.localhost` e precisa do mesmo domínio-base para o cookie funcionar dentro do iframe.
 - Login local sem Entra ID: `PROMOBUILDER_DEV_LOGIN=true` no `.env` e abra `/dev/login/{id-do-usuario}`.
-- Depois de mudar o `.env`, reinicie os processos de longa duração (`docker compose restart promobuilder_worker promobuilder_scheduler promobuilder_reverb`): o `queue:listen` repassa aos jobs as variáveis lidas na partida.
+- Depois de mudar o `.env`, reinicie os processos de longa duração (`docker compose restart builder_worker builder_scheduler builder_reverb`): o `queue:listen` repassa aos jobs as variáveis lidas na partida.

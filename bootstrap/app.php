@@ -20,9 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // TLS ends at the reverse proxy (Nginx Proxy Manager), which reaches promobuilder_http only
+        // TLS ends at the reverse proxy (Nginx Proxy Manager), which reaches builder_http only
         // over the Docker network: trust its X-Forwarded-* so requests are seen as https (signed URLs,
-        // redirects). Never publish promobuilder_http's port to the outside, or the headers can be forged.
+        // redirects). Never publish builder_http's port to the outside, or the headers can be forged.
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

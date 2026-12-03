@@ -1,6 +1,6 @@
 // Runs inside the builder image (template node_modules with tsc, vitest and oxlint):
 // docker run --rm --read-only --tmpfs /tmp -v "$PWD/.docker/builder:/src" -v "$PWD/resources/project-template:/project-template:ro" \
-//   --entrypoint sh lovable-promobuilder_builder -c 'cd /src && node --test checks/'
+//   --entrypoint sh lovable-builder_builder -c 'cd /src && node --test checks/'
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

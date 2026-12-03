@@ -39,7 +39,7 @@ return [
     ],
 
     'builder' => [
-        'url' => env('BUILDER_URL', 'http://promobuilder_builder:8080'),
+        'url' => env('BUILDER_URL', 'http://builder_builder:8080'),
         // Build gate (checks, up to 100 s, waiting included) plus tsc and both vite builds (120 s).
         'timeout' => (int) env('BUILDER_TIMEOUT', 260),
         // Shared with the builder only: the checker container, which runs untrusted tests next to
