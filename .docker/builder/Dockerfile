@@ -3,6 +3,15 @@
 # Build agent for the generated React apps. Runs untrusted project code, so it gets no
 # secrets, no database access and only the volumes it needs (see compose files).
 FROM node:22-alpine
+# Same UID/GID as the PHP containers (APP_UID/APP_GID): deploy-app hands storage/ to that user on
+# every deploy, and this container writes storage/app/builds. Same remap as the PHP stages.
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN if [ "$APP_UID" != 1000 ] || [ "$APP_GID" != 1000 ]; then \
+        sed -i "s/^node:x:1000:1000:/node:x:${APP_UID}:${APP_GID}:/" /etc/passwd \
+        && sed -i "s/^node:x:1000:/node:x:${APP_GID}:/" /etc/group \
+        && chown -R node:node /home/node; \
+    fi
 RUN apk add --no-cache git tar
 WORKDIR /template
 COPY resources/project-template/package.json resources/project-template/package-lock.json ./
