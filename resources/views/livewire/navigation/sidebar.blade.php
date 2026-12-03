@@ -79,7 +79,13 @@
     <flux:header class="border-b border-zinc-200 bg-white lg:hidden dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.toggle icon="bars-2" inset="left" aria-label="Abrir menu" />
         <flux:spacer />
-        <flux:brand :href="route('home')" name="PromoBuilder" wire:navigate />
+        <flux:brand :href="route('home')" name="PromoBuilder" wire:navigate>
+            <x-slot name="logo">
+                <span class="flex size-6 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                    <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-4">
+                </span>
+            </x-slot>
+        </flux:brand>
     </flux:header>
 
     <flux:modal name="search-projects" class="w-full max-w-lg p-0!" variant="bare">
