@@ -2,6 +2,13 @@
 # Sem volumes de código: código, vendor e public/build ficam dentro da imagem.
 # O storage fica na pasta do servidor (bind mount) para preservar os uploads e facilitar o backup.
 # O build precisa do auth.json (credenciais do Flux Pro) na pasta: entra como build secret.
+# Reverb settings baked into the JS bundle at build time (the .env is not in the build context).
+x-vite-args: &vite-args
+  VITE_REVERB_APP_KEY: ${VITE_REVERB_APP_KEY:?defina VITE_REVERB_APP_KEY no .env}
+  VITE_REVERB_HOST: ${VITE_REVERB_HOST:?defina VITE_REVERB_HOST no .env}
+  VITE_REVERB_PORT: ${VITE_REVERB_PORT:-443}
+  VITE_REVERB_SCHEME: ${VITE_REVERB_SCHEME:-https}
+
 x-prod-app: &prod-app
   image: ghcr.io/promofarma-web/builder:${TAG:?defina TAG}
   restart: unless-stopped
@@ -14,6 +21,10 @@ services:
     <<: *prod-app
     build:
       target: prod
+      args:
+        <<: *vite-args
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
       secrets:
         - composer_auth
 
@@ -32,6 +43,7 @@ services:
       context: .
       dockerfile: .docker/Dockerfile
       args:
+        <<: *vite-args
         APP_UID: ${APP_UID:-1000}
         APP_GID: ${APP_GID:-1000}
       target: nginx
