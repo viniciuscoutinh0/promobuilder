@@ -118,7 +118,7 @@ it('redirects to the platform sign-in keeping the page the user opened', functio
 
     $this->withHeader('X-PB-Return', '/pedidos?loja=3')
         ->get(appHost($project, '/__pb/login'))
-        ->assertRedirect('http://builder.test/abrir/painel-vendas?path=%2Fpedidos%3Floja%3D3');
+        ->assertRedirect('http://builder.test/open/painel-vendas?path=%2Fpedidos%3Floja%3D3');
 });
 
 it('does not start a platform session on the app host', function (): void {

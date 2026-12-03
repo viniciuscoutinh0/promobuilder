@@ -19,7 +19,7 @@ test('the main flows work and nothing moves', async ({ page }) => {
     await page.goto('/dev/login/1');
 
     // New project screen: the plus menu opens and the Planejar pill toggles.
-    await page.goto('/novo');
+    await page.goto('/new');
     const plan = page.getByRole('button', { name: 'Planejar' });
     const before = await plan.getAttribute('aria-pressed');
     await plan.click();
@@ -29,16 +29,16 @@ test('the main flows work and nothing moves', async ({ page }) => {
     await page.keyboard.press('Escape');
 
     // Project grid: search filters the cards.
-    await page.goto('/projetos');
+    await page.goto('/projects');
     const cards = page.locator('[data-project-thumbnail]');
     await expect(cards.first()).toBeVisible();
     await page.locator('[data-flux-main] input').first().fill('zzzz-nenhum-projeto');
     await expect(page.getByText('Nenhum projeto encontrado', { exact: true })).toBeVisible();
 
     // Project page: the canvas tabs switch and the preview frames do not animate.
-    await page.goto('/projetos');
+    await page.goto('/projects');
     await cards.first().click();
-    await page.waitForURL(/\/projetos\/.+/);
+    await page.waitForURL(/\/projects\/.+/);
     await page.getByRole('button', { name: 'Código' }).click();
     await expect(page.getByRole('button', { name: 'Código' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Preview' }).click();

@@ -132,7 +132,7 @@ it('exports the filtered rows as CSV', function (): void {
         ->set('newColumn', 'title')->set('newOperator', 'eq')->set('newValue', 'Tarefa 3')
         ->call('addFilter')
         ->call('exportCsv')
-        ->assertRedirectContains('/banco/preview/tasks/csv?');
+        ->assertRedirectContains('/database/preview/tasks/csv?');
 });
 
 it('lets only owners and admins download the database file', function (): void {

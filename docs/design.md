@@ -172,7 +172,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
 Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promofarma já conhecem (Jakob's Law), mantendo a marca PromoBuilder, o acento rosa e os componentes Flux. Decisões da sessão de 2026-12-01.
 
 - **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
-- **Tela "Novo"** (`/novo`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
+- **Tela "Novo"** (`/new`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
 - **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
 - **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
 
@@ -263,7 +263,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
     - Dono e editores publicam, voltam versão e tiram o app do ar. Só o dono escolhe quem abre o app.
     - Só versões com build concluído podem ser publicadas. Cada mudança grava uma linha em `deployments`; "tirar do ar" grava `version_id` nulo.
     - Rollback vai para a maior versão abaixo da atual que já foi publicada. Rollbacks seguidos continuam voltando, sem alternar entre duas versões.
-    - Fluxo de login: o nginx do host do app consulta `/__pb/check` a cada arquivo. Sem sessão ou sem acesso, `/__pb/login` manda para `/abrir/{slug}` na plataforma, que autentica, emite o código curto e volta para a página pedida. O cookie `pb_app` vale só no host do app.
+    - Fluxo de login: o nginx do host do app consulta `/__pb/check` a cada arquivo. Sem sessão ou sem acesso, `/__pb/login` manda para `/open/{slug}` na plataforma, que autentica, emite o código curto e volta para a página pedida. O cookie `pb_app` vale só no host do app.
     - O gateway no host do app usa o ambiente `production` e o manifesto da versão publicada.
     - O slug do projeto vira subdomínio: limitado a 50 caracteres na criação.
     - Viewers do projeto não abrem o app publicado por padrão; o dono pode incluí-los na lista.
