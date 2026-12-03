@@ -47,6 +47,18 @@ it('streams the filtered rows as CSV', function (): void {
     expect($response->streamedContent())->toBe("id,title\n2,\"preview B\"\n");
 });
 
+it('accepts its signed link behind the TLS-terminating proxy', function (): void {
+    // Production: the browser gets an https link, the proxy forwards plain http with X-Forwarded-Proto.
+    URL::forceScheme('https');
+    $url = csvUrl($this->project, 'preview');
+    URL::forceScheme(null);
+
+    $this->actingAs($this->project->owner)
+        ->withHeader('X-Forwarded-Proto', 'https')
+        ->get(str_replace('https://', 'http://', $url))
+        ->assertOk();
+});
+
 it('keeps cells that look like formulas as text', function (): void {
     app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->exec("INSERT INTO tasks (title) VALUES ('=HYPERLINK(\"x\")')");
 
