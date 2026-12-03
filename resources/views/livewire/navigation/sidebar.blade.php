@@ -7,7 +7,7 @@
             <flux:sidebar.brand :href="route('home')" name="PromoBuilder" wire:navigate>
                 <x-slot name="logo">
                     <span class="flex size-6 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                        <flux:icon.sparkles variant="micro" />
+                        <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-4">
                     </span>
                 </x-slot>
             </flux:sidebar.brand>
