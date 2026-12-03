@@ -31,13 +31,13 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - **Agente:** tools `list_files`, `read_file`, `write_file`, `delete_file`. Definir `#[MaxSteps]` explícito (25–50) e `#[Timeout]` acima de 60 s. O `timeout` do job precisa ser maior que a execução completa.
 - **Memória:** tabela própria `messages`. O contexto é montado manualmente com `withMessages()`: árvore de arquivos, arquivos relevantes e últimas N mensagens. O trait `RemembersConversations` não é usado. Tool results com conteúdo de arquivo ficam fora do histórico persistido e do broadcast.
 - **Execução:** job na fila Redis. Uma geração por vez por projeto, com lock no Redis.
-- **Streaming:** Laravel Reverb + Echo. O job faz broadcast dos eventos (texto, tool call, build pronto, auto-fix) e o componente Livewire escuta com `#[On('echo-private:project.{id}')]`. Novo serviço `promobuilder_reverb` no compose.
+- **Streaming:** Laravel Reverb + Echo. O job faz broadcast dos eventos (texto, tool call, build pronto, auto-fix) e o componente Livewire escuta com `#[On('echo-private:project.{id}')]`. Novo serviço `builder_reverb` no compose.
 - **Cota:** limite diário de tokens por usuário (configurável e mais alto para admins). Painel admin mostra o consumo por usuário e por projeto, a partir do usage gravado em cada mensagem.
 
 ### Código, build e preview
 
 - **Armazenamento:** um repositório Git por projeto, em volume. Cada mudança (IA, editor, Visual Edits) vira um commit. O banco guarda o SHA de cada versão.
-- **Build:** container `promobuilder_builder` roda `tsc --noEmit` (com o `tsconfig.app.json` do projeto) e `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
+- **Build:** container `builder_builder` roda `tsc --noEmit` (com o `tsconfig.app.json` do projeto) e `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
   - sem secrets da plataforma e sem acesso ao banco;
   - rede só para o registry npm, ou sem rede, usando o cache;
   - limites de recursos (ex.: 2 CPU, 2 GB, 120 s);
@@ -106,7 +106,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
 - **8e. TDD:**
   - Template ganha `vitest`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma (`vitest.platform.config.mjs`), bloqueada para o usuário.
   - Fake do SDK: `src/lib/promobuilder-fake.ts` (arquivo da plataforma, protegido e substituído no build, como o SDK). `installFakePb()` troca o `fetch` por uma API em memória, então os testes usam o SDK real.
-  - **Container checker** (`promobuilder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Os processos dos testes são mortos com o grupo inteiro ao fim de cada check.
+  - **Container checker** (`builder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Os processos dos testes são mortos com o grupo inteiro ao fim de cada check.
   - O builder exige `BUILDER_TOKEN` em toda chamada, para que código de teste não dispare builds de outros projetos.
   - Tool `run_checks`: grava o estado atual como commit fora de qualquer branch (índice temporário e `commit-tree`) e chama `/check` no builder. Saída das etapas que falharam, truncada em 4000 caracteres. O vitest roda com o reporter `dot` (desde 2026-12-01): a saída traz só as falhas e o resumo, sem uma linha por teste aprovado. Check típico: ~3 s. `MaxSteps` subiu de 40 para 60.
   - Teste primeiro para lógica, dados, hooks, schemas e regras de negócio. Mudança só visual ou de texto não exige teste. A regra vive na skill `testing`, sem enforcement mecânico.
@@ -314,7 +314,7 @@ Entregáveis:
 - Login via Entra ID.
 - Admin mínimo: usuários, grupos internos e liberação de quem cria projetos.
 - Instalação do `laravel/ai` e configuração da OpenAI.
-- Serviços novos no compose: `promobuilder_reverb` e `promobuilder_builder`.
+- Serviços novos no compose: `builder_reverb` e `builder_builder`.
 - Template React versionado no repo, com `node_modules` pré-instalado na imagem do builder.
 - Migrations: `projects`, `project_members`, `messages`, `versions`, `token_usages`, `groups`, `group_user`.
 - Criação de projeto: repositório Git inicializado com o template, versão 1 buildada.

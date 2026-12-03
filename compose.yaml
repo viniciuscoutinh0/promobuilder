@@ -1,8 +1,8 @@
 # Configuração comum a dev e prod.
 # O prefixo "app" é provisório: rode bin/rename-app <pasta-no-servidor> num projeto novo.
-# O worker usa a imagem do serviço "promobuilder_php" (definida em compose.override.yaml e compose.prod.yaml).
+# O worker usa a imagem do serviço "builder_php" (definida em compose.override.yaml e compose.prod.yaml).
 services:
-  promobuilder_php:
+  builder_php:
     build:
       context: .
       dockerfile: .docker/Dockerfile
@@ -10,39 +10,39 @@ services:
         APP_UID: ${APP_UID:-1000}
         APP_GID: ${APP_GID:-1000}
     depends_on:
-      - promobuilder_redis
+      - builder_redis
     networks:
       - default
       - builder
 
-  promobuilder_worker:
+  builder_worker:
     command: php artisan queue:work redis --sleep=3 --tries=3 --timeout=930
     restart: unless-stopped
     depends_on:
-      - promobuilder_php
-      - promobuilder_redis
+      - builder_php
+      - builder_redis
     networks:
       - default
       - builder
 
   # Laravel scheduler (stale generation reaper).
-  promobuilder_scheduler:
+  builder_scheduler:
     command: php artisan schedule:work
     restart: unless-stopped
     depends_on:
-      - promobuilder_php
-      - promobuilder_redis
+      - builder_php
+      - builder_redis
 
   # WebSocket server for live chat and build updates (proxied by the _http service at /app).
-  promobuilder_reverb:
+  builder_reverb:
     command: php artisan reverb:start --host=0.0.0.0 --port=8080
     restart: unless-stopped
     depends_on:
-      - promobuilder_php
+      - builder_php
 
   # Builds the generated React apps. Runs untrusted code: no secrets, no .env, and only the
   # internal "builder" network, so it cannot reach Redis, the database or the internet.
-  promobuilder_builder:
+  builder_builder:
     build:
       context: .
       dockerfile: .docker/builder/Dockerfile
@@ -50,7 +50,7 @@ services:
     environment:
       # Not a secret: target origin for the preview error reporter.
       PLATFORM_ORIGIN: ${APP_URL:-}
-      CHECKER_URL: http://promobuilder_checker:8080
+      CHECKER_URL: http://builder_checker:8080
       # Shared with the platform (BUILDER_TOKEN in .env); the checker never gets it.
       BUILDER_TOKEN: ${BUILDER_TOKEN:?defina BUILDER_TOKEN no .env}
     volumes:
@@ -65,12 +65,12 @@ services:
   # tmpfs, resource limits and only the internal "checks" network, shared with the builder alone:
   # never the "builder" network, where the PHP containers (php-fpm) are reachable. Same image as
   # the builder.
-  promobuilder_checker:
-    image: ${BUILDER_IMAGE:-lovable-promobuilder_builder}
+  builder_checker:
+    image: ${BUILDER_IMAGE:-lovable-builder_builder}
     command: ["node", "/app/checker.mjs"]
     restart: unless-stopped
     depends_on:
-      - promobuilder_builder
+      - builder_builder
     read_only: true
     tmpfs:
       - /tmp:size=512m,mode=1777
@@ -84,15 +84,15 @@ services:
     networks:
       - checks
 
-  promobuilder_http:
-    # Nome fixo: o proxy externo encaminha para "promobuilder_http".
-    container_name: promobuilder_http
+  builder_http:
+    # Nome fixo: o proxy externo encaminha para "builder_http".
+    container_name: builder_http
     ports:
       - "${APP_PORT:-80}:80"
     depends_on:
-      - promobuilder_php
+      - builder_php
 
-  promobuilder_redis:
+  builder_redis:
     image: redis:8.2-alpine
 
 networks:

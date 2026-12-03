@@ -1,6 +1,6 @@
 // Runs inside the builder image, where the template's node_modules (and so tsc) exist:
 // docker run --rm --read-only --tmpfs /tmp -v "$PWD/.docker/builder:/src" -v "$PWD/resources/project-template:/project-template:ro" \
-//   --entrypoint node lovable-promobuilder_builder --test /src/checks/
+//   --entrypoint node lovable-builder_builder --test /src/checks/
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";

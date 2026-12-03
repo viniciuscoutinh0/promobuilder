@@ -5,8 +5,8 @@ by the eval user, sends its prompts through the normal chat flow (agent, commit,
 and checks the result. Runs spend tokens: run them by hand, never in CI.
 
 ```bash
-docker compose exec -T -e QUEUE_CONNECTION=sync promobuilder_php php artisan promobuilder:eval
-docker compose exec -T -e QUEUE_CONNECTION=sync promobuilder_php php artisan promobuilder:eval --case=02-cadastro-produtos --force
+docker compose exec -T -e QUEUE_CONNECTION=sync builder_php php artisan promobuilder:eval
+docker compose exec -T -e QUEUE_CONNECTION=sync builder_php php artisan promobuilder:eval --case=02-cadastro-produtos --force
 ```
 
 Reports go to `storage/app/evals/{timestamp}.json`, and each run is compared with the previous one.
