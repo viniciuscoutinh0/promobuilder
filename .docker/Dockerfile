@@ -49,6 +49,9 @@ FROM ${BASE_IMAGE}:${BASE_TAG} AS prod
 ARG APP_UID=1000
 ARG APP_GID=1000
 USER root
+# A imagem base de produção não traz o que a imagem -dev já tem: git (um repositório por projeto,
+# app/Services/Workspace) e pdo_sqlite (o banco próprio de cada app, app/Services/AppData).
+RUN apk add --no-cache git php84-pdo_sqlite
 RUN if [ "$APP_UID" != 1000 ] || [ "$APP_GID" != 1000 ]; then \
         sed -i "s/^developer:x:1000:1000:/developer:x:${APP_UID}:${APP_GID}:/" /etc/passwd \
         && sed -i "s/^developer:x:1000:/developer:x:${APP_GID}:/" /etc/group \
