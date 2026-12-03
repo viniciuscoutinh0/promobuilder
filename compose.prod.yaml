@@ -54,10 +54,10 @@ services:
       - ./storage:/var/www/html/storage:ro
 
   builder_builder:
-    image: ghcr.io/promofarma-web/promobuilder-builder:${TAG:?defina TAG}
+    image: ghcr.io/promofarma-web/builder-builder:${TAG:?defina TAG}
 
   builder_checker:
-    image: ghcr.io/promofarma-web/promobuilder-builder:${TAG:?defina TAG}
+    image: ghcr.io/promofarma-web/builder-builder:${TAG:?defina TAG}
 
   builder_redis:
     restart: unless-stopped
