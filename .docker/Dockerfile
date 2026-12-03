@@ -35,6 +35,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
+# The .env stays out of the build context (.dockerignore): Vite bakes the Reverb settings into the
+# bundle from these args (compose.prod.yaml reads them from the server's .env). Public values only.
+ARG VITE_REVERB_APP_KEY
+ARG VITE_REVERB_HOST
+ARG VITE_REVERB_PORT=443
+ARG VITE_REVERB_SCHEME=https
 RUN npm run build
 
 # Imagem PHP-FPM de produção: código imutável dentro da imagem.
