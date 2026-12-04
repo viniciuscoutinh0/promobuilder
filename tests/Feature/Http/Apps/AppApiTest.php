@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
+use App\Http\Middleware\AuthenticateAppRequest;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
@@ -83,6 +84,12 @@ it('rejects requests that did not come from the app itself', function (array $he
     'no client header' => [[]],
     'another site' => [['X-PromoBuilder' => '1', 'Sec-Fetch-Site' => 'same-site']],
 ]);
+
+it('is called by the template SDK with the client header it requires', function (): void {
+    $sdk = (string) file_get_contents(resource_path('project-template/src/lib/promobuilder.ts'));
+
+    expect($sdk)->toContain(sprintf('"%s": "%s"', AuthenticateAppRequest::CLIENT_HEADER, AuthenticateAppRequest::CLIENT_HEADER_VALUE));
+});
 
 it('rejects users who lost access to the project', function (): void {
     $project = appWithTables();

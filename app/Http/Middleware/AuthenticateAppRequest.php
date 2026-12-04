@@ -20,7 +20,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class AuthenticateAppRequest
 {
+    /** Sent by the template SDK (resources/project-template/src/lib/promobuilder.ts) on every gateway call. */
     public const string CLIENT_HEADER = 'X-PromoBuilder';
+
+    public const string CLIENT_HEADER_VALUE = '1';
 
     public function __construct(
         private ResolvePreviewAppSession $preview,
@@ -33,7 +36,7 @@ final readonly class AuthenticateAppRequest
         // The custom header forces a CORS preflight that the gateway never grants to another origin.
         $site = $request->headers->get('Sec-Fetch-Site');
 
-        if ($request->headers->get(self::CLIENT_HEADER) !== '1' || ($site !== null && $site !== 'same-origin')) {
+        if ($request->headers->get(self::CLIENT_HEADER) !== self::CLIENT_HEADER_VALUE || ($site !== null && $site !== 'same-origin')) {
             throw AppForbidden::notFromApp();
         }
 
