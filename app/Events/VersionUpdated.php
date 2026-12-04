@@ -12,7 +12,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A version was created or its build changed state.
+ * A version was recorded (RecordVersion), its build started (BuildVersion) or it ended (BuildVersion, FailBuild).
  */
 final class VersionUpdated implements ShouldBroadcastNow
 {

@@ -6,6 +6,7 @@ namespace App\Actions\Versions;
 
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
+use App\Events\VersionUpdated;
 use App\Jobs\BuildVersionJob;
 use App\Models\Project;
 use App\Models\User;
@@ -42,6 +43,7 @@ final readonly class RecordVersion
             return $version;
         });
 
+        DB::afterCommit(fn () => VersionUpdated::send($version));
         BuildVersionJob::dispatch($version->id)->afterCommit();
 
         return $version;

@@ -7,12 +7,14 @@ use App\Enums\AppEnvironment;
 use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
+use App\Events\VersionUpdated;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -30,6 +32,17 @@ it('marks the version as built when the builder succeeds', function (): void {
     expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded)
         ->and($version->build_log)->toBeNull()
         ->and($version->built_at)->not->toBeNull();
+});
+
+it('tells the page when the build starts and when it ends', function (): void {
+    Event::fake([VersionUpdated::class]);
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    $statuses = Event::dispatched(VersionUpdated::class)->map(fn (array $event): BuildStatus => $event[0]->update->buildStatus)->all();
+    expect($statuses)->toBe([BuildStatus::Building, BuildStatus::Succeeded]);
 });
 
 it('keeps the build log and why the build failed', function (): void {
