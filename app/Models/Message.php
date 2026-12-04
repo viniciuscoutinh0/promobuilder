@@ -25,6 +25,11 @@ final class Message extends Model
     use HasFactory;
 
     /**
+     * How the chat and the version history name a request the platform sent to fix a failed build.
+     */
+    public const string AUTOFIX_TITLE = 'Correção automática do build';
+
+    /**
      * @return BelongsTo<Project, $this>
      */
     public function project(): BelongsTo
@@ -79,11 +84,11 @@ final class Message extends Model
     }
 
     /**
-     * Cache key of a stop request for this answer (CancelGeneration writes it, the run polls it).
+     * Which attempt to fix the build this request is, from 1; 0 for any other request.
      */
-    public function cancellationKey(): string
+    public function autofixAttempt(): int
     {
-        return "generation:{$this->id}:cancelled";
+        return $this->kind === MessageKind::Autofix ? max(1, (int) $this->autofix_attempt) : 0;
     }
 
     /**

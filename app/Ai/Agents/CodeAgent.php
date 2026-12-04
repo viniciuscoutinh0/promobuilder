@@ -27,6 +27,7 @@ use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Services\Builder\BuilderClient;
+use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
@@ -132,13 +133,14 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'testingSkill' => PlatformSkill::Testing->value,
             'sqliteSkill' => PlatformSkill::SqliteData->value,
             'datasetsSkill' => PlatformSkill::CompanyDatasets->value,
-            'spec' => in_array('SPEC.md', $paths, true)
-                ? Str::limit(trim($this->workspace->readFile($this->project, 'SPEC.md')), self::MAX_SPEC_CHARS)
-                : null,
-            'design' => in_array('DESIGN.md', $paths, true)
-                ? Str::limit(trim($this->workspace->readFile($this->project, 'DESIGN.md')), self::MAX_DESIGN_CHARS)
-                : null,
+            'spec' => $this->excerpt(app(ProjectSpec::class)->read($this->project), self::MAX_SPEC_CHARS),
+            'design' => $this->excerpt($this->workspace->readIfExists($this->project, 'DESIGN.md'), self::MAX_DESIGN_CHARS),
         ])->render();
+    }
+
+    private function excerpt(?string $contents, int $limit): ?string
+    {
+        return $contents === null ? null : Str::limit(trim($contents), $limit);
     }
 
     /**
@@ -178,7 +180,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 
         // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
         if ($this->interview->planning) {
-            return [...$reading, new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md')];
+            return [...$reading, new WriteFile($this->project, $this->workspace, onlyPath: ProjectSpec::PATH)];
         }
 
         return [

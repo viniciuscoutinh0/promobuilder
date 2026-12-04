@@ -33,6 +33,7 @@ use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Evals\AppCodePaths;
+use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -48,11 +49,6 @@ use Throwable;
  */
 final readonly class RunEvalCase
 {
-    /**
-     * Sections the planning skill asks for (resources/agent-skills/planning/SKILL.md).
-     */
-    private const array SPEC_SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', 'Decisões assumidas'];
-
     /**
      * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
      */
@@ -72,6 +68,7 @@ final readonly class RunEvalCase
         private PendingSpecDraftQuery $pendingDraft,
         private ApproveSpecDraft $approveSpecDraft,
         private StoreProjectFile $storeProjectFile,
+        private ProjectSpec $spec,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -213,8 +210,7 @@ final readonly class RunEvalCase
         $specOk = null;
 
         if ($case->plan) {
-            $spec = in_array('SPEC.md', $this->workspace->listFiles($project), true) ? $this->workspace->readFile($project, 'SPEC.md') : '';
-            $specOk = collect(self::SPEC_SECTIONS)->every(fn (string $section): bool => preg_match('/^## '.preg_quote($section, '/').'\s*$/mu', $spec) === 1);
+            $specOk = $this->spec->hasEverySection($this->spec->read($project) ?? '');
         }
 
         return [

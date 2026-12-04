@@ -90,6 +90,16 @@ final readonly class ProjectWorkspace
     }
 
     /**
+     * A file the project may or may not have yet (SPEC.md, DESIGN.md).
+     */
+    public function readIfExists(Project $project, string $relativePath): ?string
+    {
+        $absolute = $this->resolve($project, $relativePath, forWriting: false);
+
+        return File::isFile($absolute) ? File::get($absolute) : null;
+    }
+
+    /**
      * Reads a file for the model, cut at the size limit so one read cannot flood the context.
      */
     public function readExcerpt(Project $project, string $relativePath): string

@@ -60,7 +60,7 @@
                     @if ($message->kind === \App\Enums\MessageKind::Autofix)
                         <div class="flex w-full items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                             <flux:icon.wrench-screwdriver variant="mini" class="size-4 shrink-0" />
-                            <span>Correção automática do build{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
+                            <span>{{ \App\Models\Message::AUTOFIX_TITLE }}{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
                         </div>
                     @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null && ($round = $this->messages->get($loop->index - 1))?->questions !== null)
                         <x-chat.answers :questions="$round->questions" :answers="$message->answers" />

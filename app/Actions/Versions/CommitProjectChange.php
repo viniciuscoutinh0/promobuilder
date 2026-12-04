@@ -30,6 +30,7 @@ final readonly class CommitProjectChange
     /**
      * @param  Closure(): void  $change  Writes the workspace; runs under the lock, after the idle check.
      * @param  bool  $recordUnchanged  Record a version on the current commit even when no file changed.
+     * @param  int|null  $messageId  The chat message the change came from (an approved spec draft).
      * @return Version|null Null when the change left every file as it was.
      *
      * @throws GenerationInProgress
@@ -42,8 +43,9 @@ final readonly class CommitProjectChange
         string $summary,
         Closure $change,
         bool $recordUnchanged = false,
+        ?int $messageId = null,
     ): ?Version {
-        return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged): ?Version {
+        return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged, $messageId): ?Version {
             $this->ensureIdle->handle($project);
 
             try {
@@ -60,7 +62,7 @@ final readonly class CommitProjectChange
                 return null;
             }
 
-            return $this->recordVersion->handle($project, $sha ?? $this->workspace->head($project), $source, $summary, $user);
+            return $this->recordVersion->handle($project, $sha ?? $this->workspace->head($project), $source, $summary, $user, $messageId);
         });
     }
 }
