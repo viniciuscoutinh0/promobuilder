@@ -33,8 +33,7 @@ return [
     'apps_domain' => env('PROMOBUILDER_APPS_DOMAIN', 'apps.promobuilder.localhost'),
 
     /*
-    | Largest file the agent or the editor may write, in bytes. Agreed with the builder, which
-    | sizes the Visual Edits requests after it.
+    | Largest file the agent or the editor may write, in bytes.
     */
     'max_file_bytes' => BuilderContract::maxSourceBytes(),
 
@@ -44,7 +43,6 @@ return [
     'models' => [
         'code' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
         'smart' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
-        'cheap' => env('PROMOBUILDER_MODEL_CHEAP', 'gpt-6-luna'),
     ],
 
     /*
