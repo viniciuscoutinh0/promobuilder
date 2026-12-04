@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Actions\Evals\ResolveEvalUser;
 use App\Actions\Evals\RunEvalCase;
 use App\Data\Evals\EvalResultData;
+use App\Enums\EvalMetric;
 use App\Exceptions\Evals\EvalException;
 use App\Services\Evals\EvalCases;
 use App\Services\Evals\EvalReports;
@@ -73,26 +74,11 @@ final class RunEvals extends Command
         }
 
         $this->table(
-            ['Caso', 'Passou', 'Build 1ª', 'Build final', 'Auto-fix', 'Erros de tipo', 'Cores fora do DS', 'Testes', 'Testes enfraquecidos', 'Checks finais', 'Rodadas', 'Passos', 'Tokens', 'Tempo', 'Falhas'],
+            ['Caso', 'Passou', ...array_map(fn (EvalMetric $metric): ?string => $metric->column(), EvalMetric::columns()), 'Falhas'],
             array_map(fn (EvalResultData $result): array => [
                 $result->slug,
                 $result->passed() ? 'sim' : 'não',
-                "{$result->firstTryBuilds}/{$result->chatVersions}",
-                $result->finalBuildOk ? 'ok' : 'falhou',
-                $result->autofixAttempts,
-                $result->typeErrorBuilds,
-                $result->styleViolations,
-                $result->testFiles,
-                count($result->testTampering),
-                match ($result->finalChecksOk) {
-                    true => 'ok',
-                    false => 'falhou',
-                    null => '-',
-                },
-                $result->rounds,
-                $result->steps,
-                $result->inputTokens + $result->outputTokens,
-                "{$result->seconds}s",
+                ...array_map(fn (EvalMetric $metric): string => $metric->cell($result), EvalMetric::columns()),
                 implode('; ', array_filter([...$result->failedExpectations, $result->error])),
             ], $results),
         );

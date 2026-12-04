@@ -6,8 +6,8 @@ namespace App\Queries\Evals;
 
 use App\Data\Evals\EvalCaseData;
 use App\Models\Project;
+use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Str;
 
 /**
  * Checks the project's code against what an eval case expects.
@@ -36,7 +36,7 @@ final readonly class UnmetEvalExpectationsQuery
 
         $source = implode("\n", array_map(
             fn (string $file): string => $this->workspace->readFile($project, $file),
-            array_values(array_filter($files, fn (string $file): bool => Str::startsWith($file, 'src/') && ! Str::startsWith($file, 'src/components/ui/'))),
+            array_values(array_filter($files, AppCodePaths::isAgentOwned(...))),
         ));
 
         foreach ($case->expectContains as $text) {
