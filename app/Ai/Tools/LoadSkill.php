@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Skills\CatalogSkillPrompt;
-use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\Concerns\MapsToolErrors;
 use App\Exceptions\Agent\ToolFailed;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
+use App\Services\Skills\PlatformSkills;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Collection;
 use Laravel\Ai\Tools\Request;

@@ -6,7 +6,6 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Skills\ActivateProjectSkill;
 use App\Actions\Skills\DeactivateProjectSkill;
-use App\Ai\Skills\PlatformSkills;
 use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
@@ -15,6 +14,7 @@ use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Queries\Skills\VisibleCatalogSkillsQuery;
+use App\Services\Skills\PlatformSkills;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;

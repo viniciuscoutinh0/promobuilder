@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Ai\Interview\Interview;
 use App\Ai\Tools\AskQuestions;
+use App\Data\Chat\InterviewData;
 use App\Data\Chat\QuestionData;
 use Laravel\Ai\Tools\Request;
 
@@ -21,7 +22,7 @@ function questionRound(array $overrides = []): array
 }
 
 it('records a valid round and tells the agent to stop', function (): void {
-    $interview = new Interview(allowed: true);
+    $interview = new Interview(new InterviewData(allowed: true));
 
     $result = (new AskQuestions($interview))->handle(new Request(['questions' => questionRound()]));
 
@@ -39,7 +40,7 @@ it('records a valid round and tells the agent to stop', function (): void {
 });
 
 it('refuses rounds the questionnaire cannot show, so the agent fixes them', function (array $questions, string $error): void {
-    $interview = new Interview(allowed: true);
+    $interview = new Interview(new InterviewData(allowed: true));
 
     $result = (new AskQuestions($interview))->handle(new Request(['questions' => $questions]));
 
@@ -47,9 +48,9 @@ it('refuses rounds the questionnaire cannot show, so the agent fixes them', func
         ->and($interview->asked())->toBeFalse();
 })->with([
     'no questions' => [[], 'questions'],
-    'too many questions' => [array_merge(...array_fill(0, Interview::MAX_QUESTIONS + 1, questionRound())), 'questions'],
+    'too many questions' => [array_merge(...array_fill(0, InterviewData::MAX_QUESTIONS + 1, questionRound())), 'questions'],
     'one option' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => true]]]), 'options'],
-    'too many options' => [questionRound(['options' => array_fill(0, Interview::MAX_OPTIONS + 1, ['label' => 'A', 'description' => 'a', 'recommended' => true])]), 'options'],
+    'too many options' => [questionRound(['options' => array_fill(0, InterviewData::MAX_OPTIONS + 1, ['label' => 'A', 'description' => 'a', 'recommended' => true])]), 'options'],
     'no recommendation' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => false], ['label' => 'B', 'description' => 'b', 'recommended' => false]]]), 'recommend'],
     'two recommended in a single choice' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => true], ['label' => 'B', 'description' => 'b', 'recommended' => true]]]), 'exactly one'],
     'unknown type' => [questionRound(['type' => 'text']), 'single or multiple'],
@@ -57,7 +58,7 @@ it('refuses rounds the questionnaire cannot show, so the agent fixes them', func
 ]);
 
 it('accepts several recommended options in a multiple choice question', function (): void {
-    $interview = new Interview(allowed: true);
+    $interview = new Interview(new InterviewData(allowed: true));
     $questions = questionRound(['type' => 'multiple', 'options' => [
         ['label' => 'Cadastro', 'description' => 'Tela de cadastro.', 'recommended' => true],
         ['label' => 'Relatório', 'description' => 'Tela de relatório.', 'recommended' => true],
@@ -69,7 +70,7 @@ it('accepts several recommended options in a multiple choice question', function
 });
 
 it('allows a single round per run', function (): void {
-    $interview = new Interview(allowed: true);
+    $interview = new Interview(new InterviewData(allowed: true));
     $tool = new AskQuestions($interview);
     $tool->handle(new Request(['questions' => questionRound()]));
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Ai;
 
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\Interview;
+use App\Data\Chat\AgentRunResultData;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use Laravel\Ai\Responses\Data\Step;
@@ -80,6 +82,24 @@ final class AgentRun
     {
         $this->text = trim($text ?? $this->text);
         $this->usage = $usage ?? new TextUsage;
+    }
+
+    /**
+     * The finished run, as its answer stores it.
+     */
+    public function result(Interview $interview): AgentRunResultData
+    {
+        return new AgentRunResultData(
+            text: $this->text,
+            activity: $this->storedActivity(),
+            model: $this->model,
+            usage: $this->usage,
+            steps: $this->steps,
+            toolCalls: $this->toolCalls,
+            cachedInputTokens: $this->cachedInputTokens,
+            planning: $interview->policy->planning,
+            questions: $interview->questions(),
+        );
     }
 
     public function completedUsage(): TextUsage

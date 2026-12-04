@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Ai\Agents;
 
 use App\Ai\Interview\Interview;
-use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\AgentTool;
 use App\Ai\Tools\AskQuestions;
 use App\Ai\Tools\CopyUploadToApp;
@@ -18,6 +17,7 @@ use App\Ai\Tools\ReadUpload;
 use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
+use App\Data\Chat\InterviewData;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
@@ -27,6 +27,7 @@ use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Services\Builder\BuilderClient;
+use App\Services\Skills\PlatformSkills;
 use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
@@ -105,11 +106,11 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => app(PlatformSkills::class)->all(),
             'catalogSkills' => $this->catalogSkills(),
-            'canAsk' => $this->interview->allowed,
-            'planning' => $this->interview->planning,
-            'round' => $this->interview->round,
-            'maxRounds' => Interview::MAX_ROUNDS,
-            'maxQuestions' => Interview::MAX_QUESTIONS,
+            'canAsk' => $this->interview->policy->allowed,
+            'planning' => $this->interview->policy->planning,
+            'round' => $this->interview->policy->round,
+            'maxRounds' => InterviewData::MAX_ROUNDS,
+            'maxQuestions' => InterviewData::MAX_QUESTIONS,
             'askQuestions' => AskQuestions::NAME,
             'loadSkill' => LoadSkill::NAME,
             'runChecks' => RunChecks::NAME,
@@ -159,7 +160,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     public function tools(): iterable
     {
         $reading = [
-            ...($this->interview->allowed ? [new AskQuestions($this->interview)] : []),
+            ...($this->interview->policy->allowed ? [new AskQuestions($this->interview)] : []),
             new ListFiles($this->project, $this->workspace),
             new ReadFile($this->project, $this->workspace),
             new ReadUpload($this->project),
@@ -167,7 +168,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
         ];
 
-        if ($this->interview->planning) {
+        if ($this->interview->policy->planning) {
             return [...$reading, new WriteFile($this->project, $this->workspace, onlyPath: ProjectSpec::PATH)];
         }
 
