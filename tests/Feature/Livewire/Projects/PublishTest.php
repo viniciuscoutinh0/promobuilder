@@ -13,8 +13,9 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
-use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
+
+usesTemporaryAppDatabases();
 
 it('publishes the newest successful version by default and shows the app address', function (): void {
     $project = Project::factory()->create(['slug' => 'painel']);
@@ -150,8 +151,6 @@ it('shows who was chosen to open the app only to the owner', function (): void {
 });
 
 it('asks before publishing migrations that remove production data', function (): void {
-    $databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $databasesPath);
     $project = Project::factory()->create();
     $create = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT) STRICT;'];
     app(PublishVersion::class)->handle(Version::factory()->for($project)->create(['number' => 1, 'app_migrations' => [$create]]), $project->owner);
@@ -168,5 +167,4 @@ it('asks before publishing migrations that remove production data', function ():
     $component->call('confirm')->assertSet('confirming', null);
 
     expect($project->refresh()->published_version_id)->toBe($dropping->id);
-    File::deleteDirectory($databasesPath);
 });

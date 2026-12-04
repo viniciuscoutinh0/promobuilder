@@ -11,7 +11,6 @@ use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
-use Illuminate\Support\Facades\File;
 
 it('points the published app at the version and records the deployment', function (): void {
     $project = Project::factory()->create();
@@ -37,14 +36,10 @@ it('refuses a version whose build did not succeed', function (string $state): vo
 })->with(['pendingBuild', 'failedBuild']);
 
 describe('production database', function (): void {
-    beforeEach(function (): void {
-        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-        config()->set('promobuilder.app_databases.path', $this->databasesPath);
-        $this->tasks = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;'];
-    });
+    usesTemporaryAppDatabases();
 
-    afterEach(function (): void {
-        File::deleteDirectory($this->databasesPath);
+    beforeEach(function (): void {
+        $this->tasks = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;'];
     });
 
     function productionTables(Project $project): array

@@ -11,17 +11,9 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
-use Illuminate\Support\Facades\File;
 
 // Routes bind the apps domain at boot: phpunit.xml sets PROMOBUILDER_APPS_DOMAIN=apps.test.
-beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-});
+usesTemporaryAppDatabases();
 
 function liveApp(): Project
 {

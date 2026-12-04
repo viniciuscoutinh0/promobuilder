@@ -10,21 +10,16 @@ use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryAppDatabases();
 
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
     $this->project = Project::factory()->create();
     $this->migration = ['name' => '001_tasks.sql', 'sql' => "CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;\nINSERT INTO tasks (title) VALUES ('semente');"];
     Version::factory()->for($this->project)->create(['number' => 1, 'app_migrations' => [$this->migration]]);
     $this->db = app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview);
     app(AppMigrator::class)->migrate($this->db, [AppMigrationData::fromFile($this->migration['name'], $this->migration['sql'])]);
     $this->db->exec("INSERT INTO tasks (title) VALUES ('teste do editor')");
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
 });
 
 it('resets the preview data to the migrations and seed rows of the current build', function (): void {

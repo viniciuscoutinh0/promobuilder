@@ -10,16 +10,8 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-});
+usesTemporaryAppDatabases();
 
 const APP_SCHEMA = <<<'SQL'
     CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,

@@ -13,7 +13,6 @@ use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -93,14 +92,7 @@ it('fails the build as a code failure when the app manifest is invalid, so the a
 });
 
 describe('app database', function (): void {
-    beforeEach(function (): void {
-        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-        config()->set('promobuilder.app_databases.path', $this->databasesPath);
-    });
-
-    afterEach(function (): void {
-        File::deleteDirectory($this->databasesPath);
-    });
+    usesTemporaryAppDatabases();
 
     $tasks = 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;';
 

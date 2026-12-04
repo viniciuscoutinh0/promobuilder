@@ -7,17 +7,8 @@ use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Services\AppData\AppDatabase;
-use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->root = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->root.'/databases');
-    config()->set('promobuilder.app_databases.backups_path', $this->root.'/backups');
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->root);
-});
+usesTemporaryAppDatabases();
 
 it('snapshots every production database and drops snapshots past the retention', function (): void {
     $project = Project::factory()->create();

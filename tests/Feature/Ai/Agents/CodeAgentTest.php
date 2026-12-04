@@ -26,9 +26,9 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\File;
 
 usesTemporaryWorkspaces();
+usesTemporaryAppDatabases();
 
 function codeAgent(Project $project, Interview $interview = new Interview(allowed: false)): CodeAgent
 {
@@ -127,8 +127,6 @@ it('says when no company data is approved', function (): void {
 });
 
 it('describes the app database schema without any row data', function (): void {
-    $databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $databasesPath);
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
     Version::factory()->for($project)->create(['app_config' => ['tables' => ['clientes' => ['access' => 'shared']], 'queries' => ['por_cidade' => ['sql' => 'SELECT 1', 'params' => ['cidade']]]]]);
@@ -146,8 +144,6 @@ it('describes the app database schema without any row data', function (): void {
         ->toContain('Query "por_cidade"(cidade)')
         ->not->toContain('Maria Silva')
         ->not->toContain('123.456.789-00');
-
-    File::deleteDirectory($databasesPath);
 });
 
 it('says when the app has no database yet', function (): void {

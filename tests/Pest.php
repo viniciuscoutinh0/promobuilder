@@ -16,7 +16,26 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
-pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
+pest()->extend(TestCase::class)->use(RefreshDatabase::class)
+    ->afterEach(function (): void {
+        foreach ($GLOBALS['temporaryFiles'] ?? [] as $path) {
+            File::delete($path);
+        }
+
+        $GLOBALS['temporaryFiles'] = [];
+    })
+    ->in('Feature');
+
+/**
+ * A new empty file in the system temp folder, deleted after the test.
+ */
+function temporaryFile(string $prefix): string
+{
+    $path = (string) tempnam(sys_get_temp_dir(), $prefix);
+    $GLOBALS['temporaryFiles'][] = $path;
+
+    return $path;
+}
 
 /**
  * Gives every test of the calling file its own empty workspaces folder, deleted after the test.
@@ -50,7 +69,7 @@ function projectFromTemplate(): Project
  */
 function houseSqlite(): string
 {
-    $path = tempnam(sys_get_temp_dir(), 'house-').'.sqlite';
+    $path = temporaryFile('house-');
     $pdo = new PDO('sqlite:'.$path);
     $pdo->exec('create table produtos (id integer primary key, nome text, preco numeric, ativo integer, custo numeric)');
     $pdo->exec('create view produtos_ativos as select id, nome from produtos where ativo = 1');
@@ -91,17 +110,21 @@ function asApp(Project $project, ?User $user = null): TestCase
 }
 
 /**
- * Gives every test of the calling file its own empty folder of app databases, deleted after the test.
+ * Gives every test of the calling file its own empty folders of app databases ($this->databasesPath)
+ * and of their snapshots ($this->backupsPath), deleted after the test.
  */
 function usesTemporaryAppDatabases(): void
 {
     beforeEach(function (): void {
-        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid('', true);
+        $this->appDataRoot = sys_get_temp_dir().'/promobuilder-db-'.uniqid('', true);
+        $this->databasesPath = "{$this->appDataRoot}/databases";
+        $this->backupsPath = "{$this->appDataRoot}/backups";
         config()->set('promobuilder.app_databases.path', $this->databasesPath);
+        config()->set('promobuilder.app_databases.backups_path', $this->backupsPath);
     });
 
     afterEach(function (): void {
-        File::deleteDirectory($this->databasesPath);
+        File::deleteDirectory($this->appDataRoot);
     });
 }
 

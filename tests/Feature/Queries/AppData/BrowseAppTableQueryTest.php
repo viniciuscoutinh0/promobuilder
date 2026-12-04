@@ -9,21 +9,16 @@ use App\Models\Project;
 use App\Queries\AppData\BrowseAppTableQuery;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryAppDatabases();
 
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
     $this->project = Project::factory()->create();
     $db = app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview);
     app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_tasks.sql', <<<'SQL'
         CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, done INTEGER, created_at TEXT, updated_at TEXT) STRICT;
         INSERT INTO tasks (owner_id, title, done) VALUES (1, 'A', 0), (2, 'B', 1), (3, 'C', 1), (1, 'D', 0);
         SQL)]);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
 });
 
 it('pages through every user\'s rows with the total', function (): void {

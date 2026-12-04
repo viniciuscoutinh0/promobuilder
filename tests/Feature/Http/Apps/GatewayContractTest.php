@@ -11,7 +11,6 @@ use App\Models\ProjectDataGrant;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 
 // The template's in-memory gateway (promobuilder-fake.ts) must answer the SDK like the real one:
@@ -75,9 +74,8 @@ function contractShape(int $status, mixed $body, int $userId): mixed
 /**
  * A project whose build declares the seeded tables (shared) and that holds the seeded datasets.
  */
-function contractProject(array $seed, string $databasesPath): Project
+function contractProject(array $seed): Project
 {
-    config()->set('promobuilder.app_databases.path', $databasesPath);
     $project = Project::factory()->create();
     Version::factory()->for($project)->create(['number' => 1, 'app_config' => ['tables' => ['products' => ['access' => 'shared']], 'queries' => []]]);
 
@@ -90,8 +88,7 @@ function contractProject(array $seed, string $databasesPath): Project
         $insert->execute([$row['id'], $project->owner->id, $row['name'], $row['price'], $row['active'], $row['tags'], $row['note'], '2026-01-01', '2026-01-01']);
     }
 
-    $house = $databasesPath.'/house.sqlite';
-    File::ensureDirectoryExists($databasesPath);
+    $house = temporaryFile('contract-house-');
     $pdo = new PDO('sqlite:'.$house);
     $pdo->exec('create table produtos (id integer primary key, nome text, preco numeric)');
     $statement = $pdo->prepare('insert into produtos (id, nome, preco) values (?, ?, ?)');
@@ -110,17 +107,11 @@ function contractProject(array $seed, string $databasesPath): Project
     return $project;
 }
 
-beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-contract-'.uniqid();
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-});
+usesTemporaryAppDatabases();
 
 it('answers the SDK the same in the gateway and in the template fake', function (array $scenario): void {
     $contract = gatewayContract();
-    $project = contractProject($contract['seed'], $this->databasesPath);
+    $project = contractProject($contract['seed']);
     $request = $scenario['request'];
     $query = array_map(fn (mixed $value): string => is_array($value) ? json_encode($value) : (string) $value, $request['query'] ?? []);
     $url = apiUrl($project, $request['path']).($query === [] ? '' : '?'.http_build_query($query));
@@ -137,7 +128,7 @@ it('answers the SDK the same in the gateway and in the template fake', function 
 ));
 
 it('accepts the requests of the template SDK', function (): void {
-    $project = contractProject(gatewayContract()['seed'], $this->databasesPath);
+    $project = contractProject(gatewayContract()['seed']);
 
     $this->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project))
         ->withHeaders(templateRun()['sdkHeaders'])

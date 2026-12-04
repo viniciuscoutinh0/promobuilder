@@ -5,16 +5,11 @@ declare(strict_types=1);
 use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryAppDatabases();
 
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
     $this->project = Project::factory()->create();
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
 });
 
 it('keeps one database per project and environment', function (): void {

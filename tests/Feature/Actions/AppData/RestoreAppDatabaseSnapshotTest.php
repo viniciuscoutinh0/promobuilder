@@ -13,13 +13,13 @@ use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppDatabaseSnapshots;
 use App\Services\AppData\AppMigrator;
 use Illuminate\Support\Facades\File;
 
+usesTemporaryAppDatabases();
+
 beforeEach(function (): void {
-    $this->root = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->root.'/databases');
-    config()->set('promobuilder.app_databases.backups_path', $this->root.'/backups');
     $this->project = Project::factory()->create();
     $this->db = app(AppDatabase::class)->connect($this->project, AppEnvironment::Production);
     app(AppMigrator::class)->migrate($this->db, [AppMigrationData::fromFile('001_t.sql', <<<'SQL'
@@ -29,10 +29,6 @@ beforeEach(function (): void {
         INSERT INTO lojas (nome) VALUES ('Centro');
         INSERT INTO vendas (loja_id, total) VALUES (1, 100);
         SQL)]);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->root);
 });
 
 it('restores a snapshot, keeping the state before the restore as another snapshot', function (): void {
@@ -55,7 +51,7 @@ it('restores a snapshot, keeping the state before the restore as another snapsho
 
 it('keeps production as it was when the restore cannot finish', function (): void {
     // Hand-made snapshot: the first table is fine, the second has a name the platform never creates.
-    $directory = $this->root."/backups/{$this->project->public_id}";
+    $directory = app(AppDatabaseSnapshots::class)->directory($this->project);
     File::ensureDirectoryExists($directory);
     $snapshot = new PDO("sqlite:{$directory}/2026-11-13_023000.sqlite");
     $snapshot->exec('CREATE TABLE lojas (id INTEGER PRIMARY KEY, owner_id INTEGER, nome TEXT, created_at TEXT, updated_at TEXT) STRICT');

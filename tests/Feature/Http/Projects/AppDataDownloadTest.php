@@ -14,9 +14,9 @@ use App\Services\AppData\AppMigrator;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
 
+usesTemporaryAppDatabases();
+
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
     $this->project = Project::factory()->create();
 
     foreach (AppEnvironment::cases() as $environment) {
@@ -27,7 +27,6 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
     // Sent files delete themselves after sending; test responses are never sent.
     File::cleanDirectory(storage_path('app/private/database-downloads'));
 });

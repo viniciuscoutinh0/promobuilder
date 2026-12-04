@@ -14,12 +14,11 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 
+usesTemporaryAppDatabases();
+
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
     $this->project = Project::factory()->create();
     $migration = ['name' => '001_tasks.sql', 'sql' => "CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, done INTEGER, created_at TEXT, updated_at TEXT) STRICT;\nCREATE INDEX tasks_done ON tasks (done);"];
     Version::factory()->for($this->project)->create(['number' => 1, 'app_migrations' => [$migration]]);
@@ -34,10 +33,6 @@ beforeEach(function (): void {
         $preview->exec("INSERT INTO tasks (owner_id, title, done) VALUES ({$i}, 'Tarefa {$i}', ".($i % 2).')');
     }
     app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->exec("INSERT INTO tasks (title, done) VALUES ('Real de produção', 0)");
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
 });
 
 it('shows the tables, schema and a page of rows with the total', function (): void {
@@ -211,10 +206,6 @@ it('clears the selection when the page changes and caps deletions', function ():
 });
 
 describe('backups and size', function (): void {
-    beforeEach(function (): void {
-        config()->set('promobuilder.app_databases.backups_path', $this->databasesPath.'/backups');
-    });
-
     it('lets the owner restore a production snapshot', function (): void {
         $name = app(SnapshotAppDatabase::class)->handle($this->project);
         app(AppDatabase::class)->connect($this->project, AppEnvironment::Production)->exec('DELETE FROM tasks');
