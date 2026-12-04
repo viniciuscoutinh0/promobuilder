@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Http\Controllers\Preview\PreviewController;
-use App\Http\Controllers\Publishing\PublishedAppController;
+use App\Enums\HostKind;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\User;
@@ -40,7 +39,7 @@ final class AppServiceProvider extends ServiceProvider
 
         // Per app session (or IP without one), checked before any database work.
         RateLimiter::for('app-api', function (Request $request): Limit {
-            $session = (string) ($request->cookie(HostCookie::name(PreviewController::COOKIE)) ?? $request->cookie(HostCookie::name(PublishedAppController::COOKIE)));
+            $session = (string) ($request->cookie(HostCookie::name(HostKind::Preview)) ?? $request->cookie(HostCookie::name(HostKind::App)));
             $key = $request->getHost().':'.($session !== '' ? hash('sha256', $session) : $request->ip());
 
             return Limit::perMinute((int) config('promobuilder.apps.requests_per_minute'))->by($key);

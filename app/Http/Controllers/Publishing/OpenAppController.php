@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Publishing;
 
-use App\Actions\Publishing\IssueAppCode;
+use App\Actions\Auth\IssueHostCode;
+use App\Enums\HostKind;
 use App\Models\Project;
-use App\Services\Publishing\AppUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class OpenAppController
 {
-    public function __invoke(Request $request, Project $project, IssueAppCode $issue, AppUrl $urls): RedirectResponse|Response
+    public function __invoke(Request $request, Project $project, IssueHostCode $issue): RedirectResponse|Response
     {
         if ($project->published_version_id === null) {
             return response()->view('apps.unavailable', [
@@ -27,7 +27,7 @@ final class OpenAppController
             ], 404);
         }
 
-        if (Gate::denies('openApp', $project)) {
+        if (Gate::denies(HostKind::App->ability(), $project)) {
             return response()->view('apps.unavailable', [
                 'heading' => 'Sem acesso',
                 'message' => "Você não tem acesso ao app {$project->name}. Peça acesso ao dono do app.",
@@ -36,8 +36,8 @@ final class OpenAppController
 
         // "?path[]=x" arrives as an array: fall back to the app's start page.
         $path = $request->query('path', '/');
-        $code = $issue->handle($project, $request->user(), is_string($path) ? $path : '/');
+        $code = $issue->handle(HostKind::App, $project, $request->user(), is_string($path) ? $path : '/');
 
-        return redirect()->away($urls->entry($project, $code));
+        return redirect()->away(HostKind::App->entryUrl($project, $code));
     }
 }

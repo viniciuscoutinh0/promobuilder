@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps;
 
-use App\Actions\Publishing\IssueAppCode;
+use App\Actions\Auth\ResolveHostUser;
 use App\Data\Apps\AppContextData;
 use App\Enums\AppEnvironment;
+use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
 use App\Exceptions\Apps\AppUnauthenticated;
+use App\Exceptions\Auth\HostAccessDenied;
+use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
-use App\Models\User;
 use App\Services\Apps\AppManifest;
-use App\Services\Auth\HostSessionStore;
 
 /**
  * Turns the published app's cookie into the gateway context: the user, the production data
@@ -20,25 +21,21 @@ use App\Services\Auth\HostSessionStore;
  */
 final readonly class ResolvePublishedAppSession
 {
-    public function __construct(private HostSessionStore $sessions) {}
+    public function __construct(private ResolveHostUser $resolveUser) {}
 
     public function handle(Project $project, string $token): AppContextData
     {
-        $grant = $this->sessions->find(IssueAppCode::SCOPE, $token);
-
-        if ($grant === null || $grant['project_id'] !== $project->id) {
+        // Checked on every call, unlike the file check: data access must stop as soon as access does.
+        try {
+            $user = $this->resolveUser->handle(HostKind::App, $project, $token);
+        } catch (HostSessionInvalid) {
             throw AppUnauthenticated::sessionMissing();
+        } catch (HostAccessDenied) {
+            throw AppForbidden::noAccess();
         }
 
         $version = $project->publishedVersion()->first(['id', 'app_config'])
             ?? throw AppForbidden::notPublished();
-
-        // Checked on every call, unlike the file check: data access must stop as soon as access does.
-        $user = User::query()->find($grant['user_id']);
-
-        if ($user === null || ! $user->can('openApp', $project)) {
-            throw AppForbidden::noAccess();
-        }
 
         return new AppContextData($project, $user, AppEnvironment::Production, AppManifest::fromArray($version->app_config));
     }

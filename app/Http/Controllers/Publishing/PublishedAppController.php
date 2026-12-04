@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Publishing;
 
-use App\Actions\Publishing\ExchangeAppCode;
-use App\Actions\Publishing\ResolvePublishedBuild;
-use App\Exceptions\Publishing\AppAccessDenied;
-use App\Exceptions\Publishing\AppSessionInvalid;
-use App\Models\Project;
+use App\Actions\Auth\ResolveServedBuild;
+use App\Enums\HostKind;
+use App\Exceptions\Auth\HostAccessDenied;
+use App\Exceptions\Auth\HostSessionInvalid;
 use App\Services\Auth\HostCookie;
-use App\Services\Publishing\AppUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,47 +19,29 @@ use Illuminate\Http\Response;
  */
 final class PublishedAppController
 {
-    public const string COOKIE = 'pb_app';
-
     /**
      * Header nginx sets on /__pb/login with the URI the user was opening.
      */
     public const string RETURN_HEADER = 'X-PB-Return';
 
-    public function auth(Request $request, string $slug, ExchangeAppCode $exchange): RedirectResponse
+    public function check(Request $request, string $slug, ResolveServedBuild $resolve): Response
     {
-        $project = Project::query()->where('slug', $slug)->firstOrFail();
-
-        try {
-            $session = $exchange->handle($project, self::queryString($request, 'code', ''));
-        } catch (AppSessionInvalid) {
-            abort(403);
-        }
-
-        return redirect($session->path)->withCookie(cookie(
-            name: HostCookie::name(self::COOKIE),
-            value: $session->token,
-            minutes: ExchangeAppCode::SESSION_MINUTES,
-            path: '/',
-            secure: HostCookie::secure() || $request->isSecure(),
-            httpOnly: true,
-            sameSite: 'lax',
-        ));
-    }
-
-    public function check(Request $request, string $slug, ResolvePublishedBuild $resolve): Response
-    {
-        $project = Project::query()->where('slug', $slug)->first();
+        // 403, not 404: nginx then sends the user to the platform, which explains what is missing.
+        $project = HostKind::App->findProject($slug);
 
         if ($project === null) {
             return response()->noContent(403);
         }
 
         try {
-            $version = $resolve->handle($project, (string) $request->cookie(HostCookie::name(self::COOKIE)));
-        } catch (AppSessionInvalid) {
+            $version = $resolve->handle(HostKind::App, $project, (string) $request->cookie(HostCookie::name(HostKind::App)));
+        } catch (HostSessionInvalid) {
             return response()->noContent(401);
-        } catch (AppAccessDenied) {
+        } catch (HostAccessDenied) {
+            return response()->noContent(403);
+        }
+
+        if ($version === null) {
             return response()->noContent(403);
         }
 
@@ -73,20 +53,12 @@ final class PublishedAppController
     /**
      * The platform signs the user in (or explains why the app is closed) and comes back with a code.
      */
-    public function login(Request $request, string $slug, AppUrl $urls): RedirectResponse
+    public function login(Request $request, string $slug): RedirectResponse
     {
-        $project = Project::query()->where('slug', $slug)->firstOrFail();
+        $project = HostKind::App->findProject($slug) ?? abort(404);
+        $path = (string) $request->headers->get(self::RETURN_HEADER, '/');
 
-        return redirect()->away($urls->signIn($project, (string) $request->headers->get(self::RETURN_HEADER, '/')));
-    }
-
-    /**
-     * A query value as a string; "?code[]=x" arrives as an array and counts as missing.
-     */
-    private static function queryString(Request $request, string $key, string $default): string
-    {
-        $value = $request->query($key, $default);
-
-        return is_string($value) ? $value : $default;
+        // The platform's own address: route() here would build it on the app's host.
+        return redirect()->away(rtrim((string) config('app.url'), '/').route('apps.open', ['project' => $project->slug, 'path' => $path], absolute: false));
     }
 }

@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Auth\IssueHostCode;
+use App\Enums\HostKind;
 use App\Models\Project;
 use App\Models\Version;
 
@@ -14,7 +15,7 @@ function previewUrl(Project $project, string $path): string
 
 it('exchanges the code for a preview cookie and opens the app', function (): void {
     $project = Project::factory()->create();
-    $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
+    $code = app(IssueHostCode::class)->handle(HostKind::Preview, $project, $project->owner);
 
     $this->get(previewUrl($project, '/__pb/auth?code='.$code))
         ->assertRedirect('/')
@@ -24,7 +25,7 @@ it('exchanges the code for a preview cookie and opens the app', function (): voi
 it('answers the nginx check with the version to serve', function (): void {
     $project = Project::factory()->create();
     Version::factory()->for($project)->create(['number' => 4]);
-    $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
+    $code = app(IssueHostCode::class)->handle(HostKind::Preview, $project, $project->owner);
     $token = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('pb_preview', decrypt: false)->getValue();
 
     $this->withUnencryptedCookie('pb_preview', $token)
@@ -63,7 +64,7 @@ it('does not start a platform session on the preview host', function (): void {
 it('marks the preview cookie secure when the platform runs on https', function (): void {
     config()->set('app.url', 'https://builder.example.com');
     $project = Project::factory()->create();
-    $code = app(IssuePreviewCode::class)->handle($project, $project->owner);
+    $code = app(IssueHostCode::class)->handle(HostKind::Preview, $project, $project->owner);
 
     $cookie = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('__Host-pb_preview', decrypt: false);
 

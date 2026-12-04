@@ -9,6 +9,7 @@ use App\Actions\Publishing\RollbackPublication;
 use App\Actions\Publishing\UnpublishApp;
 use App\Actions\Publishing\UpdateAppAccess;
 use App\Enums\AppAccess;
+use App\Enums\HostKind;
 use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\NothingToRollBack;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
@@ -20,7 +21,6 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Queries\Publishing\RollbackTargetQuery;
-use App\Services\Publishing\AppUrl;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -97,7 +97,7 @@ final class Publish extends Component
     #[Computed]
     public function appUrl(): string
     {
-        return app(AppUrl::class)->base($this->project);
+        return HostKind::App->origin($this->project);
     }
 
     #[Computed]

@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Actions\Publishing\ExchangeAppCode;
-use App\Actions\Publishing\IssueAppCode;
+use App\Actions\Auth\ExchangeHostCode;
+use App\Actions\Auth\IssueHostCode;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
+use App\Enums\HostKind;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
@@ -44,9 +45,9 @@ function appHost(Project $project, string $path): string
 
 function liveAppToken(Project $project, ?User $user = null): string
 {
-    $code = app(IssueAppCode::class)->handle($project, $user ?? $project->owner, '/');
+    $code = app(IssueHostCode::class)->handle(HostKind::App, $project, $user ?? $project->owner, '/');
 
-    return app(ExchangeAppCode::class)->handle($project, $code)->token;
+    return app(ExchangeHostCode::class)->handle(HostKind::App, $project, $code)->token;
 }
 
 it('sends a signed in user from the platform to the app with a one-time code', function (): void {
@@ -80,7 +81,7 @@ it('explains when the app is not published or the user has no access', function 
 
 it('turns the code into an app cookie and returns to the page the user asked for', function (): void {
     $project = liveApp();
-    $code = app(IssueAppCode::class)->handle($project, $project->owner, '/pedidos?loja=3');
+    $code = app(IssueHostCode::class)->handle(HostKind::App, $project, $project->owner, '/pedidos?loja=3');
 
     $this->get(appHost($project, '/__pb/auth?code='.$code))
         ->assertRedirect('/pedidos?loja=3')
@@ -187,7 +188,7 @@ it('rejects gateway calls from sibling apps', function (): void {
 it('uses a host-only cookie name on https so sibling apps cannot plant a session', function (): void {
     config()->set('app.url', 'https://builder.example.com');
     $project = liveApp();
-    $code = app(IssueAppCode::class)->handle($project, $project->owner, '/');
+    $code = app(IssueHostCode::class)->handle(HostKind::App, $project, $project->owner, '/');
 
     $cookie = $this->get(appHost($project, '/__pb/auth?code='.$code))->getCookie('__Host-pb_app', decrypt: false);
 

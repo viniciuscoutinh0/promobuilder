@@ -4,46 +4,38 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps;
 
-use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Auth\ResolveHostUser;
 use App\Data\Apps\AppContextData;
 use App\Enums\AppEnvironment;
-use App\Enums\BuildStatus;
+use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
 use App\Exceptions\Apps\AppUnauthenticated;
+use App\Exceptions\Auth\HostAccessDenied;
+use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
-use App\Models\User;
 use App\Services\Apps\AppManifest;
-use App\Services\Auth\HostSessionStore;
 
 /**
  * Turns the preview cookie into the gateway context: the user, the preview data environment and
- * the manifest of the build being served (the newest successful one, as /__pb/check picks).
+ * the manifest of the build the preview serves.
  */
 final readonly class ResolvePreviewAppSession
 {
-    public function __construct(private HostSessionStore $sessions) {}
+    public function __construct(private ResolveHostUser $resolveUser) {}
 
     public function handle(Project $project, string $token): AppContextData
     {
-        $grant = $this->sessions->find(IssuePreviewCode::SCOPE, $token);
-
-        if ($grant === null || $grant['project_id'] !== $project->id) {
-            throw AppUnauthenticated::sessionMissing();
-        }
-
         // Checked on every call, unlike the file check: data access must stop as soon as access does.
-        $user = User::query()->find($grant['user_id']);
-
-        if ($user === null || ! $user->can('view', $project)) {
+        try {
+            $user = $this->resolveUser->handle(HostKind::Preview, $project, $token);
+        } catch (HostSessionInvalid) {
+            throw AppUnauthenticated::sessionMissing();
+        } catch (HostAccessDenied) {
             throw AppForbidden::noAccess();
         }
 
         /** @var array<string, mixed>|null $config */
-        $config = $project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
-            ->orderByDesc('number')
-            ->first(['app_config'])
-            ?->app_config;
+        $config = HostKind::Preview->servedVersion($project)->first(['versions.app_config'])?->app_config;
 
         return new AppContextData($project, $user, AppEnvironment::Preview, AppManifest::fromArray($config));
     }

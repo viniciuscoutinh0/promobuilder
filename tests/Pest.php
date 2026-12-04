@@ -1,7 +1,8 @@
 <?php
 
-use App\Actions\Preview\ExchangePreviewCode;
-use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Auth\ExchangeHostCode;
+use App\Actions\Auth\IssueHostCode;
+use App\Enums\HostKind;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,13 +49,18 @@ function houseSqlite(): string
 }
 
 /**
- * Preview session for $user on $project, as the browser would hold it after /__pb/auth.
+ * Session for $user on a host of $project, as the browser would hold it after /__pb/auth.
  */
+function hostSession(HostKind $host, Project $project, ?User $user = null): string
+{
+    $code = app(IssueHostCode::class)->handle($host, $project, $user ?? $project->owner);
+
+    return app(ExchangeHostCode::class)->handle($host, $project, $code)->token;
+}
+
 function previewToken(Project $project, ?User $user = null): string
 {
-    $code = app(IssuePreviewCode::class)->handle($project, $user ?? $project->owner);
-
-    return app(ExchangePreviewCode::class)->handle($project, $code);
+    return hostSession(HostKind::Preview, $project, $user);
 }
 
 function apiUrl(Project $project, string $path): string
