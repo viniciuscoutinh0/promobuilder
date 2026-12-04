@@ -64,8 +64,8 @@
                                 @endforeach
                             </flux:select>
                             <flux:select variant="listbox" wire:model="newOperator" label="Condição">
-                                @foreach (\App\Livewire\Projects\Database::OPERATOR_LABELS as $operator => $label)
-                                    <flux:select.option :value="$operator">{{ $label }}</flux:select.option>
+                                @foreach (\App\Enums\FilterOperator::forAppTables() as $operator)
+                                    <flux:select.option :value="$operator->value">{{ $operator->label() }}</flux:select.option>
                                 @endforeach
                             </flux:select>
                             <flux:input wire:model="newValue" label="Valor" />
@@ -123,7 +123,7 @@
                 <div class="flex flex-wrap gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-700">
                     @foreach ($filters as $index => $filter)
                         <flux:badge size="sm" wire:key="filter-{{ $index }}">
-                            {{ $filter['column'] }} {{ \App\Livewire\Projects\Database::OPERATOR_LABELS[$filter['operator']] ?? $filter['operator'] }} {{ $filter['value'] }}
+                            {{ $filter['column'] }} {{ \App\Enums\FilterOperator::tryFrom($filter['operator'])?->label() ?? $filter['operator'] }} {{ $filter['value'] }}
                             <flux:badge.close wire:click="removeFilter({{ $index }})" aria-label="Remover o filtro de {{ $filter['column'] }}" />
                         </flux:badge>
                     @endforeach

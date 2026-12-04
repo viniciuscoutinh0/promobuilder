@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\FilterOperator;
+use Illuminate\Database\SQLiteConnection;
+
+/**
+ * @return list<string> The string literals of `export type {$name} = "a" | "b";` in the template SDK.
+ */
+function sdkUnion(string $name): array
+{
+    $source = (string) file_get_contents(dirname(__DIR__, 3).'/resources/project-template/src/lib/promobuilder.ts');
+    preg_match('/^export type '.$name.' = ([^;]+);/m', $source, $match);
+    preg_match_all('/"([^"]+)"/', $match[1] ?? '', $literals);
+
+    return $literals[1];
+}
+
+/**
+ * @param  list<FilterOperator>  $operators
+ * @return list<string>
+ */
+function operatorValues(array $operators): array
+{
+    $values = array_map(fn (FilterOperator $operator): string => $operator->value, $operators);
+    sort($values);
+
+    return $values;
+}
+
+it('offers the SDK exactly the operators the gateway accepts on app tables and datasets', function (): void {
+    $tables = sdkUnion('Operator');
+    $datasets = sdkUnion('DatasetOperator');
+    sort($tables);
+    sort($datasets);
+
+    expect($tables)->toBe(operatorValues(FilterOperator::forAppTables()))
+        ->and($datasets)->toBe(operatorValues(FilterOperator::forDatasets()));
+});
+
+it('documents every operator in the agent skills', function (string $skill, array $operators): void {
+    $text = (string) file_get_contents(dirname(__DIR__, 3)."/resources/agent-skills/{$skill}/SKILL.md");
+
+    foreach ($operators as $operator) {
+        expect($text)->toContain($operator->value);
+    }
+})->with([
+    'app tables' => ['sqlite-data', FilterOperator::forAppTables()],
+    'datasets' => ['company-datasets', FilterOperator::forDatasets()],
+]);
+
+it('keeps NULL rows on app tables for ne but not on datasets', function (): void {
+    expect(FilterOperator::Ne->appTableSql('"x"', 1))->toBe(['("x" <> ? OR "x" IS NULL)', [1]]);
+
+    $query = (new SQLiteConnection(new PDO('sqlite::memory:')))->query()->from('t');
+    FilterOperator::Ne->applyToDataset($query, 'x', 1);
+
+    expect($query->toSql())->toBe('select * from "t" where "x" <> ?');
+});

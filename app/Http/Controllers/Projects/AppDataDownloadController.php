@@ -11,6 +11,7 @@ use App\Enums\AppEnvironment;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Queries\AppData\BrowseAppTableQuery;
+use App\Rules\WhereFilter;
 use App\Services\AppData\AppDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -48,31 +49,25 @@ final class AppDataDownloadController extends Controller
     }
 
     /**
-     * Signed URL from the panel: the filter and columns were validated there against the schema.
+     * Signed URL from the panel. The table may have changed since the link was made (a new build
+     * dropped it or a filtered column): such a link is not found.
      */
     public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAppDataAudit $audit): StreamedResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
 
+        $schema = $query->tables($project, $env)[$table] ?? abort(404);
         $where = json_decode((string) $request->query('where', '{}'), true);
+        $orderBy = (string) $request->query('orderBy', 'id');
 
-        // The link is signed, so this only guards against links built by older code.
-        abort_unless(is_array($where) && $this->validWhere($where), 404);
+        abort_if(WhereFilter::forAppTable($schema->columnNames())->problem($where) !== null, 404);
+        abort_unless(in_array($orderBy, $schema->columnNames(), true), 404);
 
         $columns = array_values(array_filter(explode(',', (string) $request->query('columns', ''))));
-        $filter = new AppRowFilterData(
-            where: $where,
-            orderBy: (string) $request->query('orderBy', 'id'),
-            direction: $request->query('order') === 'desc' ? 'desc' : 'asc',
-        );
-
-        try {
-            $rows = $query->cursor($project, $env, $table, $filter);
-            $rows->current();
-        } catch (\InvalidArgumentException) {
-            abort(404);
-        }
+        /** @var array<string, mixed> $where */
+        $filter = new AppRowFilterData(where: $where, orderBy: $orderBy, direction: $request->query('order') === 'desc' ? 'desc' : 'asc');
+        $rows = $query->cursor($project, $env, $schema, $filter);
 
         $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Export, $table, $audit);
 
@@ -98,20 +93,6 @@ final class AppDataDownloadController extends Controller
         if ($environment === AppEnvironment::Production && $user->is_admin && $user->cannot('editAppData', [$project, AppEnvironment::Production])) {
             $audit->handle($project, $user, $environment, $action, $table);
         }
-    }
-
-    /**
-     * @param  array<mixed>  $where
-     */
-    private function validWhere(array $where): bool
-    {
-        foreach ($where as $column => $condition) {
-            if (! is_string($column) || (is_array($condition) && array_diff(array_keys($condition), AppRowFilterData::OPERATORS) !== [])) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Enums\FilterOperator;
 use App\Exceptions\AppData\SnapshotNotFound;
 use App\Exceptions\Apps\AppException;
 use App\Models\AppDataAudit;
@@ -43,13 +44,6 @@ use Livewire\Component;
 final class Database extends Component
 {
     public const array PAGE_SIZES = [25, 50, 100];
-
-    /** How each filter operator reads, in the picker and on the filter chips. */
-    public const array OPERATOR_LABELS = [
-        'eq' => 'igual a', 'ne' => 'diferente de', 'gt' => 'maior que', 'gte' => 'maior ou igual a',
-        'lt' => 'menor que', 'lte' => 'menor ou igual a', 'contains' => 'contém', 'startsWith' => 'começa com',
-        'in' => 'um destes (vírgula)', 'isNull' => 'está vazio (sim/não)',
-    ];
 
     public const int MAX_FILTERS = 10;
 
@@ -161,7 +155,7 @@ final class Database extends Component
 
         $this->auditAdminRead();
 
-        return app(BrowseAppTableQuery::class)->handle($this->project, $this->environmentEnum(), $this->schema->name, $this->filter());
+        return app(BrowseAppTableQuery::class)->handle($this->project, $this->environmentEnum(), $this->schema, $this->filter());
     }
 
     /**
@@ -402,7 +396,7 @@ final class Database extends Component
     {
         $this->validate([
             'newColumn' => ['required', Rule::in($this->schema?->columnNames() ?? [])],
-            'newOperator' => ['required', Rule::in(AppRowFilterData::OPERATORS)],
+            'newOperator' => ['required', Rule::enum(FilterOperator::class)],
             'newValue' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -540,11 +534,7 @@ final class Database extends Component
         $where = [];
 
         foreach ($this->filters as $filter) {
-            $where[$filter['column']][$filter['operator']] = match ($filter['operator']) {
-                'in' => array_map('trim', explode(',', $filter['value'])),
-                'isNull' => ! in_array(strtolower(trim($filter['value'])), ['0', 'false', 'não', 'nao'], true),
-                default => $filter['value'],
-            };
+            $where[$filter['column']][$filter['operator']] = FilterOperator::from($filter['operator'])->fromPanelText($filter['value']);
         }
 
         $orderBy = in_array($this->orderBy, $this->schema?->columnNames() ?? [], true) ? $this->orderBy : 'id';

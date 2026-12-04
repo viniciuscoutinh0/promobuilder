@@ -71,7 +71,11 @@ it('keeps cells that look like formulas as text', function (): void {
 
 it('refuses CSV links with a malformed filter', function (string $where): void {
     $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', ['where' => $where]))->assertNotFound();
-})->with(['not an object' => ['5'], 'unknown operator' => [json_encode(['title' => ['between' => 1]])]]);
+})->with([
+    'not an object' => ['5'],
+    'unknown operator' => [json_encode(['title' => ['between' => 1]])],
+    'column the table no longer has' => [json_encode(['nada' => 1])],
+]);
 
 it('lets admins download and export production data, recording each copy', function (): void {
     $admin = User::factory()->admin()->create();

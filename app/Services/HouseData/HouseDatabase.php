@@ -7,6 +7,7 @@ namespace App\Services\HouseData;
 use App\Data\HouseData\DatasetFilterData;
 use App\Enums\ColumnType;
 use App\Enums\DbDriver;
+use App\Enums\FilterOperator;
 use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
 use App\Exceptions\HouseData\HouseDatabaseWritable;
@@ -284,34 +285,14 @@ final class HouseDatabase
     private function applyCondition(Builder $query, string $column, mixed $condition): void
     {
         if (! is_array($condition)) {
-            $condition === null ? $query->whereNull($column) : $query->where($column, '=', $condition);
+            FilterOperator::Eq->applyToDataset($query, $column, $condition);
 
             return;
         }
 
         foreach ($condition as $operator => $value) {
-            $like = 'lower('.$query->getGrammar()->wrap($column).") like ? escape '!'";
-
-            match ($operator) {
-                'eq' => $value === null ? $query->whereNull($column) : $query->where($column, '=', $value),
-                'ne' => $value === null ? $query->whereNotNull($column) : $query->where($column, '<>', $value),
-                'gt' => $query->where($column, '>', $value),
-                'gte' => $query->where($column, '>=', $value),
-                'lt' => $query->where($column, '<', $value),
-                'lte' => $query->where($column, '<=', $value),
-                // Same case rule on both engines: lower() on both sides (.ai/rules/database.md).
-                'contains' => $query->whereRaw($like, ['%'.$this->escapeLike(mb_strtolower((string) $value)).'%']),
-                'startsWith' => $query->whereRaw($like, [$this->escapeLike(mb_strtolower((string) $value)).'%']),
-                'in' => $query->whereIn($column, (array) $value),
-                default => throw InvalidDataset::unknownOperator((string) $operator),
-            };
+            FilterOperator::from((string) $operator)->applyToDataset($query, $column, $value);
         }
-    }
-
-    private function escapeLike(string $value): string
-    {
-        // "[" is a wildcard on SQL Server only; an explicit ESCAPE character works on both engines.
-        return str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $value);
     }
 
     /**

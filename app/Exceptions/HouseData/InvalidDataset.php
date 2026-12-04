@@ -18,9 +18,4 @@ final class InvalidDataset extends HouseDataException
     {
         return new self('Colunas inexistentes: '.implode(', ', $columns).'.');
     }
-
-    public static function unknownOperator(string $operator): self
-    {
-        return new self("Operador desconhecido: {$operator}.");
-    }
 }

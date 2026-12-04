@@ -27,7 +27,8 @@ afterEach(function (): void {
 });
 
 it('pages through every user\'s rows with the total', function (): void {
-    $page = app(BrowseAppTableQuery::class)->handle($this->project, AppEnvironment::Preview, 'tasks',
+    $query = app(BrowseAppTableQuery::class);
+    $page = $query->handle($this->project, AppEnvironment::Preview, $query->tables($this->project, AppEnvironment::Preview)['tasks'],
         new AppRowFilterData(where: ['done' => 1], orderBy: 'title', direction: 'desc', perPage: 1));
 
     expect($page['total'])->toBe(2)
@@ -35,7 +36,8 @@ it('pages through every user\'s rows with the total', function (): void {
 });
 
 it('streams all filtered rows for export', function (): void {
-    $rows = iterator_to_array(app(BrowseAppTableQuery::class)->cursor($this->project, AppEnvironment::Preview, 'tasks',
+    $query = app(BrowseAppTableQuery::class);
+    $rows = iterator_to_array($query->cursor($this->project, AppEnvironment::Preview, $query->tables($this->project, AppEnvironment::Preview)['tasks'],
         new AppRowFilterData(where: ['owner_id' => 1])), false);
 
     expect(array_column($rows, 'title'))->toBe(['A', 'D']);
@@ -47,9 +49,4 @@ it('lists the tables and finds nothing when the environment has no database', fu
     expect(array_keys($query->tables($this->project, AppEnvironment::Preview)))->toBe(['tasks'])
         ->and($query->tables($this->project, AppEnvironment::Production))->toBe([])
         ->and(app(AppDatabase::class)->exists($this->project, AppEnvironment::Production))->toBeFalse();
-});
-
-it('refuses filters on columns the table does not have', function (): void {
-    expect(fn () => app(BrowseAppTableQuery::class)->handle($this->project, AppEnvironment::Preview, 'tasks', new AppRowFilterData(where: ['nada' => 1])))
-        ->toThrow(InvalidArgumentException::class);
 });
