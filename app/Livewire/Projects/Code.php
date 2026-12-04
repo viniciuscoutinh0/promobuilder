@@ -7,10 +7,10 @@ namespace App\Livewire\Projects;
 use App\Actions\Code\SaveFileEdit;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\WorkspaceException;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -23,6 +23,8 @@ use Livewire\Component;
  */
 final class Code extends Component
 {
+    use AuthorizesProject;
+
     #[Locked]
     public Project $project;
 
@@ -32,14 +34,6 @@ final class Code extends Component
     {
         $this->authorize('view', $project);
         $this->project = $project;
-    }
-
-    /**
-     * Livewire updates skip the route middleware: re-check on every request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
     }
 
     /**
@@ -117,11 +111,7 @@ final class Code extends Component
 
     public function save(string $path, string $content): void
     {
-        try {
-            $this->authorize('update', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
-
+        if (! $this->allowed('update')) {
             return;
         }
 

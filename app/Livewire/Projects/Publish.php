@@ -13,6 +13,7 @@ use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\NothingToRollBack;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Exceptions\Publishing\VersionNotPublishable;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Livewire\Forms\AppAccessForm;
 use App\Models\Group;
 use App\Models\Project;
@@ -21,7 +22,6 @@ use App\Models\Version;
 use App\Queries\Publishing\RollbackTargetQuery;
 use App\Services\Publishing\AppUrl;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +35,10 @@ use Livewire\Component;
  */
 final class Publish extends Component
 {
+    use AuthorizesProject;
+
+    private const string DENIED = 'Você não tem permissão para isso.';
+
     #[Locked]
     public Project $project;
 
@@ -58,14 +62,6 @@ final class Publish extends Component
     /** "publish" or "rollback": what the confirmation repeats. */
     #[Locked]
     public ?string $confirming = null;
-
-    /**
-     * Livewire updates skip mount(): re-check access on every later request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
-    }
 
     public function mount(Project $project): void
     {
@@ -155,7 +151,7 @@ final class Publish extends Component
 
     public function publish(PublishVersion $publish, bool $confirmed = false): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
@@ -193,7 +189,7 @@ final class Publish extends Component
 
     public function rollback(RollbackPublication $rollback, bool $confirmed = false): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
@@ -215,7 +211,7 @@ final class Publish extends Component
 
     public function unpublish(UnpublishApp $unpublish): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
@@ -227,7 +223,7 @@ final class Publish extends Component
 
     public function saveAccess(UpdateAppAccess $update): void
     {
-        if (! $this->allowed('manageAppAccess')) {
+        if (! $this->allowed('manageAppAccess', self::DENIED)) {
             return;
         }
 
@@ -246,19 +242,6 @@ final class Publish extends Component
     public function render(): View
     {
         return view('livewire.projects.publish');
-    }
-
-    private function allowed(string $ability): bool
-    {
-        try {
-            $this->authorize($ability, $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você não tem permissão para isso.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 
     private function askConfirmation(string $action, PublishNeedsConfirmation $exception): void
