@@ -30,6 +30,7 @@ final readonly class GenerateChange
         private ProjectSpec $spec,
         private RequestPrompt $requestPrompt,
         private RecordAnswerOutcome $recordOutcome,
+        private FailGeneration $failGeneration,
         private RecordTokenUsage $recordTokenUsage,
         private CancellationSignal $cancellation,
         private InterviewForRequestQuery $interviewFor,
@@ -119,12 +120,10 @@ final readonly class GenerateChange
                 return;
             }
 
-            $this->workspace->discardChanges($project);
-            // Only a running answer fails: a stop that landed meanwhile keeps it cancelled.
-            Message::query()->whereKey($answer->id)->where('status', MessageStatus::Running->value)
-                ->update(['status' => MessageStatus::Failed->value, 'error' => Str::limit($exception->getMessage(), 2000)]);
-            $answer->refresh();
-            GenerationUpdated::send($answer, $run->text);
+            // A stop that landed meanwhile keeps the answer cancelled, but this run's edits still go.
+            if (! $this->failGeneration->handle($answer, Str::limit($exception->getMessage(), 2000), $run->text)) {
+                $this->workspace->discardChanges($project);
+            }
 
             throw $exception;
         }

@@ -10,22 +10,33 @@ use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
 
 /**
- * Closes an answer whose run died outside GenerateChange (timeout, crash) and cleans its edits.
+ * Closes an answer whose run failed or died (an agent error, a timeout, a crash) and cleans its edits.
+ * Only an answer still pending or running fails: a stop that landed first keeps it cancelled.
  */
 final readonly class FailGeneration
 {
     public function __construct(private ProjectWorkspace $workspace) {}
 
-    public function handle(Message $answer, string $reason): void
+    /**
+     * @param  string|null  $content  The text streamed so far, for the watchers; defaults to the stored one.
+     * @return bool Whether the answer was failed.
+     */
+    public function handle(Message $answer, string $reason, ?string $content = null): bool
     {
-        if ($answer->status->isFinal()) {
-            return;
+        $failed = Message::query()
+            ->whereKey($answer->id)
+            ->whereIn('status', MessageStatus::activeValues())
+            ->update(['status' => MessageStatus::Failed->value, 'error' => $reason]);
+
+        if ($failed === 0) {
+            return false;
         }
 
         rescue(fn () => $this->workspace->discardChanges($answer->project()->firstOrFail()));
 
-        $answer->update(['status' => MessageStatus::Failed, 'error' => $reason]);
+        $answer->refresh();
+        GenerationUpdated::send($answer, $content);
 
-        GenerationUpdated::send($answer);
+        return true;
     }
 }

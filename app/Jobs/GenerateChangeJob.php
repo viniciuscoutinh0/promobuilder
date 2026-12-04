@@ -56,10 +56,8 @@ final class GenerateChangeJob implements ShouldQueue
     {
         $answer = Message::query()->find($this->answerId);
 
-        if ($answer === null || $answer->status->isFinal()) {
-            return;
+        if ($answer !== null) {
+            app(FailGeneration::class)->handle($answer, 'Job failed: '.$exception->getMessage());
         }
-
-        app(FailGeneration::class)->handle($answer, 'Job failed: '.$exception->getMessage());
     }
 }
