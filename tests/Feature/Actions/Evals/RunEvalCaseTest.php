@@ -26,15 +26,11 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     config()->set('services.builder.url', 'http://builder.test');
     Event::fake([GenerationUpdated::class, VersionUpdated::class]);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 function evalCase(array $overrides = []): EvalCaseData

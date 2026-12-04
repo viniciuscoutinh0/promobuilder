@@ -3,20 +3,19 @@
 declare(strict_types=1);
 
 use App\Enums\VersionSource;
-use App\Models\Project;
+use App\Jobs\BuildVersionJob;
 use App\Models\Version;
 use App\Queries\Evals\TestTamperingQuery;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
+
+usesTemporaryWorkspaces();
 
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-    $this->project = Project::factory()->create();
+    Queue::fake([BuildVersionJob::class]);
+    $this->project = projectFromTemplate();
     $this->workspace = app(ProjectWorkspace::class);
-    $sha = $this->workspace->initialize($this->project);
     $this->number = 1;
-    Version::factory()->for($this->project)->create(['number' => 1, 'commit_sha' => $sha, 'source' => VersionSource::Template]);
 
     $this->version = function (array $files, VersionSource $source = VersionSource::Chat): void {
         foreach ($files as $path => $contents) {
@@ -27,10 +26,6 @@ beforeEach(function (): void {
         $sha = $this->workspace->commit($this->project, 'change');
         Version::factory()->for($this->project)->create(['number' => ++$this->number, 'commit_sha' => $sha, 'source' => $source]);
     };
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 const TOTAL_TEST = <<<'TS'

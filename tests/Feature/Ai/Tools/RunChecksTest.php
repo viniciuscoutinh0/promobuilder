@@ -7,22 +7,17 @@ use App\Models\Project;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\Client\Request as HttpRequest;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Tools\Request;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     config()->set('services.builder.url', 'http://builder.test');
     $this->project = Project::factory()->create();
     $this->workspace = app(ProjectWorkspace::class);
     $this->head = $this->workspace->initialize($this->project);
     $this->tool = new RunChecks($this->project, $this->workspace, app(BuilderClient::class));
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 it('checks the current files, edits not committed yet included', function (): void {

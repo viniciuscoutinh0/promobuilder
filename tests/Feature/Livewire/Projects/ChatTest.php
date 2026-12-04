@@ -25,10 +25,11 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+
+usesTemporaryWorkspaces();
 
 it('sends a prompt and clears the input', function (): void {
     Queue::fake([GenerateChangeJob::class]);
@@ -367,7 +368,6 @@ it('shows the spec draft with edit, discard and approve actions after the planni
 });
 
 it('approves the draft as the project SPEC.md and builds the app from it', function (): void {
-    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Queue::fake([GenerateChangeJob::class, BuildVersionJob::class]);
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
@@ -383,7 +383,6 @@ it('approves the draft as the project SPEC.md and builds the app from it', funct
         ->and(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas.')
         ->and($request->kind)->toBe(MessageKind::BuildSpec)
         ->and($request->content)->toBe('Construa o app seguindo o SPEC.md.');
-    File::deleteDirectory($path);
 });
 
 it('discards the draft without touching the project', function (): void {
@@ -756,7 +755,6 @@ it('redoes a cancelled planning request in the planning mode', function (): void
 });
 
 it('accepts the pending draft when skipping a revision round, then builds from it', function (): void {
-    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Queue::fake([GenerateChangeJob::class, BuildVersionJob::class]);
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
@@ -769,7 +767,6 @@ it('accepts the pending draft when skipping a revision round, then builds from i
     expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Approved)
         ->and(app(ProjectWorkspace::class)->readFile($project, 'SPEC.md'))->toContain('Trocas.')
         ->and($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->kind)->toBe(MessageKind::BuildSpec);
-    File::deleteDirectory($path);
 });
 
 it('attaches files to the next request and sends them with it', function (): void {

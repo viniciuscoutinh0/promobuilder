@@ -7,18 +7,16 @@ use App\Enums\FileKind;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Tools\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    config()->set('promobuilder.workspaces_path', $this->workspaces = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Storage::fake('local');
 });
-
-afterEach(fn () => File::deleteDirectory($this->workspaces));
 
 /**
  * A project with a lojas table migration and an uploaded Metas.xlsx (sheets Lojas and Vazia).

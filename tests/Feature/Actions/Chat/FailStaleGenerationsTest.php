@@ -6,8 +6,9 @@ use App\Actions\Chat\FailStaleGenerations;
 use App\Enums\MessageStatus;
 use App\Models\Message;
 
+usesTemporaryWorkspaces();
+
 it('fails answers stuck longer than the limit and keeps recent ones', function (): void {
-    config()->set('promobuilder.workspaces_path', sys_get_temp_dir().'/promobuilder-missing-'.uniqid());
     $stale = Message::factory()->pending()->create(['status' => MessageStatus::Running, 'updated_at' => now()->subMinutes(30)]);
     $recent = Message::factory()->pending()->create(['updated_at' => now()->subMinutes(5)]);
     $done = Message::factory()->assistant()->create(['updated_at' => now()->subHour()]);

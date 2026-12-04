@@ -6,16 +6,14 @@ use App\Ai\Tools\CopyUploadToApp;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Tools\Request;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    config()->set('promobuilder.workspaces_path', $this->workspaces = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Storage::fake('local');
 });
-
-afterEach(fn () => File::deleteDirectory($this->workspaces));
 
 function projectWithLogo(): Project
 {

@@ -8,19 +8,14 @@ use App\Ai\Tools\ReadFile;
 use App\Ai\Tools\WriteFile;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Laravel\Ai\Tools\Request;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     $this->project = Project::factory()->create();
     $this->workspace = app(ProjectWorkspace::class);
     $this->workspace->initialize($this->project);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 it('tells the agent a binary file cannot be read as text', function (): void {

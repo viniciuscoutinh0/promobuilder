@@ -10,7 +10,8 @@ use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryWorkspaces();
 
 it('ignores messages that no longer exist', function (): void {
     CodeAgent::fake()->preventStrayPrompts();
@@ -21,7 +22,6 @@ it('ignores messages that no longer exist', function (): void {
 });
 
 it('marks an unfinished answer as failed, cleans its edits and notifies watchers', function (): void {
-    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Event::fake([GenerationUpdated::class]);
     $answer = Message::factory()->pending()->create();
     $workspace = app(ProjectWorkspace::class);
@@ -33,7 +33,6 @@ it('marks an unfinished answer as failed, cleans its edits and notifies watchers
     expect($answer->refresh()->status)->toBe(MessageStatus::Failed)
         ->and($workspace->listFiles($answer->project))->not->toContain('src/half.tsx');
     Event::assertDispatched(GenerationUpdated::class);
-    File::deleteDirectory($path);
 });
 
 it('leaves a finished answer untouched', function (): void {

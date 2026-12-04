@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
     $this->root = sys_get_temp_dir().'/promobuilder-evals-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->root.'/workspaces');
     config()->set('promobuilder.evals.cases_path', $this->root.'/cases');
     config()->set('promobuilder.evals.reports_path', $this->root.'/reports');
     config()->set('promobuilder.evals.user_email', 'evals@promobuilder.test');

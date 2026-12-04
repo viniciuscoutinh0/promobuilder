@@ -26,14 +26,7 @@ use App\Services\AppData\AppMigrator;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
-});
+usesTemporaryWorkspaces();
 
 it('tells the agent which company data the project may use', function (): void {
     $project = Project::factory()->create();

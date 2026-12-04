@@ -22,15 +22,14 @@ use App\Models\Version;
 use App\Queries\Chat\InterviewForRequestQuery;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Laravel\Ai\Tools\Request;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     Queue::fake([BuildVersionJob::class]);
     Event::fake([GenerationUpdated::class]);
 
@@ -41,10 +40,6 @@ beforeEach(function (): void {
         'content' => 'Crie a página Sobre',
     ]);
     $this->answer = Message::factory()->for($this->project)->pending()->create();
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 it('runs the agent, commits its edits as a new version and stores the answer', function (): void {
