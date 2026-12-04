@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Preview;
 
-use App\Enums\BuildStatus;
 use App\Exceptions\Preview\PreviewAccessDenied;
 use App\Models\Project;
 use App\Models\User;
@@ -45,9 +44,7 @@ final readonly class ResolvePreviewVersion
             throw PreviewAccessDenied::notAllowed();
         }
 
-        $number = $project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
-            ->max('number');
+        $number = $project->latestBuiltVersion()->value('number');
         $version = $number === null ? null : (int) $number;
 
         Cache::put($this->sessions->sessionKey(IssuePreviewCode::SCOPE, $token).':check', ['version' => $version], self::CHECK_CACHE_SECONDS);

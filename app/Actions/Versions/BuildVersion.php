@@ -7,7 +7,6 @@ namespace App\Actions\Versions;
 use App\Actions\AppData\PreparePreviewDatabase;
 use App\Actions\Autofix\StartAutofix;
 use App\Enums\BuildStatus;
-use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
@@ -72,7 +71,7 @@ final readonly class BuildVersion
         rescue(fn () => VersionUpdated::dispatch($version->project_id, $version->id, $version->number, $version->build_status));
 
         // Builds broken by the agent are repaired by the agent; people decide for their own edits.
-        if (! $succeeded && in_array($version->source, [VersionSource::Chat, VersionSource::Autofix], true)) {
+        if (! $succeeded && $version->source->isByAgent()) {
             rescue(fn () => $this->startAutofix->handle($version));
         }
 

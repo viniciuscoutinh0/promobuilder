@@ -45,7 +45,7 @@ final class BuildVersionJob implements ShouldQueue
     {
         Version::query()
             ->whereKey($this->versionId)
-            ->whereIn('build_status', [BuildStatus::Pending->value, BuildStatus::Building->value])
+            ->whereIn('build_status', BuildStatus::unfinishedValues())
             ->update([
                 'build_status' => BuildStatus::Failed->value,
                 'build_log' => 'O serviço de build não respondeu. Tente novamente.',

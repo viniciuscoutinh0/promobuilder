@@ -86,7 +86,7 @@ final class Publish extends Component
     public function publishableVersions(): Collection
     {
         return $this->project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
+            ->built()
             ->latest('number')
             ->limit(50)
             ->get(['id', 'number', 'summary', 'source']);

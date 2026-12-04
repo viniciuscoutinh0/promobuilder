@@ -24,4 +24,12 @@ enum VersionSource: string
             self::Restore => 'Restauração',
         };
     }
+
+    /**
+     * Written by the coding agent, which also repairs it when its build fails.
+     */
+    public function isByAgent(): bool
+    {
+        return in_array($this, [self::Chat, self::Autofix], true);
+    }
 }

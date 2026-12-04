@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Queries\Publishing;
 
-use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Models\Version;
 
@@ -26,7 +25,7 @@ final readonly class RollbackTargetQuery
 
         return $project->versions()
             ->where('number', '<', $current)
-            ->where('build_status', BuildStatus::Succeeded->value)
+            ->built()
             ->whereIn('id', $project->deployments()->whereNotNull('version_id')->select('version_id'))
             ->orderByDesc('number')
             ->first();
