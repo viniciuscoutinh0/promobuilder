@@ -29,6 +29,10 @@ final class Feedback extends Component
 
     private const array PERIODS = [7 => 'Últimos 7 dias', 30 => 'Últimos 30 dias', 90 => 'Últimos 90 dias'];
 
+    private const string ALL_REASONS = 'Todos os motivos';
+
+    private const string ALL_TIME = 'Todo o período';
+
     /** @var array{reason: string, days: string, skill: string} */
     #[Url]
     public array $filters = ['reason' => '', 'days' => '30', 'skill' => ''];
@@ -67,8 +71,10 @@ final class Feedback extends Component
         return view('livewire.admin.feedback', [
             'reasons' => FeedbackReason::cases(),
             'periods' => self::PERIODS,
-            'reasonLabel' => $this->reason()?->label() ?? 'Todos os motivos',
-            'periodLabel' => $days === null ? 'Todo o período' : self::PERIODS[$days],
+            'allReasons' => self::ALL_REASONS,
+            'allTime' => self::ALL_TIME,
+            'reasonLabel' => $this->reason()?->label() ?? self::ALL_REASONS,
+            'periodLabel' => $days === null ? self::ALL_TIME : self::PERIODS[$days],
             'skillLabel' => $this->skill()?->title,
         ]);
     }

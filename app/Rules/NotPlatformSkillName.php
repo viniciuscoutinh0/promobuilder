@@ -16,7 +16,7 @@ final readonly class NotPlatformSkillName implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (in_array($value, app(PlatformSkills::class)->names(), true)) {
-            $fail(__('This name belongs to a platform skill.'));
+            $fail('Este nome é de uma habilidade da plataforma.');
         }
     }
 }

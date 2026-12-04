@@ -1,17 +1,13 @@
 @use('App\Ai\Skills\SkillPackageLimits')
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Habilidades</flux:heading>
-            <flux:text>Instruções que o agente segue quando a pessoa ativa no projeto ou escolhe na mensagem.</flux:text>
-        </div>
+<x-admin.page title="Habilidades" subtitle="Instruções que o agente segue quando a pessoa ativa no projeto ou escolhe na mensagem.">
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova habilidade</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Habilidades do catálogo</flux:card.heading>
-            <flux:card.subheading>{{ $this->skills->count() }} {{ $this->skills->count() === 1 ? 'habilidade' : 'habilidades' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->skills->count()" one="habilidade" many="habilidades" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -39,7 +35,7 @@
                             <flux:table.cell>{{ $skill->groups->isEmpty() ? 'Todos' : $skill->groups->pluck('name')->join(', ') }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ $skill->references_count }}</flux:table.cell>
                             <flux:table.cell>
-                                <div>{{ $skill->updated_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</div>
+                                <div><x-datetime :value="$skill->updated_at" /></div>
                                 <div class="text-xs text-zinc-500">{{ $skill->editor?->name ?? '—' }}</div>
                             </flux:table.cell>
                             <flux:table.cell align="end">
@@ -92,7 +88,7 @@
                     </flux:file-upload>
                 @endif
                 <div wire:loading wire:target="package" class="text-sm" role="status">
-                    <span class="t-think"><span class="t-think-sizer" aria-hidden="true">Lendo o .zip…</span><span class="t-think-text" data-text="Lendo o .zip…">Lendo o .zip…</span></span>
+                    <x-thinking-text text="Lendo o .zip…" />
                 </div>
                 <flux:error name="package" />
                 @if ($ignoredFiles !== [])
@@ -155,9 +151,7 @@
                     <flux:error name="form.references" />
 
                     @if ($form->references === [])
-                        <div class="rounded-lg border border-dashed border-zinc-200 py-8 text-center dark:border-white/10">
-                            <flux:text>Nenhuma referência. Use para material longo que o agente só precisa às vezes.</flux:text>
-                        </div>
+                        <x-empty-state text="Nenhuma referência. Use para material longo que o agente só precisa às vezes." />
                     @else
                         <flux:accordion transition>
                             @foreach ($form->references as $index => $reference)
@@ -191,4 +185,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

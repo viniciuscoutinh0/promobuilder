@@ -7,11 +7,7 @@
         </div>
 
         @if ($this->catalog->isEmpty())
-            <div class="rounded-lg border border-dashed border-zinc-200 py-8 text-center dark:border-white/10">
-                <flux:icon.sparkles variant="solid" class="mx-auto size-8 text-zinc-300 dark:text-zinc-600" />
-                <flux:heading class="mt-2">Nenhuma habilidade no catálogo</flux:heading>
-                <flux:text class="mt-1">Os admins cadastram habilidades em Admin → Habilidades.</flux:text>
-            </div>
+            <x-empty-state icon="sparkles" heading="Nenhuma habilidade no catálogo" text="Os admins cadastram habilidades em Admin → Habilidades." />
         @else
             <flux:item.group>
                 @foreach ($this->catalog as $skill)

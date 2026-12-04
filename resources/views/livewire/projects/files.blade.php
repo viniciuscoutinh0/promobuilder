@@ -19,15 +19,12 @@
     <section class="space-y-3">
         <div>
             <flux:heading>Arquivos do projeto</flux:heading>
-            <flux:text size="sm">{{ $this->files->count() }} {{ $this->files->count() === 1 ? 'arquivo' : 'arquivos' }} que o agente pode ler, importar ou copiar para o app</flux:text>
+            <flux:text size="sm"><x-count :n="$this->files->count()" one="arquivo" many="arquivos" /> que o agente pode ler, importar ou copiar para o app</flux:text>
         </div>
 
         @if ($this->files->isEmpty())
-            <div class="rounded-lg border border-dashed border-zinc-200 py-8 text-center dark:border-white/10">
-                <flux:icon.document-arrow-up variant="solid" class="mx-auto size-8 text-zinc-300 dark:text-zinc-600" />
-                <flux:heading class="mt-2">Nenhum arquivo ainda</flux:heading>
-                <flux:text class="mt-1">Planilhas, briefings, apresentações e imagens que o agente pode usar no app.</flux:text>
-            </div>
+            <x-empty-state icon="document-arrow-up" heading="Nenhum arquivo ainda"
+                text="Planilhas, briefings, apresentações e imagens que o agente pode usar no app." />
         @else
             <flux:item.group>
                 @foreach ($this->files as $file)
