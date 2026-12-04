@@ -22,57 +22,42 @@ final readonly class AppMigrator
      * Applies the pending files in one transaction: all of them, or none. $beforeCommit runs inside
      * it, on the migrated schema: whatever it throws undoes the migrations too.
      *
-     * $beforeApply runs first inside the transaction (a reset empties the database there).
-     *
      * @param  list<AppMigrationData>  $migrations
      * @param  (callable(PDO): void)|null  $beforeCommit
-     * @param  (callable(PDO): void)|null  $beforeApply
      * @return list<string> Names applied now.
      */
-    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null, ?callable $beforeApply = null): array
+    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null): array
     {
-        $this->ensureLedger($db);
-        // IMMEDIATE takes the write lock first, so two publishes never apply the same files.
-        $db->exec('BEGIN IMMEDIATE');
-
-        try {
-            if ($beforeApply !== null) {
-                $beforeApply($db);
-            }
-
-            $pending = $this->pending($db, $migrations);
-
-            $record = $db->prepare('INSERT INTO '.AppSchemaRules::MIGRATIONS_TABLE.' (name, hash, applied_at) VALUES (?, ?, ?)');
-
-            foreach ($pending as $migration) {
-                foreach ($migration->statements as $statement) {
-                    try {
-                        $db->exec($statement->sql);
-                    } catch (PDOException $exception) {
-                        throw InvalidAppSql::because("db/migrations/{$migration->name} failed: {$this->message($exception)}");
-                    }
-                }
-
-                $record->execute([$migration->name, $migration->hash, now()->toIso8601ZuluString()]);
-            }
-
-            $this->schema->validate($db);
+        return $this->inTransaction($db, function () use ($db, $migrations, $beforeCommit): array {
+            $applied = $this->apply($db, $migrations);
 
             if ($beforeCommit !== null) {
                 $beforeCommit($db);
             }
 
-            $db->exec('COMMIT');
-        } catch (\Throwable $exception) {
-            // SQLite may already have rolled back (SQLITE_FULL, SQLITE_BUSY): keep the real error.
-            if ($db->inTransaction()) {
-                $db->exec('ROLLBACK');
+            return $applied;
+        });
+    }
+
+    /**
+     * Drops every app table, forgets every applied file and applies $migrations from scratch, in one
+     * transaction: a failure leaves the old data, never an empty database. Foreign keys between app
+     * tables must be off (AppDatabase::withoutForeignKeys), or dropping them one by one fails.
+     *
+     * @param  list<AppMigrationData>  $migrations
+     * @return list<string> Names applied.
+     */
+    public function rebuild(PDO $db, array $migrations): array
+    {
+        return $this->inTransaction($db, function () use ($db, $migrations): array {
+            foreach (array_keys($this->schema->tables($db)) as $table) {
+                $db->exec('DROP TABLE '.AppSchemaRules::quote($table));
             }
 
-            throw $exception;
-        }
+            $db->exec('DELETE FROM '.AppSchemaRules::MIGRATIONS_TABLE);
 
-        return array_map(fn (AppMigrationData $migration): string => $migration->name, $pending);
+            return $this->apply($db, $migrations);
+        });
     }
 
     /**
@@ -98,14 +83,69 @@ final readonly class AppMigrator
     }
 
     /**
-     * @param  list<AppMigrationData>  $migrations
-     * @return list<AppMigrationData>
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
      */
+    private function inTransaction(PDO $db, callable $work): mixed
+    {
+        $this->ensureLedger($db);
+        // IMMEDIATE takes the write lock first, so two publishes never apply the same files.
+        $db->exec('BEGIN IMMEDIATE');
+
+        try {
+            $result = $work();
+            $db->exec('COMMIT');
+
+            return $result;
+        } catch (\Throwable $exception) {
+            // SQLite may already have rolled back (SQLITE_FULL, SQLITE_BUSY): keep the real error.
+            if ($db->inTransaction()) {
+                $db->exec('ROLLBACK');
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Runs the pending files and records them, then checks the resulting schema.
+     *
+     * @param  list<AppMigrationData>  $migrations
+     * @return list<string> Names applied.
+     */
+    private function apply(PDO $db, array $migrations): array
+    {
+        $pending = $this->pending($db, $migrations);
+        $record = $db->prepare('INSERT INTO '.AppSchemaRules::MIGRATIONS_TABLE.' (name, hash, applied_at) VALUES (?, ?, ?)');
+
+        foreach ($pending as $migration) {
+            foreach ($migration->statements as $statement) {
+                try {
+                    $db->exec($statement->sql);
+                } catch (PDOException $exception) {
+                    throw InvalidAppSql::because("db/migrations/{$migration->name} failed: ".SqliteErrors::message($exception));
+                }
+            }
+
+            $record->execute([$migration->name, $migration->hash, now()->toIso8601ZuluString()]);
+        }
+
+        $this->schema->validate($db);
+
+        return array_map(fn (AppMigrationData $migration): string => $migration->name, $pending);
+    }
+
     private function ensureLedger(PDO $db): void
     {
         $db->exec('CREATE TABLE IF NOT EXISTS '.AppSchemaRules::MIGRATIONS_TABLE.' (name TEXT PRIMARY KEY, hash TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT');
     }
 
+    /**
+     * @param  list<AppMigrationData>  $migrations
+     * @return list<AppMigrationData>
+     */
     private function pending(PDO $db, array $migrations): array
     {
         /** @var array<string, string> $applied */
@@ -124,10 +164,5 @@ final readonly class AppMigrator
         }
 
         return $pending;
-    }
-
-    private function message(PDOException $exception): string
-    {
-        return (string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage());
     }
 }

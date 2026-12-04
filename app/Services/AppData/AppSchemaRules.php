@@ -37,7 +37,15 @@ final class AppSchemaRules
      */
     public static function isReserved(string $name): bool
     {
-        return str_starts_with($name, '_') || str_starts_with(strtolower($name), 'sqlite_');
+        return str_starts_with($name, '_') || self::isSqliteName($name);
+    }
+
+    /**
+     * SQLite's own objects (sqlite_schema, sqlite_sequence, sqlite_autoindex_...).
+     */
+    public static function isSqliteName(string $name): bool
+    {
+        return str_starts_with(strtolower($name), 'sqlite_');
     }
 
     public static function isSystemColumn(string $column): bool

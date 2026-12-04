@@ -251,7 +251,7 @@ final class AppTableStore
     private function translate(PDOException $exception): \Throwable
     {
         $code = (int) ($exception->errorInfo[1] ?? 0) & 0xFF;
-        $message = (string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage());
+        $message = SqliteErrors::message($exception);
 
         return match ($code) {
             1 => AppQueryOutOfDate::because($message, $exception),  // SQLITE_ERROR: no such table/column

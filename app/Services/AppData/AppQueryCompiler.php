@@ -70,7 +70,7 @@ final readonly class AppQueryCompiler
         try {
             $program = $db->query('EXPLAIN '.$statement)->fetchAll();
         } catch (PDOException $exception) {
-            throw InvalidAppSql::because((string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage()));
+            throw InvalidAppSql::because(SqliteErrors::message($exception));
         } finally {
             $db->exec('PRAGMA query_only = OFF');
         }

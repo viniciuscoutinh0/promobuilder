@@ -7,6 +7,7 @@ use App\Actions\AppData\SnapshotAppDatabase;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Exceptions\AppData\InvalidSnapshot;
 use App\Exceptions\AppData\SnapshotNotFound;
 use App\Models\AppDataAudit;
 use App\Models\Project;
@@ -74,7 +75,7 @@ it('keeps production as it was when the restore cannot finish', function (): voi
     $snapshot = null;
 
     expect(fn () => app(RestoreAppDatabaseSnapshot::class)->handle($this->project, $this->project->owner, '2026-11-13_023000.sqlite'))
-        ->toThrow(RuntimeException::class);
+        ->toThrow(InvalidSnapshot::class);
 
     $db = app(AppDatabase::class)->connect($this->project, AppEnvironment::Production);
     expect($db->query('SELECT nome FROM lojas')->fetchAll(PDO::FETCH_COLUMN))->toBe(['Centro'])
