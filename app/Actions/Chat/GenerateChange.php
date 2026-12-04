@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Chat;
 
+use App\Actions\Autofix\StartAutofix;
 use App\Actions\Versions\RecordVersion;
 use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
@@ -95,8 +96,8 @@ final readonly class GenerateChange
         $agent = new CodeAgent($project, $this->workspace, $this->history($project, $prompt), $interview, $requestSkills);
         $isAutofix = $prompt->kind === MessageKind::Autofix;
         $attempt = $isAutofix ? max(1, (int) $prompt->autofix_attempt) : 0;
-        // Second repair attempt: the first model already failed once, escalate.
-        $model = (string) config($attempt >= 2 ? 'promobuilder.models.smart' : 'promobuilder.models.code');
+        // The last repair attempt: the code model already failed, escalate.
+        $model = (string) config($attempt >= StartAutofix::MAX_ATTEMPTS ? 'promobuilder.models.smart' : 'promobuilder.models.code');
         $text = '';
         $lastBroadcastLength = 0;
 

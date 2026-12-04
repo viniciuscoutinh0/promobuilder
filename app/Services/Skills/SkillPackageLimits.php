@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Ai\Skills;
+namespace App\Services\Skills;
 
 /**
  * What a catalog skill may hold (ADR 0008), whether it comes from a .zip (SkillPackageReader) or the

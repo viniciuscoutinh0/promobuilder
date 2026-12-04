@@ -6,6 +6,7 @@ namespace App\Actions\Chat;
 
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 
 /**
@@ -14,6 +15,11 @@ use App\Models\Message;
  */
 final readonly class FailStaleGenerations
 {
+    /**
+     * Past the job's timeout, with a margin for the worker to report the timeout itself.
+     */
+    public const int DEAD_AFTER_MINUTES = GenerateChangeJob::TIMEOUT_SECONDS / 60 + 5;
+
     public function __construct(private FailGeneration $failGeneration) {}
 
     public function handle(int $olderThanMinutes): int

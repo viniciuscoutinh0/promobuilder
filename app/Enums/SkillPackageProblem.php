@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-use App\Ai\Skills\SkillPackageLimits;
+use App\Services\Skills\SkillPackageLimits;
 
 /**
  * Why a skill .zip cannot become a catalog skill. The label is what the admin reads.

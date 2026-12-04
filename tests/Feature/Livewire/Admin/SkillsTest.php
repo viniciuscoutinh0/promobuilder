@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\SkillPackageLimits;
 use App\Livewire\Admin\Skills;
 use App\Models\AgentSkill;
 use App\Models\Group;
 use App\Models\User;
+use App\Services\Skills\SkillPackageLimits;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 
