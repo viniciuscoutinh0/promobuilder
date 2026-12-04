@@ -11,8 +11,6 @@ use Illuminate\Database\Eloquent\Collection;
 final readonly class ProjectFilesQuery
 {
     /**
-     * The files of a project, newest first, without their extracted text.
-     *
      * @return Collection<int, ProjectFile>
      */
     public function handle(Project $project): Collection

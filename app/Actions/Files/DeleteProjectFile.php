@@ -8,8 +8,8 @@ use App\Models\ProjectFile;
 use App\Services\Files\ProjectFileStorage;
 
 /**
- * Removes a project file and its extracted text. Copies already made into the app's code (an
- * image in public/, a seed migration) stay with the versions they belong to.
+ * Copies already made into the app's code (an image in public/, a seed migration) stay with the
+ * versions they belong to.
  */
 final readonly class DeleteProjectFile
 {

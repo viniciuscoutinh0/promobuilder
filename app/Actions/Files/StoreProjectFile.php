@@ -63,9 +63,6 @@ final readonly class StoreProjectFile
         return $file;
     }
 
-    /**
-     * The lock every upload to the project takes while it checks the room left and keeps the file.
-     */
     public static function lock(Project $project): Lock
     {
         return Cache::lock("project-files:{$project->id}", 30);

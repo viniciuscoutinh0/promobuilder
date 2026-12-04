@@ -22,7 +22,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * The Arquivos tab of a project (docs/design.md, "Arquivos do projeto"): list, upload, download, delete.
+ * The Arquivos tab of a project (docs/design.md, "Arquivos do projeto").
  */
 final class Files extends Component
 {

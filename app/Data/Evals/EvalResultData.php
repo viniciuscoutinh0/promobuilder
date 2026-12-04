@@ -6,9 +6,6 @@ namespace App\Data\Evals;
 
 use App\Enums\EvalMetric;
 
-/**
- * The outcome of one eval case, as stored in a report.
- */
 final readonly class EvalResultData
 {
     /**
@@ -95,10 +92,6 @@ final readonly class EvalResultData
         );
     }
 
-    /**
-     * The agent changed the code, every answer finished, the last build works and the code
-     * holds what the case expects.
-     */
     public function passed(): bool
     {
         return $this->chatVersions > 0

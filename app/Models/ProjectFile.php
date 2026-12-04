@@ -30,17 +30,12 @@ final class ProjectFile extends Model
         return $this->belongsTo(Project::class);
     }
 
-    /**
-     * What the extension means: its kind, how it is read and where it may go.
-     */
     public function type(): FileType
     {
         return FileType::from($this->extension);
     }
 
     /**
-     * The original's absolute path, for readers that need a local file (ProjectFileStorage).
-     *
      * @return Attribute<string, never>
      */
     protected function localPath(): Attribute

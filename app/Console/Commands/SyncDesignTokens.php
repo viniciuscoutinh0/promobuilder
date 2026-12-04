@@ -14,11 +14,9 @@ use Illuminate\Support\Facades\File;
  */
 final class SyncDesignTokens extends Command
 {
-    /** @var string */
     protected $signature = 'promobuilder:sync-design-tokens
         {--check : Only check that the template CSS matches the snapshot}';
 
-    /** @var string */
     protected $description = 'Generate the project template design token CSS from the Promofarma tokens snapshot';
 
     public function handle(GenerateDesignTokensCss $generate): int

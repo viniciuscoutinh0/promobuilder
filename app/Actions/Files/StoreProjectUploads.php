@@ -12,8 +12,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 
 /**
- * Keeps a batch of uploads as project files, one by one: a refused file does not stop the others,
- * and says why it was refused (the Arquivos panel, the chat and the new project screen).
+ * A refused file does not stop the others.
  */
 final readonly class StoreProjectUploads
 {

@@ -99,8 +99,7 @@
                 <flux:tabs size="sm">
                     <flux:tab name="general" icon:variant="mini" icon="adjustments-horizontal">
                         Geral
-                        {{-- Every form field outside the other two tabs lives here. --}}
-                        @if (collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'form.') && ! str_starts_with($key, 'form.body') && ! str_starts_with($key, 'form.references')))
+                                                @if (collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'form.') && ! str_starts_with($key, 'form.body') && ! str_starts_with($key, 'form.references')))
                             <span class="size-1.5 rounded-full bg-red-500" aria-label="com erro"></span>
                         @endif
                     </flux:tab>

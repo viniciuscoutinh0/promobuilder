@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\Evals;
 
-/**
- * What the agent did in one eval project: versions, builds, auto-fixes, model steps and tokens.
- */
 final readonly class EvalRunStatsData
 {
     public function __construct(

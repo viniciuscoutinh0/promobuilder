@@ -12,10 +12,8 @@ use Illuminate\Support\Facades\File;
 
 final class SnapshotAppDatabases extends Command
 {
-    /** @var string */
     protected $signature = 'promobuilder:snapshot-app-databases';
 
-    /** @var string */
     protected $description = 'Snapshot every production app database and drop snapshots past the retention';
 
     public function handle(SnapshotAppDatabase $snapshot, AppDatabaseSnapshots $snapshots): int

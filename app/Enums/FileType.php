@@ -88,9 +88,6 @@ enum FileType: string
         };
     }
 
-    /**
-     * The PhpSpreadsheet reader for a spreadsheet; null for any other type.
-     */
     public function spreadsheetReader(): ?string
     {
         return match ($this) {

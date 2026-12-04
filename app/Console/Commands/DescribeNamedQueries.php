@@ -15,10 +15,8 @@ use Illuminate\Console\Command;
  */
 final class DescribeNamedQueries extends Command
 {
-    /** @var string */
     protected $signature = 'promobuilder:describe-queries';
 
-    /** @var string */
     protected $description = 'Describe the columns of named queries that have none yet, for the agent';
 
     public function handle(HouseDatabase $database): int

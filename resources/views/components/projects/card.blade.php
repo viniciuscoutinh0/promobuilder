@@ -1,6 +1,5 @@
-{{-- A project in the grid (docs/design.md, "Layout inspirado no Lovable"): thumbnail, published seal,
-     owner and last change. The thumbnail is the project's initial on a color of its own until
-     screenshots of the app exist. --}}
+{{-- docs/design.md, "Layout inspirado no Lovable". The thumbnail is the project's initial on a color
+     of its own until screenshots of the app exist. --}}
 @props(['project'])
 
 @php

@@ -19,12 +19,10 @@ use Illuminate\Console\Command;
  */
 final class RunEvals extends Command
 {
-    /** @var string */
     protected $signature = 'promobuilder:eval
         {--case=* : Slug of a case to run (file name without .yaml); repeat for more. Default: every case}
         {--force : Run without asking for confirmation}';
 
-    /** @var string */
     protected $description = 'Run the agent eval cases with the real model and save a report';
 
     public function handle(EvalCases $cases, ResolveEvalUser $resolveUser, RunEvalCase $runCase, EvalReports $reports): int

@@ -8,7 +8,7 @@ use App\Models\AgentSkill;
 use App\Models\User;
 
 /**
- * Turns a catalog skill on or off. Off hides it everywhere but keeps where it was turned on (ADR 0008).
+ * Off hides it everywhere but keeps where it was turned on (ADR 0008).
  */
 final readonly class SetCatalogSkillActive
 {

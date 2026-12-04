@@ -38,7 +38,6 @@ final class Skills extends Component
 
     public CatalogSkillForm $form;
 
-    /** A skill .zip; reading it fills the form, saving is a separate step. */
     #[Validate(['file', 'max:'.SkillPackageLimits::MAX_PACKAGE_KB, 'extensions:zip'])]
     public ?TemporaryUploadedFile $package = null;
 

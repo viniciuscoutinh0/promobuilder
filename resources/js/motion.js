@@ -101,14 +101,13 @@ document.addEventListener('alpine:init', () => {
             }
 
             void this.$el.offsetWidth;
-            // Cap the whole stagger near 300ms, so the end of a long chunk does not lag behind.
+            // Cap the whole stagger, so the end of a long chunk does not lag behind.
             words.forEach((word, index) => setTimeout(() => word.classList.add('is-in'), Math.min(index * gap, 300)));
         },
     }));
 });
 
 document.addEventListener('alpine:init', () => {
-    // Copy under an agent answer (components/chat/answer-actions).
     window.Alpine.data('answerActions', (text) => ({
         copied: false,
 

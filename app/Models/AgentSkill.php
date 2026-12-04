@@ -56,8 +56,6 @@ final class AgentSkill extends Model
     }
 
     /**
-     * Skills the agent may use: turned on in the catalog.
-     *
      * @param  Builder<AgentSkill>  $query
      */
     #[Scope]
@@ -67,8 +65,6 @@ final class AgentSkill extends Model
     }
 
     /**
-     * Loads the paths of the references, which CatalogSkillPrompt lists (their content is read on demand).
-     *
      * @param  Builder<AgentSkill>  $query
      */
     #[Scope]

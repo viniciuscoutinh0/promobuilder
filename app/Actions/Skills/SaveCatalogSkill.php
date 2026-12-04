@@ -10,9 +10,6 @@ use App\Models\AgentSkill;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Creates or updates a catalog skill. References and groups are replaced as a whole.
- */
 final readonly class SaveCatalogSkill
 {
     public function handle(?AgentSkill $skill, CatalogSkillData $data, User $actor): AgentSkill

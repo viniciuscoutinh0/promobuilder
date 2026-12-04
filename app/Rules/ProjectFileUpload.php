@@ -18,8 +18,6 @@ use Illuminate\Http\UploadedFile;
 final class ProjectFileUpload implements ValidationRule
 {
     /**
-     * The full rule set of an upload field, shared by the Arquivos panel and the chat attachments.
-     *
      * @return list<mixed>
      */
     public static function rules(): array

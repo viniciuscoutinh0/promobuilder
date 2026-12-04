@@ -1,5 +1,3 @@
-{{-- The frame of an admin page: a centered column with the title, a line on what the page is for and
-     the page's actions or filters on the right. --}}
 @props(['title', 'subtitle' => null])
 
 <div {{ $attributes->class('mx-auto max-w-6xl space-y-6 p-6') }}>
