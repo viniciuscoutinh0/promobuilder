@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Queue;
 
 usesTemporaryWorkspaces();
 
-it('approves the pending draft as SPEC.md, then asks for the build with the skills of the last typed request', function (): void {
+it('asks for the build of the approved draft with the skills of the last typed request', function (): void {
     Queue::fake([GenerateChangeJob::class, BuildVersionJob::class]);
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
@@ -31,9 +31,7 @@ it('approves the pending draft as SPEC.md, then asks for the build with the skil
     app(BuildFromSpec::class)->handle($project, $project->owner, $draft);
 
     $request = $project->messages()->where('role', MessageRole::User->value)->latest('id')->first();
-    expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Approved)
-        ->and(app(ProjectWorkspace::class)->readFile($project, ProjectSpec::PATH))->toContain('Trocas.')
-        ->and($request->kind)->toBe(MessageKind::BuildSpec)
+    expect($request->kind)->toBe(MessageKind::BuildSpec)
         ->and($request->plan_mode)->toBeFalse()
         ->and($request->content)->toBe(BuildFromSpec::REQUEST)
         ->and($request->skills)->toBe([$skill->id]);

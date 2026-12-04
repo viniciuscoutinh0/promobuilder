@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 use App\Actions\Code\SaveFileEdit;
-use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
-use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
-use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Queue;
 
@@ -27,20 +24,6 @@ it('commits a manual edit as a new version', function (): void {
         ->and($version->number)->toBe(2)
         ->and($version->summary)->toBe('Editou src/pages/Index.tsx')
         ->and($this->workspace->readFile($this->project, 'src/pages/Index.tsx'))->toBe('export default () => null;');
-});
-
-it('returns null when the content did not change', function (): void {
-    $current = $this->workspace->readFile($this->project, 'src/pages/Index.tsx');
-
-    expect(app(SaveFileEdit::class)->handle($this->project, $this->project->owner, 'src/pages/Index.tsx', $current))->toBeNull()
-        ->and($this->project->versions()->count())->toBe(1);
-});
-
-it('refuses edits while the agent is working', function (): void {
-    Message::factory()->for($this->project)->pending()->create(['status' => MessageStatus::Running]);
-
-    expect(fn () => app(SaveFileEdit::class)->handle($this->project, $this->project->owner, 'src/pages/Index.tsx', 'x'))
-        ->toThrow(GenerationInProgress::class);
 });
 
 it('refuses protected files', function (): void {

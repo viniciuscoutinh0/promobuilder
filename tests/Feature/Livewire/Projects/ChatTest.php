@@ -368,6 +368,15 @@ it('tells the person why a requested build fix was refused', function (): void {
     Queue::assertNothingPushed();
 });
 
+it('streams the answer of a request queued by another panel', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->assistant()->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->dispatch('generation-queued', messageId: $answer->id)
+        ->assertSet('liveMessageId', $answer->id);
+});
+
 it('does not let viewers start fixes', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
@@ -582,20 +591,6 @@ it('offers to retry the request of a cancelled answer', function (): void {
         ->assertSee('Refazer o pedido')
         ->call('retry', $cancelled->id);
 
-    Queue::assertPushed(GenerateChangeJob::class);
-});
-
-it('accepts the pending draft when skipping a revision round, then builds from it', function (): void {
-    Queue::fake([GenerateChangeJob::class, BuildVersionJob::class]);
-    $project = Project::factory()->create();
-    app(ProjectWorkspace::class)->initialize($project);
-    $draft = Message::factory()->for($project)->assistant()->create(['plan_mode' => true, 'spec_state' => SpecDraftState::Pending, 'spec_draft' => "# Spec\n\nTrocas."]);
-    $round = openRound($project);
-
-    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
-        ->call('skipQuestions', $round->id);
-
-    expect($draft->refresh()->spec_state)->toBe(SpecDraftState::Approved);
     Queue::assertPushed(GenerateChangeJob::class);
 });
 

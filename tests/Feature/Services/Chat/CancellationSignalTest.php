@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Chat\CancelGeneration;
 use App\Models\Message;
 use App\Services\Chat\CancellationSignal;
 
@@ -10,10 +9,12 @@ it('tells whether the person asked to stop this answer', function (): void {
     $stopped = Message::factory()->assistant()->pending()->create();
     $other = Message::factory()->assistant()->pending()->create();
 
-    app(CancelGeneration::class)->handle($stopped);
+    $signal = app(CancellationSignal::class);
 
-    expect(app(CancellationSignal::class)->raised($stopped))->toBeTrue()
-        ->and(app(CancellationSignal::class)->raised($other))->toBeFalse();
+    $signal->raise($stopped);
+
+    expect($signal->raised($stopped))->toBeTrue()
+        ->and($signal->raised($other))->toBeFalse();
 });
 
 it('forgets the request once the run is over', function (): void {

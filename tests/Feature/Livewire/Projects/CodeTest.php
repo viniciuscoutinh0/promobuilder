@@ -67,6 +67,7 @@ it('does not save while the agent is working', function (): void {
 
     Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
         ->call('save', 'src/pages/Index.tsx', 'x')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Aguarde a IA terminar antes de salvar.')
         ->assertNotDispatched('code-saved');
 });
 
@@ -85,5 +86,5 @@ it('refuses to open files above the size limit', function (): void {
 
 it('groups the files by folder so long paths stay readable', function (): void {
     Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
-        ->assertSeeHtml('title="src/components/ui/button.tsx">button.tsx</button>');
+        ->assertSeeInOrder(['src/components/ui', 'button.tsx']);
 });

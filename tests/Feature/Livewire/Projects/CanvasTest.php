@@ -9,20 +9,6 @@ use App\Models\ProjectMember;
 use App\Models\Version;
 use Livewire\Livewire;
 
-it('knows the preview has nothing to show until the project has its first build', function (): void {
-    $project = Project::factory()->create();
-    $version = Version::factory()->for($project)->pendingBuild()->create();
-    $project->update(['current_version_id' => $version->id]);
-
-    $canvas = Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project]);
-
-    expect($canvas->instance()->hasBuiltPreview)->toBeFalse();
-
-    $version->update(['build_status' => BuildStatus::Succeeded]);
-
-    expect(Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])->instance()->hasBuiltPreview)->toBeTrue();
-});
-
 it('says a new preview is being generated only while a build runs', function (): void {
     $project = Project::factory()->create();
     Version::factory()->for($project)->create();

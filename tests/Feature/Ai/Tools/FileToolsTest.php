@@ -46,9 +46,12 @@ it('writes a file and reports it', function (): void {
 });
 
 it('deletes a file', function (): void {
-    (new DeleteFile($this->project, $this->workspace))->handle(new Request(['path' => 'src/pages/NotFound.tsx']));
+    $this->workspace->writeFile($this->project, 'src/pages/Old.tsx', 'export default () => null;');
 
-    expect($this->workspace->listFiles($this->project))->not->toContain('src/pages/NotFound.tsx');
+    $output = (string) (new DeleteFile($this->project, $this->workspace))->handle(new Request(['path' => 'src/pages/Old.tsx']));
+
+    expect($output)->not->toStartWith('Error:')
+        ->and($this->workspace->listFiles($this->project))->not->toContain('src/pages/Old.tsx');
 });
 
 it('returns workspace errors to the model instead of throwing', function (): void {

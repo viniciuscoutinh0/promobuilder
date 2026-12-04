@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Actions\Chat\SendMessage;
-use App\Data\Chat\ChatRequestData;
 use App\Enums\BuildStatus;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
-use App\Livewire\Projects\Chat;
 use App\Livewire\Projects\VisualEdit;
 use App\Models\ProjectMember;
 use Illuminate\Http\Client\Request;
@@ -42,6 +39,7 @@ it('shows what can be edited in the picked element', function (): void {
 it('ignores marks that do not point at project components', function (): void {
     Livewire::actingAs($this->project->owner)->test(VisualEdit::class, ['project' => $this->project])
         ->call('select', '../../etc/passwd.tsx:1:0', 1)
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Esse elemento não vem do código do projeto.')
         ->assertSet('src', null);
 
     Http::assertNothingSent();
@@ -82,6 +80,7 @@ it('does not let viewers edit', function (): void {
 
     Livewire::actingAs($viewer)->test(VisualEdit::class, ['project' => $this->project])
         ->call('select', 'src/pages/Index.tsx:5:6', 1)
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Você só pode visualizar este projeto.')
         ->assertSet('src', null);
 
     Http::assertNothingSent();
@@ -92,6 +91,7 @@ it('tells the user to wait while the preview is being built', function (): void 
 
     Livewire::actingAs($this->project->owner)->test(VisualEdit::class, ['project' => $this->project])
         ->call('select', 'src/pages/Index.tsx:5:6', 1)
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Aguarde o preview terminar de gerar e escolha o elemento de novo.')
         ->assertSet('src', null);
 });
 
@@ -104,15 +104,8 @@ it('reacts to the element picked in the preview', function (): void {
 it('ignores a pick made in a preview of an older version', function (): void {
     Livewire::actingAs($this->project->owner)->test(VisualEdit::class, ['project' => $this->project])
         ->call('select', 'src/pages/Index.tsx:5:6', 0)
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Aguarde o preview terminar de gerar e escolha o elemento de novo.')
         ->assertSet('src', null);
 
     Http::assertNothingSent();
-});
-
-it('streams the answer of a prompt sent from the visual panel', function (): void {
-    $answer = app(SendMessage::class)->handle($this->project, $this->project->owner, ChatRequestData::typed('Mude o título'));
-
-    Livewire::actingAs($this->project->owner)->test(Chat::class, ['project' => $this->project])
-        ->dispatch('generation-queued', messageId: $answer->id)
-        ->assertSet('liveMessageId', $answer->id);
 });

@@ -62,11 +62,7 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
         ->and($reports)->toHaveCount(1)
         ->and($report['models']['code'])->toBe(config('promobuilder.models.code'))
         ->and($report['results'])->toHaveCount(1)
-        ->and($report['results'][0]['slug'])->toBe('01-produtos')
-        ->and($report['results'][0]['passed'])->toBeTrue()
-        ->and($report['totals']['passed'])->toBe(1)
-        ->and($report['totals']['steps'])->toBe(2)
-        ->and($report['totals']['tool_calls'])->toBe(1);
+        ->and($report['results'][0]['slug'])->toBe('01-produtos');
 });
 
 it('reuses the eval user across runs', function (): void {

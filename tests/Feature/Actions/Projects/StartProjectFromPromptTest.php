@@ -35,6 +35,7 @@ it('creates the project named after the request and queues the request', functio
 });
 
 it('creates nothing when the daily quota is spent', function (): void {
+    $this->freezeTime();
     $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
@@ -81,6 +82,7 @@ it('creates the project and reports a file it could not keep', function (): void
 
     $started = app(StartProjectFromPrompt::class)->handle(User::factory()->creator()->create(), 'Um app', planMode: false, uploads: [new UploadedFile($path, 'tela.png', null, null, true)]);
 
-    expect($started->refusals)->toBe(['tela.png: o conteúdo não corresponde à extensão do arquivo.'])
+    expect($started->refusals)->toHaveCount(1)
+        ->and($started->refusals[0])->toStartWith('tela.png')
         ->and($started->project->files()->count())->toBe(0);
 });

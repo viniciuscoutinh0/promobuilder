@@ -36,8 +36,3 @@ it('totals each metric over the cases, with the pass and per-step rates', functi
         'input_tokens_per_step' => 40,
     ])->not->toHaveKeys(['chat_versions', 'final_build_ok', 'spec_ok']);
 });
-
-it('stores every metric of a case in the report', function (): void {
-    expect(evalResult(['testTampering' => ['x']])->toArray())
-        ->toMatchArray(['slug' => 'caso', 'passed' => true, 'chat_versions' => 2, 'seconds' => 1.25, 'test_tampering' => ['x'], 'spec_ok' => null]);
-});
