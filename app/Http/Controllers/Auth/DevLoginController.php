@@ -9,8 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Local-only login without Entra ID. The route exists only when PROMOBUILDER_DEV_LOGIN=true
- * and APP_ENV=local (see routes/web.php).
+ * Local-only login without Entra ID (routes/web.php decides when the route exists).
  */
 final class DevLoginController
 {
