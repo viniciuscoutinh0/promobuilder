@@ -9,7 +9,6 @@ use App\Actions\Apps\DeleteAppRow;
 use App\Actions\Apps\UpdateAppRow;
 use App\Data\Apps\AppContextData;
 use App\Exceptions\Apps\AppRowNotFound;
-use App\Http\Controllers\Controller;
 use App\Http\Requests\Apps\ListAppRowsRequest;
 use App\Http\Requests\Apps\RunAppQueryRequest;
 use App\Http\Requests\Apps\SaveAppRowRequest;
@@ -22,7 +21,7 @@ use Illuminate\Http\Response;
  * db.table(...) and db.query(...) of the SDK: the app's own SQLite database, under the access rules
  * of app.config.json. Input is validated by the form requests.
  */
-final class TableController extends Controller
+final class TableController
 {
     public function index(ListAppRowsRequest $request, AppTableStore $store): JsonResponse
     {

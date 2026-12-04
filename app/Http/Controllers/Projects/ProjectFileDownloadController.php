@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Projects;
 
-use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Services\Files\ProjectFileStorage;
@@ -14,7 +13,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Downloads an original project file: anyone who sees the project may (docs/design.md, "Arquivos do projeto").
  */
-final class ProjectFileDownloadController extends Controller
+final class ProjectFileDownloadController
 {
     public function __invoke(Project $project, ProjectFile $file, ProjectFileStorage $storage): StreamedResponse
     {

@@ -8,7 +8,6 @@ use App\Actions\AppData\RecordAdminRead;
 use App\Data\AppData\AppRowFilterData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
-use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Queries\AppData\BrowseAppTableQuery;
 use App\Rules\WhereFilter;
@@ -22,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Files of the "Banco" panel, streamed straight to the browser: a Livewire download would buffer
  * them in memory and inside the JSON response (the .sqlite can reach hundreds of MB).
  */
-final class AppDataDownloadController extends Controller
+final class AppDataDownloadController
 {
     public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAdminRead $recordAdminRead): BinaryFileResponse
     {

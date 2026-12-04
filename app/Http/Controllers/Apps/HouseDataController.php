@@ -10,7 +10,6 @@ use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
 use App\Exceptions\HouseData\HouseDataException;
 use App\Exceptions\HouseData\InvalidDataset;
-use App\Http\Controllers\Controller;
 use App\Http\Requests\Apps\ListDatasetRowsRequest;
 use App\Http\Requests\Apps\RunNamedQueryRequest;
 use App\Services\HouseData\HouseDatabase;
@@ -23,7 +22,7 @@ use Throwable;
  * api.dataset(...) and api.query(...) of the SDK: read-only access to the house databases,
  * limited to what an admin approved for the project. Input is validated by the form requests.
  */
-final class HouseDataController extends Controller
+final class HouseDataController
 {
     public function dataset(ListDatasetRowsRequest $request, HouseDatabase $database): JsonResponse
     {
