@@ -83,6 +83,7 @@ it('does not let users without permission create projects', function (): void {
 });
 
 it('creates no empty project when the daily quota is spent and says why', function (): void {
+    $this->freezeTime();
     $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
