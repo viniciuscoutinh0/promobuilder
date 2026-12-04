@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Projects;
 
-use App\Actions\AppData\RecordAppDataAudit;
+use App\Actions\AppData\RecordAdminRead;
 use App\Data\AppData\AppRowFilterData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class AppDataDownloadController extends Controller
 {
-    public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAppDataAudit $audit): BinaryFileResponse
+    public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAdminRead $recordAdminRead): BinaryFileResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
@@ -43,7 +43,7 @@ final class AppDataDownloadController extends Controller
             throw $exception;
         }
 
-        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Download, null, $audit);
+        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Download);
 
         return response()->download($copy, "{$project->slug}-{$env->value}.sqlite")->deleteFileAfterSend();
     }
@@ -52,7 +52,7 @@ final class AppDataDownloadController extends Controller
      * Signed URL from the panel. The table may have changed since the link was made (a new build
      * dropped it or a filtered column): such a link is not found.
      */
-    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAppDataAudit $audit): StreamedResponse
+    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAdminRead $recordAdminRead): StreamedResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
@@ -69,7 +69,7 @@ final class AppDataDownloadController extends Controller
         $filter = new AppRowFilterData(where: $where, orderBy: $orderBy, direction: $request->query('order') === 'desc' ? 'desc' : 'asc');
         $rows = $query->cursor($project, $env, $schema, $filter);
 
-        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Export, $table, $audit);
+        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Export, $table);
 
         return response()->streamDownload(function () use ($rows, $columns): void {
             $output = fopen('php://output', 'w');
@@ -81,18 +81,6 @@ final class AppDataDownloadController extends Controller
 
             fclose($output);
         }, "{$table}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /**
-     * Admins read production data without answering for it: each copy is recorded.
-     */
-    private function auditAdminRead(Request $request, Project $project, AppEnvironment $environment, AppDataAuditAction $action, ?string $table, RecordAppDataAudit $audit): void
-    {
-        $user = $request->user();
-
-        if ($environment === AppEnvironment::Production && $user->is_admin && $user->cannot('editAppData', [$project, AppEnvironment::Production])) {
-            $audit->handle($project, $user, $environment, $action, $table);
-        }
     }
 
     /**

@@ -6,7 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\AppData\AddAppRow;
 use App\Actions\AppData\DeleteAppRows;
-use App\Actions\AppData\RecordAppDataAudit;
+use App\Actions\AppData\RecordAdminRead;
 use App\Actions\AppData\ResetPreviewDatabase;
 use App\Actions\AppData\RestoreAppDatabaseSnapshot;
 use App\Actions\AppData\SetAppDatabaseLimit;
@@ -105,7 +105,6 @@ final class Database extends Component
         $this->environment = $allowed[0]->value;
         $this->table = array_key_first($this->tables);
         $this->limitMegabytes = (string) ($project->app_db_max_mb ?? '');
-        $this->auditAdminRead();
     }
 
     /**
@@ -152,8 +151,6 @@ final class Database extends Component
         if ($this->schema === null) {
             return ['rows' => [], 'total' => 0];
         }
-
-        $this->auditAdminRead();
 
         return app(BrowseAppTableQuery::class)->handle($this->project, $this->environmentEnum(), $this->schema, $this->filter());
     }
@@ -259,7 +256,6 @@ final class Database extends Component
         $this->environment = $chosen->value;
         $this->resetView();
         $this->table = array_key_exists((string) $this->table, $this->tables) ? $this->table : array_key_first($this->tables);
-        $this->auditAdminRead();
     }
 
     public function selectTable(string $table): void
@@ -270,7 +266,6 @@ final class Database extends Component
 
         $this->table = $table;
         $this->resetView();
-        $this->auditAdminRead();
     }
 
     public function addRow(AddAppRow $add): void
@@ -519,8 +514,13 @@ final class Database extends Component
         Flux::toast('Dados do preview resetados.');
     }
 
-    public function render(): View
+    public function render(RecordAdminRead $recordAdminRead): View
     {
+        // Each render shows the table's rows: a read of the data.
+        if ($this->schema !== null) {
+            $recordAdminRead->handle($this->project, Auth::user(), $this->environmentEnum(), AppDataAuditAction::View, $this->table);
+        }
+
         return view('livewire.projects.database');
     }
 
@@ -557,31 +557,6 @@ final class Database extends Component
     {
         $this->resetValidation();
         unset($this->rows, $this->audits, $this->usage);
-    }
-
-    /**
-     * Admins see production data without answering for it: each look is recorded.
-     */
-    private function auditAdminRead(): void
-    {
-        $user = Auth::user();
-
-        if (! $this->isProduction || $this->table === null || ! $user->is_admin || $user->can('editAppData', [$this->project, AppEnvironment::Production])) {
-            return;
-        }
-
-        // Every page, filter and sort is a read; one record per admin and table every 10 minutes
-        // keeps the history readable.
-        $recent = $this->project->appDataAudits()
-            ->where('user_id', $user->id)
-            ->where('action', AppDataAuditAction::View->value)
-            ->where('table_name', $this->table)
-            ->where('created_at', '>=', now()->subMinutes(10))
-            ->exists();
-
-        if (! $recent) {
-            app(RecordAppDataAudit::class)->handle($this->project, $user, AppEnvironment::Production, AppDataAuditAction::View, $this->table);
-        }
     }
 
     private function resetView(): void
