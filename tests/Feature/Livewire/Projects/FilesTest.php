@@ -57,6 +57,15 @@ it('lets viewers see and download, but not upload or delete', function (): void 
     expect($project->files()->count())->toBe(1);
 });
 
+it('stops answering users removed from the project', function (): void {
+    $project = Project::factory()->create();
+    $member = ProjectMember::factory()->for($project)->create();
+    $component = Livewire::actingAs($member->user)->test(Files::class, ['project' => $project]);
+    $member->delete();
+
+    $component->call('refreshFiles')->assertForbidden();
+});
+
 it('deletes a file for editors', function (): void {
     $project = Project::factory()->create();
     $file = ProjectFile::factory()->for($project)->create();

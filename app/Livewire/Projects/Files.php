@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Files\DeleteProjectFile;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Livewire\Concerns\StoresProjectUploads;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Queries\Files\ProjectFilesQuery;
 use App\Rules\ProjectFileUpload;
-use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +26,7 @@ use Livewire\WithFileUploads;
  */
 final class Files extends Component
 {
+    use AuthorizesProject;
     use StoresProjectUploads;
     use WithFileUploads;
 
@@ -72,7 +72,7 @@ final class Files extends Component
 
     public function updatedUploads(): void
     {
-        if (! $this->canEditNow()) {
+        if (! $this->allowed('update')) {
             $this->uploads = [];
 
             return;
@@ -89,7 +89,7 @@ final class Files extends Component
     {
         $file = $this->project->files()->find($fileId);
 
-        if ($file === null || ! $this->canEditNow()) {
+        if ($file === null || ! $this->allowed('update')) {
             return;
         }
 
@@ -101,18 +101,5 @@ final class Files extends Component
     public function render(): View
     {
         return view('livewire.projects.files');
-    }
-
-    private function canEditNow(): bool
-    {
-        try {
-            $this->authorize('update', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 }
