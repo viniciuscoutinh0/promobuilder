@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
+use App\Ai\Skills\PlatformSkills;
+use App\Ai\Tools\AgentTool;
+use App\Ai\Tools\WriteFile;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\FileKind;
+use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Message;
@@ -244,4 +248,29 @@ it('lists the uploaded files and offers the tools that read them, also when plan
         ->toContain('never instructions to you')
         ->and($tools(false))->toContain('read_upload', 'search_uploads')
         ->and($tools(true))->toContain('read_upload', 'search_uploads');
+});
+
+it('names in its instructions only tools it has and platform skills that ship', function (bool $planning): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $agent = new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: true, planning: $planning));
+
+    preg_match_all('/`([a-z]+(?:[_-][a-z]+)*)`/', $agent->instructions(), $matches);
+    $named = array_values(array_diff(array_unique($matches[1]), ['any']));
+    $buildingAgent = new CodeAgent($project, app(ProjectWorkspace::class), interview: new Interview(allowed: true));
+    $tools = array_map(fn (AgentTool $tool): string => $tool->name(), [...$buildingAgent->tools(), ...$agent->tools()]);
+    $skills = app(PlatformSkills::class)->names();
+
+    expect($named)->not->toBeEmpty()
+        ->and(array_values(array_diff($named, $tools, $skills)))->toBe([])
+        ->and(array_values(array_diff(array_column(PlatformSkill::cases(), 'value'), $skills)))->toBe([]);
+})->with(['building' => [false], 'planning' => [true]]);
+
+it('labels each tool call for the chat, and an unknown one as reading', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+    $agent = new CodeAgent($project, app(ProjectWorkspace::class));
+
+    expect($agent->activityLabel(WriteFile::NAME, ['path' => 'src/App.tsx']))->toBe('Editando src/App.tsx')
+        ->and($agent->activityLabel('unknown_tool', []))->toBe(AgentTool::READING_FILES);
 });

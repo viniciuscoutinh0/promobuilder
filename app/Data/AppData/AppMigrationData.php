@@ -15,6 +15,11 @@ final readonly class AppMigrationData
     public const string NAME_PATTERN = '/^[0-9]{3,}_[a-z0-9_]{1,80}\.sql\z/';
 
     /**
+     * Where the migrations live in the project (the builder's DB_DIRS reads the same folder).
+     */
+    public const string DIRECTORY = 'db/migrations';
+
+    /**
      * @param  list<MigrationStatementData>  $statements
      */
     public function __construct(
@@ -23,6 +28,23 @@ final readonly class AppMigrationData
         public string $hash,
         public array $statements,
     ) {}
+
+    /**
+     * The path of the migration that runs after every one among $paths, named after $slug.
+     *
+     * @param  list<string>  $paths  Project file paths; those outside DIRECTORY are ignored.
+     */
+    public static function nextPath(array $paths, string $slug): string
+    {
+        $numbers = [0];
+        foreach ($paths as $path) {
+            if (dirname($path) === self::DIRECTORY && preg_match(self::NAME_PATTERN, basename($path)) === 1) {
+                $numbers[] = (int) basename($path);
+            }
+        }
+
+        return sprintf('%s/%03d_%s.sql', self::DIRECTORY, max($numbers) + 1, $slug);
+    }
 
     public static function fromFile(string $name, string $sql): self
     {

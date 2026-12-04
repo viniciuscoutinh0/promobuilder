@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Skills;
 
+use App\Ai\Tools\LoadSkill;
 use App\Models\AgentSkill;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -52,6 +53,6 @@ final readonly class CatalogSkillPrompt
 
         return $paths->isEmpty()
             ? ''
-            : "[References of {$skill->name}: load one with load_skill, this name and reference set to its path, when you need it: {$paths->join(', ')}]";
+            : "[References of {$skill->name}: load one with ".LoadSkill::NAME.", this name and reference set to its path, when you need it: {$paths->join(', ')}]";
     }
 }

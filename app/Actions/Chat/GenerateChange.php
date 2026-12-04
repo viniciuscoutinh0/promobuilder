@@ -9,6 +9,7 @@ use App\Ai\ActivityLog;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\RoundText;
 use App\Ai\Skills\CatalogSkillPrompt;
+use App\Ai\Tools\ReadUpload;
 use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
@@ -143,8 +144,9 @@ final readonly class GenerateChange
                         $this->broadcast($answer, $text);
                     }
                 } elseif ($event instanceof ToolCall) {
-                    $activity->toolCall($event->toolCall->id, $event->toolCall->name, $this->describe($event));
-                    $this->broadcast($answer, $text, $this->describe($event));
+                    $label = $agent->activityLabel($event->toolCall->name, $event->toolCall->arguments);
+                    $activity->toolCall($event->toolCall->id, $event->toolCall->name, $label);
+                    $this->broadcast($answer, $text, $label);
                 }
             }
 
@@ -375,7 +377,7 @@ final readonly class GenerateChange
         $text = $this->handEditedNote($project).$prompt->content;
 
         if ($attached->isNotEmpty()) {
-            $text = '[Files attached to this request (read them with read_upload; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
+            $text = '[Files attached to this request (read them with '.ReadUpload::NAME.'; images are shown to you): '.$attached->pluck('name')->implode(', ')."]\n\n".$text;
         }
 
         // The bodies of the tagged skills ride on this request only: the history holds the plain text, so they are not paid for again.
@@ -400,21 +402,6 @@ final readonly class GenerateChange
         }
 
         return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n";
-    }
-
-    private function describe(ToolCall $event): string
-    {
-        $path = (string) ($event->toolCall->arguments['path'] ?? '');
-
-        return match ($event->toolCall->name) {
-            'write_file' => "Editando {$path}",
-            'read_file' => "Lendo {$path}",
-            'delete_file' => "Removendo {$path}",
-            'ask_questions' => 'Preparando perguntas',
-            'load_skill' => 'Carregando instruções',
-            'run_checks' => 'Rodando os testes',
-            default => 'Analisando os arquivos',
-        };
     }
 
     /**

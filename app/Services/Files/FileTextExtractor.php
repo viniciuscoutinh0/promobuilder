@@ -56,11 +56,11 @@ final readonly class FileTextExtractor
      *
      * @return array<string, list<list<string>>>
      */
-    public function sheets(string $path, string $extension): array
+    public function sheets(string $path, FileType $type): array
     {
         $sheets = [];
 
-        foreach ($this->book($path, FileType::from(strtolower($extension)))->getAllSheets() as $sheet) {
+        foreach ($this->book($path, $type)->getAllSheets() as $sheet) {
             $sheets[$sheet->getTitle()] = $this->rows($sheet);
         }
 

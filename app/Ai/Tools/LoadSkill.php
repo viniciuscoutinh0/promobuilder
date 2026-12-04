@@ -6,19 +6,24 @@ namespace App\Ai\Tools;
 
 use App\Ai\Skills\CatalogSkillPrompt;
 use App\Ai\Skills\PlatformSkills;
+use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Exceptions\Agent\ToolFailed;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Collection;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
  * Loads a platform skill (ADR 0001) or a catalog skill this run may use (ADR 0008), or one of the
  * catalog skill's references.
  */
-final readonly class LoadSkill implements Tool
+final readonly class LoadSkill implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'load_skill';
+
     /**
      * @param  Collection<int, AgentSkill>  $catalog  Catalog skills this run may load, queried withReferencePaths().
      */
@@ -29,7 +34,12 @@ final readonly class LoadSkill implements Tool
 
     public function name(): string
     {
-        return 'load_skill';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Carregando instruções';
     }
 
     public function description(): string
@@ -37,7 +47,7 @@ final readonly class LoadSkill implements Tool
         return 'Load the instructions of one of your skills (listed in your instructions), or one reference file of a catalog skill. Load every skill that matches the task before writing code.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         $name = (string) $request['name'];
         $reference = trim((string) ($request['reference'] ?? ''));
@@ -45,7 +55,7 @@ final readonly class LoadSkill implements Tool
         $body = $this->skills->body($name);
 
         if ($body !== null) {
-            return $reference === '' ? $body : "Error: the skill \"{$name}\" has no references.";
+            return $reference === '' ? $body : throw ToolFailed::because("the skill \"{$name}\" has no references.");
         }
 
         $skill = $this->catalog->firstWhere('name', $name);
@@ -54,7 +64,7 @@ final readonly class LoadSkill implements Tool
             return $reference === '' ? (new CatalogSkillPrompt)->loaded($skill) : $this->reference($skill, $reference);
         }
 
-        return "Error: there is no skill named \"{$name}\". Available skills: {$this->available()}.";
+        throw ToolFailed::because("there is no skill named \"{$name}\". Available skills: {$this->available()}.");
     }
 
     public function schema(JsonSchema $schema): array
@@ -75,7 +85,7 @@ final readonly class LoadSkill implements Tool
 
         $paths = $skill->references->pluck('path')->join(', ');
 
-        return "Error: the skill \"{$skill->name}\" has no reference \"{$path}\". Its references: ".($paths === '' ? 'none' : $paths).'.';
+        throw ToolFailed::because("the skill \"{$skill->name}\" has no reference \"{$path}\". Its references: ".($paths === '' ? 'none' : $paths).'.');
     }
 
     private function available(): string

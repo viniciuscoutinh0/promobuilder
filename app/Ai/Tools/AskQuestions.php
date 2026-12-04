@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Interview\Interview;
+use App\Ai\Tools\Concerns\MapsToolErrors;
 use App\Data\Chat\QuestionData;
 use App\Enums\QuestionType;
+use App\Exceptions\Agent\ToolFailed;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
@@ -16,13 +17,22 @@ use Laravel\Ai\Tools\Request;
  * The round is shown as a questionnaire in the chat and the run ends: the answers come back as
  * the next request (ADR 0005).
  */
-final readonly class AskQuestions implements Tool
+final readonly class AskQuestions implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'ask_questions';
+
     public function __construct(private Interview $interview) {}
 
     public function name(): string
     {
-        return 'ask_questions';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Preparando perguntas';
     }
 
     public function description(): string
@@ -33,16 +43,16 @@ final readonly class AskQuestions implements Tool
             .'After calling it, end your turn: the answers arrive as the next message.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         if ($this->interview->asked()) {
-            return 'Error: you already asked a round in this turn. End your turn now.';
+            throw ToolFailed::because('you already asked a round in this turn. End your turn now.');
         }
 
         $questions = $request['questions'] ?? null;
 
         if (! is_array($questions) || ! array_is_list($questions) || count($questions) < 1 || count($questions) > Interview::MAX_QUESTIONS) {
-            return 'Error: send between 1 and '.Interview::MAX_QUESTIONS.' questions.';
+            throw ToolFailed::because('send between 1 and '.Interview::MAX_QUESTIONS.' questions.');
         }
 
         $round = [];
@@ -51,7 +61,7 @@ final readonly class AskQuestions implements Tool
             $parsed = is_array($question) ? $this->question($question, $number) : "question {$number} must be an object";
 
             if (is_string($parsed)) {
-                return "Error: question {$number}: {$parsed}.";
+                throw ToolFailed::because("question {$number}: {$parsed}.");
             }
 
             $round[] = $parsed;
