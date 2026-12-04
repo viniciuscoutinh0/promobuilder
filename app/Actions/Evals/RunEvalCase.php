@@ -95,7 +95,7 @@ final readonly class RunEvalCase
 
         foreach ($datasets as $dataset) {
             $project->dataGrants()->create([
-                'grantable_type' => 'dataset',
+                'grantable_type' => $dataset->getMorphClass(),
                 'grantable_id' => $dataset->id,
                 'status' => GrantStatus::Approved,
                 'reason' => "Eval {$case->slug}",
