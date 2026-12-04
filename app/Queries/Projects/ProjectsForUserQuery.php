@@ -20,7 +20,7 @@ final readonly class ProjectsForUserQuery
         $search = trim($search);
 
         return Project::query()
-            ->whereHas('members', fn ($members) => $members->where('user_id', $user->id))
+            ->visibleTo($user)
             ->when($scope === ProjectScope::Mine, fn ($query) => $query->where('owner_id', $user->id))
             ->when($scope === ProjectScope::Shared, fn ($query) => $query->where('owner_id', '!=', $user->id))
             // Lowercase both sides: the same matching on SQLite and SQL Server (.ai/rules/database.md).

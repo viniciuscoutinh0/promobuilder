@@ -7,6 +7,7 @@ namespace App\Actions\Chat;
 use App\Actions\Autofix\StartAutofix;
 use App\Ai\AgentRun;
 use App\Ai\Agents\CodeAgent;
+use App\Ai\Interview\Interview;
 use App\Ai\Prompts\RequestPrompt;
 use App\Data\Chat\AnswerOutcomeData;
 use App\Enums\MessageStatus;
@@ -68,9 +69,9 @@ final readonly class GenerateChange
 
         GenerationUpdated::send($answer, '', 'Analisando o pedido');
 
-        $interview = $this->interviewFor->handle($prompt);
+        $interview = new Interview($this->interviewFor->handle($prompt));
         // The planning mode works on the pending draft, if any, written in the workspace for this run only.
-        $specBefore = $interview->planning ? $this->spec->openDraft($project, $this->pendingDraft->handle($project)?->spec_draft) : null;
+        $specBefore = $interview->policy->planning ? $this->spec->openDraft($project, $this->pendingDraft->handle($project)?->spec_draft) : null;
         $requestSkills = $this->messageSkills->handle($prompt->skills ?? []);
         // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
         $answer->skillsUsed()->sync($requestSkills->modelKeys());
@@ -113,9 +114,9 @@ final readonly class GenerateChange
             }
 
             $headBefore = $this->workspace->head($project);
-            $outcome = $interview->planning
-                ? new AnswerOutcomeData($prompt, $answer, $run, $interview, $headBefore, specDraft: $this->spec->takeDraft($project, $specBefore))
-                : new AnswerOutcomeData($prompt, $answer, $run, $interview, $headBefore, commitSha: $this->workspace->commit($project, Str::limit($prompt->content, 72)));
+            $outcome = $interview->policy->planning
+                ? new AnswerOutcomeData($prompt, $answer, $run->result($interview), $headBefore, specDraft: $this->spec->takeDraft($project, $specBefore))
+                : new AnswerOutcomeData($prompt, $answer, $run->result($interview), $headBefore, commitSha: $this->workspace->commit($project, Str::limit($prompt->content, 72)));
         } catch (Throwable $exception) {
             // Stopped by the person while the call was failing: a cancellation, not a failure.
             if ($stopIfRequested()) {

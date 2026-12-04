@@ -28,7 +28,6 @@ use Livewire\WithFileUploads;
 
 /**
  * Catalog skills (ADR 0008). Single component: the list has no pagination or filters (see the Livewire rule).
- * AuthorizesAdmin checks every request, so the actions need no check of their own.
  */
 #[Title('Habilidades')]
 final class Skills extends Component

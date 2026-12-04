@@ -6,7 +6,6 @@ use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Tools\LoadSkill;
-use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
@@ -207,7 +206,7 @@ it('discards edits left behind by a crashed run before starting', function (): v
         ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/leftover.tsx');
 });
 
-it('tells the agent which files were edited by hand since its last answer', function (): void {
+it('tells the agent which files were edited by hand since its last answer', function (?VersionSource $later): void {
     $workspace = app(ProjectWorkspace::class);
     Message::query()->whereKey([$this->prompt->id, $this->answer->id])->delete();
     $earlierPrompt = Message::factory()->for($this->project)->create(['content' => 'Primeiro pedido']);
@@ -217,6 +216,10 @@ it('tells the agent which files were edited by hand since its last answer', func
     $workspace->writeFile($this->project, 'src/pages/Index.tsx', 'manual');
     $manualSha = $workspace->commit($this->project, 'Manual');
     Version::factory()->for($this->project)->create(['number' => 2, 'commit_sha' => $manualSha, 'source' => VersionSource::Manual]);
+    if ($later !== null) {
+        $workspace->writeFile($this->project, 'SPEC.md', 'later');
+        Version::factory()->for($this->project)->create(['number' => 3, 'commit_sha' => $workspace->commit($this->project, 'Later'), 'source' => $later]);
+    }
     $prompt = Message::factory()->for($this->project)->create(['user_id' => $this->project->owner_id, 'content' => 'Mude o título']);
     $answer = Message::factory()->for($this->project)->pending()->create();
     CodeAgent::fake(['Ok.']);
@@ -225,7 +228,11 @@ it('tells the agent which files were edited by hand since its last answer', func
 
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'src/pages/Index.tsx')
         && str_contains($agentPrompt->prompt, 'Mude o título'));
-});
+})->with([
+    'manual edit last' => [null],
+    'spec approved after it' => [VersionSource::Spec],
+    'restore after it' => [VersionSource::Restore],
+]);
 
 it('records an autofix run as an autofix version and escalates the model on the second attempt', function (int $attempt, string $model): void {
     config()->set('promobuilder.models', ['code' => 'code-model', 'smart' => 'smart-model', 'cheap' => 'cheap-model']);
@@ -371,7 +378,7 @@ it('tells the agent which files the request attached and shows it the images', f
     Storage::fake('local');
     Storage::disk('local')->put('project-files/1/tela.png', 'png');
     $image = ProjectFile::factory()->for($this->project)->image()->create(['name' => 'tela.png', 'path' => 'project-files/1/tela.png']);
-    $sheet = ProjectFile::factory()->for($this->project)->create(['name' => 'Metas.xlsx', 'kind' => FileKind::Spreadsheet, 'extension' => 'xlsx', 'content' => '## Aba: Lojas']);
+    $sheet = ProjectFile::factory()->for($this->project)->create(['name' => 'Metas.xlsx', 'extension' => 'xlsx', 'content' => '## Aba: Lojas']);
     $this->prompt->update(['attachments' => [$image->id, $sheet->id]]);
     CodeAgent::fake(['Pronto.']);
 
@@ -384,7 +391,7 @@ it('tells the agent which files the request attached and shows it the images', f
 it('shows the agent a scanned PDF attached to the request as a document', function (): void {
     Storage::fake('local');
     Storage::disk('local')->put('project-files/1/scan.pdf', '%PDF');
-    $scan = ProjectFile::factory()->for($this->project)->create(['name' => 'scan.pdf', 'kind' => FileKind::Pdf, 'extension' => 'pdf', 'path' => 'project-files/1/scan.pdf', 'content' => null]);
+    $scan = ProjectFile::factory()->for($this->project)->create(['name' => 'scan.pdf', 'extension' => 'pdf', 'path' => 'project-files/1/scan.pdf', 'content' => null]);
     $this->prompt->update(['attachments' => [$scan->id]]);
     CodeAgent::fake(['Pronto.']);
 

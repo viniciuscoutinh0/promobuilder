@@ -6,6 +6,19 @@ use App\Enums\SkillPackageProblem;
 use App\Exceptions\Skills\InvalidSkillPackage;
 use App\Services\Skills\SkillPackageLimits;
 use App\Services\Skills\SkillPackageReader;
+use Illuminate\Support\Facades\File;
+
+/**
+ * This process's folder for the packages, removed after each test.
+ */
+function skillPackageFolder(): string
+{
+    return sys_get_temp_dir().'/skill-packages-'.getmypid();
+}
+
+beforeEach(fn () => File::ensureDirectoryExists(skillPackageFolder()));
+
+afterEach(fn () => File::deleteDirectory(skillPackageFolder()));
 
 it('reads the laws-of-ux package with its five references', function (): void {
     $package = app(SkillPackageReader::class)->read(base_path('tests/fixtures/skills/laws-of-ux.zip'));
@@ -30,7 +43,7 @@ it('reads the laws-of-ux package with its five references', function (): void {
  */
 function skillZip(array $files): string
 {
-    $path = tempnam(sys_get_temp_dir(), 'skill-').'.zip';
+    $path = tempnam(skillPackageFolder(), 'skill-');
     $zip = new ZipArchive;
     $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
@@ -81,7 +94,7 @@ it('refuses a package it cannot use', function (array $files, SkillPackageProble
 ]);
 
 it('refuses a file that is not a zip', function (): void {
-    $path = tempnam(sys_get_temp_dir(), 'skill-');
+    $path = tempnam(skillPackageFolder(), 'skill-');
     file_put_contents($path, 'not a zip');
 
     expect(fn () => app(SkillPackageReader::class)->read($path))->toThrow(InvalidSkillPackage::class, 'not a readable zip');

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Ai\Tools\ImportSpreadsheet;
-use App\Enums\FileKind;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Services\Workspace\ProjectWorkspace;
@@ -35,7 +34,7 @@ function projectWithSheet(array $rows = [['Loja', 'Meta', 'Obs'], ["D'Ávila", 1
     Storage::disk('local')->makeDirectory('project-files/1');
     (new Xlsx($book))->save(Storage::disk('local')->path('project-files/1/metas.xlsx'));
     ProjectFile::factory()->for($project)->create([
-        'name' => 'Metas.xlsx', 'extension' => 'xlsx', 'kind' => FileKind::Spreadsheet, 'path' => 'project-files/1/metas.xlsx',
+        'name' => 'Metas.xlsx', 'extension' => 'xlsx', 'path' => 'project-files/1/metas.xlsx',
     ]);
 
     return $project;

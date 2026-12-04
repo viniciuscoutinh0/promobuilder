@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\FileKind;
 use App\Enums\FileType;
 
 it('points old Office extensions to the format that replaces them', function (): void {
@@ -27,3 +28,18 @@ it('copies only raster images and PDFs into the app', function (): void {
         ->and(FileType::Svg->copyableToApp())->toBeFalse()
         ->and(FileType::Xlsx->copyableToApp())->toBeFalse();
 });
+
+it('tells the kind of a file from its extension, ignoring case', function (string $extension, ?FileKind $kind): void {
+    expect(FileType::fromExtension($extension)?->kind())->toBe($kind);
+})->with([
+    ['xlsx', FileKind::Spreadsheet],
+    ['CSV', FileKind::Spreadsheet],
+    ['docx', FileKind::Document],
+    ['pptx', FileKind::Presentation],
+    ['pdf', FileKind::Pdf],
+    ['JPG', FileKind::Image],
+    ['svg', FileKind::Image],
+    ['doc', null],
+    ['ppt', null],
+    ['exe', null],
+]);

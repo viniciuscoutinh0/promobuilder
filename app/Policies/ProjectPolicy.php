@@ -136,11 +136,15 @@ final class ProjectPolicy
 
     private function isOwner(User $user, Project $project): bool
     {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $project->owner_id === $user->id;
     }
 
     private function roleOf(User $user, Project $project): ?ProjectRole
     {
+        if ($this->isOwner($user, $project)) {
+            return ProjectRole::Owner;
+        }
+
         return $project->members()->where('user_id', $user->id)->first(['role'])?->role;
     }
 }

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\PlatformSkills;
 use App\Exceptions\Skills\InvalidPlatformSkill;
+use App\Services\Skills\PlatformSkills;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {

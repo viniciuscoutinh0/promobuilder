@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Ai\Skills;
+namespace App\Services\Skills;
 
 use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Skills\InvalidPlatformSkill;
 use App\Exceptions\Skills\MalformedSkillMarkdown;
-use App\Services\Skills\SkillMarkdown;
 use Illuminate\Support\Facades\File;
 
 /**

@@ -5,13 +5,26 @@ declare(strict_types=1);
 use App\Enums\FileType;
 use App\Services\Files\FileContentCheck;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+
+/**
+ * This process's folder for the test files, removed after each test.
+ */
+function contentCheckFolder(): string
+{
+    return sys_get_temp_dir().'/file-content-check-'.getmypid();
+}
+
+beforeEach(fn () => File::ensureDirectoryExists(contentCheckFolder()));
+
+afterEach(fn () => File::deleteDirectory(contentCheckFolder()));
 
 /**
  * A real upload: its MIME type comes from the bytes (fake uploads report it from the name).
  */
 function uploadWith(string $name, string $bytes): UploadedFile
 {
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid(), $bytes);
+    file_put_contents($path = tempnam(contentCheckFolder(), 'upload-'), $bytes);
 
     return new UploadedFile($path, $name, null, null, true);
 }
@@ -22,7 +35,7 @@ function uploadWith(string $name, string $bytes): UploadedFile
 function zipWith(string $entry): string
 {
     $zip = new ZipArchive;
-    $zip->open($path = sys_get_temp_dir().'/'.uniqid().'.zip', ZipArchive::CREATE);
+    $zip->open($path = tempnam(contentCheckFolder(), 'zip-'), ZipArchive::CREATE | ZipArchive::OVERWRITE);
     $zip->addFromString($entry, '<x/>');
     $zip->close();
 

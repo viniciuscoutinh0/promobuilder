@@ -41,7 +41,6 @@ use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Queries\Chat\ConversationQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
-use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -536,13 +535,9 @@ final class Chat extends Component
         unset($this->conversation, $this->currentVersion);
     }
 
-    /**
-     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
-     */
-    #[Computed]
-    public function skillPicker(): array
+    private function skillPickerProject(): Project
     {
-        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->project);
+        return $this->project;
     }
 
     public function render(): View

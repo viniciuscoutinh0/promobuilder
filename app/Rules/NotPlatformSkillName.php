@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Rules;
 
-use App\Ai\Skills\PlatformSkills;
+use App\Services\Skills\PlatformSkills;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 

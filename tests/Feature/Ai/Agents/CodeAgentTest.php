@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
-use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\AgentTool;
 use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\WriteFile;
 use App\Data\AppData\AppMigrationData;
+use App\Data\Chat\InterviewData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
-use App\Enums\FileKind;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Dataset;
@@ -24,13 +23,14 @@ use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
+use App\Services\Skills\PlatformSkills;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Database\Eloquent\Collection;
 
 usesTemporaryWorkspaces();
 usesTemporaryAppDatabases();
 
-function codeAgent(Project $project, Interview $interview = new Interview(allowed: false)): CodeAgent
+function codeAgent(Project $project, Interview $interview = new Interview(new InterviewData(allowed: false))): CodeAgent
 {
     return new CodeAgent($project, app(ProjectWorkspace::class), [], $interview, new Collection);
 }
@@ -86,12 +86,12 @@ it('tells the agent to read the columns of a query that could not be described',
 it('offers ask_questions only when the run may interview the person', function (): void {
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
-    $names = fn (bool $allowed): array => collect((codeAgent($project, new Interview(allowed: $allowed)))->tools())
+    $names = fn (bool $allowed): array => collect((codeAgent($project, new Interview(new InterviewData(allowed: $allowed))))->tools())
         ->map(fn ($tool): string => $tool->name())->all();
 
     expect($names(true))->toContain('ask_questions')
         ->and($names(false))->not->toContain('ask_questions')
-        ->and((codeAgent($project, new Interview(allowed: true)))->instructions())->toContain('call `ask_questions` once')
+        ->and((codeAgent($project, new Interview(new InterviewData(allowed: true))))->instructions())->toContain('call `ask_questions` once')
         ->and((codeAgent($project))->instructions())->not->toContain('call `ask_questions` once');
 });
 
@@ -100,12 +100,12 @@ it('tells the agent it is planning, which round it is and when to stop asking', 
     app(ProjectWorkspace::class)->initialize($project);
     $instructions = fn (Interview $interview): string => (codeAgent($project, $interview))->instructions();
 
-    expect($instructions(new Interview(allowed: true, planning: true, round: 2)))
+    expect($instructions(new Interview(new InterviewData(allowed: true, planning: true, round: 2))))
         ->toContain('Planning mode')
-        ->toContain('round 2 of at most '.Interview::MAX_ROUNDS)
-        ->and($instructions(new Interview(allowed: false, planning: true, round: 6)))
+        ->toContain('round 2 of at most '.InterviewData::MAX_ROUNDS)
+        ->and($instructions(new Interview(new InterviewData(allowed: false, planning: true, round: 6))))
         ->toContain('The round limit is reached')
-        ->and($instructions(new Interview(allowed: true)))
+        ->and($instructions(new Interview(new InterviewData(allowed: true))))
         ->not->toContain('Planning mode');
 });
 
@@ -223,9 +223,9 @@ it('gives the agent the project design decisions, or asks it to write them', fun
 it('lists the uploaded files and offers the tools that read them, also when planning', function (): void {
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
-    ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx', 'kind' => FileKind::Spreadsheet, 'summary' => 'Planilha · abas: Lojas (12 linhas)']);
-    ProjectFile::factory()->for($project)->processing()->create(['name' => 'novo.pdf', 'kind' => FileKind::Pdf]);
-    $tools = fn (bool $planning): array => collect((codeAgent($project, new Interview(allowed: $planning, planning: $planning)))->tools())
+    ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx', 'extension' => 'xlsx', 'summary' => 'Planilha · abas: Lojas (12 linhas)']);
+    ProjectFile::factory()->for($project)->processing()->create(['name' => 'novo.pdf', 'extension' => 'pdf']);
+    $tools = fn (bool $planning): array => collect((codeAgent($project, new Interview(new InterviewData(allowed: $planning, planning: $planning))))->tools())
         ->map(fn ($tool): string => $tool->name())->all();
 
     expect((codeAgent($project))->instructions())
@@ -238,11 +238,11 @@ it('lists the uploaded files and offers the tools that read them, also when plan
 it('names in its instructions only tools it has and platform skills that ship', function (bool $planning): void {
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
-    $agent = codeAgent($project, new Interview(allowed: true, planning: $planning));
+    $agent = codeAgent($project, new Interview(new InterviewData(allowed: true, planning: $planning)));
 
     preg_match_all('/`([a-z]+(?:[_-][a-z]+)*)`/', $agent->instructions(), $matches);
     $named = array_values(array_diff(array_unique($matches[1]), ['any']));
-    $buildingAgent = codeAgent($project, new Interview(allowed: true));
+    $buildingAgent = codeAgent($project, new Interview(new InterviewData(allowed: true)));
     $tools = array_map(fn (AgentTool $tool): string => $tool->name(), [...$buildingAgent->tools(), ...$agent->tools()]);
     $skills = app(PlatformSkills::class)->names();
 

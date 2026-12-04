@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Actions\Projects\CreateProject;
 use App\Enums\HostKind;
-use App\Enums\ProjectRole;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
 use App\Models\Project;
@@ -22,7 +21,7 @@ it('creates the project with its owner, repository and first version', function 
 
     expect($project->slug)->toBe('painel-de-vendas')
         ->and($project->public_id)->toMatch('/^[0-9a-z]{26}$/')
-        ->and($project->members()->sole()->role)->toBe(ProjectRole::Owner)
+        ->and($owner->can('restoreAppData', $project))->toBeTrue()
         ->and($project->currentVersion->number)->toBe(1)
         ->and($project->currentVersion->source)->toBe(VersionSource::Template)
         ->and($project->currentVersion->commit_sha)->toBe(app(ProjectWorkspace::class)->head($project));

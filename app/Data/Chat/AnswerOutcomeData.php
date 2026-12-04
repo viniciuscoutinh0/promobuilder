@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\Chat;
 
-use App\Ai\AgentRun;
-use App\Ai\Interview\Interview;
 use App\Models\Message;
 
 /**
@@ -17,8 +15,7 @@ final readonly class AnswerOutcomeData
     public function __construct(
         public Message $request,
         public Message $answer,
-        public AgentRun $run,
-        public Interview $interview,
+        public AgentRunResultData $run,
         /** The HEAD before the run committed, to undo the commit of a run stopped meanwhile. */
         public string $headBefore,
         public ?string $commitSha = null,

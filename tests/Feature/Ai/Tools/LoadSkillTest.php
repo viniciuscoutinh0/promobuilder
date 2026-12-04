@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\LoadSkill;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
+use App\Services\Skills\PlatformSkills;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\File;
 use Laravel\Ai\Tools\Request;

@@ -6,6 +6,7 @@ namespace App\Ai\Tools;
 
 use App\Ai\Interview\Interview;
 use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Data\Chat\InterviewData;
 use App\Data\Chat\QuestionData;
 use App\Enums\QuestionType;
 use App\Exceptions\Agent\ToolFailed;
@@ -51,8 +52,8 @@ final readonly class AskQuestions implements AgentTool
 
         $questions = $request['questions'] ?? null;
 
-        if (! is_array($questions) || ! array_is_list($questions) || count($questions) < 1 || count($questions) > Interview::MAX_QUESTIONS) {
-            throw ToolFailed::because('send between 1 and '.Interview::MAX_QUESTIONS.' questions.');
+        if (! is_array($questions) || ! array_is_list($questions) || count($questions) < 1 || count($questions) > InterviewData::MAX_QUESTIONS) {
+            throw ToolFailed::because('send between 1 and '.InterviewData::MAX_QUESTIONS.' questions.');
         }
 
         $round = [];
@@ -91,12 +92,12 @@ final readonly class AskQuestions implements AgentTool
 
     private function questionRange(): string
     {
-        return '1 to '.Interview::MAX_QUESTIONS;
+        return '1 to '.InterviewData::MAX_QUESTIONS;
     }
 
     private function optionRange(): string
     {
-        return Interview::MIN_OPTIONS.' to '.Interview::MAX_OPTIONS;
+        return InterviewData::MIN_OPTIONS.' to '.InterviewData::MAX_OPTIONS;
     }
 
     /**
@@ -116,8 +117,8 @@ final readonly class AskQuestions implements AgentTool
             return 'the type must be '.QuestionType::Single->value.' or '.QuestionType::Multiple->value;
         }
 
-        if (! is_array($options) || ! array_is_list($options) || count($options) < Interview::MIN_OPTIONS || count($options) > Interview::MAX_OPTIONS) {
-            return 'send between '.Interview::MIN_OPTIONS.' and '.Interview::MAX_OPTIONS.' options ("Outro" is added by the platform)';
+        if (! is_array($options) || ! array_is_list($options) || count($options) < InterviewData::MIN_OPTIONS || count($options) > InterviewData::MAX_OPTIONS) {
+            return 'send between '.InterviewData::MIN_OPTIONS.' and '.InterviewData::MAX_OPTIONS.' options ("Outro" is added by the platform)';
         }
 
         $parsed = [];

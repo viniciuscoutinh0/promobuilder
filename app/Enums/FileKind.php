@@ -16,11 +16,6 @@ enum FileKind: string
     case Pdf = 'pdf';
     case Image = 'image';
 
-    public static function fromExtension(string $extension): ?self
-    {
-        return FileType::fromExtension($extension)?->kind();
-    }
-
     /**
      * @return list<string>
      */

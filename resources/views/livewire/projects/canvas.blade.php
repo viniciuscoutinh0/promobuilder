@@ -33,7 +33,6 @@
         },
     }"
     x-on:preview-reload.window="load(fresh(path))"
-    x-on:code-saved.window="setTimeout(() => load(fresh(path)), 0)"
     x-on:message.window="
         if ($event.origin !== origin || ! [$refs.frame0.contentWindow, $refs.frame1.contentWindow].includes($event.source)) return;
         if ($event.data?.type === 'promobuilder:ready') $event.source.postMessage({ type: 'promobuilder:visual-mode', enabled: visual }, origin);

@@ -18,6 +18,6 @@ final readonly class ProjectFilesQuery
         return $project->files()
             ->latest('created_at')
             ->latest('id')
-            ->get(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status', 'summary', 'error', 'created_at']);
+            ->get(['id', 'project_id', 'name', 'extension', 'size', 'status', 'summary', 'error', 'created_at']);
     }
 }

@@ -9,7 +9,6 @@ use App\Ai\Skills\CatalogSkillPrompt;
 use App\Ai\Tools\ReadUpload;
 use App\Enums\FileKind;
 use App\Enums\MessageRole;
-use App\Enums\VersionSource;
 use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
@@ -92,9 +91,8 @@ final readonly class RequestPrompt
     private function handEditedNote(Project $project): string
     {
         $versions = $project->versions()->latest('number')->get(['id', 'number', 'commit_sha', 'source']);
-        $handEdited = [VersionSource::Manual, VersionSource::Visual];
         $latest = $versions->first();
-        $base = $versions->first(fn (Version $version): bool => ! in_array($version->source, $handEdited, true));
+        $base = $versions->first(fn (Version $version): bool => ! $version->source->isHandEdit());
 
         if ($latest === null || $base === null || $latest->is($base)) {
             return '';

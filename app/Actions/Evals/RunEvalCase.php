@@ -9,8 +9,8 @@ use App\Actions\Chat\BuildFromSpec;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
-use App\Ai\Interview\Interview;
 use App\Data\Chat\ChatRequestData;
+use App\Data\Chat\InterviewData;
 use App\Data\Chat\QuestionData;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
@@ -162,7 +162,7 @@ final readonly class RunEvalCase
 
     private function settleInterview(Project $project, User $user): void
     {
-        for ($turn = 0; $turn < Interview::MAX_ROUNDS + 2; $turn++) {
+        for ($turn = 0; $turn < InterviewData::MAX_ROUNDS + 2; $turn++) {
             $round = $this->openRound->handle($project);
 
             if ($round !== null) {

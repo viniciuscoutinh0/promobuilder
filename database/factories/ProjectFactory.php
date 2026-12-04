@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Enums\AppAccess;
-use App\Enums\ProjectRole;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -34,18 +33,5 @@ final class ProjectFactory extends Factory
             'app_access' => AppAccess::Restricted,
             'app_db_max_mb' => null,
         ];
-    }
-
-    /**
-     * Adds the owner as a member, as CreateProject does.
-     */
-    public function configure(): static
-    {
-        return $this->afterCreating(function (Project $project): void {
-            $project->members()->create([
-                'user_id' => $project->owner_id,
-                'role' => ProjectRole::Owner,
-            ]);
-        });
     }
 }

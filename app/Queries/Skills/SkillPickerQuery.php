@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Queries\Skills;
 
-use App\Ai\Skills\PlatformSkills;
 use App\Data\Skills\SkillMarkdownData;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Skills\PlatformSkills;
 
 /**
  * What the composer's skill picker lists (ADR 0008): the catalog skills the person may tag, marked when

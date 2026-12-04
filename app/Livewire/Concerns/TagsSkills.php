@@ -8,6 +8,8 @@ use App\Actions\Skills\ResolveMessageSkills;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Models\AgentSkill;
+use App\Models\Project;
+use App\Queries\Skills\SkillPickerQuery;
 use App\Queries\Skills\VisibleCatalogSkillsQuery;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,6 +23,15 @@ trait TagsSkills
 {
     /** @var list<int> */
     public array $skillIds = [];
+
+    /**
+     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
+     */
+    #[Computed]
+    public function skillPicker(): array
+    {
+        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->skillPickerProject());
+    }
 
     /**
      * @return Collection<int, AgentSkill>
@@ -60,6 +71,11 @@ trait TagsSkills
         $this->skillIds = array_values(array_filter($this->skillIds, fn (int $tagged): bool => $tagged !== $id));
         unset($this->taggedSkills);
     }
+
+    /**
+     * The project whose active skills the picker marks, or null before there is one.
+     */
+    abstract private function skillPickerProject(): ?Project;
 
     /**
      * A tagged skill was turned off or restricted after it was picked: drop the tags and say so.

@@ -33,6 +33,7 @@ final readonly class BuildVersion
         }
 
         $version->update(['build_status' => BuildStatus::Building]);
+        VersionUpdated::send($version);
 
         $project = $version->project()->firstOrFail();
         $result = $this->builder->build($project, $version);
