@@ -134,13 +134,15 @@ it('attaches files on the new project screen and sends them with the first reque
 });
 
 it('keeps adding files across uploads and takes one off before creating the project', function (): void {
+    // Livewire names a temporary upload with random letters and the extension ("…a.csv"), so the
+    // names carry a hyphen, which those names never hold.
     Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
-        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('a.csv', "x\n1\n")])
-        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('b.csv', "y\n2\n")])
-        ->assertSee('a.csv')
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('trocas-centro.csv', "x\n1\n")])
+        ->set('pendingUploads', [UploadedFile::fake()->createWithContent('vendas-sul.csv', "y\n2\n")])
+        ->assertSee('trocas-centro.csv')
         ->call('detach', 0)
-        ->assertDontSee('a.csv')
-        ->assertSee('b.csv');
+        ->assertDontSee('trocas-centro.csv')
+        ->assertSee('vendas-sul.csv');
 });
 
 it('refuses old Office formats on the new project screen', function (): void {
