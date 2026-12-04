@@ -18,11 +18,13 @@ use Livewire\Component;
 #[Title('Projetos')]
 final class Index extends Component
 {
+    private const array DEFAULT_FILTERS = ['search' => '', 'scope' => ProjectScope::All->value];
+
     /**
      * @var array{search: string, scope: string}
      */
-    #[Url(except: ['search' => '', 'scope' => 'all'])]
-    public array $filters = ['search' => '', 'scope' => 'all'];
+    #[Url(except: self::DEFAULT_FILTERS)]
+    public array $filters = self::DEFAULT_FILTERS;
 
     /**
      * @return Collection<int, Project>
@@ -46,7 +48,7 @@ final class Index extends Component
     #[Computed]
     public function filtered(): bool
     {
-        return ($this->filters['search'] ?? '') !== '' || ($this->filters['scope'] ?? 'all') !== ProjectScope::All->value;
+        return $this->filters != self::DEFAULT_FILTERS;
     }
 
     public function clearFilters(): void

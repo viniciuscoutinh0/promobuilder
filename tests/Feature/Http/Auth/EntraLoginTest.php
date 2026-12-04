@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\Auth\EntraNotConfigured;
 use App\Models\User;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -33,7 +34,7 @@ it('refuses to log in when the tenant is not configured', function (): void {
 
     $this->withoutExceptionHandling();
 
-    expect(fn () => $this->get(route('auth.microsoft.redirect')))->toThrow(RuntimeException::class);
+    expect(fn () => $this->get(route('auth.microsoft.redirect')))->toThrow(EntraNotConfigured::class);
 });
 
 it('logs the user in after the Microsoft callback', function (): void {

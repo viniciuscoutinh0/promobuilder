@@ -43,7 +43,7 @@ final readonly class CreateProject
 
         $sha = $this->workspace->initialize($project);
 
-        $this->recordVersion->handle($project, $sha, VersionSource::Template, 'Projeto criado', $owner);
+        $this->recordVersion->handle($project, $sha, VersionSource::Template, VersionSource::Template->label(), $owner);
 
         return $project->refresh();
     }

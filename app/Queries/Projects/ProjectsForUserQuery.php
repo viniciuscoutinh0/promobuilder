@@ -27,7 +27,7 @@ final readonly class ProjectsForUserQuery
             ->when($scope === ProjectScope::Shared, fn ($query) => $query->where('owner_id', '!=', $user->id))
             // Lowercase both sides: the same matching on SQLite and SQL Server (.ai/rules/database.md).
             ->when($search !== '', fn ($query) => $query->whereRaw('lower(name) like ?', ['%'.Str::lower($search).'%']))
-            ->with(['currentVersion', 'owner'])
+            ->with('owner')
             ->latest('updated_at')
             ->latest('id')
             ->get();
