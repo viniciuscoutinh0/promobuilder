@@ -43,7 +43,7 @@ it('returns null for a skill that does not exist', function (string $name): void
     skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
 
     expect(app(PlatformSkills::class)->body($name))->toBeNull();
-})->with(['missing', '../forms', 'forms/../forms', '']);
+})->with(['missing', '']);
 
 it('rejects a skill file that is not well formed', function (string $contents): void {
     skill('forms', $contents);

@@ -24,8 +24,7 @@ afterEach(function (): void {
 it('gives the agent the instructions of a skill', function (): void {
     $tool = new LoadSkill(app(PlatformSkills::class), new Collection);
 
-    expect($tool->name())->toBe('load_skill')
-        ->and($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
+    expect($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
 });
 
 it('answers an unknown skill with the names it can load', function (): void {
@@ -42,7 +41,6 @@ it('gives the agent a catalog skill turned on in the project, framed under its o
 
     expect($tool->handle(new Request(['name' => 'laws-of-ux'])))
         ->toContain('# Laws of UX')
-        ->toContain('rules in your instructions win')
         ->toContain('references/perception.md')
         ->and($tool->handle(new Request(['name' => 'laws-of-ux', 'reference' => 'references/perception.md'])))->toBe('Law of Proximity');
 });

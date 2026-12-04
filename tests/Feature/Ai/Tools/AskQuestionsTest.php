@@ -46,10 +46,10 @@ it('refuses rounds the questionnaire cannot show, so the agent fixes them', func
     expect($result)->toStartWith('Error:')->toContain($error)
         ->and($interview->asked())->toBeFalse();
 })->with([
-    'no questions' => [[], 'between 1 and 4 questions'],
-    'five questions' => [array_merge(...array_fill(0, 5, questionRound())), 'between 1 and 4 questions'],
-    'one option' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => true]]]), 'between 2 and 4 options'],
-    'five options' => [questionRound(['options' => array_fill(0, 5, ['label' => 'A', 'description' => 'a', 'recommended' => true])]), 'between 2 and 4 options'],
+    'no questions' => [[], 'questions'],
+    'too many questions' => [array_merge(...array_fill(0, Interview::MAX_QUESTIONS + 1, questionRound())), 'questions'],
+    'one option' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => true]]]), 'options'],
+    'too many options' => [questionRound(['options' => array_fill(0, Interview::MAX_OPTIONS + 1, ['label' => 'A', 'description' => 'a', 'recommended' => true])]), 'options'],
     'no recommendation' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => false], ['label' => 'B', 'description' => 'b', 'recommended' => false]]]), 'recommend'],
     'two recommended in a single choice' => [questionRound(['options' => [['label' => 'A', 'description' => 'a', 'recommended' => true], ['label' => 'B', 'description' => 'b', 'recommended' => true]]]), 'exactly one'],
     'unknown type' => [questionRound(['type' => 'text']), 'single or multiple'],

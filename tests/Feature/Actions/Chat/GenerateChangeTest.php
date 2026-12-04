@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
+use App\Enums\FileKind;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
@@ -372,7 +373,7 @@ it('tells the agent which files the request attached and shows it the images', f
     Storage::fake('local');
     Storage::disk('local')->put('project-files/1/tela.png', 'png');
     $image = ProjectFile::factory()->for($this->project)->image()->create(['name' => 'tela.png', 'path' => 'project-files/1/tela.png']);
-    $sheet = ProjectFile::factory()->for($this->project)->create(['name' => 'Metas.xlsx', 'kind' => 'spreadsheet', 'extension' => 'xlsx', 'content' => '## Aba: Lojas']);
+    $sheet = ProjectFile::factory()->for($this->project)->create(['name' => 'Metas.xlsx', 'kind' => FileKind::Spreadsheet, 'extension' => 'xlsx', 'content' => '## Aba: Lojas']);
     $this->prompt->update(['attachments' => [$image->id, $sheet->id]]);
     CodeAgent::fake(['Pronto.']);
 
@@ -385,7 +386,7 @@ it('tells the agent which files the request attached and shows it the images', f
 it('shows the agent a scanned PDF attached to the request as a document', function (): void {
     Storage::fake('local');
     Storage::disk('local')->put('project-files/1/scan.pdf', '%PDF');
-    $scan = ProjectFile::factory()->for($this->project)->create(['name' => 'scan.pdf', 'kind' => 'pdf', 'extension' => 'pdf', 'path' => 'project-files/1/scan.pdf', 'content' => null]);
+    $scan = ProjectFile::factory()->for($this->project)->create(['name' => 'scan.pdf', 'kind' => FileKind::Pdf, 'extension' => 'pdf', 'path' => 'project-files/1/scan.pdf', 'content' => null]);
     $this->prompt->update(['attachments' => [$scan->id]]);
     CodeAgent::fake(['Pronto.']);
 

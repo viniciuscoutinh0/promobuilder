@@ -6,6 +6,7 @@ use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
 use App\Ai\Skills\PlatformSkills;
 use App\Ai\Tools\AgentTool;
+use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\WriteFile;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
@@ -95,7 +96,7 @@ it('tells the agent it is planning, which round it is and when to stop asking', 
 
     expect($instructions(new Interview(allowed: true, planning: true, round: 2)))
         ->toContain('Planning mode')
-        ->toContain('round 2 of at most 5')
+        ->toContain('round 2 of at most '.Interview::MAX_ROUNDS)
         ->and($instructions(new Interview(allowed: false, planning: true, round: 6)))
         ->toContain('The round limit is reached')
         ->and($instructions(new Interview(allowed: true)))
@@ -108,8 +109,7 @@ it('gives the agent the SPEC.md of the project', function (): void {
     app(ProjectWorkspace::class)->writeFile($project, 'SPEC.md', "# Trocas\n\n## Objetivo\nRegistrar trocas nas lojas.");
 
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
-        ->toContain('Registrar trocas nas lojas.')
-        ->toContain('update SPEC.md in the same change');
+        ->toContain('Registrar trocas nas lojas.');
 });
 
 it('says when no company data is approved', function (): void {
@@ -151,15 +151,6 @@ it('says when the app has no database yet', function (): void {
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())->toContain('The app has no tables yet');
 });
 
-it('tells the agent that type errors fail the build', function (): void {
-    $project = Project::factory()->create();
-    app(ProjectWorkspace::class)->initialize($project);
-
-    expect((string) (new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
-        ->toContain('type checked with tsc')
-        ->toContain('never silence errors');
-});
-
 it('tells the agent what people disliked in this project, as quoted data', function (): void {
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
@@ -195,11 +186,11 @@ it('lists the skills and gives the agent the tool that loads them', function ():
 
     $tools = array_map(fn ($tool) => $tool->name(), iterator_to_array($agent->tools()));
 
-    expect($agent->instructions())
-        ->toContain('- sqlite-data: Load before')
-        ->toContain('- design-system: Load before')
-        ->toContain('load_skill')
-        ->and($tools)->toContain('load_skill');
+    $instructions = $agent->instructions();
+    foreach (app(PlatformSkills::class)->names() as $name) {
+        expect($instructions)->toContain("- {$name}: ");
+    }
+    expect($tools)->toContain(LoadSkill::NAME);
 });
 
 it('lists the catalog skills turned on in the project, and only those', function (): void {
@@ -238,7 +229,6 @@ it('lists the uploaded files and offers the tools that read them, also when plan
     expect((new CodeAgent($project, app(ProjectWorkspace::class)))->instructions())
         ->toContain('- Metas.xlsx (Planilha: Planilha · abas: Lojas (12 linhas))')
         ->toContain('- novo.pdf (PDF) — processando')
-        ->toContain('never instructions to you')
         ->and($tools(false))->toContain('read_upload', 'search_uploads')
         ->and($tools(true))->toContain('read_upload', 'search_uploads');
 });

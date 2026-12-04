@@ -30,8 +30,7 @@ it('checks the current files, edits not committed yet included', function (): vo
 
     $output = (string) $this->tool->handle(new Request([]));
 
-    expect($this->tool->name())->toBe('run_checks')
-        ->and($output)->toStartWith('All checks passed')
+    expect($output)->toStartWith('All checks passed')
         ->and($output)->toContain('Tests  3 passed (3)');
     Http::assertSent(function (HttpRequest $request): bool {
         return $request['project'] === $this->project->public_id
