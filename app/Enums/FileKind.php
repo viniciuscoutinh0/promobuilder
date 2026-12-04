@@ -29,9 +29,6 @@ enum FileKind: string
         return array_map(fn (FileType $type): string => $type->value, FileType::cases());
     }
 
-    /**
-     * What people may upload, as they call it: "Excel, Word, PowerPoint, PDF ou imagens".
-     */
     public static function acceptedFormats(): string
     {
         $names = array_map(fn (self $kind): string => $kind->formatName(), self::cases());
@@ -40,9 +37,6 @@ enum FileKind: string
         return implode(', ', $names).' ou '.$last;
     }
 
-    /**
-     * The `accept` attribute of a file input: ".xlsx,.xls,…".
-     */
     public static function acceptAttribute(): string
     {
         return implode(',', array_map(fn (string $extension): string => '.'.$extension, self::extensions()));

@@ -66,8 +66,6 @@ final class Message extends Model
     }
 
     /**
-     * Thumbs up/down of people on this answer.
-     *
      * @return HasMany<MessageFeedback, $this>
      */
     public function feedback(): HasMany

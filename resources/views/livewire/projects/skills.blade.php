@@ -1,4 +1,3 @@
-{{-- The Habilidades tab (ADR 0008): catalog skills the agent loads when they match the task. --}}
 <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4">
     <section class="space-y-3">
         <div>

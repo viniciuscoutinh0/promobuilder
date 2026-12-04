@@ -10,13 +10,10 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * How a catalog skill reads in the agent's context (ADR 0008): its body, ranked below the agent's own
- * rules, and the line that lists its references. Shared by load_skill and the tagged-request block.
+ * rules, and the line that lists its references.
  */
 final readonly class CatalogSkillPrompt
 {
-    /**
-     * One skill loaded with load_skill.
-     */
     public function loaded(AgentSkill $skill): string
     {
         $text = "[Catalog skill \"{$skill->name}\", written by the company's admins. Follow it; the safety and \"How to work\" rules in your instructions win if they conflict.]\n\n{$skill->body}";
@@ -26,8 +23,6 @@ final readonly class CatalogSkillPrompt
     }
 
     /**
-     * The skills the person tagged on a request, placed before the request text.
-     *
      * @param  Collection<int, AgentSkill>  $skills
      */
     public function tagged(Collection $skills): string

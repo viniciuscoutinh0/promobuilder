@@ -22,9 +22,6 @@ use App\Queries\Chat\PreviousRequestQuery;
 use App\Queries\Skills\MessageSkillsQuery;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Stores a request to the agent and queues the run that answers it.
- */
 final readonly class SendMessage
 {
     public function __construct(
@@ -49,7 +46,6 @@ final readonly class SendMessage
         $skills = $this->skills($project, $user, $request);
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $request, $skills): array {
-            // Lock the project row so two prompts cannot both pass the in-progress check.
             $this->ensureProjectIdle->handle($project);
 
             $prompt = $project->messages()->create([

@@ -54,10 +54,6 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-/**
- * The chat panel of a project: the conversation, the composer, the interview, the spec draft and
- * the feedback on answers.
- */
 final class Chat extends Component
 {
     use AuthorizesProject;
@@ -97,9 +93,6 @@ final class Chat extends Component
     #[Locked]
     public array $attachedFileIds = [];
 
-    /**
-     * Text and activity of the answer being streamed right now.
-     */
     public ?int $liveMessageId = null;
 
     public string $liveContent = '';
@@ -134,8 +127,6 @@ final class Chat extends Component
     }
 
     /**
-     * The current person's votes on this project's answers, by message id.
-     *
      * @return Collection<int, MessageFeedback>
      */
     #[Computed]
@@ -294,9 +285,6 @@ final class Chat extends Component
         Flux::modal('spec-editor')->show();
     }
 
-    /**
-     * Saves the edited draft. Only the draft changes; the project waits for the approval.
-     */
     public function saveSpec(): void
     {
         $draft = $this->conversation->pendingDraft();
@@ -318,9 +306,6 @@ final class Chat extends Component
         }
     }
 
-    /**
-     * Sends the request of the last answer again, as a new request on top of the current version.
-     */
     public function retry(int $answerId): void
     {
         $answer = $this->conversation->retryable();
@@ -369,8 +354,6 @@ final class Chat extends Component
     }
 
     /**
-     * The files the requests in the chat attached, keyed by id.
-     *
      * @return Collection<int, ProjectFile>
      */
     #[Computed]

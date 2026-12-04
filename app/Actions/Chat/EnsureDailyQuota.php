@@ -8,9 +8,6 @@ use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Models\User;
 use App\Queries\Usage\TokensUsedTodayQuery;
 
-/**
- * Stops a request when the person spent their AI tokens of the day.
- */
 final readonly class EnsureDailyQuota
 {
     public function __construct(private TokensUsedTodayQuery $tokensUsedToday) {}

@@ -23,9 +23,6 @@ final readonly class ReadUpload implements AgentTool
 
     public const string NAME = 'read_upload';
 
-    /**
-     * Text returned in one call; a longer file is read section by section.
-     */
     private const int MAX_CHARS = 30_000;
 
     public function __construct(private Project $project) {}

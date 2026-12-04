@@ -1,5 +1,3 @@
-{{-- What the agent did for an answer: a collapsible "N ações executadas" list of tool calls, and a
-     details modal with the whole sequence (thoughts, text and tools), opened from any line. --}}
 @props(['message'])
 
 @php

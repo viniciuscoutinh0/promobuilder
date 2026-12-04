@@ -21,7 +21,7 @@ final class GenerateChangeJob implements ShouldQueue
     public int $tries = 1;
 
     /**
-     * A run still unfinished this long after it started is dead (FailStaleGenerations).
+     * A run still unfinished this long after it started is dead.
      */
     public const int TIMEOUT_SECONDS = 900;
 

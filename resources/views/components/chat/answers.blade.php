@@ -1,5 +1,3 @@
-{{-- A sent round of answers: each question of the round, muted, over the chosen options as chips and
-     the free "Outro" answer in a dashed one. --}}
 @props(['questions', 'answers'])
 
 <flux:card body="inset" variant="soft" size="sm" class="w-full max-w-[85%] text-sm">

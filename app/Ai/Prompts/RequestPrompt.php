@@ -27,10 +27,6 @@ use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message as AiMessage;
 use Laravel\Ai\Messages\UserMessage;
 
-/**
- * What the coding agent receives for one request: the conversation before it, the request text with
- * the notes the platform adds, and the attached files the model sees itself.
- */
 final readonly class RequestPrompt
 {
     public function __construct(

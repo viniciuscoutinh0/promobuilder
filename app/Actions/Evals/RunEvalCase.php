@@ -160,10 +160,6 @@ final readonly class RunEvalCase
         );
     }
 
-    /**
-     * Answers every round the agent asks with its recommended options, as a person who agrees with
-     * all of them would, then approves the spec draft and builds from it when a planning interview ends.
-     */
     private function settleInterview(Project $project, User $user): void
     {
         for ($turn = 0; $turn < Interview::MAX_ROUNDS + 2; $turn++) {

@@ -9,9 +9,6 @@ use App\Models\Project;
 use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
 
-/**
- * Checks the project's code against what an eval case expects.
- */
 final readonly class UnmetEvalExpectationsQuery
 {
     public function __construct(private ProjectWorkspace $workspace) {}

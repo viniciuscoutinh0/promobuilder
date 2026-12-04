@@ -79,8 +79,6 @@ final readonly class SkillPackageReader
     }
 
     /**
-     * Files in the archive, by name. Folders and macOS metadata are skipped.
-     *
      * @return array<string, int>
      */
     private function entries(ZipArchive $zip): array

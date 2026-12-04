@@ -47,9 +47,6 @@ use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Responses\Data\TextUsage;
 
-/**
- * Edits a project's React source code through file tools.
- */
 #[Provider('openai')]
 #[MaxSteps(60)]
 #[Timeout(180)]
@@ -66,7 +63,6 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         private readonly ProjectWorkspace $workspace,
         private readonly array $history = [],
         private readonly Interview $interview = new Interview(allowed: false),
-        /** Catalog skills tagged on this request: their bodies are in the prompt, their references load on demand. */
         private readonly Collection $requestSkills = new Collection,
     ) {
         $this->completedUsage = new TextUsage;
@@ -86,14 +82,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         return $this->completedUsage;
     }
 
-    /**
-     * DESIGN.md is read into the instructions up to this size; the rest is cut.
-     */
     private const int MAX_DESIGN_CHARS = 6000;
 
-    /**
-     * SPEC.md is read into the instructions up to this size; the rest is cut.
-     */
     private const int MAX_SPEC_CHARS = 12000;
 
     public function instructions(): string
@@ -120,7 +110,6 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'round' => $this->interview->round,
             'maxRounds' => Interview::MAX_ROUNDS,
             'maxQuestions' => Interview::MAX_QUESTIONS,
-            // Names the instructions mention: a renamed tool or skill changes them too.
             'askQuestions' => AskQuestions::NAME,
             'loadSkill' => LoadSkill::NAME,
             'runChecks' => RunChecks::NAME,
@@ -178,7 +167,6 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
         ];
 
-        // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
         if ($this->interview->planning) {
             return [...$reading, new WriteFile($this->project, $this->workspace, onlyPath: ProjectSpec::PATH)];
         }
@@ -194,8 +182,6 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     }
 
     /**
-     * What the chat shows while a call of one of this run's tools runs.
-     *
      * @param  array<string, mixed>  $arguments
      */
     public function activityLabel(string $tool, array $arguments): string

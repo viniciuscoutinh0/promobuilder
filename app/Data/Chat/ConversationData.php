@@ -12,10 +12,6 @@ use App\Enums\SpecDraftState;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * A project's chat, oldest message first, and what the chat panel derives from it: the open round,
- * the pending spec draft, the answer at work and the one "Refazer" runs again.
- */
 final readonly class ConversationData
 {
     /**
@@ -33,17 +29,11 @@ final readonly class ConversationData
         return $last?->awaitsAnswers() === true ? $last : null;
     }
 
-    /**
-     * The spec draft waiting for the person's decision, if any (ADR 0006).
-     */
     public function pendingDraft(): ?Message
     {
         return $this->messages->last(fn (Message $message): bool => $message->spec_state === SpecDraftState::Pending);
     }
 
-    /**
-     * The answer queued or being generated, if any.
-     */
     public function activeAnswer(): ?Message
     {
         return $this->messages->first(fn (Message $message): bool => ! $message->status->isFinal());

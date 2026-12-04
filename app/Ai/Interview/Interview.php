@@ -10,8 +10,6 @@ use App\Data\Chat\QuestionData;
  * One agent run's interview state (docs/design.md, "Entrevista e spec"; ADR 0005): whether the
  * agent may ask questions in this run and the round it asked. Once a round is asked, the run
  * stops before the next model step and the answer is stored with the questions.
- *
- * The limits of a round live here: the ask_questions tool and the agent's instructions read them.
  */
 final class Interview
 {

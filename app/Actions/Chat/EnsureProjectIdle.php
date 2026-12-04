@@ -11,7 +11,7 @@ use App\Models\Project;
 
 /**
  * Locks the project row and refuses while the agent works on it. Call it inside the transaction of
- * a change to the project: two changes cannot both pass the check (sending, saving, restoring, approving).
+ * a change to the project: two changes cannot both pass the check.
  */
 final readonly class EnsureProjectIdle
 {

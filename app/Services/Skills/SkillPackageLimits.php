@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Skills;
 
 /**
- * What a catalog skill may hold (ADR 0008), whether it comes from a .zip (SkillPackageReader) or the
- * admin form (CatalogSkillForm). Sizes count bytes, the same on both paths, so pt-BR accents weigh
- * the same in the form and in the .zip.
+ * What a catalog skill may hold (ADR 0008), whether it comes from a .zip or the admin form. Sizes
+ * count bytes on both paths, so pt-BR accents weigh the same in the form and in the .zip.
  */
 final readonly class SkillPackageLimits
 {
@@ -26,9 +25,6 @@ final readonly class SkillPackageLimits
 
     private const string REFERENCE_PATH = '/\Areferences\/[A-Za-z0-9._\/-]+\.(md|txt)\z/';
 
-    /**
-     * A plain ASCII .md or .txt under references/, never climbing out of it.
-     */
     public static function isReferencePath(string $path): bool
     {
         return preg_match(self::REFERENCE_PATH, $path) === 1 && ! str_contains($path, '..');

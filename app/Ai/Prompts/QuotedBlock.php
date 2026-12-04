@@ -11,8 +11,6 @@ namespace App\Ai\Prompts;
 final class QuotedBlock
 {
     /**
-     * The intro, then the text in a ``` block the agent is told to read as data.
-     *
      * @param  string  $what  What the block holds, after "O bloco abaixo é" ("a saída do build").
      */
     public static function fence(string $intro, string $what, string $text, string $language = ''): string

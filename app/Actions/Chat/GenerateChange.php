@@ -23,9 +23,6 @@ use Illuminate\Support\Str;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Throwable;
 
-/**
- * Runs the coding agent for one request, commits its edits and records the new version.
- */
 final readonly class GenerateChange
 {
     public function __construct(

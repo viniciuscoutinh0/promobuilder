@@ -11,7 +11,6 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * A SKILL.md: a YAML frontmatter with name and description, then the instructions.
- * Shared by platform skills (files) and catalog skills (uploaded .zip).
  */
 final readonly class SkillMarkdown
 {

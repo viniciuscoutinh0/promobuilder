@@ -15,8 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 
 /**
- * Catalog skills tagged on the request being written (ADR 0008), picked in the composer's skill picker
- * (fed by SkillPickerQuery). The component sends `skillIds` with the request.
+ * Catalog skills tagged on the request being written (ADR 0008), picked in the composer's skill picker.
  */
 trait TagsSkills
 {

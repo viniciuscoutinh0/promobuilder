@@ -62,7 +62,6 @@
         }">
         <flux:card body="inset" variant="soft" size="sm">
         <flux:card.header>
-            {{-- The ways out of the interview stay one click away, but apart from the answering flow. --}}
             <div class="flex items-start justify-between gap-2">
                 <x-chat.markdown :text="$message->content" />
                 <flux:dropdown position="bottom" align="end">
@@ -134,7 +133,6 @@
         </div>
 
         <div class="mt-4 flex items-center justify-between gap-3">
-            {{-- Progress: one segment per question, filled up to the current one; answered ones can be revisited. --}}
             <div class="flex flex-1 items-center gap-1" x-show="questions.length > 1">
                 <template x-for="(q, index) in questions" :key="'step-' + q.id">
                     <button type="button" class="h-5.5 max-w-10 flex-1 rounded-full bg-clip-content py-2 motion-safe:transition-colors"

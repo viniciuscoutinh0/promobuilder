@@ -22,9 +22,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/**
- * The top of a project's page: its name (renamed here), the data access and the versions to restore.
- */
 final class Header extends Component
 {
     use AuthorizesProject;
@@ -33,9 +30,6 @@ final class Header extends Component
     #[Locked]
     public Project $project;
 
-    /**
-     * The name typed in the rename modal.
-     */
     public string $newName = '';
 
     public function mount(Project $project): void

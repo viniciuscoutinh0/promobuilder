@@ -1,4 +1,3 @@
-{{-- Catalog skills tagged on the request being written (ADR 0008), above the composer like the attachments. --}}
 @props(['skills'])
 
 @if ($skills->isNotEmpty())

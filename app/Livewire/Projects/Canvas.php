@@ -18,10 +18,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/**
- * The canvas of a project's page: the preview (with visual edits), the code, the files, the skills
- * and the data of the app.
- */
 final class Canvas extends Component
 {
     use AuthorizesProject;
@@ -54,9 +50,6 @@ final class Canvas extends Component
         return Auth::user()->can('update', $this->project);
     }
 
-    /**
-     * The "Banco" tab: shown to whoever may see the data of at least one environment.
-     */
     #[Computed]
     public function canSeeData(): bool
     {

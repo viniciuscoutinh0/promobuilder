@@ -10,7 +10,7 @@ Schedule::command('promobuilder:reap-stale-generations')
     ->withoutOverlapping()
     ->onOneServer();
 
-// Consistent nightly copies of the production app databases (kept 7 days, see config).
+// Consistent nightly copies of the production app databases (retention in config).
 Schedule::command('promobuilder:snapshot-app-databases')
     ->dailyAt('02:30')
     ->withoutOverlapping()

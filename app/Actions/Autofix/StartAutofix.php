@@ -33,14 +33,10 @@ final readonly class StartAutofix
     ) {}
 
     /**
-     * The automatic run after a build failed, billed to whoever produced the broken version and
-     * only while they may still edit the project.
-     *
      * @return Message|null The pending answer, or null when no fix was started.
      */
     public function handle(Version $version): ?Message
     {
-        // Only failures a code change can repair, and only so many in a row.
         if ($version->build_failure?->agentCanFix() !== true || $version->autofix_attempt >= self::MAX_ATTEMPTS) {
             return null;
         }

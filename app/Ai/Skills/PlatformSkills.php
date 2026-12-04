@@ -16,15 +16,13 @@ use Illuminate\Support\Facades\File;
  * holding its name and a description that tells the agent when to load it.
  *
  * They ship with the code, so a malformed one is a bug of the release, not of the request: it throws
- * InvalidPlatformSkill, and PlatformSkillsTest checks every shipped skill parses.
+ * InvalidPlatformSkill.
  */
 final readonly class PlatformSkills
 {
     public function __construct(private SkillMarkdown $markdown) {}
 
     /**
-     * Read once per instance: load_skill asks for a body and then for the names.
-     *
      * @return list<SkillMarkdownData> Sorted by name.
      *
      * @throws InvalidPlatformSkill

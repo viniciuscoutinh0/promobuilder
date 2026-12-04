@@ -7,9 +7,6 @@ namespace App\Data\Chat;
 use App\Enums\MessageKind;
 use App\Enums\SkillSource;
 
-/**
- * A request to the agent, as SendMessage stores it.
- */
 final readonly class ChatRequestData
 {
     /**
@@ -29,8 +26,6 @@ final readonly class ChatRequestData
     ) {}
 
     /**
-     * A request the person typed, with the skills they tagged on it.
-     *
      * @param  list<int>  $attachments
      * @param  list<int>  $skills
      */

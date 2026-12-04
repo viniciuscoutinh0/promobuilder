@@ -23,9 +23,6 @@ use Laravel\Ai\Streaming\Events\ToolResult;
  */
 final class AgentRun
 {
-    /**
-     * Streamed text is pushed to the browser in chunks, not per token.
-     */
     private const int BROADCAST_EVERY_CHARS = 40;
 
     public string $text = '';
@@ -79,26 +76,18 @@ final class AgentRun
         }
     }
 
-    /**
-     * The stream ended: the response's final text and usage replace what was gathered on the way.
-     */
     public function finish(?string $text, ?TextUsage $usage): void
     {
         $this->text = trim($text ?? $this->text);
         $this->usage = $usage ?? new TextUsage;
     }
 
-    /**
-     * Token usage of the steps finished so far, for a run stopped before its end.
-     */
     public function completedUsage(): TextUsage
     {
         return $this->agent->completedUsage();
     }
 
     /**
-     * The activity as stored on the answer: kept only when the agent used a tool.
-     *
      * @return list<array<string, mixed>>|null
      */
     public function storedActivity(): ?array
