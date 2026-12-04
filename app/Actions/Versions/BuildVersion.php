@@ -22,6 +22,7 @@ final readonly class BuildVersion
         private BuilderClient $builder,
         private StartAutofix $startAutofix,
         private PreparePreviewDatabase $prepareDatabase,
+        private FailBuild $failBuild,
     ) {}
 
     public function handle(Version $version): Version
@@ -60,21 +61,25 @@ final readonly class BuildVersion
             }
         }
 
+        if ($failure !== null) {
+            // Builds broken by the agent are repaired by the agent; people decide for their own edits.
+            if ($this->failBuild->handle($version, $failure, $log) && $version->source->isByAgent()) {
+                rescue(fn () => $this->startAutofix->handle($version));
+            }
+
+            return $version;
+        }
+
         $version->update([
-            'build_status' => $failure === null ? BuildStatus::Succeeded : BuildStatus::Failed,
+            'build_status' => BuildStatus::Succeeded,
             'build_log' => $log === '' ? null : $log,
-            'build_failure' => $failure,
+            'build_failure' => null,
             'app_config' => $appConfig,
             'app_migrations' => $appMigrations,
             'built_at' => now(),
         ]);
 
         VersionUpdated::send($version);
-
-        // Builds broken by the agent are repaired by the agent; people decide for their own edits.
-        if ($failure !== null && $version->source->isByAgent()) {
-            rescue(fn () => $this->startAutofix->handle($version));
-        }
 
         return $version;
     }
