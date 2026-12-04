@@ -26,10 +26,11 @@ final readonly class StyleViolationsQuery
     public function handle(Project $project): array
     {
         $pattern = '/(?<![\w-])(?:(?:'.self::UTILITIES.')-(?:(?:'.self::PALETTE.')-\d{2,3}|white|black)\b|#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b)/';
+        $tokens = config('promobuilder.design_tokens.css_file');
         $files = array_filter(
             $this->workspace->listFiles($project),
             fn (string $file): bool => AppCodePaths::isAgentOwned($file)
-                && $file !== 'src/design-tokens.css'
+                && $file !== $tokens
                 && preg_match('/\.(tsx?|css)$/', $file) === 1,
         );
         sort($files);
