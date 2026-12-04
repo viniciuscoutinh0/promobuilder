@@ -98,7 +98,7 @@ final readonly class FileTextExtractor
             $rows = $this->rows($sheet);
             $count = max(0, count($rows) - 1);
             $sheets[] = "{$sheet->getTitle()} ({$count} linhas)";
-            $parts[] = "## Aba: {$sheet->getTitle()} ({$count} linhas de dados)\n\n".$this->markdownTable(array_slice($rows, 0, self::SAMPLE_ROWS + 1))
+            $parts[] = ExtractedText::section(ExtractedText::sheet($sheet->getTitle())." ({$count} linhas de dados)", $this->markdownTable(array_slice($rows, 0, self::SAMPLE_ROWS + 1)))
                 .($count > self::SAMPLE_ROWS ? "\n\n[Mostrando ".self::SAMPLE_ROWS." de {$count} linhas.]" : '');
         }
 
@@ -188,7 +188,7 @@ final readonly class FileTextExtractor
             $style = (string) $xpath->evaluate('string(.//w:pStyle/@w:val)', $node);
             $level = preg_match('/^(?:Heading|T[ií]tulo)\s*([1-6])$/iu', $style, $match) === 1 ? (int) $match[1] : (strcasecmp($style, 'Title') === 0 ? 1 : 0);
             $title ??= $level > 0 ? $text : null;
-            $lines[] = $level > 0 ? str_repeat('#', $level).' '.$text : $text;
+            $lines[] = $level > 0 ? ExtractedText::heading($level, $text) : $text;
         }
 
         $first = $title ?? ($lines[0] ?? '');
@@ -225,7 +225,7 @@ final readonly class FileTextExtractor
                 }
             }
 
-            $parts[] = "## Slide {$number}\n\n".implode("\n", $paragraphs);
+            $parts[] = ExtractedText::section(ExtractedText::slide($number), implode("\n", $paragraphs));
         }
 
         return new ExtractedFileData('Apresentação · '.count($slides).(count($slides) === 1 ? ' slide' : ' slides'), implode("\n\n", $parts));
@@ -240,7 +240,7 @@ final readonly class FileTextExtractor
             $text = trim($page->getText());
 
             if ($text !== '') {
-                $parts[] = '## Página '.($number + 1)."\n\n".$text;
+                $parts[] = ExtractedText::section(ExtractedText::page($number + 1), $text);
             }
         }
 
