@@ -7,6 +7,7 @@ use App\Enums\BuildFailure;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
 use App\Models\Message;
@@ -127,6 +128,14 @@ it('still fixes any failure when a person asks for it', function (): void {
 
     expect(app(StartAutofix::class)->requested($version, $version->project->owner))->not->toBeNull();
 });
+
+it('lets a person asking for a fix see why the chat refused it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create();
+    Message::factory()->for($version->project)->pending()->create();
+
+    app(StartAutofix::class)->requested($version, $version->project->owner);
+})->throws(GenerationInProgress::class);
 
 it('keeps the build log from breaking out of its quoted block', function (): void {
     Queue::fake([GenerateChangeJob::class]);

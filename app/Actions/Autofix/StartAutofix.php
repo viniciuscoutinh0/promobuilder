@@ -43,19 +43,33 @@ final readonly class StartAutofix
 
         $author = $version->creator;
 
-        return $author === null ? null : $this->start($version, $author, $version->autofix_attempt + 1);
+        if ($author === null) {
+            return null;
+        }
+
+        try {
+            return $this->start($version, $author, $version->autofix_attempt + 1);
+        } catch (ChatException) {
+            // Busy project or spent quota: the failed build stays visible with its "Corrigir" button.
+            return null;
+        }
     }
 
     /**
      * "Corrigir" on a failed build: a new series of attempts, billed to whoever asked.
      *
-     * @return Message|null The pending answer, or null when no fix was started.
+     * @return Message|null The pending answer, or null when the build did not fail.
+     *
+     * @throws ChatException When the chat refuses the request (busy project, spent quota).
      */
     public function requested(Version $version, User $user): ?Message
     {
         return $this->start($version, $user, 1);
     }
 
+    /**
+     * @throws ChatException
+     */
     private function start(Version $version, User $user, int $attempt): ?Message
     {
         $project = $version->project()->firstOrFail();
@@ -76,12 +90,7 @@ final readonly class StartAutofix
             autofixAttempt: $attempt,
         );
 
-        try {
-            return $this->sendMessage->handle($project, $user, $request);
-        } catch (ChatException) {
-            // Busy project or spent quota: the failed build stays visible with its "Corrigir" button.
-            return null;
-        }
+        return $this->sendMessage->handle($project, $user, $request);
     }
 
     /**

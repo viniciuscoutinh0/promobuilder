@@ -499,15 +499,18 @@ final class Chat extends Component
         }
 
         $version = $this->currentVersion;
-        $answer = $version === null ? null : app(StartAutofix::class)->requested($version, Auth::user());
 
-        if ($answer === null) {
-            Flux::toast('Não foi possível iniciar a correção agora. Tente novamente em instantes.', variant: 'warning');
+        $this->orToastRefusal(function () use ($version): void {
+            $answer = $version === null ? null : app(StartAutofix::class)->requested($version, Auth::user());
 
-            return;
-        }
+            if ($answer === null) {
+                Flux::toast('Não foi possível iniciar a correção agora. Tente novamente em instantes.', variant: 'warning');
 
-        $this->watch($answer);
+                return;
+            }
+
+            $this->watch($answer);
+        });
     }
 
     /**

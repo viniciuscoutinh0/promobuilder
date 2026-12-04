@@ -353,6 +353,20 @@ it('starts a fix for the failed current build on request', function (): void {
     Queue::assertPushed(GenerateChangeJob::class);
 });
 
+it('tells the person why a requested build fix was refused', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->failedBuild()->create(['source' => VersionSource::Manual]);
+    $project->update(['current_version_id' => $version->id]);
+    Message::factory()->for($project)->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->call('fixBuild')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Aguarde a resposta atual terminar.');
+
+    Queue::assertNothingPushed();
+});
+
 it('does not let viewers start fixes', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
