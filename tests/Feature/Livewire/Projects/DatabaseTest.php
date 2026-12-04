@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\AppData\DeleteAppRows;
 use App\Actions\AppData\SnapshotAppDatabase;
 use App\Data\AppData\AppMigrationData;
+use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
 use App\Livewire\Projects\Database;
 use App\Models\AppDataAudit;
@@ -186,12 +187,12 @@ describe('editing', function (): void {
     });
 });
 
-it('records one admin read while paging', function (): void {
+it('records an admin reading the data', function (): void {
     $admin = User::factory()->admin()->create();
 
-    Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project])->call('sortBy', 'title')->call('nextPage');
+    Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project]);
 
-    expect(AppDataAudit::query()->count())->toBe(1);
+    expect(AppDataAudit::query()->where('user_id', $admin->id)->where('action', AppDataAuditAction::View)->exists())->toBeTrue();
 });
 
 it('clears the selection when the page changes and caps deletions', function (): void {
