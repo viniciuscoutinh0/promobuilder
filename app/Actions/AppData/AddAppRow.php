@@ -25,7 +25,7 @@ final readonly class AddAppRow
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, array $values): array
     {
-        $appTable = $this->rows->table($project, $environment, $table, $user);
+        $appTable = $this->store->panelTable($project, $environment, $table, $user);
         $values = $this->rows->values($appTable, $values);
 
         return $this->audited->handle($project, $user, $environment, AppDataAuditAction::Insert, $table, null, null,

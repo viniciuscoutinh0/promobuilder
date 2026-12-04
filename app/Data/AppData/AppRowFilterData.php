@@ -19,4 +19,12 @@ final readonly class AppRowFilterData
         public int $page = 1,
         public int $perPage = 50,
     ) {}
+
+    /**
+     * Rows before the page.
+     */
+    public function offset(): int
+    {
+        return ($this->page - 1) * $this->perPage;
+    }
 }

@@ -51,8 +51,8 @@ final readonly class BrowseAppTableQuery
         $count = $db->prepare("SELECT count(*) {$from}");
         $count->execute($bindings);
 
-        $rows = $db->prepare("SELECT * {$from}{$this->order($filter)} LIMIT ? OFFSET ?");
-        $rows->execute([...$bindings, $filter->perPage, ($filter->page - 1) * $filter->perPage]);
+        $rows = $db->prepare("SELECT * {$from}".RowConditions::orderBy($filter).' LIMIT ? OFFSET ?');
+        $rows->execute([...$bindings, $filter->perPage, $filter->offset()]);
 
         return ['rows' => $rows->fetchAll(), 'total' => (int) $count->fetchColumn()];
     }
@@ -69,7 +69,7 @@ final readonly class BrowseAppTableQuery
         }
 
         [$from, $bindings] = $this->from($table, $filter);
-        $statement = $db->prepare("SELECT * {$from}{$this->order($filter)}");
+        $statement = $db->prepare("SELECT * {$from}".RowConditions::orderBy($filter));
         $statement->execute($bindings);
 
         while (($row = $statement->fetch()) !== false) {
@@ -85,12 +85,5 @@ final readonly class BrowseAppTableQuery
         [$conditions, $bindings] = RowConditions::build($filter->where);
 
         return ['FROM '.AppSchemaRules::quote($table->name).RowConditions::where($conditions), $bindings];
-    }
-
-    private function order(AppRowFilterData $filter): string
-    {
-        $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
-
-        return ' ORDER BY '.AppSchemaRules::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
     }
 }

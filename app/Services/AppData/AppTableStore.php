@@ -19,6 +19,7 @@ use App\Exceptions\Apps\AppResultTooLarge;
 use App\Exceptions\Apps\AppRowRejected;
 use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
+use App\Models\User;
 use PDO;
 use PDOException;
 
@@ -39,27 +40,34 @@ final class AppTableStore
         private readonly AppSchema $schema,
     ) {}
 
-    public function schemaOf(AppTableData $table): AppTableSchemaData
+    /**
+     * A table the app declared, as the calling user reaches it.
+     */
+    public function appTable(AppContextData $context, string $name): AppTableData
     {
-        $key = $this->key($table->project, $table->environment);
-        $this->schemas[$key] ??= $this->schema->tables($this->db($table->project, $table->environment));
+        $access = $context->manifest->access($name) ?? throw AppTableNotDeclared::named($name);
 
-        // Declared in the manifest but gone from the database (dropped by a later migration).
-        return $this->schemas[$key][$table->name] ?? throw AppTableNotDeclared::named($table->name);
+        return $this->table($context->project, $context->environment, $name, $access, $context->user->id);
+    }
+
+    /**
+     * A table as the "Banco" panel reaches it: every user's rows, so it works as shared.
+     */
+    public function panelTable(Project $project, AppEnvironment $environment, string $name, User $user): AppTableData
+    {
+        return $this->table($project, $environment, $name, TableAccess::Shared, $user->id);
     }
 
     public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
     {
         [$conditions, $bindings] = $this->conditions($table, $filter->where);
         $columns = $filter->select === [] ? '*' : implode(', ', array_map($this->quote(...), $filter->select));
-        $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
 
-        $sql = "SELECT {$columns} FROM {$this->quote($table->name)}".$this->whereClause($conditions)
-            ." ORDER BY {$this->quote($filter->orderBy)} {$direction}, \"id\" {$direction} LIMIT ? OFFSET ?";
+        $sql = "SELECT {$columns} FROM {$this->quote($table->name)}".$this->whereClause($conditions).RowConditions::orderBy($filter).' LIMIT ? OFFSET ?';
 
         $rows = $this->run($table, function (PDO $db) use ($sql, $bindings, $filter): array {
             $statement = $db->prepare($sql);
-            $statement->execute([...$bindings, $filter->perPage + 1, ($filter->page - 1) * $filter->perPage]);
+            $statement->execute([...$bindings, $filter->perPage + 1, $filter->offset()]);
 
             return $statement->fetchAll();
         });
@@ -188,6 +196,19 @@ final class AppTableStore
         } catch (PDOException $exception) {
             throw $this->translate($exception);
         }
+    }
+
+    /**
+     * Declared in the manifest but gone from the database (dropped by a later migration) is not
+     * declared either.
+     */
+    private function table(Project $project, AppEnvironment $environment, string $name, TableAccess $access, int $userId): AppTableData
+    {
+        $key = $this->key($project, $environment);
+        $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
+        $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
+
+        return new AppTableData($project, $environment, $name, $access, $userId, $schema);
     }
 
     /**

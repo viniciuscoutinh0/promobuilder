@@ -8,7 +8,6 @@ use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\AppData\AppPanelRows;
 use App\Services\AppData\AppTableStore;
 
 final readonly class DeleteAppRows
@@ -16,7 +15,6 @@ final readonly class DeleteAppRows
     public const int MAX_ROWS = 100;
 
     public function __construct(
-        private AppPanelRows $rows,
         private AppTableStore $store,
         private AuditProductionWrite $audited,
     ) {}
@@ -26,7 +24,7 @@ final readonly class DeleteAppRows
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, array $ids): int
     {
-        $appTable = $this->rows->table($project, $environment, $table, $user);
+        $appTable = $this->store->panelTable($project, $environment, $table, $user);
         $deleted = 0;
 
         foreach (array_slice(array_values(array_unique($ids)), 0, self::MAX_ROWS) as $id) {

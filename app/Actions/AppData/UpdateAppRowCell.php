@@ -25,7 +25,7 @@ final readonly class UpdateAppRowCell
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, int $id, string $column, ?string $value): array
     {
-        $appTable = $this->rows->table($project, $environment, $table, $user);
+        $appTable = $this->store->panelTable($project, $environment, $table, $user);
         $values = $this->rows->values($appTable, [$column => $value]);
         $before = $this->store->find($appTable, $id) ?? throw AppRowNotFound::in($table, $id);
 
