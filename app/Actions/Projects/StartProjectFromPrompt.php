@@ -9,6 +9,7 @@ use App\Actions\Chat\SendMessage;
 use App\Actions\Files\ExtractProjectFile;
 use App\Actions\Files\StoreProjectUploads;
 use App\Actions\Skills\ResolveMessageSkills;
+use App\Data\Chat\ChatRequestData;
 use App\Data\Projects\StartedProjectData;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Models\Project;
@@ -53,10 +54,10 @@ final readonly class StartProjectFromPrompt
         }
 
         try {
-            $this->sendMessage->handle($project, $owner, $prompt, planMode: $planMode, attachments: $stored->ids(), skills: $skills);
-        } catch (DailyQuotaExceeded) {
+            $this->sendMessage->handle($project, $owner, ChatRequestData::typed($prompt, $planMode, $stored->ids(), $skills));
+        } catch (DailyQuotaExceeded $exception) {
             // Spent by another tab in the meantime: the project exists, the request did not run.
-            return new StartedProjectData($project, queued: false, refusals: $stored->refusals);
+            return new StartedProjectData($project, queued: false, refusals: $stored->refusals, notQueuedNotice: $exception->notice());
         }
 
         return new StartedProjectData($project, queued: true, refusals: $stored->refusals);

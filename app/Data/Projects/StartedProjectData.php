@@ -14,10 +14,12 @@ final readonly class StartedProjectData
 {
     /**
      * @param  list<string>  $refusals  one notice per attached file that could not be kept
+     * @param  string|null  $notQueuedNotice  why the request was not sent, for people (when not queued)
      */
     public function __construct(
         public Project $project,
         public bool $queued,
         public array $refusals = [],
+        public ?string $notQueuedNotice = null,
     ) {}
 }

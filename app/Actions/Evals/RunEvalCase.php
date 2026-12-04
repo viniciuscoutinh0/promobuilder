@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace App\Actions\Evals;
 
 use App\Actions\Chat\AnswerQuestions;
-use App\Actions\Chat\ApproveSpecDraft;
+use App\Actions\Chat\BuildFromSpec;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
 use App\Ai\Interview\Interview;
+use App\Data\Chat\ChatRequestData;
 use App\Data\Chat\QuestionData;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
-use App\Enums\MessageKind;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
@@ -66,7 +66,7 @@ final readonly class RunEvalCase
         private AnswerQuestions $answerQuestions,
         private OpenQuestionRoundQuery $openRound,
         private PendingSpecDraftQuery $pendingDraft,
-        private ApproveSpecDraft $approveSpecDraft,
+        private BuildFromSpec $buildFromSpec,
         private StoreProjectFile $storeProjectFile,
         private ProjectSpec $spec,
     ) {}
@@ -112,7 +112,7 @@ final readonly class RunEvalCase
             $attachments = $this->uploadFiles($case, $project, $user);
 
             foreach ($case->prompts as $index => $prompt) {
-                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0, attachments: $index === 0 ? $attachments : []);
+                $this->sendMessage->handle($project, $user, ChatRequestData::typed($prompt, $case->plan && $index === 0, $index === 0 ? $attachments : []));
                 $this->settleInterview($project, $user);
             }
         } catch (FailoverableException $exception) {
@@ -179,8 +179,7 @@ final readonly class RunEvalCase
             $draft = $this->pendingDraft->handle($project);
 
             if ($draft !== null) {
-                $this->approveSpecDraft->handle($draft, $user);
-                $this->sendMessage->handle($project, $user, 'Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+                $this->buildFromSpec->handle($project, $user, $draft);
             }
 
             return;

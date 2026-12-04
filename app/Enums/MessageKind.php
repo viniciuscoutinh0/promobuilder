@@ -14,13 +14,4 @@ enum MessageKind: string
     case Answers = 'answers';
     // "Gerar app" after an interview, or skipping the rest of it: build from SPEC.md, no questions.
     case BuildSpec = 'build_spec';
-
-    /**
-     * Requests the platform sends on top of a typed one (fixes, interview answers, building the spec):
-     * they follow the skills tagged on that typed request instead of their own (ADR 0008).
-     */
-    public function inheritsSkills(): bool
-    {
-        return $this !== self::Prompt;
-    }
 }

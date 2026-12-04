@@ -148,20 +148,19 @@ it('counts the runtime fixes in a row and stops after two', function (): void {
 
     $fixes = $project->messages()->where('role', MessageRole::User->value)->orderBy('id')->get();
     expect($fixes)->toHaveCount(2)
-        ->and($fixes->pluck('kind')->all())->toBe([MessageKind::RuntimeFix, MessageKind::RuntimeFix])
-        ->and($fixes->pluck('autofix_attempt')->all())->toBe([1, 2]);
+        ->and($fixes->pluck('kind')->all())->toBe([MessageKind::RuntimeFix, MessageKind::RuntimeFix]);
 });
 
 it('starts a new series of runtime fixes after a prompt of the person', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
-    Message::factory()->for($project)->count(2)->create(['kind' => MessageKind::RuntimeFix, 'autofix_attempt' => 1]);
+    Message::factory()->for($project)->count(2)->create(['kind' => MessageKind::RuntimeFix]);
     Message::factory()->for($project)->create(['kind' => MessageKind::Prompt]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->call('fixRuntimeError', 'TypeError: x', '');
 
-    expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->autofix_attempt)->toBe(1);
+    expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->kind)->toBe(MessageKind::RuntimeFix);
 });
 
 function openRound(Project $project): Message

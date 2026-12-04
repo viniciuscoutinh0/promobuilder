@@ -6,9 +6,11 @@ namespace App\Actions\Chat;
 
 use App\Ai\Interview\RoundText;
 use App\Data\Chat\AnswerData;
+use App\Data\Chat\ChatRequestData;
 use App\Data\Chat\QuestionData;
 use App\Enums\MessageKind;
 use App\Enums\QuestionType;
+use App\Enums\SkillSource;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Models\Message;
 use App\Models\User;
@@ -43,14 +45,13 @@ final readonly class AnswerQuestions
             $normalized[$question->id] = $this->answer($question, $answers[$question->id] ?? null);
         }
 
-        return $this->sendMessage->handle(
-            $project,
-            $user,
+        return $this->sendMessage->handle($project, $user, new ChatRequestData(
             RoundText::answers($questions, $normalized),
             MessageKind::Answers,
-            answers: $normalized,
+            SkillSource::InheritLatest,
             planMode: (bool) $round->plan_mode,
-        );
+            answers: $normalized,
+        ));
     }
 
     private function answer(QuestionData $question, mixed $answer): AnswerData

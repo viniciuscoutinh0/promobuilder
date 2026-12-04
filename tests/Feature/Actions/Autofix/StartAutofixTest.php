@@ -119,7 +119,7 @@ it('still fixes any failure when a person asks for it', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $version = Version::factory()->failedBuild()->create(['build_failure' => BuildFailure::Timeout]);
 
-    expect(app(StartAutofix::class)->handle($version, $version->project->owner))->not->toBeNull();
+    expect(app(StartAutofix::class)->requested($version, $version->project->owner))->not->toBeNull();
 });
 
 it('keeps the build log from breaking out of its quoted block', function (): void {

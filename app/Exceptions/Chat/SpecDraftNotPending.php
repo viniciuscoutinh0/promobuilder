@@ -15,4 +15,9 @@ final class SpecDraftNotPending extends ChatException
     {
         return new self("Spec draft [{$draft->id}] is no longer pending.");
     }
+
+    public function notice(): string
+    {
+        return 'Este rascunho já foi decidido.';
+    }
 }

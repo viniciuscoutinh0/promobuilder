@@ -10,12 +10,13 @@ use App\Actions\Visual\InspectElement;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
 use App\Exceptions\Builder\BuilderException;
-use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Visual\PreviewOutdated;
 use App\Exceptions\Visual\VisualEditUnsupported;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\ToastsChatRefusals;
+use App\Models\Message;
 use App\Models\Project;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -31,6 +32,7 @@ use Livewire\Component;
 final class VisualEdit extends Component
 {
     use AuthorizesProject;
+    use ToastsChatRefusals;
 
     #[Locked]
     public Project $project;
@@ -143,8 +145,8 @@ final class VisualEdit extends Component
 
         try {
             $version = $applyEdit->handle($this->project, Auth::user(), $target, (int) $this->versionId, $text, $className);
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
+        } catch (GenerationInProgress $exception) {
+            $this->toastRefusal($exception);
 
             return;
         } catch (PreviewOutdated) {
@@ -182,15 +184,9 @@ final class VisualEdit extends Component
 
         $element = new VisualElementData($target, $this->tag, $this->originalText, $this->classEditable, $this->originalClass, $this->snippet);
 
-        try {
-            $answer = $askAi->handle($this->project, Auth::user(), $element, trim($this->instruction));
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
+        $answer = $this->orToastRefusal(fn (): Message => $askAi->handle($this->project, Auth::user(), $element, trim($this->instruction)));
 
-            return;
-        } catch (DailyQuotaExceeded) {
-            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
-
+        if ($answer === null) {
             return;
         }
 

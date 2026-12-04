@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Chat\SendMessage;
 use App\Actions\Versions\RecordVersion;
+use App\Data\Chat\ChatRequestData;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
@@ -128,7 +129,7 @@ it('ignores a pick made in a preview of an older version', function (): void {
 });
 
 it('streams the answer of a prompt sent from the visual panel', function (): void {
-    $answer = app(SendMessage::class)->handle($this->project, $this->project->owner, 'Mude o título');
+    $answer = app(SendMessage::class)->handle($this->project, $this->project->owner, ChatRequestData::typed('Mude o título'));
 
     Livewire::actingAs($this->project->owner)->test(Show::class, ['project' => $this->project])
         ->dispatch('generation-queued', messageId: $answer->id)
