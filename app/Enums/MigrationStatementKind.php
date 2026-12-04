@@ -7,15 +7,15 @@ namespace App\Enums;
 /**
  * Statements an app migration may contain (docs/design.md, "Dados próprios").
  */
-enum MigrationStatementKind: string
+enum MigrationStatementKind
 {
-    case CreateTable = 'create_table';
-    case AddColumn = 'add_column';
-    case DropColumn = 'drop_column';
-    case DropTable = 'drop_table';
-    case CreateIndex = 'create_index';
-    case DropIndex = 'drop_index';
-    case Insert = 'insert';
+    case CreateTable;
+    case AddColumn;
+    case DropColumn;
+    case DropTable;
+    case CreateIndex;
+    case DropIndex;
+    case Insert;
 
     /**
      * Removes data the previous version of the app may still read: publishing asks first.

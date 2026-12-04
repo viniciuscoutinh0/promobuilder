@@ -44,6 +44,8 @@ final class HouseDatabase
      */
     private static array $opened = [];
 
+    public function __construct(private readonly ReadOnlySql $readOnlySql) {}
+
     /**
      * Checks that the connection answers and, on SQL Server, that its login cannot write.
      */
@@ -162,7 +164,7 @@ final class HouseDatabase
     public function runQuery(NamedQuery $query, array $parameters): array
     {
         $limit = (int) config('promobuilder.house_data.max_query_rows');
-        $statement = app(ReadOnlySql::class)->positional($query->sql);
+        $statement = $this->readOnlySql->positional($query->sql);
         $bindings = array_map(fn (string $name): mixed => $parameters[$name] ?? null, $statement['names']);
         // Described queries return typed values like datasets.
         $types = $query->columnTypes();
@@ -224,7 +226,7 @@ final class HouseDatabase
         $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.ColumnType::from($parameter['type'])->sqlServerDeclaration(), $parameters));
 
         $columns = [];
-        foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [app(ReadOnlySql::class)->atNamed($sql), $declarations]) as $row) {
+        foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [$this->readOnlySql->atNamed($sql), $declarations]) as $row) {
             if (! (bool) $row->is_hidden && $row->name !== null) {
                 $columns[(string) $row->name] = (string) $row->system_type_name;
             }
@@ -238,7 +240,7 @@ final class HouseDatabase
      */
     private function describeOnSqlite(ConnectionInterface $db, string $sql): array
     {
-        $statement = app(ReadOnlySql::class)->positional($sql);
+        $statement = $this->readOnlySql->positional($sql);
         /** @var Connection $db */
         $pdo = $db->getPdo();
         $pdo->beginTransaction();

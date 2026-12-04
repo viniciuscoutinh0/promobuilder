@@ -3,11 +3,12 @@
     <aside class="flex w-56 shrink-0 flex-col gap-3 border-e border-zinc-200 p-3 dark:border-zinc-700">
         @if (count($this->allowedEnvironments) > 1)
             <flux:radio.group variant="segmented" size="sm" :value="$environment" x-on:change="$wire.selectEnvironment($event.target.value)">
-                <flux:radio value="preview" label="Preview" />
-                <flux:radio value="production" label="Produção" />
+                @foreach ($this->allowedEnvironments as $option)
+                    <flux:radio :value="$option->value" :label="$option->label()" />
+                @endforeach
             </flux:radio.group>
         @else
-            <flux:badge size="sm">{{ $environment === 'production' ? 'Produção' : 'Preview' }}</flux:badge>
+            <flux:badge size="sm">{{ \App\Enums\AppEnvironment::from($environment)->label() }}</flux:badge>
         @endif
 
         <flux:navlist class="min-h-0 flex-1 overflow-y-auto">
