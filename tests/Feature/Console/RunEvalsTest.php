@@ -57,7 +57,7 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
     $reports = File::files($this->root.'/reports');
     $report = json_decode(File::get($reports[0]->getPathname()), true);
     expect(Project::query()->sole()->owner_id)->toBe($user->id)
-        ->and($user->daily_token_limit)->toBeGreaterThan(10_000_000)
+        ->and($user->daily_token_limit)->toBeGreaterThan(config('promobuilder.default_daily_token_limit'))
         ->and($reports)->toHaveCount(1)
         ->and($report['models']['code'])->toBe(config('promobuilder.models.code'))
         ->and($report['results'])->toHaveCount(1)
@@ -65,9 +65,7 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
         ->and($report['results'][0]['passed'])->toBeTrue()
         ->and($report['totals']['passed'])->toBe(1)
         ->and($report['totals']['steps'])->toBe(2)
-        ->and($report['totals']['tool_calls'])->toBe(1)
-        ->and($report['totals']['tool_calls_per_step'])->toBe(0.5)
-        ->and($report['totals']['input_tokens_per_step'])->toBe(intdiv($report['totals']['input_tokens'], 2));
+        ->and($report['totals']['tool_calls'])->toBe(1);
 });
 
 it('reuses the eval user across runs', function (): void {

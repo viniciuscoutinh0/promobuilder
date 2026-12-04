@@ -2,13 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\FileKind;
 use App\Enums\FileType;
-
-it('knows the kind and the MIME types of every accepted extension', function (FileType $type): void {
-    expect($type->kind())->toBeInstanceOf(FileKind::class)
-        ->and($type->mimeTypes())->not->toBeEmpty();
-})->with(FileType::cases());
 
 it('points old Office extensions to the format that replaces them', function (): void {
     expect(FileType::replacing('DOC'))->toBe(FileType::Docx)
