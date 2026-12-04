@@ -11,12 +11,14 @@ use Illuminate\Support\Str;
 
 final readonly class UsersForAdminQuery
 {
+    private const int PER_PAGE = 25;
+
     /**
      * Users with their groups and today's token usage (as tokens_today).
      *
      * @return LengthAwarePaginator<int, User>
      */
-    public function handle(string $search = '', int $perPage = 25): LengthAwarePaginator
+    public function handle(string $search = ''): LengthAwarePaginator
     {
         $term = '%'.Str::lower(trim($search)).'%';
 
@@ -34,6 +36,6 @@ final readonly class UsersForAdminQuery
                 ->orWhereRaw('lower(email) like ?', [$term])))
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate($perPage);
+            ->paginate(self::PER_PAGE);
     }
 }
