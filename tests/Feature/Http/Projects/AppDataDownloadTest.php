@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Data\AppData\AppMigrationData;
+use App\Data\AppData\AppRowFilterData;
 use App\Enums\AppEnvironment;
 use App\Models\AppDataAudit;
 use App\Models\Project;
@@ -34,7 +35,7 @@ afterEach(function (): void {
 function csvUrl(Project $project, string $environment, array $query = []): string
 {
     return URL::temporarySignedRoute('projects.data.csv', now()->addMinutes(5), [
-        'project' => $project->slug, 'environment' => $environment, 'table' => 'tasks', 'columns' => 'id,title', ...$query,
+        'project' => $project->slug, 'environment' => $environment, 'table' => 'tasks', ...(new AppRowFilterData(select: ['id', 'title']))->toQuery(), ...$query,
     ]);
 }
 
@@ -72,6 +73,7 @@ it('keeps cells that look like formulas as text', function (): void {
 it('refuses CSV links with a malformed filter', function (string $where): void {
     $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', ['where' => $where]))->assertNotFound();
 })->with([
+    'not JSON' => ['{title'],
     'not an object' => ['5'],
     'unknown operator' => [json_encode(['title' => ['between' => 1]])],
     'column the table no longer has' => [json_encode(['nada' => 1])],
