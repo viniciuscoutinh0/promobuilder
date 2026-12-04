@@ -59,6 +59,7 @@ it('starts an automatic fix when a build made by the agent fails', function (Ver
     'autofix' => [VersionSource::Autofix, true],
     'manual' => [VersionSource::Manual, false],
     'restore' => [VersionSource::Restore, false],
+    'spec approval' => [VersionSource::Spec, false],
 ]);
 
 it('stores the app manifest of a successful build', function (): void {

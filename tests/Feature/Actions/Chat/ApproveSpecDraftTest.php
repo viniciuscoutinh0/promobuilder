@@ -29,7 +29,7 @@ it('writes the draft as SPEC.md in an app spec version and marks it approved', f
     $version = app(ApproveSpecDraft::class)->handle($this->draft, $this->project->owner);
 
     expect($version->summary)->toBe('Spec do app')
-        ->and($version->source)->toBe(VersionSource::Chat)
+        ->and($version->source)->toBe(VersionSource::Spec)
         ->and(app(ProjectWorkspace::class)->readFile($this->project, 'SPEC.md'))->toContain('## Objetivo')
         ->and($this->draft->refresh()->spec_state)->toBe(SpecDraftState::Approved);
     Queue::assertPushed(BuildVersionJob::class);

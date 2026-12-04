@@ -12,6 +12,7 @@ enum VersionSource: string
     case Visual = 'visual';
     case Autofix = 'autofix';
     case Restore = 'restore';
+    case Spec = 'spec';
 
     public function label(): string
     {
@@ -22,6 +23,7 @@ enum VersionSource: string
             self::Visual => 'Edição visual',
             self::Autofix => 'Correção automática',
             self::Restore => 'Restauração',
+            self::Spec => 'Spec aprovada',
         };
     }
 
@@ -31,6 +33,15 @@ enum VersionSource: string
     public function isByAgent(): bool
     {
         return in_array($this, self::byAgent(), true);
+    }
+
+    /**
+     * Changed by a person, so the agent is told to read the files again before its next change.
+     * The template is neither: it is the starting point the agent works from.
+     */
+    public function isHandEdit(): bool
+    {
+        return $this !== self::Template && ! $this->isByAgent();
     }
 
     /**

@@ -39,7 +39,7 @@ final readonly class ApproveSpecDraft
         return $this->commitChange->handle(
             $project,
             $user,
-            VersionSource::Chat,
+            VersionSource::Spec,
             self::SUMMARY,
             self::SUMMARY,
             function () use ($draft, $project): void {
