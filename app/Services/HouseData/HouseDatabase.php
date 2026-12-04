@@ -164,11 +164,8 @@ final class HouseDatabase
         $limit = (int) config('promobuilder.house_data.max_query_rows');
         $statement = app(ReadOnlySql::class)->positional($query->sql);
         $bindings = array_map(fn (string $name): mixed => $parameters[$name] ?? null, $statement['names']);
-        // Described queries return typed values like datasets (SQL Server sends decimals as strings).
-        $types = [];
-        foreach ($query->columns ?? [] as $column) {
-            $types[$column['name']] = ColumnType::from($column['type']);
-        }
+        // Described queries return typed values like datasets.
+        $types = $query->columnTypes();
 
         return $this->attempt($query->connection, function (ConnectionInterface $db) use ($statement, $bindings, $limit, $types): array {
             $rows = [];
@@ -224,14 +221,7 @@ final class HouseDatabase
      */
     private function describeOnSqlServer(ConnectionInterface $db, string $sql, array $parameters): array
     {
-        $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.match (ColumnType::from($parameter['type'])) {
-            ColumnType::Integer => 'bigint',
-            ColumnType::Decimal => 'decimal(38, 10)',
-            ColumnType::Boolean => 'bit',
-            ColumnType::Date => 'date',
-            ColumnType::DateTime => 'datetime2',
-            ColumnType::String => 'nvarchar(4000)',
-        }, $parameters));
+        $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.ColumnType::from($parameter['type'])->sqlServerDeclaration(), $parameters));
 
         $columns = [];
         foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [app(ReadOnlySql::class)->atNamed($sql), $declarations]) as $row) {
@@ -298,14 +288,7 @@ final class HouseDatabase
     private function typed(array $row, array $types): array
     {
         foreach ($types as $column => $type) {
-            $value = $row[$column] ?? null;
-
-            $row[$column] = $value === null ? null : match ($type) {
-                ColumnType::Integer => (int) $value,
-                ColumnType::Decimal => (float) $value,
-                ColumnType::Boolean => (bool) $value,
-                default => mb_convert_encoding((string) $value, 'UTF-8', 'UTF-8'),
-            };
+            $row[$column] = $type->fromDatabase($row[$column] ?? null);
         }
 
         return $row;

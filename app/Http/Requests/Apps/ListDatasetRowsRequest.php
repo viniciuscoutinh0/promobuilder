@@ -6,6 +6,7 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Apps\AppContextData;
 use App\Data\HouseData\DatasetFilterData;
+use App\Enums\GrantableKind;
 use App\Exceptions\Apps\AppDataNotGranted;
 use App\Http\Requests\Apps\Concerns\ValidatesListing;
 use App\Models\Dataset;
@@ -30,7 +31,7 @@ final class ListDatasetRowsRequest extends FormRequest
         $name = (string) $this->route('dataset');
 
         $this->dataset = $granted->handle($context->project, Dataset::class, $name)
-            ?? throw AppDataNotGranted::for('dataset', $name);
+            ?? throw AppDataNotGranted::for(GrantableKind::Dataset, $name);
 
         return true;
     }

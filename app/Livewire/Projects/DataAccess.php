@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Projects\Data\RequestDataAccess;
+use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Models\Dataset;
@@ -65,7 +66,7 @@ final class DataAccess extends Component
     #[Computed]
     public function datasets(): Collection
     {
-        return Dataset::query()->where('is_active', true)->orderBy('label')->get(['id', 'name', 'label', 'description', 'columns']);
+        return Dataset::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'columns']);
     }
 
     /**
@@ -74,7 +75,7 @@ final class DataAccess extends Component
     #[Computed]
     public function queries(): Collection
     {
-        return NamedQuery::query()->where('is_active', true)->orderBy('label')->get(['id', 'name', 'label', 'description', 'parameters']);
+        return NamedQuery::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'parameters']);
     }
 
     /**
@@ -96,7 +97,7 @@ final class DataAccess extends Component
     {
         $this->authorize('requestData', $this->project);
 
-        $this->requestType = in_array($type, ['dataset', 'named_query'], true) ? $type : null;
+        $this->requestType = GrantableKind::tryFrom($type)?->value;
         $this->requestId = $id;
         $this->reason = '';
         $this->resetValidation();
@@ -108,11 +109,8 @@ final class DataAccess extends Component
         $this->authorize('requestData', $this->project);
         $this->validate();
 
-        $source = match ($this->requestType) {
-            'dataset' => Dataset::query()->find($this->requestId),
-            'named_query' => NamedQuery::query()->find($this->requestId),
-            default => null,
-        };
+        $kind = GrantableKind::tryFrom((string) $this->requestType);
+        $source = $kind === null ? null : $kind->modelClass()::query()->find($this->requestId);
 
         if ($source === null) {
             Flux::toast('Esse dado não existe mais.', variant: 'danger');

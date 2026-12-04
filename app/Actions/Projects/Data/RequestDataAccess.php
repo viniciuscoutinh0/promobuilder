@@ -20,7 +20,7 @@ final readonly class RequestDataAccess
 {
     public function handle(Project $project, User $requester, Dataset|NamedQuery $source, string $reason): ProjectDataGrant
     {
-        if (! $source->is_active || ! $source->connection()->where('is_active', true)->exists()) {
+        if (! $source->isAvailable()) {
             throw DataSourceUnavailable::inactive($source);
         }
 
