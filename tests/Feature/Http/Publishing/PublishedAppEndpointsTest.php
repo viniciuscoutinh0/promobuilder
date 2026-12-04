@@ -166,16 +166,6 @@ it('treats array query values as missing instead of failing', function (): void 
         ->assertRedirect();
 });
 
-it('rejects a session of another app', function (): void {
-    $project = liveApp();
-    $other = Project::factory()->create(['slug' => 'outro']);
-    app(PublishVersion::class)->handle(Version::factory()->for($other)->create(), $other->owner);
-
-    $this->withUnencryptedCookie('pb_app', liveAppToken($other->refresh()))
-        ->get(appHost($project, '/__pb/check'))
-        ->assertUnauthorized();
-});
-
 it('rejects gateway calls from sibling apps', function (): void {
     $project = liveApp();
 

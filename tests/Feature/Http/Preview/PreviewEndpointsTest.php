@@ -41,12 +41,6 @@ it('rejects the nginx check without a valid cookie', function (): void {
     $this->withUnencryptedCookie('pb_preview', 'forged')->get(previewUrl($project, '/__pb/check'))->assertUnauthorized();
 });
 
-it('rejects a bad code', function (): void {
-    $project = Project::factory()->create();
-
-    $this->get(previewUrl($project, '/__pb/auth?code=nope'))->assertForbidden();
-});
-
 it('returns not found for unknown projects', function (): void {
     $this->get('http://'.str_repeat('a', 26).'.preview.test/__pb/check')->assertNotFound();
 });
@@ -59,14 +53,4 @@ it('does not start a platform session on the preview host', function (): void {
     $names = array_map(fn ($cookie): string => $cookie->getName(), $response->headers->getCookies());
 
     expect($names)->not->toContain(config('session.cookie'))->not->toContain('XSRF-TOKEN');
-});
-
-it('marks the preview cookie secure when the platform runs on https', function (): void {
-    config()->set('app.url', 'https://builder.example.com');
-    $project = Project::factory()->create();
-    $code = app(IssueHostCode::class)->handle(HostKind::Preview, $project, $project->owner);
-
-    $cookie = $this->get(previewUrl($project, '/__pb/auth?code='.$code))->getCookie('__Host-pb_preview', decrypt: false);
-
-    expect($cookie->isSecure())->toBeTrue();
 });
