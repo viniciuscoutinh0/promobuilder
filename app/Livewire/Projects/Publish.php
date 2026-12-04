@@ -9,7 +9,7 @@ use App\Actions\Publishing\RollbackPublication;
 use App\Actions\Publishing\UnpublishApp;
 use App\Actions\Publishing\UpdateAppAccess;
 use App\Enums\AppAccess;
-use App\Enums\BuildStatus;
+use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\NothingToRollBack;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Exceptions\Publishing\VersionNotPublishable;
@@ -173,11 +173,14 @@ final class Publish extends Component
             $this->askConfirmation('publish', $exception);
 
             return;
+        } catch (BuildNotPublishable) {
+            $this->closeConfirmation();
+            Flux::toast('Só versões com build concluído podem ser publicadas.', variant: 'danger');
+
+            return;
         } catch (VersionNotPublishable $exception) {
             $this->closeConfirmation();
-            Flux::toast($version->build_status === BuildStatus::Succeeded
-                ? 'O banco de produção não aceitou as migrations desta versão: '.Str::limit($exception->getMessage(), 300)
-                : 'Só versões com build concluído podem ser publicadas.', variant: 'danger');
+            Flux::toast('O banco de produção não aceitou as migrations desta versão: '.Str::limit($exception->getMessage(), 300), variant: 'danger');
 
             return;
         }
@@ -195,7 +198,7 @@ final class Publish extends Component
         }
 
         try {
-            $deployment = $rollback->handle($this->project, Auth::user(), $confirmed ? $this->pendingDrops : []);
+            $rollback->handle($this->project, Auth::user(), $confirmed ? $this->pendingDrops : []);
         } catch (PublishNeedsConfirmation $exception) {
             $this->askConfirmation('rollback', $exception);
 
@@ -207,7 +210,7 @@ final class Publish extends Component
         }
 
         $this->forgetPublication();
-        Flux::toast('Produção voltou para a versão '.$this->project->versions()->whereKey($deployment->version_id)->value('number').'.');
+        Flux::toast("Produção voltou para a versão {$this->publishedVersion?->number}.");
     }
 
     public function unpublish(UnpublishApp $unpublish): void

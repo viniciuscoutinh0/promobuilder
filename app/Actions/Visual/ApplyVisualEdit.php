@@ -5,19 +5,15 @@ declare(strict_types=1);
 namespace App\Actions\Visual;
 
 use App\Actions\Chat\EnsureProjectIdle;
-use App\Actions\Versions\RecordVersion;
+use App\Actions\Versions\CommitProjectChange;
 use App\Data\Visual\VisualTargetData;
-use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
-use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Visual\PreviewOutdated;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
  * Text or classes of one element changed in the preview, without the AI: the builder rewrites the
@@ -29,7 +25,8 @@ final readonly class ApplyVisualEdit
         private EnsurePreviewIsCurrent $ensureCurrent,
         private ProjectWorkspace $workspace,
         private BuilderClient $builder,
-        private RecordVersion $recordVersion,
+        private EnsureProjectIdle $ensureIdle,
+        private CommitProjectChange $commitChange,
     ) {}
 
     /**
@@ -39,7 +36,7 @@ final readonly class ApplyVisualEdit
     public function handle(Project $project, User $user, VisualTargetData $target, int $pickedVersionId, ?string $text, ?string $className): ?Version
     {
         // The builder call stays outside the project lock; the checks run again under it.
-        $this->ensureIdle($project);
+        $this->ensureIdle->handle($project);
         $this->ensureCurrent->handle($project, $pickedVersionId);
         $source = $this->workspace->readFile($project, $target->path);
         $changed = $this->builder->applyVisualEdit($source, $target, $text, $className);
@@ -48,42 +45,22 @@ final readonly class ApplyVisualEdit
             return null;
         }
 
-        return DB::transaction(function () use ($project, $user, $target, $pickedVersionId, $source, $changed): ?Version {
-            // Same project row lock as SendMessage, RestoreVersion and SaveFileEdit.
-            app(EnsureProjectIdle::class)->handle($project);
+        return $this->commitChange->handle(
+            $project,
+            $user,
+            VersionSource::Visual,
+            "Visual edit: {$target->path}",
+            "Edição visual em {$target->path}",
+            function () use ($project, $target, $pickedVersionId, $source, $changed): void {
+                // Code that moved while the builder worked would get an edit computed for the old code.
+                $this->ensureCurrent->handle($project, $pickedVersionId);
 
-            // Code that moved while the builder worked would get an edit computed for the old code.
-            $this->ensureCurrent->handle($project, $pickedVersionId);
+                if ($this->workspace->readFile($project, $target->path) !== $source) {
+                    throw PreviewOutdated::for($project);
+                }
 
-            if ($this->workspace->readFile($project, $target->path) !== $source) {
-                throw PreviewOutdated::for($project);
-            }
-
-            try {
                 $this->workspace->writeFile($project, $target->path, $changed);
-                $sha = $this->workspace->commit($project, "Visual edit: {$target->path}");
-            } catch (Throwable $exception) {
-                // Never leave bytes behind for the next commit to sweep up under another label.
-                $this->workspace->discardChanges($project);
-
-                throw $exception;
-            }
-
-            if ($sha === null) {
-                return null;
-            }
-
-            return $this->recordVersion->handle($project, $sha, VersionSource::Visual, "Edição visual em {$target->path}", $user);
-        });
-    }
-
-    /**
-     * The early check, before the builder call: no lock, so the transaction checks again.
-     */
-    private function ensureIdle(Project $project): void
-    {
-        if ($project->messages()->whereIn('status', MessageStatus::activeValues())->exists()) {
-            throw GenerationInProgress::for($project);
-        }
+            },
+        );
     }
 }

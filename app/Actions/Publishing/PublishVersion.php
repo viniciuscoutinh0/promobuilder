@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Actions\Publishing;
 
 use App\Actions\AppData\MigrateProductionDatabase;
+use App\Actions\Projects\LockProject;
 use App\Enums\BuildStatus;
+use App\Exceptions\Publishing\BuildNotPublishable;
+use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Deployment;
 use App\Models\User;
@@ -18,27 +21,36 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class PublishVersion
 {
-    public function __construct(private MigrateProductionDatabase $migrateDatabase) {}
+    public function __construct(
+        private LockProject $lockProject,
+        private MigrateProductionDatabase $migrateDatabase,
+    ) {}
 
     /**
      * @param  list<string>  $confirmedDrops  Statements removing tables or columns that the publisher confirmed.
+     *
+     * @throws BuildNotPublishable
+     * @throws PublishNeedsConfirmation
+     * @throws VersionNotPublishable when the production database refuses the version's migrations.
      */
     public function handle(Version $version, User $publisher, array $confirmedDrops = []): Deployment
     {
         if ($version->build_status !== BuildStatus::Succeeded) {
-            throw VersionNotPublishable::buildNotSucceeded($version);
+            throw BuildNotPublishable::for($version);
         }
 
-        // Schema first: if it fails, production keeps serving the current version on the old schema.
-        // Migrations are additive by rule, so the old code also runs on the new schema if the switch
-        // below fails after they committed.
-        $this->migrateDatabase->handle($version, $confirmedDrops);
+        // One publish, rollback or unpublish of a project at a time.
+        return DB::transaction(function () use ($version, $publisher, $confirmedDrops): Deployment {
+            $project = $this->lockProject->handle($version->project()->firstOrFail());
 
-        return DB::transaction(function () use ($version, $publisher): Deployment {
-            $version->project()->update(['published_version_id' => $version->id]);
+            // Schema first: if it fails, production keeps serving the current version on the old schema.
+            // Migrations are additive by rule, so the old code also runs on the new schema if the switch
+            // below fails after they committed.
+            $this->migrateDatabase->handle($version, $confirmedDrops);
 
-            return Deployment::query()->create([
-                'project_id' => $version->project_id,
+            $project->update(['published_version_id' => $version->id]);
+
+            return $project->deployments()->create([
                 'version_id' => $version->id,
                 'published_by' => $publisher->id,
             ]);

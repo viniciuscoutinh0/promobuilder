@@ -195,13 +195,9 @@ final readonly class ProjectWorkspace
         }
     }
 
-    /**
-     * Discards uncommitted changes, e.g. after a failed generation.
-     */
     public function discardChanges(Project $project): void
     {
-        $this->git($project, ['reset', '--quiet', '--hard', 'HEAD']);
-        $this->git($project, ['clean', '--quiet', '-d', '--force']);
+        $this->resetTo($project, 'HEAD');
     }
 
     /**

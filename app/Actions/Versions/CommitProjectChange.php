@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Versions;
+
+use App\Actions\Chat\EnsureProjectIdle;
+use App\Enums\VersionSource;
+use App\Exceptions\Chat\GenerationInProgress;
+use App\Models\Project;
+use App\Models\User;
+use App\Models\Version;
+use App\Services\Workspace\ProjectWorkspace;
+use Closure;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * A change to a project's code made by a person (an edit, a visual edit, a restore): under the
+ * project row lock, only while the agent is idle, committed as one new version or not at all.
+ */
+final readonly class CommitProjectChange
+{
+    public function __construct(
+        private EnsureProjectIdle $ensureIdle,
+        private ProjectWorkspace $workspace,
+        private RecordVersion $recordVersion,
+    ) {}
+
+    /**
+     * @param  Closure(): void  $change  Writes the workspace; runs under the lock, after the idle check.
+     * @param  bool  $recordUnchanged  Record a version on the current commit even when no file changed.
+     * @return Version|null Null when the change left every file as it was.
+     *
+     * @throws GenerationInProgress
+     */
+    public function handle(
+        Project $project,
+        User $user,
+        VersionSource $source,
+        string $commitMessage,
+        string $summary,
+        Closure $change,
+        bool $recordUnchanged = false,
+    ): ?Version {
+        return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged): ?Version {
+            $this->ensureIdle->handle($project);
+
+            try {
+                $change();
+                $sha = $this->workspace->commit($project, $commitMessage);
+            } catch (Throwable $exception) {
+                // Never leave bytes behind for the next commit to sweep up under another label.
+                $this->workspace->discardChanges($project);
+
+                throw $exception;
+            }
+
+            if ($sha === null && ! $recordUnchanged) {
+                return null;
+            }
+
+            return $this->recordVersion->handle($project, $sha ?? $this->workspace->head($project), $source, $summary, $user);
+        });
+    }
+}

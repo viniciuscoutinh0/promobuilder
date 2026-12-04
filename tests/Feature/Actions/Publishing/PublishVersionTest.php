@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
+use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Project;
@@ -29,7 +30,7 @@ it('refuses a version whose build did not succeed', function (string $state): vo
     $version = Version::factory()->for($project)->{$state}()->create();
 
     expect(fn () => app(PublishVersion::class)->handle($version, $project->owner))
-        ->toThrow(VersionNotPublishable::class);
+        ->toThrow(BuildNotPublishable::class);
 
     expect($project->refresh()->published_version_id)->toBeNull()
         ->and($project->deployments()->count())->toBe(0);
