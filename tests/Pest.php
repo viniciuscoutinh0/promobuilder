@@ -22,21 +22,6 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 
 /*
  |--------------------------------------------------------------------------
- | Expectations
- |--------------------------------------------------------------------------
- |
- | When you're writing tests, you often need to check that values meet certain conditions. The
- | "expect()" function gives you access to a set of "expectations" methods that you can use
- | to assert different things. Of course, you may extend the Expectation API at any time.
- |
- */
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
- |--------------------------------------------------------------------------
  | Functions
  |--------------------------------------------------------------------------
  |
@@ -45,11 +30,6 @@ expect()->extend('toBeOne', function () {
  | global functions to help you to reduce the number of lines of code in your test files.
  |
  */
-
-function something()
-{
-    // ..
-}
 
 /**
  * A SQLite file standing in for a house SQL Server database: products and sales tables.

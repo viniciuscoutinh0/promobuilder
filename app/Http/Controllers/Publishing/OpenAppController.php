@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Publishing;
 
 use App\Actions\Publishing\IssueAppCode;
-use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\Publishing\AppUrl;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
  * Sign-in hop to a published app: the platform session becomes a one-time code for the app's host.
  * A GET with a side effect (the code), but harmless: the code only goes to this app, for this user.
  */
-final class OpenAppController extends Controller
+final class OpenAppController
 {
     public function __invoke(Request $request, Project $project, IssueAppCode $issue, AppUrl $urls): RedirectResponse|Response
     {

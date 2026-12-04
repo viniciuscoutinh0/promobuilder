@@ -10,15 +10,6 @@ enum ProjectRole: string
     case Editor = 'editor';
     case Viewer = 'viewer';
 
-    public function label(): string
-    {
-        return match ($this) {
-            self::Owner => 'Dono',
-            self::Editor => 'Editor',
-            self::Viewer => 'Leitor',
-        };
-    }
-
     public function canEdit(): bool
     {
         return $this !== self::Viewer;

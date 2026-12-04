@@ -12,7 +12,6 @@ enum VersionSource: string
     case Visual = 'visual';
     case Autofix = 'autofix';
     case Restore = 'restore';
-    case Import = 'import';
 
     public function label(): string
     {
@@ -23,7 +22,6 @@ enum VersionSource: string
             self::Visual => 'Edição visual',
             self::Autofix => 'Correção automática',
             self::Restore => 'Restauração',
-            self::Import => 'Importação',
         };
     }
 }

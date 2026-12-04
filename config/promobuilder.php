@@ -20,11 +20,6 @@ return [
     'workspaces_path' => env('PROMOBUILDER_WORKSPACES_PATH', storage_path('app/workspaces')),
 
     /*
-    | Build output (dist) per project and version, served as the preview.
-    */
-    'builds_path' => env('PROMOBUILDER_BUILDS_PATH', storage_path('app/builds')),
-
-    /*
     | Host suffix for previews: {public_id}.{preview_domain}. Must share the platform's registrable
     | domain (same site), otherwise browsers block the preview cookie inside the iframe.
     */

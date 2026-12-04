@@ -27,14 +27,6 @@ final class User extends Authenticatable
     }
 
     /**
-     * @return HasMany<ProjectMember, $this>
-     */
-    public function projectMemberships(): HasMany
-    {
-        return $this->hasMany(ProjectMember::class);
-    }
-
-    /**
      * @return HasMany<TokenUsage, $this>
      */
     public function tokenUsages(): HasMany

@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Preview;
 use App\Actions\Preview\ExchangePreviewCode;
 use App\Actions\Preview\ResolvePreviewVersion;
 use App\Exceptions\Preview\PreviewAccessDenied;
-use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\Auth\HostCookie;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +17,7 @@ use Illuminate\Http\Response;
  * Endpoints on the preview host ({public_id}.{preview_domain}). Nginx serves the built files and asks
  * /__pb/check (auth_request) before each one. No platform session or cookie exists on this host.
  */
-final class PreviewController extends Controller
+final class PreviewController
 {
     public const string COOKIE = 'pb_preview';
 

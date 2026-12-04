@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Publishing;
 
-use App\Models\Deployment;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -14,16 +13,16 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class UnpublishApp
 {
-    public function handle(Project $project, User $user): ?Deployment
+    public function handle(Project $project, User $user): void
     {
         if ($project->refresh()->published_version_id === null) {
-            return null;
+            return;
         }
 
-        return DB::transaction(function () use ($project, $user): Deployment {
+        DB::transaction(function () use ($project, $user): void {
             $project->update(['published_version_id' => null]);
 
-            return $project->deployments()->create(['version_id' => null, 'published_by' => $user->id]);
+            $project->deployments()->create(['version_id' => null, 'published_by' => $user->id]);
         });
     }
 }

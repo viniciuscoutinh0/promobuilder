@@ -8,7 +8,6 @@ use App\Actions\Publishing\ExchangeAppCode;
 use App\Actions\Publishing\ResolvePublishedBuild;
 use App\Exceptions\Publishing\AppAccessDenied;
 use App\Exceptions\Publishing\AppSessionInvalid;
-use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Services\Auth\HostCookie;
 use App\Services\Publishing\AppUrl;
@@ -20,7 +19,7 @@ use Illuminate\Http\Response;
  * Endpoints on a published app's host ({slug}.{apps_domain}). Nginx serves the published build and
  * asks /__pb/check (auth_request) before each file; on 401 or 403 it calls /__pb/login.
  */
-final class PublishedAppController extends Controller
+final class PublishedAppController
 {
     public const string COOKIE = 'pb_app';
 
