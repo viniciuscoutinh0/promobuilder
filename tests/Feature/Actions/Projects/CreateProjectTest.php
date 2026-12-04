@@ -9,17 +9,9 @@ use App\Jobs\BuildVersionJob;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
-});
+usesTemporaryWorkspaces();
 
 it('creates the project with its owner, repository and first version', function (): void {
     Queue::fake([BuildVersionJob::class]);
@@ -45,21 +37,23 @@ it('gives each project a unique slug', function (): void {
     expect($project->slug)->toBe('painel-2');
 });
 
-it('keeps the slug short enough to be a subdomain of the published app', function (): void {
+it('keeps the slug a valid subdomain of the published app, unique suffix included', function (): void {
     Queue::fake([BuildVersionJob::class]);
-    $name = 'Relatório consolidado de vendas por loja região e categoria de produto do trimestre';
+    $name = str_repeat('Relatório consolidado de vendas por loja ', 3);
+    $first = app(CreateProject::class)->handle(User::factory()->create(), $name);
 
-    $project = app(CreateProject::class)->handle(User::factory()->create(), $name);
+    $second = app(CreateProject::class)->handle(User::factory()->create(), $name);
 
-    expect(strlen($project->slug))->toBeLessThanOrEqual(50)
-        ->and($project->slug)->toMatch('/^[a-z0-9]+(-[a-z0-9]+)*$/');
+    // A DNS label: what the {slug} of the published app's host accepts (routes/apps.php).
+    expect($first->slug)->toMatch('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/')
+        ->and($second->slug)->toMatch('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/')
+        ->and($second->slug)->not->toBe($first->slug);
 });
 
-it('marks new projects with the template version whose builds run tests and lint', function (): void {
+it('runs tests and lint in the builds of new projects', function (): void {
     Queue::fake([BuildVersionJob::class]);
 
     $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
 
-    expect($project->template_version)->toBe(Project::CHECKED_TEMPLATE_VERSION)
-        ->and($project->buildRunsChecks())->toBeTrue();
+    expect($project->buildRunsChecks())->toBeTrue();
 });

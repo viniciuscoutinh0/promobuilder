@@ -39,7 +39,6 @@ final readonly class PublishVersion
             throw BuildNotPublishable::for($version);
         }
 
-        // One publish, rollback or unpublish of a project at a time.
         return DB::transaction(function () use ($version, $publisher, $confirmedDrops): Deployment {
             $project = $this->lockProject->handle($version->project()->firstOrFail());
 

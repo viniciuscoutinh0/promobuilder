@@ -9,24 +9,18 @@ use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
-use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     Queue::fake([BuildVersionJob::class]);
-    $this->project = Project::factory()->create();
+    $this->project = projectFromTemplate();
+    $this->first = $this->project->currentVersion;
     $this->workspace = app(ProjectWorkspace::class);
-    $this->first = app(RecordVersion::class)->handle($this->project, $this->workspace->initialize($this->project), VersionSource::Template);
     $this->workspace->writeFile($this->project, 'src/pages/About.tsx', 'about');
     app(RecordVersion::class)->handle($this->project, $this->workspace->commit($this->project, 'About'), VersionSource::Chat);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 it('restores an earlier version as a new current version', function (): void {

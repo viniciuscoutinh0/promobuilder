@@ -11,7 +11,6 @@ export function parse(source, options = {}) {
   return babelParse(source, { ...PARSER_OPTIONS, ...options });
 }
 
-// Depth-first walk over a Babel AST, calling visit(node) for every node.
 export function walk(node, visit) {
   if (!node || typeof node.type !== "string") {
     return;

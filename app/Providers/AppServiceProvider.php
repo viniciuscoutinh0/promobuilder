@@ -36,7 +36,6 @@ final class AppServiceProvider extends ServiceProvider
 
         Gate::define('admin', fn (User $user): bool => $user->is_admin);
 
-        // Per app session (or IP without one), checked before any database work.
         RateLimiter::for('app-api', function (Request $request): Limit {
             $session = (string) ($request->cookie(HostCookie::name(HostKind::Preview)) ?? $request->cookie(HostCookie::name(HostKind::App)));
             $key = $request->getHost().':'.($session !== '' ? hash('sha256', $session) : $request->ip());

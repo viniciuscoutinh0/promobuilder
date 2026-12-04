@@ -2,35 +2,44 @@
 
 use App\Actions\Auth\ExchangeHostCode;
 use App\Actions\Auth\IssueHostCode;
+use App\Actions\Versions\RecordVersion;
 use App\Enums\HostKind;
+use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
-
-/*
- |--------------------------------------------------------------------------
- | Test Case
- |--------------------------------------------------------------------------
- |
- | The closure you provide to your test functions is always bound to a specific PHPUnit test
- | case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
- | need to change it using the "pest()" function to bind different classes or traits.
- |
- */
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 
-/*
- |--------------------------------------------------------------------------
- | Functions
- |--------------------------------------------------------------------------
- |
- | While Pest is very powerful out-of-the-box, you may have some testing code specific to your
- | project that you don't want to repeat in every file. Here you can also expose helpers as
- | global functions to help you to reduce the number of lines of code in your test files.
- |
+/**
+ * Gives every test of the calling file its own empty workspaces folder, deleted after the test.
  */
+function usesTemporaryWorkspaces(): void
+{
+    beforeEach(function (): void {
+        $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid('', true);
+        config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->workspacesPath);
+    });
+}
+
+/**
+ * A project whose repository holds the template, recorded as its first version. Fake the build
+ * queue first: recording a version queues its build.
+ */
+function projectFromTemplate(): Project
+{
+    $project = Project::factory()->create();
+    app(RecordVersion::class)->handle($project, app(ProjectWorkspace::class)->initialize($project), VersionSource::Template);
+
+    return $project->refresh();
+}
 
 /**
  * A SQLite file standing in for a house SQL Server database: products and sales tables.

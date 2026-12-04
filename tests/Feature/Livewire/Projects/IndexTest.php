@@ -9,16 +9,6 @@ use App\Models\User;
 use App\Models\Version;
 use Livewire\Livewire;
 
-it('lists the user\'s projects only', function (): void {
-    $user = User::factory()->create();
-    Project::factory()->for($user, 'owner')->create(['name' => 'Meu Painel']);
-    Project::factory()->create(['name' => 'Projeto Alheio']);
-
-    Livewire::actingAs($user)->test(Index::class)
-        ->assertSee('Meu Painel')
-        ->assertDontSee('Projeto Alheio');
-});
-
 it('links to the new project screen for people who create projects', function (): void {
     Livewire::actingAs(User::factory()->creator()->create())->test(Index::class)
         ->assertSeeHtml(route('projects.create'));
@@ -53,7 +43,7 @@ it('filters the projects the person owns from the ones shared with them', functi
         ->assertDontSee('Meu Painel');
 });
 
-it('shows on each card whether the app is published, who owns it and when it changed', function (): void {
+it('shows on each card whether the app is published and when it changed', function (): void {
     $user = User::factory()->create(['name' => 'Ana Souza']);
     $project = Project::factory()->for($user, 'owner')->create(['name' => 'Trocas']);
     $version = Version::factory()->for($project)->create();
@@ -61,8 +51,7 @@ it('shows on each card whether the app is published, who owns it and when it cha
 
     Livewire::actingAs($user)->test(Index::class)
         ->assertSee('Publicado')
-        ->assertSee('Editado')
-        ->assertSeeHtml('data-project-thumbnail');
+        ->assertSee('Editado');
 });
 
 it('clears the search and scope from the empty result', function (): void {

@@ -14,17 +14,13 @@ use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
-beforeEach(function (): void {
-    config()->set('promobuilder.workspaces_path', $this->path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
-    Queue::fake([BuildVersionJob::class, GenerateChangeJob::class]);
-});
+usesTemporaryWorkspaces();
 
-afterEach(function (): void {
-    File::deleteDirectory($this->path);
+beforeEach(function (): void {
+    Queue::fake([BuildVersionJob::class, GenerateChangeJob::class]);
 });
 
 it('creates the project named after the request and queues the request', function (): void {

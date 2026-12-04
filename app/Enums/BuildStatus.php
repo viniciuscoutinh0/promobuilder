@@ -36,8 +36,6 @@ enum BuildStatus: string
     }
 
     /**
-     * The values of a build not finished yet: waiting or running.
-     *
      * @return list<string>
      */
     public static function unfinishedValues(): array

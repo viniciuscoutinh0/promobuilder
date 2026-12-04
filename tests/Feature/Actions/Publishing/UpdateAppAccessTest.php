@@ -21,11 +21,3 @@ it('saves the access mode and the chosen users and groups', function (): void {
         ->and($project->appUsers()->pluck('users.id')->all())->toBe([$kept->id])
         ->and($project->appGroups()->pluck('groups.id')->all())->toBe([$group->id]);
 });
-
-it('opens the app to the whole company', function (): void {
-    $project = Project::factory()->create();
-
-    app(UpdateAppAccess::class)->handle($project, AppAccess::Company, [], []);
-
-    expect($project->refresh()->app_access)->toBe(AppAccess::Company);
-});

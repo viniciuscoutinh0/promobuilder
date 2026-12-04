@@ -17,7 +17,6 @@ final readonly class EnsurePreviewIsCurrent
     /**
      * @param  int|null  $pickedVersionId  Version id the element was picked from, when known.
      * @param  int|null  $previewNumber  Version number of the build the preview showed, when known.
-     * @return int The current version id.
      */
     public function handle(Project $project, ?int $pickedVersionId = null, ?int $previewNumber = null): int
     {

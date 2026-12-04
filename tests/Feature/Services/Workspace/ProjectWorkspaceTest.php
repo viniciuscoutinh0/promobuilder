@@ -5,16 +5,8 @@ declare(strict_types=1);
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
-});
+usesTemporaryWorkspaces();
 
 it('initializes a repository from the template with one commit', function (): void {
     $project = Project::factory()->create();
@@ -85,7 +77,7 @@ it('rejects files above the size limit', function (): void {
         ->toThrow(InvalidWorkspacePath::class);
 });
 
-it('protects build and dependency manifests from writes and deletes', function (string $path): void {
+it('protects build manifests and files the platform generates from writes and deletes', function (string $path): void {
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);
     $workspace->initialize($project);
@@ -93,7 +85,7 @@ it('protects build and dependency manifests from writes and deletes', function (
     expect(fn () => $workspace->writeFile($project, $path, '{}'))->toThrow(InvalidWorkspacePath::class)
         ->and(fn () => $workspace->deleteFile($project, $path))->toThrow(InvalidWorkspacePath::class)
         ->and($workspace->readFile($project, $path))->not->toBe('');
-})->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore']);
+})->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src/design-tokens.css']);
 
 it('truncates long files read for the model', function (): void {
     $project = Project::factory()->create();
@@ -118,23 +110,13 @@ it('lists the files changed between two commits', function (): void {
     expect($workspace->changedFiles($project, $from, $to))->toBe(['src/pages/About.tsx', 'src/pages/NotFound.tsx']);
 });
 
-it('tells whether a path is protected', function (): void {
-    $workspace = app(ProjectWorkspace::class);
-
-    expect($workspace->isProtected('package.json'))->toBeTrue()
-        ->and($workspace->isProtected('src/lib/promobuilder.ts'))->toBeTrue()
-        ->and($workspace->isProtected('src/design-tokens.css'))->toBeTrue()
-        ->and($workspace->isProtected('app.config.json'))->toBeFalse()
-        ->and($workspace->isProtected('src/App.tsx'))->toBeFalse();
-});
-
 it('protects every build tool config file name, not only the template ones', function (string $path): void {
     expect(app(ProjectWorkspace::class)->isProtected($path))->toBeTrue();
 })->with(['vite.config.js', 'vite.config.mjs', 'vite.config.cts', 'postcss.config.js', 'postcss.config.cjs', 'tailwind.config.ts', 'babel.config.js', '.babelrc', '.postcssrc.json']);
 
 it('keeps ordinary source files writable', function (string $path): void {
     expect(app(ProjectWorkspace::class)->isProtected($path))->toBeFalse();
-})->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html']);
+})->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html', 'app.config.json', 'src/App.tsx']);
 
 it('snapshots the working tree, new files included, without committing it', function (): void {
     $project = Project::factory()->create();

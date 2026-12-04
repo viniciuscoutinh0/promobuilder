@@ -12,9 +12,6 @@ use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Turns a commit into the project's new current version and queues its build.
- */
 final readonly class RecordVersion
 {
     public function handle(

@@ -1,7 +1,7 @@
 <div class="grid h-full min-h-0 grid-cols-[220px_1fr]" x-data="codeEditor($wire)">
     <nav class="min-h-0 overflow-y-auto border-e border-zinc-200 bg-white py-2 text-xs dark:border-zinc-700 dark:bg-zinc-800" aria-label="Arquivos">
         @foreach ($this->folders as $folder => $files)
-            <div wire:key="folder-{{ md5($folder) }}" @if ($folder !== '') data-folder="{{ $folder }}" class="mt-2" @endif>
+            <div wire:key="folder-{{ md5($folder) }}" @class(['mt-2' => $folder !== ''])>
                 @if ($folder !== '')
                     <p class="flex items-center gap-1 truncate px-3 py-1 font-mono text-zinc-400 dark:text-zinc-500" title="{{ $folder }}">
                         <flux:icon.folder variant="micro" class="shrink-0" />{{ $folder }}
