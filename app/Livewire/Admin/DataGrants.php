@@ -6,7 +6,6 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\HouseData\DecideDataGrant;
 use App\Enums\GrantStatus;
-use App\Exceptions\Admin\ActorIsNotAdmin;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\ProjectDataGrant;
 use App\Models\User;
@@ -79,13 +78,7 @@ final class DataGrants extends Component
             return;
         }
 
-        try {
-            $decide->handle($grant, $admin, $approve);
-        } catch (ActorIsNotAdmin) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return;
-        }
+        $decide->handle($grant, $admin, $approve);
 
         unset($this->grants);
         Flux::toast($approve ? 'Acesso aprovado.' : 'Pedido recusado.');
