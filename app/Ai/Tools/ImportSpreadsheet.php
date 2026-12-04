@@ -12,6 +12,7 @@ use App\Exceptions\Files\UnreadableFile;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
 use App\Services\AppData\AppSchemaRules;
+use App\Services\Builder\BuilderContract;
 use App\Services\Files\FileTextExtractor;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -46,7 +47,7 @@ final readonly class ImportSpreadsheet implements AgentTool
     public function description(): string
     {
         return 'Seed an app table with the rows of an uploaded spreadsheet sheet. Create the table first with its own migration; '
-            .'this writes the next '.AppMigrationData::DIRECTORY.'/NNN_seed_<table>.sql with INSERTs, mapping sheet headers to table columns. '
+            .'this writes the next '.BuilderContract::migrationsDirectory().'/NNN_seed_<table>.sql with INSERTs, mapping sheet headers to table columns. '
             .'Empty cells become NULL. Up to '.$this->maxRows().' rows.';
     }
 
@@ -113,14 +114,11 @@ final readonly class ImportSpreadsheet implements AgentTool
         }
 
         $path = AppMigrationData::nextPath($this->workspace->listFiles($this->project), "seed_{$table}");
-        $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name), (int) config('promobuilder.files.max_seed_bytes'));
+        $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name), BuilderContract::maxDbFileBytes());
 
         return "Wrote {$path} with ".count($rows).' rows into '.$table.'. It runs once in each environment (preview on the next build, production when published).';
     }
 
-    /**
-     * Above this, the data belongs in the company databases, not in a migration.
-     */
     private function maxRows(): int
     {
         return (int) config('promobuilder.files.max_seed_rows');

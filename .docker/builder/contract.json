@@ -2,6 +2,8 @@
   "publicIdPattern": "[0-9a-z]{26}",
   "buildConfigPattern": "^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\\.config\\.[a-z]+|\\.babelrc(?:\\.[a-z]+)?|\\.postcssrc(?:\\.[a-z]+)?)$",
   "platformFiles": ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"],
+  "maxSourceBytes": 200000,
+  "db": { "migrations": "db/migrations", "queries": "db/queries", "maxFiles": 200, "maxFileBytes": 5242880 },
   "buildFailures": ["code", "typecheck", "tests", "lint", "packages", "timeout", "checker_unavailable", "internal"],
   "visualRefusals": ["not_found", "unparsable", "unsupported"]
 }

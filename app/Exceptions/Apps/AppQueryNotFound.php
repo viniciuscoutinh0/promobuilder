@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Exceptions\Apps;
 
+use App\Services\Builder\BuilderContract;
+
 final class AppQueryNotFound extends AppException
 {
     public static function named(string $query): self
     {
-        return new self("Query \"{$query}\" does not exist in db/queries of this version.");
+        return new self("Query \"{$query}\" does not exist in ".BuilderContract::queriesDirectory().' of this version.');
     }
 
     public function status(): int

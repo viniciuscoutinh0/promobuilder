@@ -35,10 +35,6 @@ final readonly class BuilderClient
                     'sha' => $version->commit_sha,
                     'version' => $version->number,
                     'checks' => $project->buildRunsChecks(),
-                    'dbLimits' => [
-                        'maxFiles' => (int) config('promobuilder.app_databases.max_files'),
-                        'maxFileBytes' => (int) config('promobuilder.app_databases.max_file_bytes'),
-                    ],
                 ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);

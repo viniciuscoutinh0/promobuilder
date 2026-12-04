@@ -6,15 +6,11 @@ namespace App\Data\AppData;
 
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Services\AppData\SqlStatements;
+use App\Services\Builder\BuilderContract;
 
 final readonly class AppMigrationData
 {
     public const string NAME_PATTERN = '/^[0-9]{3,}_[a-z0-9_]{1,80}\.sql\z/';
-
-    /**
-     * Where the migrations live in the project (the builder's DB_DIRS reads the same folder).
-     */
-    public const string DIRECTORY = 'db/migrations';
 
     /**
      * @param  list<MigrationStatementData>  $statements
@@ -29,18 +25,19 @@ final readonly class AppMigrationData
     /**
      * The path of the migration that runs after every one among $paths, named after $slug.
      *
-     * @param  list<string>  $paths  Project file paths; those outside DIRECTORY are ignored.
+     * @param  list<string>  $paths  Project file paths; those outside the migrations folder are ignored.
      */
     public static function nextPath(array $paths, string $slug): string
     {
+        $directory = BuilderContract::migrationsDirectory();
         $numbers = [0];
         foreach ($paths as $path) {
-            if (dirname($path) === self::DIRECTORY && preg_match(self::NAME_PATTERN, basename($path)) === 1) {
+            if (dirname($path) === $directory && preg_match(self::NAME_PATTERN, basename($path)) === 1) {
                 $numbers[] = (int) basename($path);
             }
         }
 
-        return sprintf('%s/%03d_%s.sql', self::DIRECTORY, max($numbers) + 1, $slug);
+        return sprintf('%s/%03d_%s.sql', $directory, max($numbers) + 1, $slug);
     }
 
     public static function fromFile(string $name, string $sql): self
@@ -52,11 +49,11 @@ final readonly class AppMigrationData
         try {
             $statements = array_map(SqlStatements::classifyMigration(...), SqlStatements::split($sql));
         } catch (InvalidAppSql $exception) {
-            throw InvalidAppSql::because("db/migrations/{$name}: {$exception->getMessage()}");
+            throw InvalidAppSql::because(self::path($name).": {$exception->getMessage()}");
         }
 
         if ($statements === []) {
-            throw InvalidAppSql::because("db/migrations/{$name} has no statements.");
+            throw InvalidAppSql::because(self::path($name).' has no statements.');
         }
 
         return new self($name, $sql, hash('sha256', $sql), $statements);
@@ -80,6 +77,14 @@ final readonly class AppMigrationData
     public static function fromStored(array $stored): array
     {
         return self::fromFiles(array_column($stored, 'sql', 'name'));
+    }
+
+    /**
+     * The migration's file in the project, for messages the agent reads.
+     */
+    public static function path(string $name): string
+    {
+        return BuilderContract::migrationsDirectory().'/'.$name;
     }
 
     /**

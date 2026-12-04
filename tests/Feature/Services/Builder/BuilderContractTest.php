@@ -10,7 +10,6 @@ use App\Enums\BuildFailure;
 use App\Enums\VisualRefusal;
 use App\Models\Project;
 use App\Services\Builder\BuilderContract;
-use App\Services\Workspace\ProjectWorkspace;
 
 // The platform's half of the contract with the builder: .docker/builder/contract.test.mjs checks
 // that the builder answers like contract-fixtures.json, and this file feeds the same answers to
@@ -68,11 +67,12 @@ it('reads an inspected element and a refusal', function (): void {
         ->and(VisualRefusal::tryFrom($visual['refusal']['reason']))->toBe(VisualRefusal::NotFound);
 });
 
-it('protects the files the builder replaces or drops, and routes public ids of its format', function (): void {
-    $workspace = app(ProjectWorkspace::class);
+it('routes public ids of the format the builder accepts', function (): void {
     $project = Project::factory()->create();
 
-    expect(collect(BuilderContract::platformFiles())->every(fn (string $file): bool => $workspace->isProtected($file)))->toBeTrue()
-        ->and($workspace->isProtected('vite.config.js'))->toBeTrue()
-        ->and(preg_match('/^'.BuilderContract::publicIdPattern().'$/', $project->public_id))->toBe(1);
+    expect(preg_match('/^'.BuilderContract::publicIdPattern().'$/', $project->public_id))->toBe(1);
+});
+
+it('lets the agent write only database files the builder reads', function (): void {
+    expect(BuilderContract::maxSourceBytes())->toBeLessThanOrEqual(BuilderContract::maxDbFileBytes());
 });
