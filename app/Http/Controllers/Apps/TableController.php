@@ -26,10 +26,7 @@ final class TableController extends Controller
 {
     public function index(ListAppRowsRequest $request, AppTableStore $store): JsonResponse
     {
-        $filter = $request->filter();
-        $page = $store->list($request->table(), $filter);
-
-        return response()->json(['data' => $page['rows'], 'page' => $filter->page, 'perPage' => $filter->perPage, 'hasMore' => $page['hasMore']]);
+        return response()->json($store->list($request->table(), $request->filter())->toArray());
     }
 
     public function show(Request $request, AppTableStore $store): JsonResponse
@@ -62,16 +59,7 @@ final class TableController extends Controller
 
     public function query(RunAppQueryRequest $request, AppTableStore $store): JsonResponse
     {
-        $context = $this->context($request);
-
-        return response()->json(['data' => $store->query(
-            $context->project,
-            $context->environment,
-            $request->appQuery(),
-            $request->parameters(),
-            $context->user->id,
-            $context->manifest->perUserTables(),
-        )]);
+        return response()->json(['data' => $store->query($this->context($request), $request->appQuery(), $request->parameters())]);
     }
 
     /**

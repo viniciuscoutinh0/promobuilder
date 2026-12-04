@@ -99,7 +99,7 @@ final class Connections extends Component
 
             return;
         } catch (HouseDatabaseWritable $exception) {
-            Flux::toast($exception->getMessage(), heading: $connection->name, variant: 'warning', duration: 15000);
+            Flux::toast('O login dessa conexão tem permissões de escrita: '.implode(', ', $exception->permissions).'. Use um login somente leitura.', heading: $connection->name, variant: 'warning', duration: 15000);
 
             return;
         }

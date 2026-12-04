@@ -9,10 +9,8 @@ namespace App\Data\AppData;
  */
 final readonly class AppRowFilterData
 {
-    public const array OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'contains', 'startsWith', 'isNull'];
-
     /**
-     * @param  array<string, mixed>  $where  column => value (equality) or {operator: value}
+     * @param  array<string, mixed>  $where  column => value (equality) or {operator: value}, operators of FilterOperator::forAppTables()
      * @param  list<string>  $select  Columns to return; empty for all.
      * @param  'asc'|'desc'  $direction
      */

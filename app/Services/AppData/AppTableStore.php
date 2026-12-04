@@ -6,7 +6,10 @@ namespace App\Services\AppData;
 
 use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
+use App\Data\AppData\CompiledQueryData;
+use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
+use App\Data\Apps\RowsPageData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
 use App\Exceptions\Apps\AppDatabaseBusy;
@@ -45,10 +48,7 @@ final class AppTableStore
         return $this->schemas[$key][$table->name] ?? throw AppTableNotDeclared::named($table->name);
     }
 
-    /**
-     * @return array{rows: list<array<string, mixed>>, hasMore: bool}
-     */
-    public function list(AppTableData $table, AppRowFilterData $filter): array
+    public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
     {
         [$conditions, $bindings] = $this->conditions($table, $filter->where);
         $columns = $filter->select === [] ? '*' : implode(', ', array_map($this->quote(...), $filter->select));
@@ -64,7 +64,7 @@ final class AppTableStore
             return $statement->fetchAll();
         });
 
-        return ['rows' => array_slice($rows, 0, $filter->perPage), 'hasMore' => count($rows) > $filter->perPage];
+        return RowsPageData::fromOneExtraRow($rows, $filter->page, $filter->perPage);
     }
 
     /**
@@ -144,30 +144,29 @@ final class AppTableStore
      * there by a TEMP view holding only the caller's rows (TEMP names resolve before main, and the
      * compiler refuses "main." prefixes), so no shape of query can read other users' rows.
      *
-     * @param  array{sql: string, params: list<string>}  $query
      * @param  array<string, mixed>  $parameters  Declared parameters, validated.
-     * @param  list<string>  $perUserTables
      * @return list<array<string, mixed>>
      */
-    public function query(Project $project, AppEnvironment $environment, array $query, array $parameters, int $userId, array $perUserTables): array
+    public function query(AppContextData $context, CompiledQueryData $query, array $parameters): array
     {
         $limit = (int) config('promobuilder.app_databases.max_query_rows');
         $maxBytes = (int) config('promobuilder.app_databases.max_query_bytes');
-        $db = $this->databases->connect($project, $environment);
+        $userId = $context->user->id;
+        $db = $this->databases->connect($context->project, $context->environment);
 
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            foreach (array_intersect($perUserTables, $existing) as $table) {
+            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
                 $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE \"owner_id\" = ".(int) $userId);
             }
 
             $db->exec('PRAGMA query_only = ON');
 
-            $statement = $db->prepare("SELECT * FROM ({$query['sql']}) LIMIT {$limit}");
+            $statement = $db->prepare("SELECT * FROM ({$query->sql}) LIMIT {$limit}");
             $bindings = [...$this->storable($parameters), AppQueryCompiler::CURRENT_USER => $userId];
 
-            foreach (SqlStatements::parameters($query['sql']) as $name) {
+            foreach (SqlStatements::parameters($query->sql) as $name) {
                 $statement->bindValue(':'.$name, $bindings[$name] ?? null);
             }
 
@@ -251,7 +250,7 @@ final class AppTableStore
     private function translate(PDOException $exception): \Throwable
     {
         $code = (int) ($exception->errorInfo[1] ?? 0) & 0xFF;
-        $message = (string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage());
+        $message = SqliteErrors::message($exception);
 
         return match ($code) {
             1 => AppQueryOutOfDate::because($message, $exception),  // SQLITE_ERROR: no such table/column
@@ -274,7 +273,7 @@ final class AppTableStore
 
     private function quote(string $name): string
     {
-        return RowConditions::quote($name);
+        return AppSchemaRules::quote($name);
     }
 
     private function now(): string

@@ -29,7 +29,7 @@ final readonly class SaveDbConnection
             $connection->password = $data->password;
         }
 
-        // A new updated_at also makes HouseDatabase open a fresh connection with these settings.
+        // A new updated_at drops HouseDatabase's cached source and column lists, even when only the password changed.
         $connection->updated_at = now();
         $connection->save();
 

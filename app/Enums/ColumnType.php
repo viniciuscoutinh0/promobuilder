@@ -28,6 +28,64 @@ enum ColumnType: string
         };
     }
 
+    /**
+     * Validation of a named query parameter of this type, as the app sends it.
+     *
+     * @return list<string>
+     */
+    public function validationRules(): array
+    {
+        return match ($this) {
+            self::Integer => ['integer'],
+            self::Decimal => ['numeric'],
+            self::Boolean => ['boolean'],
+            self::Date => ['date_format:Y-m-d'],
+            self::DateTime => ['date'],
+            self::String => ['string', 'max:4000'],
+        };
+    }
+
+    /**
+     * A validated parameter value, typed for the database.
+     */
+    public function fromInput(mixed $value): mixed
+    {
+        return $value === null ? null : match ($this) {
+            self::Integer => (int) $value,
+            self::Decimal => (float) $value,
+            self::Boolean => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            default => (string) $value,
+        };
+    }
+
+    /**
+     * A value read from a house database, typed for JSON (SQL Server sends decimals as strings).
+     */
+    public function fromDatabase(mixed $value): mixed
+    {
+        return $value === null ? null : match ($this) {
+            self::Integer => (int) $value,
+            self::Decimal => (float) $value,
+            self::Boolean => (bool) $value,
+            default => mb_convert_encoding((string) $value, 'UTF-8', 'UTF-8'),
+        };
+    }
+
+    /**
+     * The T-SQL type a parameter of this type is declared with when SQL Server describes a query.
+     */
+    public function sqlServerDeclaration(): string
+    {
+        return match ($this) {
+            self::Integer => 'bigint',
+            self::Decimal => 'decimal(38, 10)',
+            self::Boolean => 'bit',
+            self::Date => 'date',
+            self::DateTime => 'datetime2',
+            self::String => 'nvarchar(4000)',
+        };
+    }
+
     public function typescript(): string
     {
         return match ($this) {

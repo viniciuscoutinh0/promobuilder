@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\HouseData;
 
+use App\Enums\SqlReadViolation;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 
 /**
@@ -26,20 +27,20 @@ final readonly class ReadOnlySql
         $statement = rtrim(trim($code), "; \t\n\r");
 
         if (preg_match('/^(select|with)\b/i', $statement) !== 1) {
-            throw InvalidNamedQuery::notARead('deve começar com SELECT ou WITH');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::NotASelect);
         }
 
         if (str_contains($statement, ';')) {
-            throw InvalidNamedQuery::notARead('apenas um comando é permitido');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::SeveralStatements);
         }
 
         if (preg_match(self::FORBIDDEN, $statement, $match) === 1) {
-            throw InvalidNamedQuery::notARead('"'.strtoupper($match[1]).'" não é permitido');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::ForbiddenKeyword, strtoupper($match[1]));
         }
 
         // An unterminated quote or comment would hide whatever follows it.
         if (preg_match("/['\"\\[]|\\/\\*|--/", $statement) === 1) {
-            throw InvalidNamedQuery::notARead('aspas, colchetes ou comentário sem fechamento');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::Unterminated);
         }
     }
 

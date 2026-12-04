@@ -16,7 +16,7 @@ use App\Exceptions\AppData\InvalidAppSql;
 final class SqlStatements
 {
     /** Identifier, optionally double-quoted; no schema prefix ("main."), no reserved names. */
-    private const string NAME = '"?([a-z][a-z0-9_]{0,62})"?';
+    private const string NAME = '"?('.AppSchemaRules::NAME.')"?';
 
     /**
      * @var array<string, MigrationStatementKind>
@@ -107,8 +107,10 @@ final class SqlStatements
             // CREATE INDEX names the index first and the table second.
             $table = $kind === MigrationStatementKind::CreateIndex ? $matches[2] : $matches[1];
 
-            if (str_starts_with($table, 'sqlite_') || ($kind === MigrationStatementKind::CreateIndex && str_starts_with($matches[1], 'sqlite_'))) {
-                throw InvalidAppSql::because("Names starting with \"sqlite_\" are reserved: {$table}.");
+            foreach (array_slice($matches, 1) as $name) {
+                if (AppSchemaRules::isReserved($name)) {
+                    throw InvalidAppSql::because("Names starting with \"sqlite_\" are reserved: {$name}.");
+                }
             }
 
             return new MigrationStatementData($kind, $table, $statement);

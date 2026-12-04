@@ -38,7 +38,7 @@
                             <flux:table.cell>
                                 @if ($grant->grantable)
                                     <div>{{ $grant->grantable->label }}</div>
-                                    <div class="font-mono text-xs text-zinc-500">{{ $grant->grantable_type === 'dataset' ? 'tabela' : 'relatório' }} · {{ $grant->grantable->name }}</div>
+                                    <div class="font-mono text-xs text-zinc-500">{{ \App\Enums\GrantableKind::from($grant->grantable_type)->label() }} · {{ $grant->grantable->name }}</div>
                                 @else
                                     <span class="text-zinc-500">Removido</span>
                                 @endif

@@ -88,6 +88,7 @@ it('explains what is wrong instead of writing a bad migration', function (array 
     'platform column' => [['name' => 'Metas.xlsx', 'table' => 'lojas', 'columns' => [['header' => 'Loja', 'column' => 'id']]], 'other than id'],
     'no mapping' => [['name' => 'Metas.xlsx', 'table' => 'lojas', 'columns' => []], 'at least one sheet header'],
     'bad table name' => [['name' => 'Metas.xlsx', 'table' => 'Lojas; DROP', 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'not a valid table name'],
+    'table name with a trailing newline' => [['name' => 'Metas.xlsx', 'table' => "lojas\n", 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'not a valid table name'],
     'empty sheet' => [['name' => 'Metas.xlsx', 'sheet' => 'Vazia', 'table' => 'lojas', 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'no column "Loja"'],
 ]);
 

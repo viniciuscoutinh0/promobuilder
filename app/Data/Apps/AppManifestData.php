@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Apps;
+namespace App\Data\Apps;
 
+use App\Data\AppData\CompiledQueryData;
 use App\Enums\TableAccess;
-use App\Exceptions\Apps\InvalidAppManifest;
+use App\Exceptions\AppData\InvalidAppManifest;
+use App\Services\AppData\AppSchemaRules;
 use JsonException;
 use stdClass;
 
@@ -16,17 +18,15 @@ use stdClass;
  *
  *     {"tables": {"tasks": {"access": "per-user"}, "products": {"access": "shared"}}}
  */
-final readonly class AppManifest
+final readonly class AppManifestData
 {
     public const string FILE = 'app.config.json';
 
     public const int MAX_TABLES = 50;
 
-    public const string NAME_PATTERN = '/^[a-z][a-z0-9_]{0,62}\z/';
-
     /**
      * @param  array<string, TableAccess>  $tables
-     * @param  array<string, array{sql: string, params: list<string>}>  $queries
+     * @param  array<string, CompiledQueryData>  $queries
      */
     private function __construct(private array $tables, private array $queries = []) {}
 
@@ -79,11 +79,11 @@ final readonly class AppManifest
         /** @var array<string, array{sql: string, params: list<string>}> $queries */
         $queries = is_array($stored['queries'] ?? null) ? $stored['queries'] : [];
 
-        return new self(self::parseTables($tables), $queries);
+        return new self(self::parseTables($tables), array_map(CompiledQueryData::fromArray(...), $queries));
     }
 
     /**
-     * @param  array<string, array{sql: string, params: list<string>}>  $queries
+     * @param  array<string, CompiledQueryData>  $queries
      */
     public function withQueries(array $queries): self
     {
@@ -111,17 +111,17 @@ final readonly class AppManifest
         return array_keys(array_filter($this->tables, fn (TableAccess $access): bool => $access === TableAccess::PerUser));
     }
 
-    /**
-     * @return array{sql: string, params: list<string>}|null
-     */
-    public function query(string $name): ?array
+    public function query(string $name): ?CompiledQueryData
     {
         return $this->queries[$name] ?? null;
     }
 
-    public function isEmpty(): bool
+    /**
+     * @return array<string, list<string>> query name => parameters the app sends
+     */
+    public function queryParameters(): array
     {
-        return $this->tables === [] && $this->queries === [];
+        return array_map(fn (CompiledQueryData $query): array => $query->params, $this->queries);
     }
 
     /**
@@ -131,7 +131,7 @@ final readonly class AppManifest
     {
         return [
             'tables' => array_map(fn (TableAccess $access): array => ['access' => $access->value], $this->tables),
-            'queries' => $this->queries,
+            'queries' => array_map(fn (CompiledQueryData $query): array => $query->toArray(), $this->queries),
         ];
     }
 
@@ -154,7 +154,7 @@ final readonly class AppManifest
         foreach ($tables as $name => $definition) {
             $name = (string) $name;
 
-            if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+            if (! AppSchemaRules::isValidName($name)) {
                 throw InvalidAppManifest::because("Invalid table name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
             }
 

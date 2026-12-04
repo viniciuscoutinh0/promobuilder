@@ -10,9 +10,9 @@ use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\RowConditions;
 use Generator;
-use InvalidArgumentException;
 use PDO;
 
 /**
@@ -40,9 +40,11 @@ final readonly class BrowseAppTableQuery
     }
 
     /**
+     * $filter must name columns of $table only (checked by the caller against its schema).
+     *
      * @return array{rows: list<array<string, mixed>>, total: int}
      */
-    public function handle(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): array
+    public function handle(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): array
     {
         [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
 
@@ -60,7 +62,7 @@ final readonly class BrowseAppTableQuery
      *
      * @return Generator<int, array<string, mixed>>
      */
-    public function cursor(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): Generator
+    public function cursor(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): Generator
     {
         [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
 
@@ -75,25 +77,18 @@ final readonly class BrowseAppTableQuery
     /**
      * @return array{0: PDO, 1: string, 2: list<mixed>}
      */
-    private function prepare(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): array
+    private function prepare(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): array
     {
-        $schema = $this->tables($project, $environment)[$table] ?? throw new InvalidArgumentException("Unknown table \"{$table}\".");
-        $unknown = array_diff([...array_keys($filter->where), $filter->orderBy], $schema->columnNames());
-
-        if ($unknown !== []) {
-            throw new InvalidArgumentException('Unknown columns: '.implode(', ', $unknown).'.');
-        }
-
         [$conditions, $bindings] = RowConditions::build($filter->where);
         $db = $this->databases->connect($project, $environment, readOnly: true);
 
-        return [$db, 'FROM '.RowConditions::quote($table).RowConditions::where($conditions), $bindings];
+        return [$db, 'FROM '.AppSchemaRules::quote($table->name).RowConditions::where($conditions), $bindings];
     }
 
     private function order(AppRowFilterData $filter): string
     {
         $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
 
-        return ' ORDER BY '.RowConditions::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
+        return ' ORDER BY '.AppSchemaRules::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
     }
 }

@@ -94,7 +94,7 @@ final class NamedQueries extends Component
         try {
             $save->handle($query, $data);
         } catch (InvalidNamedQuery $exception) {
-            $this->addError('form.sql', $exception->getMessage());
+            $this->addError('form.sql', $this->problem($exception));
 
             return;
         }
@@ -108,5 +108,24 @@ final class NamedQueries extends Component
     public function render(): View
     {
         return view('livewire.admin.named-queries', ['types' => ColumnType::cases()]);
+    }
+
+    private function problem(InvalidNamedQuery $exception): string
+    {
+        if ($exception->violation !== null) {
+            return 'A query precisa ser uma única leitura (SELECT ou WITH): '.$exception->violation->label($exception->keyword).'.';
+        }
+
+        $parts = [];
+
+        if ($exception->missing !== []) {
+            $parts[] = 'parâmetros sem cadastro: '.implode(', ', $exception->missing);
+        }
+
+        if ($exception->unused !== []) {
+            $parts[] = 'parâmetros não usados no SQL: '.implode(', ', $exception->unused);
+        }
+
+        return ucfirst(implode('; ', $parts)).'.';
     }
 }

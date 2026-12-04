@@ -6,6 +6,7 @@ namespace App\Actions\Apps;
 
 use App\Actions\Auth\ResolveHostUser;
 use App\Data\Apps\AppContextData;
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
@@ -13,7 +14,6 @@ use App\Exceptions\Apps\AppUnauthenticated;
 use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
-use App\Services\Apps\AppManifest;
 
 /**
  * Turns the preview cookie into the gateway context: the user, the preview data environment and
@@ -37,6 +37,6 @@ final readonly class ResolvePreviewAppSession
         /** @var array<string, mixed>|null $config */
         $config = HostKind::Preview->servedVersion($project)->first(['versions.app_config'])?->app_config;
 
-        return new AppContextData($project, $user, AppEnvironment::Preview, AppManifest::fromArray($config));
+        return new AppContextData($project, $user, AppEnvironment::Preview, AppManifestData::fromArray($config));
     }
 }

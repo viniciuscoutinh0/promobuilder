@@ -6,6 +6,7 @@ use App\Actions\Projects\Data\RequestDataAccess;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Models\Dataset;
+use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
@@ -46,9 +47,12 @@ it('keeps an approved grant as it is', function (): void {
     expect($grant->refresh()->status)->toBe(GrantStatus::Approved);
 });
 
-it('refuses inactive sources', function (): void {
+it('refuses inactive sources and sources on an inactive connection', function (Closure $source): void {
     $project = Project::factory()->create();
 
-    expect(fn () => app(RequestDataAccess::class)->handle($project, $project->owner, Dataset::factory()->create(['is_active' => false]), 'x'))
+    expect(fn () => app(RequestDataAccess::class)->handle($project, $project->owner, $source(), 'x'))
         ->toThrow(DataSourceUnavailable::class);
-});
+})->with([
+    'inactive source' => [fn (): Dataset => Dataset::factory()->create(['is_active' => false])],
+    'inactive connection' => [fn (): Dataset => Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create()],
+]);

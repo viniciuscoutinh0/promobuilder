@@ -8,7 +8,6 @@ use App\Enums\AppEnvironment;
 use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\Apps\AppManifest;
 
 /**
  * Who is calling the gateway, for which app and data environment, under which manifest.
@@ -19,7 +18,7 @@ final readonly class AppContextData
         public Project $project,
         public User $user,
         public AppEnvironment $environment,
-        public AppManifest $manifest,
+        public AppManifestData $manifest,
     ) {}
 
     public function table(string $name): AppTableData

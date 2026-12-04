@@ -9,6 +9,7 @@ use App\Exceptions\Files\InvalidSpreadsheetImport;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\Files\FileTextExtractor;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -24,8 +25,6 @@ use Throwable;
 final readonly class ImportSpreadsheet implements Tool
 {
     private const int ROWS_PER_INSERT = 500;
-
-    private const string IDENTIFIER = '/^[a-z][a-z0-9_]{0,62}$/';
 
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
@@ -46,7 +45,7 @@ final readonly class ImportSpreadsheet implements Tool
         $table = (string) $request['table'];
 
         try {
-            if (preg_match(self::IDENTIFIER, $table) !== 1) {
+            if (! AppSchemaRules::isValidName($table)) {
                 throw InvalidSpreadsheetImport::badTable($table);
             }
 
@@ -115,7 +114,7 @@ final readonly class ImportSpreadsheet implements Tool
             'columns' => $schema->array()->items($schema->object([
                 'header' => $schema->string()->description('A header of the sheet, exactly as it appears.')->required(),
                 'column' => $schema->string()->description('The table column that receives it.')->required(),
-            ]))->description('Which sheet column goes into which table column. Do not map id, owner_id, created_at or updated_at.')->required(),
+            ]))->description('Which sheet column goes into which table column. Do not map '.implode(', ', array_keys(AppSchemaRules::SYSTEM_COLUMNS)).'.')->required(),
         ];
     }
 
@@ -141,7 +140,7 @@ final readonly class ImportSpreadsheet implements Tool
             $header = trim((string) (is_array($pair) ? ($pair['header'] ?? '') : ''));
             $column = trim((string) (is_array($pair) ? ($pair['column'] ?? '') : ''));
 
-            if ($header === '' || preg_match(self::IDENTIFIER, $column) !== 1 || in_array($column, ['id', 'owner_id', 'created_at', 'updated_at'], true)) {
+            if ($header === '' || ! AppSchemaRules::isValidName($column) || AppSchemaRules::isSystemColumn($column)) {
                 throw InvalidSpreadsheetImport::badMapping($column);
             }
 
@@ -158,7 +157,7 @@ final readonly class ImportSpreadsheet implements Tool
     private function sql(string $table, array $positions, array $rows, string $source): string
     {
         // Quoted: a valid column may still be an SQL keyword (order, group).
-        $columns = implode(', ', array_map(fn (string $column): string => "\"{$column}\"", array_keys($positions)));
+        $columns = implode(', ', array_map(AppSchemaRules::quote(...), array_keys($positions)));
         $statements = ["-- Seed of {$table} from {$source}: runs once per environment."];
 
         foreach (array_chunk($rows, self::ROWS_PER_INSERT) as $chunk) {
@@ -172,7 +171,7 @@ final readonly class ImportSpreadsheet implements Tool
                 return '('.implode(', ', $cells).')';
             }, $chunk);
 
-            $statements[] = "INSERT INTO \"{$table}\" ({$columns}) VALUES\n".implode(",\n", $values).';';
+            $statements[] = 'INSERT INTO '.AppSchemaRules::quote($table)." ({$columns}) VALUES\n".implode(",\n", $values).';';
         }
 
         return implode("\n\n", $statements)."\n";

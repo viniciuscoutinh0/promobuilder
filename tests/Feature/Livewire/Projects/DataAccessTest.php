@@ -6,6 +6,7 @@ use App\Enums\GrantStatus;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Show;
 use App\Models\Dataset;
+use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
@@ -17,13 +18,15 @@ it('lists the active sources with the project status', function (): void {
     $granted = Dataset::factory()->create(['label' => 'Produtos ativos']);
     NamedQuery::factory()->create(['label' => 'Vendas por loja']);
     Dataset::factory()->create(['label' => 'Desligado', 'is_active' => false]);
+    Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create(['label' => 'Conexão desligada']);
     ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $granted->id]);
 
     Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
         ->assertSee('Produtos ativos')
         ->assertSee('Aprovado')
         ->assertSee('Vendas por loja')
-        ->assertDontSee('Desligado');
+        ->assertDontSee('Desligado')
+        ->assertDontSee('Conexão desligada');
 });
 
 it('lets the owner request access', function (): void {

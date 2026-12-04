@@ -10,7 +10,6 @@ use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use App\Services\AppData\AppSchema;
 
 /**
  * Empties the preview database and rebuilds it from the migrations (and seed rows) of the newest
@@ -21,7 +20,6 @@ final readonly class ResetPreviewDatabase
 {
     public function __construct(
         private AppDatabase $databases,
-        private AppSchema $schema,
         private AppMigrator $migrator,
     ) {}
 
@@ -38,24 +36,10 @@ final readonly class ResetPreviewDatabase
             ->first(['app_migrations'])
             ?->app_migrations ?? [];
 
+        $migrations = AppMigrationData::fromStored($stored);
         $db = $this->databases->connect($project, AppEnvironment::Preview);
-        // Foreign keys between app tables would block dropping them one by one (cannot change inside a transaction).
-        $db->exec('PRAGMA foreign_keys = OFF');
 
-        try {
-            // Drops and migrations in one transaction: a failure leaves the old data, never an empty database.
-            $this->migrator->migrate($db, AppMigrationData::fromFiles(array_column($stored, 'sql', 'name')), beforeApply: function (\PDO $db): void {
-                foreach (array_keys($this->schema->tables($db)) as $table) {
-                    $db->exec('DROP TABLE "'.$table.'"');
-                }
-
-                $db->exec('DELETE FROM _migrations');
-            });
-        } finally {
-            $db->exec('PRAGMA foreign_keys = ON');
-        }
-
-        // Only gives the space back; a busy database just keeps its size until the next reset.
-        rescue(fn () => $db->exec('VACUUM'), report: false);
+        $this->databases->withoutForeignKeys($db, fn (): array => $this->migrator->rebuild($db, $migrations));
+        $this->databases->compact($db);
     }
 }

@@ -7,9 +7,9 @@ namespace App\Services\AppData;
 use App\Data\Apps\AppTableData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
+use App\Exceptions\AppData\ColumnsNotEditable;
 use App\Models\Project;
 use App\Models\User;
-use InvalidArgumentException;
 
 /**
  * Turns what the "Banco" panel sends (text from inputs) into rows the table store accepts: only the
@@ -33,11 +33,11 @@ final readonly class AppPanelRows
      */
     public function values(AppTableData $table, array $values): array
     {
-        $editable = array_diff($this->store->schemaOf($table)->columnNames(), array_keys(AppSchema::SYSTEM_COLUMNS));
+        $editable = AppSchemaRules::editableColumns($this->store->schemaOf($table)->columnNames());
         $unknown = array_diff(array_keys($values), $editable);
 
         if ($unknown !== []) {
-            throw new InvalidArgumentException('Columns not editable here: '.implode(', ', $unknown).'.');
+            throw ColumnsNotEditable::named(array_values($unknown));
         }
 
         return array_map(fn (mixed $value): mixed => $value === '' ? null : $value, $values);

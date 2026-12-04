@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Enums\GrantableKind;
 use App\Enums\HostKind;
-use App\Models\Dataset;
-use App\Models\NamedQuery;
 use App\Models\User;
 use App\Services\AppData\AppTableStore;
 use App\Services\Auth\HostCookie;
@@ -33,7 +32,7 @@ final class AppServiceProvider extends ServiceProvider
         Event::listen(SocialiteWasCalled::class, [AzureExtendSocialite::class, 'handle']);
 
         // Stable names in project_data_grants.grantable_type, independent of class names.
-        Relation::morphMap(['dataset' => Dataset::class, 'named_query' => NamedQuery::class]);
+        Relation::morphMap(GrantableKind::morphMap());
 
         Gate::define('admin', fn (User $user): bool => $user->is_admin);
 

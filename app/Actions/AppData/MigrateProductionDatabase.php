@@ -39,7 +39,7 @@ final readonly class MigrateProductionDatabase
         }
 
         try {
-            $migrations = AppMigrationData::fromFiles(array_column($stored, 'sql', 'name'));
+            $migrations = AppMigrationData::fromStored($stored);
             $db = $this->databases->connect($version->project()->firstOrFail(), AppEnvironment::Production);
 
             $destructive = $this->migrator->pendingDestructive($db, $migrations);

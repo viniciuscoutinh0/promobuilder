@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin\Users;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\User;
 use App\Queries\Admin\UsersForAdminQuery;
 use Illuminate\Contracts\View\View;
@@ -18,19 +19,12 @@ use Livewire\WithPagination;
 #[Title('Usuários')]
 final class Index extends Component
 {
+    use AuthorizesAdmin;
     use WithPagination;
 
     /** @var array{search: string} */
     #[Url]
     public array $filters = ['search' => ''];
-
-    /**
-     * Livewire updates skip the route middleware: check on every request, not only in mount().
-     */
-    public function boot(): void
-    {
-        $this->authorize('admin');
-    }
 
     public function updated(string $property): void
     {

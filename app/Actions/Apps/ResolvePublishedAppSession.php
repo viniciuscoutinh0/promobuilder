@@ -6,6 +6,7 @@ namespace App\Actions\Apps;
 
 use App\Actions\Auth\ResolveHostUser;
 use App\Data\Apps\AppContextData;
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
@@ -13,7 +14,6 @@ use App\Exceptions\Apps\AppUnauthenticated;
 use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
-use App\Services\Apps\AppManifest;
 
 /**
  * Turns the published app's cookie into the gateway context: the user, the production data
@@ -37,6 +37,6 @@ final readonly class ResolvePublishedAppSession
         $version = $project->publishedVersion()->first(['id', 'app_config'])
             ?? throw AppForbidden::notPublished();
 
-        return new AppContextData($project, $user, AppEnvironment::Production, AppManifest::fromArray($version->app_config));
+        return new AppContextData($project, $user, AppEnvironment::Production, AppManifestData::fromArray($version->app_config));
     }
 }

@@ -9,6 +9,7 @@ use App\Actions\AppData\UpdateAppRowCell;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Exceptions\AppData\ColumnsNotEditable;
 use App\Exceptions\Apps\AppRowRejected;
 use App\Models\AppDataAudit;
 use App\Models\Project;
@@ -71,7 +72,7 @@ it('treats an empty value as NULL and reports values the column refuses', functi
 
 it('never edits the platform columns or unknown columns', function (string $column): void {
     expect(fn () => app(UpdateAppRowCell::class)->handle($this->project, AppEnvironment::Preview, 'tasks', $this->project->owner, 1, $column, '5'))
-        ->toThrow(InvalidArgumentException::class);
+        ->toThrow(ColumnsNotEditable::class);
 })->with(['id', 'owner_id', 'created_at', 'nada']);
 
 it('deletes rows and audits each one in production', function (): void {

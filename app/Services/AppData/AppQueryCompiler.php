@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\AppData;
 
+use App\Data\AppData\CompiledQueryData;
 use App\Exceptions\AppData\InvalidAppSql;
 use PDO;
 use PDOException;
@@ -15,14 +16,14 @@ use PDOException;
  */
 final readonly class AppQueryCompiler
 {
-    public const string FILE_PATTERN = '/^([a-z][a-z0-9_]{0,62})\.sql\z/';
+    private const string FILE_PATTERN = '/^('.AppSchemaRules::NAME.')\.sql\z/';
 
     /** Parameter the gateway fills with the signed-in user's id. */
     public const string CURRENT_USER = 'current_user';
 
     /**
      * @param  array<string, string>  $files  name.sql => SQL
-     * @return array<string, array{sql: string, params: list<string>}> name => query
+     * @return array<string, CompiledQueryData> name => query
      */
     public function compile(PDO $db, array $files): array
     {
@@ -44,15 +45,12 @@ final readonly class AppQueryCompiler
             $parameters = SqlStatements::parameters($statement);
 
             foreach ($tables as $table) {
-                if (str_starts_with($table, '_') || str_starts_with($table, 'sqlite_')) {
+                if (AppSchemaRules::isReserved($table)) {
                     throw InvalidAppSql::because("db/queries/{$file} reads \"{$table}\", which belongs to the platform.");
                 }
             }
 
-            $queries[$matches[1]] = [
-                'sql' => $statement,
-                'params' => array_values(array_diff($parameters, [self::CURRENT_USER])),
-            ];
+            $queries[$matches[1]] = new CompiledQueryData($statement, array_values(array_diff($parameters, [self::CURRENT_USER])));
         }
 
         return $queries;
@@ -70,7 +68,7 @@ final readonly class AppQueryCompiler
         try {
             $program = $db->query('EXPLAIN '.$statement)->fetchAll();
         } catch (PDOException $exception) {
-            throw InvalidAppSql::because((string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage()));
+            throw InvalidAppSql::because(SqliteErrors::message($exception));
         } finally {
             $db->exec('PRAGMA query_only = OFF');
         }

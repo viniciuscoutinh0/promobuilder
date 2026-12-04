@@ -6,11 +6,11 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\DeleteGroup;
 use App\Actions\Admin\SaveGroup;
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Forms\GroupForm;
 use App\Models\Group;
 use App\Models\User;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -23,20 +23,14 @@ use Livewire\Component;
 #[Title('Grupos')]
 final class Groups extends Component
 {
+    use AuthorizesAdmin;
+
     public GroupForm $form;
 
     /**
      * The member picker (every user) is loaded only after the form was opened once.
      */
     public bool $formOpened = false;
-
-    /**
-     * Livewire updates skip the route middleware: check on every request, not only in mount().
-     */
-    public function boot(): void
-    {
-        $this->authorize('admin');
-    }
 
     /**
      * @return Collection<int, Group>
@@ -120,18 +114,5 @@ final class Groups extends Component
     public function render(): View
     {
         return view('livewire.admin.groups');
-    }
-
-    private function allowed(): bool
-    {
-        try {
-            $this->authorize('admin');
-        } catch (AuthorizationException) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 }

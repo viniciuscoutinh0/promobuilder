@@ -59,9 +59,9 @@ it('reports an unreachable database without leaking the credentials', function (
 it('reads only the exposed columns of a dataset', function (): void {
     $page = app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(orderBy: 'id'));
 
-    expect($page['rows'][0])->toBe(['id' => 1, 'nome' => 'Dipirona', 'preco' => 9.9, 'ativo' => true])
-        ->and($page['rows'])->toHaveCount(4)
-        ->and($page['hasMore'])->toBeFalse();
+    expect($page->rows[0])->toBe(['id' => 1, 'nome' => 'Dipirona', 'preco' => 9.9, 'ativo' => true])
+        ->and($page->rows)->toHaveCount(4)
+        ->and($page->hasMore)->toBeFalse();
 });
 
 it('filters, orders and paginates a dataset', function (): void {
@@ -73,12 +73,12 @@ it('filters, orders and paginates a dataset', function (): void {
     $in = $database->selectDataset($dataset, new DatasetFilterData(where: ['id' => ['in' => [1, 3]]], orderBy: 'id'));
     $paged = $database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', page: 2, perPage: 3));
 
-    expect(array_column($filtered['rows'], 'nome'))->toBe(['Vitamina C', 'Dorflex'])
-        ->and(array_column($contains['rows'], 'nome'))->toBe(['Dorflex'])
-        ->and(array_column($in['rows'], 'id'))->toBe([1, 3])
-        ->and(array_column($paged['rows'], 'id'))->toBe([4])
-        ->and($paged['hasMore'])->toBeFalse()
-        ->and($database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', perPage: 3))['hasMore'])->toBeTrue();
+    expect(array_column($filtered->rows, 'nome'))->toBe(['Vitamina C', 'Dorflex'])
+        ->and(array_column($contains->rows, 'nome'))->toBe(['Dorflex'])
+        ->and(array_column($in->rows, 'id'))->toBe([1, 3])
+        ->and(array_column($paged->rows, 'id'))->toBe([4])
+        ->and($paged->hasMore)->toBeFalse()
+        ->and($database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', perPage: 3))->hasMore)->toBeTrue();
 });
 
 it('runs a named query with typed parameters', function (): void {
@@ -149,7 +149,7 @@ it('caps the page size', function (): void {
 
     $page = app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(orderBy: 'id', perPage: 1000));
 
-    expect($page['rows'])->toHaveCount(2)->and($page['hasMore'])->toBeTrue();
+    expect($page->rows)->toHaveCount(2)->and($page->hasMore)->toBeTrue();
 });
 
 it('binds a repeated placeholder positionally', function (): void {
