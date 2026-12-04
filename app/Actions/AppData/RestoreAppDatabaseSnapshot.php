@@ -26,7 +26,7 @@ final readonly class RestoreAppDatabaseSnapshot
     public function handle(Project $project, User $user, string $name): void
     {
         $source = $this->snapshots->path($project, $name);
-        $this->snapshot->handle($project, '-antes-de-restaurar');
+        $this->snapshot->handle($project, beforeRestore: true);
 
         $this->databases->replaceWith($project, AppEnvironment::Production, $source);
 
