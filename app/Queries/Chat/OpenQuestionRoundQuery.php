@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Queries\Chat;
 
-use App\Enums\MessageRole;
-use App\Enums\MessageStatus;
 use App\Models\Message;
 use App\Models\Project;
 
@@ -18,9 +16,6 @@ final readonly class OpenQuestionRoundQuery
     {
         $latest = $project->messages()->latest('id')->first();
 
-        return $latest !== null && $latest->role === MessageRole::Assistant && $latest->questions !== null
-            && $latest->status === MessageStatus::Completed
-            ? $latest
-            : null;
+        return $latest?->awaitsAnswers() === true ? $latest : null;
     }
 }

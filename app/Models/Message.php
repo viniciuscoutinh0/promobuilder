@@ -84,6 +84,15 @@ final class Message extends Model
     }
 
     /**
+     * A round of questions still open to answers: finished, and neither answered nor cancelled
+     * (whether a message came after it is the conversation's to say).
+     */
+    public function awaitsAnswers(): bool
+    {
+        return $this->role === MessageRole::Assistant && $this->questions !== null && $this->status === MessageStatus::Completed;
+    }
+
+    /**
      * Which attempt to fix the build this request is, from 1; 0 for any other request.
      */
     public function autofixAttempt(): int

@@ -9,7 +9,8 @@ use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
-use App\Livewire\Projects\Show;
+use App\Livewire\Projects\Canvas;
+use App\Livewire\Projects\Chat;
 use App\Livewire\Projects\VisualEdit;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -42,7 +43,7 @@ afterEach(function (): void {
 });
 
 it('is part of the project page for editors', function (): void {
-    Livewire::actingAs($this->project->owner)->test(Show::class, ['project' => $this->project])
+    Livewire::actingAs($this->project->owner)->test(Canvas::class, ['project' => $this->project])
         ->assertSeeLivewire(VisualEdit::class);
 });
 
@@ -131,7 +132,7 @@ it('ignores a pick made in a preview of an older version', function (): void {
 it('streams the answer of a prompt sent from the visual panel', function (): void {
     $answer = app(SendMessage::class)->handle($this->project, $this->project->owner, ChatRequestData::typed('Mude o título'));
 
-    Livewire::actingAs($this->project->owner)->test(Show::class, ['project' => $this->project])
+    Livewire::actingAs($this->project->owner)->test(Chat::class, ['project' => $this->project])
         ->dispatch('generation-queued', messageId: $answer->id)
         ->assertSet('liveMessageId', $answer->id);
 });
