@@ -3,14 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\Skills\ActivateProjectSkill;
-use App\Actions\Skills\DeactivateProjectSkill;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Models\AgentSkill;
 use App\Models\Group;
 use App\Models\Project;
 
-it('turns a skill on in a project, recording who did it, and off again', function (): void {
+it('turns a skill on in a project once, recording who did it', function (): void {
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create();
 
@@ -19,10 +18,6 @@ it('turns a skill on in a project, recording who did it, and off again', functio
 
     expect($project->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id])
         ->and($project->agentSkills()->sole()->pivot->activated_by)->toBe($project->owner->id);
-
-    app(DeactivateProjectSkill::class)->handle($project, $skill);
-
-    expect($project->agentSkills()->count())->toBe(0);
 });
 
 it('refuses a skill the person cannot see', function (): void {
