@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Actions\Evals;
 
 use App\Actions\Chat\AnswerQuestions;
-use App\Actions\Chat\ApproveSpecDraft;
+use App\Actions\Chat\BuildFromSpec;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
 use App\Ai\Interview\Interview;
+use App\Data\Chat\ChatRequestData;
+use App\Data\Chat\QuestionData;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
-use App\Enums\MessageKind;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
@@ -32,6 +33,7 @@ use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
 use App\Services\Evals\AppCodePaths;
+use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -47,11 +49,6 @@ use Throwable;
  */
 final readonly class RunEvalCase
 {
-    /**
-     * Sections the planning skill asks for (resources/agent-skills/planning/SKILL.md).
-     */
-    private const array SPEC_SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', 'Decisões assumidas'];
-
     /**
      * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
      */
@@ -69,8 +66,9 @@ final readonly class RunEvalCase
         private AnswerQuestions $answerQuestions,
         private OpenQuestionRoundQuery $openRound,
         private PendingSpecDraftQuery $pendingDraft,
-        private ApproveSpecDraft $approveSpecDraft,
+        private BuildFromSpec $buildFromSpec,
         private StoreProjectFile $storeProjectFile,
+        private ProjectSpec $spec,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -114,7 +112,7 @@ final readonly class RunEvalCase
             $attachments = $this->uploadFiles($case, $project, $user);
 
             foreach ($case->prompts as $index => $prompt) {
-                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0, attachments: $index === 0 ? $attachments : []);
+                $this->sendMessage->handle($project, $user, ChatRequestData::typed($prompt, $case->plan && $index === 0, $index === 0 ? $attachments : []));
                 $this->settleInterview($project, $user);
             }
         } catch (FailoverableException $exception) {
@@ -172,7 +170,7 @@ final readonly class RunEvalCase
             $round = $this->openRound->handle($project);
 
             if ($round !== null) {
-                $this->answerQuestions->handle($round, $user, $this->recommended((array) $round->questions));
+                $this->answerQuestions->handle($round, $user, $this->recommended($round->questions ?? []));
 
                 continue;
             }
@@ -181,8 +179,7 @@ final readonly class RunEvalCase
             $draft = $this->pendingDraft->handle($project);
 
             if ($draft !== null) {
-                $this->approveSpecDraft->handle($draft, $user);
-                $this->sendMessage->handle($project, $user, 'Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+                $this->buildFromSpec->handle($project, $user, $draft);
             }
 
             return;
@@ -190,15 +187,14 @@ final readonly class RunEvalCase
     }
 
     /**
-     * @param  list<array{id: string, type: string, options: list<array{id: string, recommended: bool}>}>  $questions
-     * @return array<string, array{options: list<string>, other: null}>
+     * @param  list<QuestionData>  $questions
+     * @return array<string, array{options: list<string>, other: string|null}>
      */
     private function recommended(array $questions): array
     {
         $answers = [];
         foreach ($questions as $question) {
-            $ids = array_values(array_map(fn (array $option): string => $option['id'], array_filter($question['options'], fn (array $option): bool => $option['recommended'])));
-            $answers[$question['id']] = ['options' => $question['type'] === 'single' ? array_slice($ids, 0, 1) : $ids, 'other' => null];
+            $answers[$question->id] = $question->recommendedAnswer()->toArray();
         }
 
         return $answers;
@@ -213,13 +209,12 @@ final readonly class RunEvalCase
         $specOk = null;
 
         if ($case->plan) {
-            $spec = in_array('SPEC.md', $this->workspace->listFiles($project), true) ? $this->workspace->readFile($project, 'SPEC.md') : '';
-            $specOk = collect(self::SPEC_SECTIONS)->every(fn (string $section): bool => preg_match('/^## '.preg_quote($section, '/').'\s*$/mu', $spec) === 1);
+            $specOk = $this->spec->hasEverySection($this->spec->read($project) ?? '');
         }
 
         return [
             'rounds' => $rounds->count(),
-            'questions' => $rounds->sum(fn (Message $message): int => count((array) $message->questions)),
+            'questions' => $rounds->sum(fn (Message $message): int => count($message->questions ?? [])),
             'specOk' => $specOk,
         ];
     }

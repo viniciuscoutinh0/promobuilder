@@ -1,4 +1,4 @@
-@use('App\Ai\Skills\SkillPackageLimits')
+@use('App\Services\Skills\SkillPackageLimits')
 <x-admin.page title="Habilidades" subtitle="Instruções que o agente segue quando a pessoa ativa no projeto ou escolhe na mensagem.">
     <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova habilidade</flux:button>

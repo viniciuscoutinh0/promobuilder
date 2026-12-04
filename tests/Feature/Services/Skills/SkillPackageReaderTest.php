@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Ai\Skills\SkillPackageLimits;
-use App\Ai\Skills\SkillPackageReader;
 use App\Enums\SkillPackageProblem;
 use App\Exceptions\Skills\InvalidSkillPackage;
+use App\Services\Skills\SkillPackageLimits;
+use App\Services\Skills\SkillPackageReader;
 
 it('reads the laws-of-ux package with its five references', function (): void {
     $package = app(SkillPackageReader::class)->read(base_path('tests/fixtures/skills/laws-of-ux.zip'));

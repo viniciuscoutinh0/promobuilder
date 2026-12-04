@@ -6,6 +6,7 @@ namespace App\Ai\Agents;
 
 use App\Ai\Interview\Interview;
 use App\Ai\Skills\PlatformSkills;
+use App\Ai\Tools\AgentTool;
 use App\Ai\Tools\AskQuestions;
 use App\Ai\Tools\CopyUploadToApp;
 use App\Ai\Tools\DeleteFile;
@@ -17,6 +18,7 @@ use App\Ai\Tools\ReadUpload;
 use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
+use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
@@ -25,6 +27,7 @@ use App\Queries\Files\ProjectFilesQuery;
 use App\Queries\HouseData\ProjectDataCatalogQuery;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Services\Builder\BuilderClient;
+use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
@@ -116,13 +119,28 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'planning' => $this->interview->planning,
             'round' => $this->interview->round,
             'maxRounds' => Interview::MAX_ROUNDS,
-            'spec' => in_array('SPEC.md', $paths, true)
-                ? Str::limit(trim($this->workspace->readFile($this->project, 'SPEC.md')), self::MAX_SPEC_CHARS)
-                : null,
-            'design' => in_array('DESIGN.md', $paths, true)
-                ? Str::limit(trim($this->workspace->readFile($this->project, 'DESIGN.md')), self::MAX_DESIGN_CHARS)
-                : null,
+            'maxQuestions' => Interview::MAX_QUESTIONS,
+            // Names the instructions mention: a renamed tool or skill changes them too.
+            'askQuestions' => AskQuestions::NAME,
+            'loadSkill' => LoadSkill::NAME,
+            'runChecks' => RunChecks::NAME,
+            'readUpload' => ReadUpload::NAME,
+            'searchUploads' => SearchUploads::NAME,
+            'importSpreadsheet' => ImportSpreadsheet::NAME,
+            'copyUploadToApp' => CopyUploadToApp::NAME,
+            'planningSkill' => PlatformSkill::Planning->value,
+            'designSkill' => PlatformSkill::DesignSystem->value,
+            'testingSkill' => PlatformSkill::Testing->value,
+            'sqliteSkill' => PlatformSkill::SqliteData->value,
+            'datasetsSkill' => PlatformSkill::CompanyDatasets->value,
+            'spec' => $this->excerpt(app(ProjectSpec::class)->read($this->project), self::MAX_SPEC_CHARS),
+            'design' => $this->excerpt($this->workspace->readIfExists($this->project, 'DESIGN.md'), self::MAX_DESIGN_CHARS),
         ])->render();
+    }
+
+    private function excerpt(?string $contents, int $limit): ?string
+    {
+        return $contents === null ? null : Str::limit(trim($contents), $limit);
     }
 
     /**
@@ -146,36 +164,49 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         ];
     }
 
+    /**
+     * @return list<AgentTool>
+     */
     public function tools(): iterable
     {
-        $interview = $this->interview->allowed ? [new AskQuestions($this->interview)] : [];
-
-        // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
-        if ($this->interview->planning) {
-            return [
-                ...$interview,
-                new ListFiles($this->project, $this->workspace),
-                new ReadFile($this->project, $this->workspace),
-                new ReadUpload($this->project),
-                new SearchUploads($this->project),
-                new WriteFile($this->project, $this->workspace, onlyPath: 'SPEC.md'),
-                new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
-            ];
-        }
-
-        return [
-            ...$interview,
+        $reading = [
+            ...($this->interview->allowed ? [new AskQuestions($this->interview)] : []),
             new ListFiles($this->project, $this->workspace),
             new ReadFile($this->project, $this->workspace),
             new ReadUpload($this->project),
             new SearchUploads($this->project),
+            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
+        ];
+
+        // Planning mode decides what to build: it reads the code and writes SPEC.md, nothing else.
+        if ($this->interview->planning) {
+            return [...$reading, new WriteFile($this->project, $this->workspace, onlyPath: ProjectSpec::PATH)];
+        }
+
+        return [
+            ...$reading,
             new ImportSpreadsheet($this->project, $this->workspace),
             new CopyUploadToApp($this->project, $this->workspace),
             new WriteFile($this->project, $this->workspace),
             new DeleteFile($this->project, $this->workspace),
-            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
             new RunChecks($this->project, $this->workspace, app(BuilderClient::class)),
         ];
+    }
+
+    /**
+     * What the chat shows while a call of one of this run's tools runs.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    public function activityLabel(string $tool, array $arguments): string
+    {
+        foreach ($this->tools() as $candidate) {
+            if ($candidate->name() === $tool) {
+                return $candidate->activityLabel($arguments);
+            }
+        }
+
+        return AgentTool::READING_FILES;
     }
 
     /**

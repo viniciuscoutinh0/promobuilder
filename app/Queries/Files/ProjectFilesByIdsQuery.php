@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Collection;
 final readonly class ProjectFilesByIdsQuery
 {
     /**
-     * Files of the project among the given ids (a deleted one is simply absent), keyed by id.
+     * Files of the project among the given ids (a deleted one is simply absent), keyed by id, with
+     * `has_text`: whether text was extracted, so the agent's request decides how the model reads each
+     * file (FileType::seenByModelAsFile) without loading the text.
      *
      * @param  list<int>  $ids
      * @return Collection<int, ProjectFile>
@@ -25,7 +27,6 @@ final readonly class ProjectFilesByIdsQuery
         return $project->files()
             ->whereKey($ids)
             ->select(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status', 'path'])
-            // Whether the agent reads it as text or sees it as a file, without loading the text.
             ->selectRaw('content is not null as has_text')
             ->get()
             ->keyBy('id');

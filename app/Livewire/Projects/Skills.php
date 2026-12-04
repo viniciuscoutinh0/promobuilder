@@ -132,8 +132,8 @@ final class Skills extends Component
 
         try {
             $activate->handle($this->project, $skill, Auth::user());
-        } catch (SkillNotAvailable) {
-            Flux::toast('Essa habilidade não está disponível para você.', variant: 'danger');
+        } catch (SkillNotAvailable $exception) {
+            Flux::toast($exception->notice(), variant: 'danger');
 
             return;
         } catch (ProjectSkillLimitReached) {

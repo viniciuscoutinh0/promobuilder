@@ -4,19 +4,28 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\MapsToolErrors;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
-final readonly class ListFiles implements Tool
+final readonly class ListFiles implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'list_files';
+
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
     public function name(): string
     {
-        return 'list_files';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return self::READING_FILES;
     }
 
     public function description(): string
@@ -24,7 +33,7 @@ final readonly class ListFiles implements Tool
         return 'List every file path in the project.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         return implode("\n", $this->workspace->listFiles($this->project));
     }

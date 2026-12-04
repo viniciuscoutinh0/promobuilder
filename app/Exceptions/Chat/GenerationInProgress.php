@@ -12,4 +12,9 @@ final class GenerationInProgress extends ChatException
     {
         return new self("Project [{$project->id}] already has a generation in progress.");
     }
+
+    public function notice(): string
+    {
+        return 'Aguarde a resposta atual terminar.';
+    }
 }

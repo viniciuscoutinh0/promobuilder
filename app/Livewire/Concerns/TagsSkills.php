@@ -49,8 +49,8 @@ trait TagsSkills
             $this->skillIds = app(ResolveMessageSkills::class)->handle(Auth::user(), [...$this->skillIds, $id]);
         } catch (TooManyMessageSkills) {
             Flux::toast('Escolha até '.ResolveMessageSkills::LIMIT.' habilidades por pedido.', variant: 'warning');
-        } catch (SkillNotAvailable) {
-            Flux::toast('Essa habilidade não está disponível para você.', variant: 'danger');
+        } catch (SkillNotAvailable $exception) {
+            Flux::toast($exception->notice(), variant: 'danger');
         }
 
         unset($this->taggedSkills);

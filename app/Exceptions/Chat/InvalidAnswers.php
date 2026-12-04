@@ -10,4 +10,9 @@ final class InvalidAnswers extends ChatException
     {
         return new self("Invalid answers: {$reason}.");
     }
+
+    public function notice(): string
+    {
+        return 'Responda todas as perguntas desta rodada.';
+    }
 }

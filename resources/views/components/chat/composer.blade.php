@@ -23,7 +23,7 @@
 @endif
 @if ($attachable)
     <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
-        accept="{{ collect(\App\Enums\FileKind::extensions())->map(fn ($extension) => '.'.$extension)->implode(',') }}" />
+        accept="{{ \App\Enums\FileKind::acceptAttribute() }}" />
 @endif
 <flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
     <x-slot name="actionsLeading">

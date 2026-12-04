@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Queries\Evals;
 
-use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\Evals\AppCodePaths;
@@ -34,7 +33,7 @@ final readonly class TestTamperingQuery
         $previous = null;
 
         foreach ($versions as $version) {
-            if ($previous !== null && in_array($version->source, [VersionSource::Chat, VersionSource::Autofix], true)) {
+            if ($previous !== null && $version->source->isByAgent()) {
                 array_push($findings, ...$this->compare($project, $previous, $version));
             }
             $previous = $version;

@@ -17,7 +17,7 @@ final readonly class EvalRunStatsQuery
     public function handle(Project $project): EvalRunStatsData
     {
         $versions = $project->versions()
-            ->whereIn('source', [VersionSource::Chat->value, VersionSource::Autofix->value])
+            ->whereIn('source', VersionSource::byAgent())
             ->orderBy('number')
             ->get(['id', 'number', 'source', 'build_status', 'build_failure']);
         $chat = $versions->where('source', VersionSource::Chat);

@@ -20,7 +20,12 @@ final class GenerateChangeJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 900;
+    /**
+     * A run still unfinished this long after it started is dead (FailStaleGenerations).
+     */
+    public const int TIMEOUT_SECONDS = 900;
+
+    public int $timeout = self::TIMEOUT_SECONDS;
 
     public function __construct(
         public readonly int $promptId,

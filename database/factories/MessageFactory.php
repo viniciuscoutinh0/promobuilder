@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Data\Chat\QuestionData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\QuestionType;
 use App\Models\Message;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -40,6 +42,30 @@ final class MessageFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'role' => MessageRole::Assistant,
+        ]);
+    }
+
+    /**
+     * An agent answer that asked a round of questions (ADR 0005), by default a single and a multiple choice one.
+     *
+     * @param  list<QuestionData>|null  $questions
+     */
+    public function questionRound(?array $questions = null): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => MessageRole::Assistant,
+            'status' => MessageStatus::Completed,
+            'content' => 'Antes de começar, preciso de algumas respostas.',
+            'questions' => $questions ?? [
+                QuestionData::numbered(1, 'Quem usa o app?', QuestionType::Single, [
+                    ['label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
+                    ['label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
+                ]),
+                QuestionData::numbered(2, 'Quais telas?', QuestionType::Multiple, [
+                    ['label' => 'Cadastro', 'description' => 'Formulário.', 'recommended' => true],
+                    ['label' => 'Relatório', 'description' => 'Tabela.', 'recommended' => true],
+                ]),
+            ],
         ]);
     }
 

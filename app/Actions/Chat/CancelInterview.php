@@ -15,7 +15,7 @@ final readonly class CancelInterview
 {
     public function handle(Message $round): void
     {
-        if ($round->questions !== null && $round->status === MessageStatus::Completed) {
+        if ($round->awaitsAnswers()) {
             $round->update(['status' => MessageStatus::Cancelled]);
         }
     }

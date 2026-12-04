@@ -69,8 +69,7 @@ final readonly class BuildVersion
             'built_at' => now(),
         ]);
 
-        // Best effort: a WebSocket outage must not turn a finished build into a retried job.
-        rescue(fn () => VersionUpdated::dispatch($version->project_id, $version->id, $version->number, $version->build_status));
+        VersionUpdated::send($version);
 
         // Builds broken by the agent are repaired by the agent; people decide for their own edits.
         if ($failure !== null && $version->source->isByAgent()) {

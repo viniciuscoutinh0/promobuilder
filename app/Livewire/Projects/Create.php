@@ -105,8 +105,8 @@ final class Create extends Component
 
         try {
             $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
-        } catch (DailyQuotaExceeded) {
-            $this->addError('prompt', DailyQuotaExceeded::NOTICE);
+        } catch (DailyQuotaExceeded $exception) {
+            $this->addError('prompt', $exception->notice());
 
             return;
         } catch (SkillNotAvailable|TooManyMessageSkills) {
@@ -120,7 +120,7 @@ final class Create extends Component
         }
 
         if (! $started->queued) {
-            Flux::toast('Projeto criado, mas o pedido não foi enviado: '.DailyQuotaExceeded::NOTICE, variant: 'warning');
+            Flux::toast('Projeto criado, mas o pedido não foi enviado: '.$started->notQueuedNotice, variant: 'warning');
         }
 
         $this->redirectRoute('projects.show', $started->project, navigate: true);

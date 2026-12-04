@@ -4,27 +4,26 @@ declare(strict_types=1);
 
 namespace App\Actions\Chat;
 
-use App\Actions\Versions\RecordVersion;
+use App\Actions\Versions\CommitProjectChange;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\SpecDraftNotPending;
 use App\Models\Message;
-use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
-use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\DB;
-use Throwable;
+use App\Services\Workspace\ProjectSpec;
 
 /**
  * Writes an approved spec draft as the project's SPEC.md, in the "Spec do app" version (ADR 0006).
  */
 final readonly class ApproveSpecDraft
 {
+    private const string SUMMARY = 'Spec do app';
+
     public function __construct(
-        private ProjectWorkspace $workspace,
-        private RecordVersion $recordVersion,
+        private CommitProjectChange $commitChange,
+        private ProjectSpec $spec,
     ) {}
 
     /**
@@ -37,28 +36,24 @@ final readonly class ApproveSpecDraft
     {
         $project = $draft->project()->firstOrFail();
 
-        return DB::transaction(function () use ($draft, $project, $user): ?Version {
-            app(EnsureProjectIdle::class)->handle($project);
+        return $this->commitChange->handle(
+            $project,
+            $user,
+            VersionSource::Chat,
+            self::SUMMARY,
+            self::SUMMARY,
+            function () use ($draft, $project): void {
+                // Read again under the lock: a second approval, or a discard, may have come first.
+                $draft = Message::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
 
-            // Read again under the lock: a second approval, or a discard, may have come first.
-            $draft = Message::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+                if ($draft->spec_state !== SpecDraftState::Pending) {
+                    throw SpecDraftNotPending::for($draft);
+                }
 
-            if ($draft->spec_state !== SpecDraftState::Pending) {
-                throw SpecDraftNotPending::for($draft);
-            }
-
-            try {
-                $this->workspace->writeFile($project, 'SPEC.md', (string) $draft->spec_draft);
-                $sha = $this->workspace->commit($project, 'Spec do app');
-            } catch (Throwable $exception) {
-                $this->workspace->discardChanges($project);
-
-                throw $exception;
-            }
-
-            $draft->update(['spec_state' => SpecDraftState::Approved]);
-
-            return $sha === null ? null : $this->recordVersion->handle($project, $sha, VersionSource::Chat, 'Spec do app', $user, $draft->id);
-        });
+                $this->spec->write($project, (string) $draft->spec_draft);
+                $draft->update(['spec_state' => SpecDraftState::Approved]);
+            },
+            messageId: $draft->id,
+        );
     }
 }

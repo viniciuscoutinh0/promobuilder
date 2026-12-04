@@ -148,7 +148,7 @@ it('gives dates in ISO 8601 and numbers as their raw values', function (): void 
     $sheet->getStyle('B2')->getNumberFormat()->setFormatCode('0%');
     (new Xlsx($book))->save($path = $this->dir.'trocas.xlsx');
 
-    expect(app(FileTextExtractor::class)->sheets($path, 'xlsx')['Trocas'])->toBe([['Data', 'Valor'], ['2026-01-15', '0.25']]);
+    expect(app(FileTextExtractor::class)->sheets($path, FileType::Xlsx)['Trocas'])->toBe([['Data', 'Valor'], ['2026-01-15', '0.25']]);
 });
 
 it('refuses a sheet that claims more cells than the limit, before loading it', function (): void {

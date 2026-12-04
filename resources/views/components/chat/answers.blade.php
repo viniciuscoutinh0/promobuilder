@@ -1,21 +1,6 @@
-{{-- A sent round of answers: each question, muted, over the chosen options as chips. Reads the
-     "- Pergunta → opção; opção" lines RoundText::answers() writes. --}}
-@props(['message'])
-
-@php
-    $items = collect(explode("\n", \Illuminate\Support\Str::after($message->content, "Respostas:\n")))
-        ->filter(fn (string $line): bool => str_starts_with($line, '- ') && str_contains($line, ' → '))
-        ->map(function (string $line): array {
-            $line = mb_substr($line, 2);
-            $split = mb_strrpos($line, ' → ');
-
-            return [
-                'question' => mb_substr($line, 0, $split),
-                'choices' => array_values(array_filter(array_map('trim', explode(';', mb_substr($line, $split + 3))))),
-            ];
-        })
-        ->values();
-@endphp
+{{-- A sent round of answers: each question of the round, muted, over the chosen options as chips and
+     the free "Outro" answer in a dashed one. --}}
+@props(['questions', 'answers'])
 
 <flux:card body="inset" variant="soft" size="sm" class="w-full max-w-[85%] text-sm">
     <flux:card.header>
@@ -27,19 +12,21 @@
 
     <flux:card.body>
     <dl class="space-y-3">
-        @foreach ($items as $item)
+        @foreach ($questions as $question)
+            @php($answer = $answers[$question->id] ?? new \App\Data\Chat\AnswerData([]))
+            @php($chosen = $question->chosenLabels($answer))
             <div>
-                <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ $item['question'] }}</dt>
+                <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ $question->title }}</dt>
                 <dd class="mt-1 flex flex-wrap gap-1.5">
-                    @forelse ($item['choices'] as $choice)
-                        @if (str_starts_with($choice, 'Outro: '))
-                            <span class="rounded-lg border border-dashed border-zinc-300 px-2 py-0.5 text-zinc-800 dark:border-white/20 dark:text-zinc-100">{{ \Illuminate\Support\Str::after($choice, 'Outro: ') }}</span>
-                        @else
-                            <span class="rounded-lg bg-zinc-100 px-2 py-0.5 font-medium text-zinc-800 dark:bg-white/10 dark:text-zinc-100">{{ $choice }}</span>
-                        @endif
-                    @empty
+                    @foreach ($chosen as $label)
+                        <span class="rounded-lg bg-zinc-100 px-2 py-0.5 font-medium text-zinc-800 dark:bg-white/10 dark:text-zinc-100">{{ $label }}</span>
+                    @endforeach
+                    @if ($answer->other !== null)
+                        <span class="rounded-lg border border-dashed border-zinc-300 px-2 py-0.5 text-zinc-800 dark:border-white/20 dark:text-zinc-100">{{ $answer->other }}</span>
+                    @endif
+                    @if ($chosen === [] && $answer->other === null)
                         <span class="text-zinc-400">sem resposta</span>
-                    @endforelse
+                    @endif
                 </dd>
             </div>
         @endforeach

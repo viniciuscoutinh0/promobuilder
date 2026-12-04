@@ -4,105 +4,50 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Data\AppData\AppMigrationData;
 use App\Enums\FileKind;
-use App\Exceptions\Files\InvalidSpreadsheetImport;
-use App\Exceptions\Workspace\WorkspaceException;
+use App\Exceptions\Agent\ToolFailed;
+use App\Exceptions\Files\UnreadableFile;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
 use App\Services\AppData\AppSchemaRules;
 use App\Services\Files\FileTextExtractor;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
-use Throwable;
+use PhpOffice\PhpSpreadsheet\Exception as SpreadsheetException;
 
 /**
  * Turns a sheet of an uploaded spreadsheet into a seed migration of the app's database
  * (docs/design.md, "Arquivos do projeto"): INSERTs in db/migrations, run once per environment,
  * so rows people edit later in the app are never overwritten.
  */
-final readonly class ImportSpreadsheet implements Tool
+final readonly class ImportSpreadsheet implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'import_spreadsheet';
+
     private const int ROWS_PER_INSERT = 500;
 
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
     public function name(): string
     {
-        return 'import_spreadsheet';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return self::READING_FILES;
     }
 
     public function description(): string
     {
         return 'Seed an app table with the rows of an uploaded spreadsheet sheet. Create the table first with its own migration; '
-            .'this writes the next db/migrations/NNN_seed_<table>.sql with INSERTs, mapping sheet headers to table columns. '
+            .'this writes the next '.AppMigrationData::DIRECTORY.'/NNN_seed_<table>.sql with INSERTs, mapping sheet headers to table columns. '
             .'Empty cells become NULL. Up to '.$this->maxRows().' rows.';
-    }
-
-    public function handle(Request $request): string
-    {
-        $table = (string) $request['table'];
-
-        try {
-            if (! AppSchemaRules::isValidName($table)) {
-                throw InvalidSpreadsheetImport::badTable($table);
-            }
-
-            $mapping = $this->mapping((array) ($request['columns'] ?? []));
-        } catch (InvalidSpreadsheetImport $exception) {
-            return 'Error: '.$exception->getMessage();
-        }
-
-        $file = app(ProjectFileByNameQuery::class)->handle($this->project, (string) $request['name']);
-
-        if ($file === null || $file->kind !== FileKind::Spreadsheet || ! $file->status->isReady()) {
-            return "Error: there is no ready spreadsheet named {$request['name']} among the uploaded files.";
-        }
-
-        try {
-            $sheets = app(FileTextExtractor::class)->sheets($file->local_path, $file->extension);
-        } catch (Throwable $exception) {
-            return "Error: {$file->name} could not be read: {$exception->getMessage()}";
-        }
-
-        $sheetName = trim((string) ($request['sheet'] ?? ''));
-        $rows = $sheetName === '' ? (array_values($sheets)[0] ?? null) : ($sheets[$sheetName] ?? null);
-
-        if ($rows === null) {
-            return "Error: {$file->name} has no sheet \"{$sheetName}\". Sheets: ".implode(', ', array_keys($sheets)).'.';
-        }
-
-        $header = array_shift($rows) ?? [];
-        $positions = [];
-
-        foreach ($mapping as $source => $column) {
-            $position = array_search($source, $header, true);
-
-            if ($position === false) {
-                return "Error: the sheet has no column \"{$source}\". Its headers: ".implode(', ', $header).'.';
-            }
-
-            $positions[$column] = $position;
-        }
-
-        if (count($rows) > $this->maxRows()) {
-            return 'Error: the sheet has '.count($rows).' rows, more than '.$this->maxRows().'. Suggest asking an admin to publish this data as company data instead.';
-        }
-
-        if ($rows === []) {
-            return 'Error: the sheet has no data rows.';
-        }
-
-        $path = $this->nextMigration($table);
-
-        try {
-            $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name), (int) config('promobuilder.files.max_seed_bytes'));
-        } catch (WorkspaceException $exception) {
-            return 'Error: '.$exception->getMessage();
-        }
-
-        return "Wrote {$path} with ".count($rows).' rows into '.$table.'. It runs once in each environment (preview on the next build, production when published).';
     }
 
     public function schema(JsonSchema $schema): array
@@ -114,8 +59,63 @@ final readonly class ImportSpreadsheet implements Tool
             'columns' => $schema->array()->items($schema->object([
                 'header' => $schema->string()->description('A header of the sheet, exactly as it appears.')->required(),
                 'column' => $schema->string()->description('The table column that receives it.')->required(),
-            ]))->description('Which sheet column goes into which table column. Do not map '.implode(', ', array_keys(AppSchemaRules::SYSTEM_COLUMNS)).'.')->required(),
+            ]))->description('Which sheet column goes into which table column. Do not map '.$this->systemColumns().'.')->required(),
         ];
+    }
+
+    private function run(Request $request): string
+    {
+        $table = (string) $request['table'];
+
+        if (! AppSchemaRules::isValidName($table)) {
+            throw ToolFailed::because("{$table} is not a valid table name (lowercase letters, digits and _).");
+        }
+
+        $mapping = $this->mapping((array) ($request['columns'] ?? []));
+        $file = app(ProjectFileByNameQuery::class)->handle($this->project, (string) $request['name']);
+
+        if ($file === null || $file->kind !== FileKind::Spreadsheet || ! $file->status->isReady()) {
+            throw ToolFailed::because("there is no ready spreadsheet named {$request['name']} among the uploaded files.");
+        }
+
+        try {
+            $sheets = app(FileTextExtractor::class)->sheets($file->local_path, $file->type());
+        } catch (UnreadableFile|SpreadsheetException $exception) {
+            throw ToolFailed::because("{$file->name} could not be read: {$exception->getMessage()}");
+        }
+
+        $sheetName = trim((string) ($request['sheet'] ?? ''));
+        $rows = $sheetName === '' ? (array_values($sheets)[0] ?? null) : ($sheets[$sheetName] ?? null);
+
+        if ($rows === null) {
+            throw ToolFailed::because("{$file->name} has no sheet \"{$sheetName}\". Sheets: ".implode(', ', array_keys($sheets)).'.');
+        }
+
+        $header = array_shift($rows) ?? [];
+        $positions = [];
+
+        foreach ($mapping as $source => $column) {
+            $position = array_search($source, $header, true);
+
+            if ($position === false) {
+                throw ToolFailed::because("the sheet has no column \"{$source}\". Its headers: ".implode(', ', $header).'.');
+            }
+
+            $positions[$column] = $position;
+        }
+
+        if (count($rows) > $this->maxRows()) {
+            throw ToolFailed::because('the sheet has '.count($rows).' rows, more than '.$this->maxRows().'. Suggest asking an admin to publish this data as company data instead.');
+        }
+
+        if ($rows === []) {
+            throw ToolFailed::because('the sheet has no data rows.');
+        }
+
+        $path = AppMigrationData::nextPath($this->workspace->listFiles($this->project), "seed_{$table}");
+        $this->workspace->writeFile($this->project, $path, $this->sql($table, $positions, $rows, $file->name), (int) config('promobuilder.files.max_seed_bytes'));
+
+        return "Wrote {$path} with ".count($rows).' rows into '.$table.'. It runs once in each environment (preview on the next build, production when published).';
     }
 
     /**
@@ -126,11 +126,14 @@ final readonly class ImportSpreadsheet implements Tool
         return (int) config('promobuilder.files.max_seed_rows');
     }
 
+    private function systemColumns(): string
+    {
+        return implode(', ', array_keys(AppSchemaRules::SYSTEM_COLUMNS));
+    }
+
     /**
      * @param  array<mixed>  $columns
      * @return array<string, string> header => column
-     *
-     * @throws InvalidSpreadsheetImport
      */
     private function mapping(array $columns): array
     {
@@ -141,13 +144,13 @@ final readonly class ImportSpreadsheet implements Tool
             $column = trim((string) (is_array($pair) ? ($pair['column'] ?? '') : ''));
 
             if ($header === '' || ! AppSchemaRules::isValidName($column) || AppSchemaRules::isSystemColumn($column)) {
-                throw InvalidSpreadsheetImport::badMapping($column);
+                throw ToolFailed::because("map each header to a valid column name other than {$this->systemColumns()} (got \"{$column}\").");
             }
 
             $mapping[$header] = $column;
         }
 
-        return $mapping === [] ? throw InvalidSpreadsheetImport::emptyMapping() : $mapping;
+        return $mapping === [] ? throw ToolFailed::because('map at least one sheet header to a table column.') : $mapping;
     }
 
     /**
@@ -175,15 +178,5 @@ final readonly class ImportSpreadsheet implements Tool
         }
 
         return implode("\n\n", $statements)."\n";
-    }
-
-    private function nextMigration(string $table): string
-    {
-        $numbers = array_map(
-            fn (string $path): int => (int) basename($path),
-            array_filter($this->workspace->listFiles($this->project), fn (string $path): bool => preg_match('#^db/migrations/\d+_[^/]+\.sql$#', $path) === 1),
-        );
-
-        return sprintf('db/migrations/%03d_seed_%s.sql', ($numbers === [] ? 0 : max($numbers)) + 1, $table);
     }
 }

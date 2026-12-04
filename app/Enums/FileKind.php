@@ -48,24 +48,6 @@ enum FileKind: string
         return implode(',', array_map(fn (string $extension): string => '.'.$extension, self::extensions()));
     }
 
-    /**
-     * @deprecated Only GenerateChange::seenAsFile still calls it; it moves to seenByModelAsFile().
-     */
-    public static function isVectorImage(string $extension): bool
-    {
-        return FileType::fromExtension($extension)?->isMarkup() ?? false;
-    }
-
-    /**
-     * Whether the model sees a file of this kind itself instead of its text (FileType::seenByModelAsFile).
-     */
-    public function seenByModelAsFile(string $extension, bool $hasText): bool
-    {
-        $type = FileType::fromExtension($extension);
-
-        return $type !== null && $type->kind() === $this && $type->seenByModelAsFile($hasText);
-    }
-
     public function label(): string
     {
         return match ($this) {

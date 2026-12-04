@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\FeedbackRating;
 use App\Enums\FeedbackReason;
-use App\Livewire\Projects\Show;
+use App\Livewire\Projects\Chat;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\Project;
@@ -15,7 +15,7 @@ it('rates an answer up and removes the vote on a second click', function (): voi
     $project = Project::factory()->create();
     $answer = Message::factory()->for($project)->assistant()->create();
 
-    $component = Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+    $component = Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->assertSeeHtml('rate('.$answer->id.', \'up\')')
         ->call('rate', $answer->id, 'up');
 
@@ -30,7 +30,7 @@ it('asks why after a thumbs down and stores the reason and comment', function ()
     $project = Project::factory()->create();
     $answer = Message::factory()->for($project)->assistant()->create();
 
-    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->call('rate', $answer->id, 'down')
         ->assertSet('feedbackMessageId', $answer->id)
         ->set('feedback.reason', 'not_working')
@@ -49,7 +49,7 @@ it('validates the reason and the size of the comment', function (): void {
     $project = Project::factory()->create();
     $answer = Message::factory()->for($project)->assistant()->create();
 
-    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->call('rate', $answer->id, 'down')
         ->set('feedback.reason', 'nonsense')
         ->set('feedback.comment', str_repeat('a', 1001))
@@ -62,7 +62,7 @@ it('does not let viewers rate answers', function (): void {
     $answer = Message::factory()->for($project)->assistant()->create();
     $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
 
-    Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
+    Livewire::actingAs($viewer)->test(Chat::class, ['project' => $project])
         ->assertDontSeeHtml('rate('.$answer->id)
         ->call('rate', $answer->id, 'up');
 
@@ -73,7 +73,7 @@ it('ignores answers of other projects', function (): void {
     $project = Project::factory()->create();
     $foreign = Message::factory()->assistant()->create();
 
-    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->call('rate', $foreign->id, 'up');
 
     expect(MessageFeedback::query()->count())->toBe(0);

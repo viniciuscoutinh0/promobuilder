@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Ai\Interview\Interview;
 use App\Ai\Tools\AskQuestions;
+use App\Data\Chat\QuestionData;
 use Laravel\Ai\Tools\Request;
 
 function questionRound(array $overrides = []): array
@@ -26,7 +27,7 @@ it('records a valid round and tells the agent to stop', function (): void {
 
     expect($result)->toContain('Questions sent')
         ->and($interview->asked())->toBeTrue()
-        ->and($interview->questions())->toBe([[
+        ->and(array_map(fn (QuestionData $question): array => $question->toArray(), $interview->questions()))->toBe([[
             'id' => 'q1',
             'title' => 'Quem usa o app?',
             'type' => 'single',
@@ -73,5 +74,5 @@ it('allows a single round per run', function (): void {
     $tool->handle(new Request(['questions' => questionRound()]));
 
     expect($tool->handle(new Request(['questions' => questionRound(['title' => 'Outra?'])])))->toStartWith('Error:')
-        ->and($interview->questions()[0]['title'])->toBe('Quem usa o app?');
+        ->and($interview->questions()[0]->title)->toBe('Quem usa o app?');
 });

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\TokenUsageFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,17 @@ final class TokenUsage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The row of today, the day a quota counts.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function today(Builder $query): void
+    {
+        $query->whereDate('date', now()->toDateString());
     }
 
     /**

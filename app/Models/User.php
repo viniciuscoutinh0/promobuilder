@@ -8,7 +8,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -27,11 +26,11 @@ final class User extends Authenticatable
     }
 
     /**
-     * @return HasMany<TokenUsage, $this>
+     * The AI tokens the person may spend per day: their own limit, or the platform's default.
      */
-    public function tokenUsages(): HasMany
+    public function effectiveDailyTokenLimit(): int
     {
-        return $this->hasMany(TokenUsage::class);
+        return $this->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
     }
 
     /**

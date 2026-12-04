@@ -6,4 +6,21 @@ namespace App\Exceptions\Chat;
 
 use RuntimeException;
 
-abstract class ChatException extends RuntimeException {}
+/**
+ * A chat request the platform refuses. People see notice(); the message is for the logs.
+ */
+abstract class ChatException extends RuntimeException
+{
+    /**
+     * What people see, in pt-BR.
+     */
+    abstract public function notice(): string;
+
+    /**
+     * Whether the person can do nothing about it now (a spent quota), rather than wait or retry.
+     */
+    public function isBlocking(): bool
+    {
+        return false;
+    }
+}

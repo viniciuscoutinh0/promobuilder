@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms;
 
-use App\Ai\Skills\SkillPackageLimits;
 use App\Data\Skills\CatalogSkillData;
 use App\Data\Skills\SkillPackageData;
 use App\Data\Skills\SkillReferenceData;
@@ -12,6 +11,7 @@ use App\Models\AgentSkill;
 use App\Rules\MaxBytes;
 use App\Rules\NotPlatformSkillName;
 use App\Rules\SkillReferencePath;
+use App\Services\Skills\SkillPackageLimits;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Form;

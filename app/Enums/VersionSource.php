@@ -30,6 +30,14 @@ enum VersionSource: string
      */
     public function isByAgent(): bool
     {
-        return in_array($this, [self::Chat, self::Autofix], true);
+        return in_array($this, self::byAgent(), true);
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function byAgent(): array
+    {
+        return [self::Chat, self::Autofix];
     }
 }

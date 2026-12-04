@@ -4,6 +4,7 @@
 @props(['message', 'interactive' => false])
 
 @php($questions = $message->questions ?? [])
+@php($single = \App\Enums\QuestionType::Single->value)
 
 @if (! $interactive)
     <flux:card body="inset" variant="soft" size="sm" class="w-full">
@@ -16,7 +17,7 @@
         <flux:card.body>
             <ol class="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
                 @foreach ($questions as $question)
-                    <li>{{ $question['title'] }}</li>
+                    <li>{{ $question->title }}</li>
                 @endforeach
             </ol>
         </flux:card.body>
@@ -24,15 +25,16 @@
 @else
     <div class="w-full"
         x-data="{
-            questions: @js($questions),
+            questions: @js(array_map(fn (\App\Data\Chat\QuestionData $question): array => $question->toArray(), $questions)),
+            hints: @js(collect(\App\Enums\QuestionType::cases())->mapWithKeys(fn ($type) => [$type->value => $type->hint()])),
             step: 0,
             sending: false,
-            answers: Object.fromEntries(@js($questions).map((q) => [q.id, { options: [], otherOn: false, other: '' }])),
+            answers: Object.fromEntries(@js(array_map(fn (\App\Data\Chat\QuestionData $question): string => $question->id, $questions)).map((id) => [id, { options: [], otherOn: false, other: '' }])),
             get question() { return this.questions[this.step] },
             get answer() { return this.answers[this.question.id] },
             isChosen(id) { return this.answer.options.includes(id) },
             choose(id) {
-                if (this.question.type === 'single') {
+                if (this.question.type === @js($single)) {
                     this.answer.options = [id];
                     this.answer.otherOn = false;
                 } else {
@@ -41,7 +43,7 @@
             },
             toggleOther() {
                 this.answer.otherOn = ! this.answer.otherOn;
-                if (this.answer.otherOn && this.question.type === 'single') this.answer.options = [];
+                if (this.answer.otherOn && this.question.type === @js($single)) this.answer.options = [];
                 const id = this.question.id;
                 if (this.answer.otherOn) this.$nextTick(() => this.$root.querySelector('[data-other=' + JSON.stringify(id) + ']')?.focus());
             },
@@ -85,7 +87,7 @@
                 <div class="space-y-1 pb-1">
                     <p class="text-xs text-zinc-500 dark:text-zinc-400">
                         <span x-show="questions.length > 1" x-text="'Pergunta ' + (index + 1) + ' de ' + questions.length + ' · '"></span>
-                        <span x-text="q.type === 'multiple' ? 'Escolha uma ou mais' : 'Escolha uma'"></span>
+                        <span x-text="hints[q.type]"></span>
                     </p>
                     <p class="font-medium text-zinc-900 dark:text-white" x-text="q.title"></p>
                 </div>
@@ -104,7 +106,7 @@
                         </span>
                         <span class="t-check flex size-5 shrink-0 items-center justify-center border" aria-hidden="true"
                             :aria-checked="isChosen(option.id)"
-                            :class="[q.type === 'single' ? 'rounded-full' : 'rounded', isChosen(option.id) ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
+                            :class="[q.type === @js($single) ? 'rounded-full' : 'rounded', isChosen(option.id) ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
                             <x-chat.check-mark />
                         </span>
                     </button>
@@ -119,7 +121,7 @@
                         </span>
                         <span class="t-check flex size-5 shrink-0 items-center justify-center border" aria-hidden="true"
                             :aria-checked="answers[q.id].otherOn"
-                            :class="[q.type === 'single' ? 'rounded-full' : 'rounded', answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
+                            :class="[q.type === @js($single) ? 'rounded-full' : 'rounded', answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' : 'border-zinc-300 dark:border-zinc-500']">
                             <x-chat.check-mark />
                         </span>
                     </button>

@@ -26,6 +26,6 @@ final readonly class FailGeneration
 
         $answer->update(['status' => MessageStatus::Failed, 'error' => $reason]);
 
-        rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, $answer->status, $answer->content));
+        GenerationUpdated::send($answer);
     }
 }

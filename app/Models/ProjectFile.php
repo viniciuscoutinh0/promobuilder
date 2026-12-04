@@ -52,6 +52,8 @@ final class ProjectFile extends Model
             'kind' => FileKind::class,
             'status' => ProjectFileStatus::class,
             'size' => 'int',
+            // Selected only by ProjectFilesByIdsQuery; reading it elsewhere throws (strict mode).
+            'has_text' => 'bool',
         ];
     }
 }

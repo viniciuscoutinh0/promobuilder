@@ -20,7 +20,7 @@ final readonly class EnsureDailyQuota
      */
     public function handle(User $user): void
     {
-        $limit = $user->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
+        $limit = $user->effectiveDailyTokenLimit();
         $used = $this->tokensUsedToday->handle($user);
 
         if ($used >= $limit) {
