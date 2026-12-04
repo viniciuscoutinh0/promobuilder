@@ -13,7 +13,6 @@ use App\Services\AppData\AppSchema;
 use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\RowConditions;
 use Generator;
-use PDO;
 
 /**
  * Every user's rows, with no access rules: the caller is authorized for the whole environment.
@@ -30,12 +29,9 @@ final readonly class BrowseAppTableQuery
      */
     public function tables(Project $project, AppEnvironment $environment): array
     {
-        // Opening the file would create it.
-        if (! $this->databases->exists($project, $environment)) {
-            return [];
-        }
+        $db = $this->databases->connectReadOnly($project, $environment);
 
-        return $this->schema->tables($this->databases->connect($project, $environment, readOnly: true));
+        return $db === null ? [] : $this->schema->tables($db);
     }
 
     /**
@@ -45,8 +41,13 @@ final readonly class BrowseAppTableQuery
      */
     public function handle(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): array
     {
-        [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
+        $db = $this->databases->connectReadOnly($project, $environment);
 
+        if ($db === null) {
+            return ['rows' => [], 'total' => 0];
+        }
+
+        [$from, $bindings] = $this->from($table, $filter);
         $count = $db->prepare("SELECT count(*) {$from}");
         $count->execute($bindings);
 
@@ -61,8 +62,13 @@ final readonly class BrowseAppTableQuery
      */
     public function cursor(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): Generator
     {
-        [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
+        $db = $this->databases->connectReadOnly($project, $environment);
 
+        if ($db === null) {
+            return;
+        }
+
+        [$from, $bindings] = $this->from($table, $filter);
         $statement = $db->prepare("SELECT * {$from}{$this->order($filter)}");
         $statement->execute($bindings);
 
@@ -72,14 +78,13 @@ final readonly class BrowseAppTableQuery
     }
 
     /**
-     * @return array{0: PDO, 1: string, 2: list<mixed>}
+     * @return array{0: string, 1: list<mixed>}
      */
-    private function prepare(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): array
+    private function from(AppTableSchemaData $table, AppRowFilterData $filter): array
     {
         [$conditions, $bindings] = RowConditions::build($filter->where);
-        $db = $this->databases->connect($project, $environment, readOnly: true);
 
-        return [$db, 'FROM '.AppSchemaRules::quote($table->name).RowConditions::where($conditions), $bindings];
+        return ['FROM '.AppSchemaRules::quote($table->name).RowConditions::where($conditions), $bindings];
     }
 
     private function order(AppRowFilterData $filter): string

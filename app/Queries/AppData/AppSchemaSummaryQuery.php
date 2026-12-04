@@ -30,12 +30,12 @@ final readonly class AppSchemaSummaryQuery
         $manifest = AppManifestData::fromArray($config);
         $queries = $manifest->queryParameters();
 
-        // Opening the file would create it: apps without data have none.
-        if (! $this->databases->exists($project, AppEnvironment::Preview)) {
+        $db = $this->databases->connectReadOnly($project, AppEnvironment::Preview);
+
+        if ($db === null) {
             return ['tables' => [], 'queries' => $queries];
         }
 
-        $db = $this->databases->connect($project, AppEnvironment::Preview, readOnly: true);
         $counts = $this->schema->rowCounts($db);
         $tables = [];
 
