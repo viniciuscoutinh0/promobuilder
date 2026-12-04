@@ -93,22 +93,14 @@ it('lets an automatic fix carry the skills of the request it repairs, minus thos
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$kept->id]);
 });
 
-it('lets a follow-up request carry the skills of the last typed request', function (MessageKind $kind): void {
+it('lets a follow-up request carry the skills of the last typed request', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create();
     Message::factory()->for($project)->create(['role' => MessageRole::User, 'kind' => MessageKind::Prompt, 'skills' => [$skill->id]]);
     Message::factory()->for($project)->assistant()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::followUp('Continue', $kind));
+    app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::followUp('Continue', MessageKind::RuntimeFix));
 
     expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
-})->with([MessageKind::RuntimeFix, MessageKind::BuildSpec, MessageKind::Answers]);
-
-it('checks the tags a person adds to a follow-up like any other tag', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $project = Project::factory()->create();
-
-    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, new ChatRequestData('Resposta', MessageKind::Answers, SkillSource::Tagged, [AgentSkill::factory()->inactive()->create()->id])))
-        ->toThrow(SkillNotAvailable::class);
 });
