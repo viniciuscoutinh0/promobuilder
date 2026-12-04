@@ -27,7 +27,7 @@
         </flux:sidebar.nav>
 
         @if ($this->projects->isNotEmpty())
-            <flux:sidebar.group heading="Recentes" class="in-data-flux-sidebar-collapsed-desktop:hidden" data-recent-projects>
+            <flux:sidebar.group heading="Recentes" class="in-data-flux-sidebar-collapsed-desktop:hidden">
                 @foreach ($this->projects->take(5) as $recent)
                     <flux:sidebar.item :href="route('projects.show', $recent)" :current="request()->route('project')?->is($recent)" wire:navigate>
                         {{ $recent->name }}
@@ -37,7 +37,7 @@
         @endif
 
         @can('admin')
-            <flux:sidebar.group heading="Admin" class="in-data-flux-sidebar-collapsed-desktop:mt-0" data-admin-navigation>
+            <flux:sidebar.group heading="Admin" class="in-data-flux-sidebar-collapsed-desktop:mt-0">
                 <flux:sidebar.item icon:variant="mini" icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>Usuários</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>Grupos</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>Feedback</flux:sidebar.item>
@@ -46,7 +46,7 @@
                 <flux:sidebar.item icon:variant="mini" icon="table-cells" :href="route('admin.datasets')" :current="request()->routeIs('admin.datasets')" wire:navigate>Datasets</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="code-bracket" :href="route('admin.queries')" :current="request()->routeIs('admin.queries')" wire:navigate>Queries</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="key" :href="route('admin.grants')" :current="request()->routeIs('admin.grants')" wire:navigate
-                    :badge="$this->pendingGrants > 0 ? $this->pendingGrants : null" :data-pending-grants="$this->pendingGrants > 0 ? $this->pendingGrants : null"
+                    :badge="$this->pendingGrants > 0 ? $this->pendingGrants : null"
                     :aria-label="$this->pendingGrants > 0 ? 'Acessos, '.$this->pendingGrants.' pedidos aguardando' : null">
                     Acessos
                 </flux:sidebar.item>

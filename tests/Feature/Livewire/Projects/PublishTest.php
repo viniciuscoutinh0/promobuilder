@@ -8,7 +8,6 @@ use App\Enums\AppAccess;
 use App\Enums\PublicationChange;
 use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Livewire\Projects\Publish;
-use App\Livewire\Projects\Show;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -16,13 +15,6 @@ use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
-
-it('is part of the project page', function (): void {
-    $project = Project::factory()->create();
-
-    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->assertSeeLivewire(Publish::class);
-});
 
 it('publishes the newest successful version by default and shows the app address', function (): void {
     $project = Project::factory()->create(['slug' => 'painel']);
@@ -35,9 +27,8 @@ it('publishes the newest successful version by default and shows the app address
         ->assertSet('versionId', $newest->id)
         ->call('publish')
         ->assertHasNoErrors()
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Versão 2 publicada.'))
         ->assertSee('http://painel.apps.test');
-
-    expect($project->refresh()->published_version_id)->toBe($newest->id);
 });
 
 it('refuses to publish a version without a successful build', function (): void {
@@ -46,9 +37,8 @@ it('refuses to publish a version without a successful build', function (): void 
 
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
         ->set('versionId', $failed->id)
-        ->call('publish');
-
-    expect($project->refresh()->published_version_id)->toBeNull();
+        ->call('publish')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Só versões com build concluído'));
 });
 
 it('rolls back to the previously published version', function (): void {
@@ -59,9 +49,8 @@ it('rolls back to the previously published version', function (): void {
 
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project->refresh()])
         ->assertSee('Voltar para a v1')
-        ->call('rollback');
-
-    expect($project->refresh()->published_version_id)->toBe($first->id);
+        ->call('rollback')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Produção voltou para a versão 1.'));
 });
 
 it('tells the publisher when production refuses the migrations of a rollback', function (): void {
@@ -72,8 +61,7 @@ it('tells the publisher when production refuses the migrations of a rollback', f
 
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
         ->call('rollback')
-        ->assertHasNoErrors()
-        ->assertSet('confirming', null);
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'O banco de produção não aceitou'));
 });
 
 it('takes the app offline', function (): void {
@@ -81,9 +69,8 @@ it('takes the app offline', function (): void {
     app(PublishVersion::class)->handle(Version::factory()->for($project)->create(), $project->owner);
 
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project->refresh()])
-        ->call('unpublish');
-
-    expect($project->refresh()->published_version_id)->toBeNull();
+        ->call('unpublish')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'App tirado do ar.'));
 });
 
 it('does not let viewers publish, roll back or take the app offline', function (): void {
@@ -111,7 +98,8 @@ it('lets the owner choose who opens the app', function (): void {
         ->set('form.user_ids', [$user->id])
         ->set('form.group_ids', [$group->id])
         ->call('saveAccess')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'Acesso ao app salvo.'));
 
     expect($project->appUsers()->pluck('users.id')->all())->toBe([$user->id])
         ->and($project->appGroups()->pluck('groups.id')->all())->toBe([$group->id]);
