@@ -10,7 +10,7 @@ namespace App\Services\Builder;
  */
 final class BuilderContract
 {
-    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
+    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
     private static ?array $contract = null;
 
     /**
@@ -46,6 +46,33 @@ final class BuilderContract
     public static function maxSourceBytes(): int
     {
         return self::contract()['maxSourceBytes'];
+    }
+
+    /**
+     * Seconds the builder may take on a build: waiting for the checks (when the project runs
+     * them), then type check and builds.
+     */
+    public static function buildSeconds(): int
+    {
+        $timeouts = self::contract()['timeouts'];
+
+        return intdiv($timeouts['checkMs'] + $timeouts['buildMs'], 1000);
+    }
+
+    /**
+     * Seconds the builder waits for the checker on a check, upload included.
+     */
+    public static function checkSeconds(): int
+    {
+        return intdiv(self::contract()['timeouts']['checkMs'], 1000);
+    }
+
+    /**
+     * Seconds the checker itself gives a project's type check, tests and lint.
+     */
+    public static function checkerSeconds(): int
+    {
+        return intdiv(self::contract()['timeouts']['checkerMs'], 1000);
     }
 
     /**
@@ -90,11 +117,11 @@ final class BuilderContract
     }
 
     /**
-     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
+     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
      */
     private static function contract(): array
     {
-        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
+        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
         $contract = self::$contract ??= json_decode((string) file_get_contents(base_path('.docker/builder/contract.json')), true, flags: JSON_THROW_ON_ERROR);
 
         return $contract;

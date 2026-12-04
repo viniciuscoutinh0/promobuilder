@@ -8,6 +8,7 @@ use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
 use App\Enums\BuildFailure;
 use App\Enums\VisualRefusal;
+use App\Jobs\BuildVersionJob;
 use App\Models\Project;
 use App\Services\Builder\BuilderContract;
 
@@ -75,4 +76,11 @@ it('routes public ids of the format the builder accepts', function (): void {
 
 it('lets the agent write only database files the builder reads', function (): void {
     expect(BuilderContract::maxSourceBytes())->toBeLessThanOrEqual(BuilderContract::maxDbFileBytes());
+});
+
+it('gives up on the builder only after the builder reports its own timeout', function (): void {
+    expect((new BuildVersionJob(1))->timeout)->toBeGreaterThan(config('services.builder.timeout'))
+        ->and(config('services.builder.timeout'))->toBeGreaterThan(BuilderContract::buildSeconds())
+        ->and(config('services.builder.check_timeout'))->toBeGreaterThan(BuilderContract::checkSeconds())
+        ->and(BuilderContract::checkSeconds())->toBeGreaterThan(BuilderContract::checkerSeconds());
 });

@@ -8,10 +8,11 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runChecks } from "./checks/run-checks.mjs";
+import { TIMEOUTS } from "./contract.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
-const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 90_000);
+const CHECK_TIMEOUT_MS = TIMEOUTS.checkerMs;
 const MAX_TAR_BYTES = 30 * 1024 * 1024;
 
 // One project at a time: tests are CPU-heavy and share the container.

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, visualRefusal } from "./contract.mjs";
+import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
@@ -17,7 +17,7 @@ const PORT = Number(process.env.PORT ?? 8080);
 const WORKSPACES = process.env.WORKSPACES_PATH ?? "/workspaces";
 const BUILDS = process.env.BUILDS_PATH ?? "/builds";
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
-const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS ?? 120_000);
+const BUILD_TIMEOUT_MS = TIMEOUTS.buildMs;
 const MAX_LOG_CHARS = 20_000;
 // Data access rules of the app, validated by the platform after the build.
 const APP_CONFIG = "app.config.json";
@@ -48,7 +48,7 @@ function authorized(request) {
 }
 // The checker container (checker.mjs) and the time a check may take, upload included.
 const CHECKER_URL = process.env.CHECKER_URL ?? "http://builder_checker:8080";
-const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
+const CHECK_TIMEOUT_MS = TIMEOUTS.checkMs;
 // A source file plus the edit, JSON-escaped.
 const MAX_VISUAL_BODY = 3 * MAX_SOURCE_BYTES;
 // Parsing and printing run on this process's event loop: few at a time, so builds keep going.

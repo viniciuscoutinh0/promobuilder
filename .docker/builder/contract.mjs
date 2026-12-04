@@ -15,6 +15,10 @@ export const MAX_SOURCE_BYTES = contract.maxSourceBytes;
 // platform writes no file into them above maxFileBytes, the seed migrations of import_spreadsheet
 // included, so every file it accepted builds.
 export const DB = contract.db;
+// Time budgets, each inside the one that waits for it: the checker's own run (checkerMs) inside
+// the builder's wait for the checker, upload included (checkMs); a build waits for the checks and
+// then type checks and builds within buildMs. The platform's HTTP timeouts are derived from them.
+export const TIMEOUTS = contract.timeouts;
 
 const BUILD_FAILURES = new Set(contract.buildFailures);
 const VISUAL_REFUSALS = new Set(contract.visualRefusals);

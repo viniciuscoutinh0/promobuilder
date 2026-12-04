@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Builder\BuilderContract;
+
 return [
 
     /*
@@ -40,14 +42,13 @@ return [
 
     'builder' => [
         'url' => env('BUILDER_URL', 'http://builder_builder:8080'),
-        // Above the builder's CHECK_TIMEOUT_MS plus BUILD_TIMEOUT_MS (.docker/builder/server.mjs), so
-        // the builder reports its own timeout first.
-        'timeout' => (int) env('BUILDER_TIMEOUT', 260),
+        // Seconds; above the builder's own budget (.docker/builder/contract.json), so the builder
+        // reports its timeout first.
+        'timeout' => BuilderContract::buildSeconds() + 40,
         // Shared with the builder only: the checker container, which runs untrusted tests next to
         // the builder, must not be able to start builds.
         'token' => env('BUILDER_TOKEN'),
-        // Above the checker's CHECK_TIMEOUT_MS (.docker/builder/checker.mjs), so it reports its own timeout first.
-        'check_timeout' => (int) env('BUILDER_CHECK_TIMEOUT', 120),
+        'check_timeout' => BuilderContract::checkSeconds() + 20,
     ],
 
     'slack' => [
