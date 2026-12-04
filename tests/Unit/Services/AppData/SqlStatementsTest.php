@@ -30,21 +30,19 @@ it('rejects an unterminated string or comment', function (string $sql): void {
     expect(fn () => SqlStatements::split($sql))->toThrow(InvalidAppSql::class);
 })->with(["INSERT INTO t VALUES ('x)", 'SELECT 1 /* open']);
 
-it('classifies the statements a migration may use', function (string $sql, MigrationStatementKind $kind, string $table): void {
-    $statement = SqlStatements::classifyMigration($sql);
-
-    expect($statement->kind)->toBe($kind)->and($statement->table)->toBe($table);
+it('classifies the statements a migration may use', function (string $sql, MigrationStatementKind $kind): void {
+    expect(SqlStatements::classifyMigration($sql)->kind)->toBe($kind);
 })->with([
-    ['CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY) STRICT', MigrationStatementKind::CreateTable, 'tasks'],
-    ['create table "clientes" (id integer primary key) strict', MigrationStatementKind::CreateTable, 'clientes'],
-    ['ALTER TABLE tasks ADD COLUMN done INTEGER NOT NULL DEFAULT 0', MigrationStatementKind::AddColumn, 'tasks'],
-    ['ALTER TABLE tasks ADD due TEXT', MigrationStatementKind::AddColumn, 'tasks'],
-    ['ALTER TABLE tasks DROP COLUMN due', MigrationStatementKind::DropColumn, 'tasks'],
-    ['DROP TABLE IF EXISTS tasks', MigrationStatementKind::DropTable, 'tasks'],
-    ['CREATE UNIQUE INDEX tasks_title ON tasks (title)', MigrationStatementKind::CreateIndex, 'tasks'],
-    ['DROP INDEX IF EXISTS tasks_title', MigrationStatementKind::DropIndex, 'tasks_title'],
-    ["INSERT OR IGNORE INTO tasks (title) VALUES ('a')", MigrationStatementKind::Insert, 'tasks'],
-    ["INSERT INTO tasks (title) VALUES ('select')", MigrationStatementKind::Insert, 'tasks'],
+    ['CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY) STRICT', MigrationStatementKind::CreateTable],
+    ['create table "clientes" (id integer primary key) strict', MigrationStatementKind::CreateTable],
+    ['ALTER TABLE tasks ADD COLUMN done INTEGER NOT NULL DEFAULT 0', MigrationStatementKind::AddColumn],
+    ['ALTER TABLE tasks ADD due TEXT', MigrationStatementKind::AddColumn],
+    ['ALTER TABLE tasks DROP COLUMN due', MigrationStatementKind::DropColumn],
+    ['DROP TABLE IF EXISTS tasks', MigrationStatementKind::DropTable],
+    ['CREATE UNIQUE INDEX tasks_title ON tasks (title)', MigrationStatementKind::CreateIndex],
+    ['DROP INDEX IF EXISTS tasks_title', MigrationStatementKind::DropIndex],
+    ["INSERT OR IGNORE INTO tasks (title) VALUES ('a')", MigrationStatementKind::Insert],
+    ["INSERT INTO tasks (title) VALUES ('select')", MigrationStatementKind::Insert],
 ]);
 
 it('refuses statements outside the allowlist', function (string $sql): void {

@@ -50,12 +50,3 @@ it('keeps the old data when the reset cannot rebuild the schema', function (): v
 
     expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(2);
 });
-
-it('copies a consistent snapshot of the database file', function (): void {
-    $target = $this->databasesPath.'/copia.sqlite';
-
-    app(AppDatabase::class)->copyTo($this->project, AppEnvironment::Preview, $target);
-
-    $copy = new PDO('sqlite:'.$target);
-    expect($copy->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(2);
-});

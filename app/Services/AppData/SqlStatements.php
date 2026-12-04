@@ -95,16 +95,13 @@ final class SqlStatements
                 throw InvalidAppSql::because('Seed rows must use INSERT ... VALUES, not INSERT ... SELECT: '.self::preview($statement));
             }
 
-            // CREATE INDEX names the index first and the table second.
-            $table = $kind === MigrationStatementKind::CreateIndex ? $matches[2] : $matches[1];
-
             foreach (array_slice($matches, 1) as $name) {
                 if (AppSchemaRules::isReserved($name)) {
                     throw InvalidAppSql::because("Names starting with \"sqlite_\" are reserved: {$name}.");
                 }
             }
 
-            return new MigrationStatementData($kind, $table, $statement);
+            return new MigrationStatementData($kind, $statement);
         }
 
         throw InvalidAppSql::because('Statement not allowed in a migration (use CREATE TABLE ... STRICT, ALTER TABLE ADD/DROP COLUMN, '

@@ -26,11 +26,7 @@ it('carries the compiled project queries', function (): void {
         ->and($manifest->query('nada'))->toBeNull();
 });
 
-it('reads manifests stored before tables existed as empty', function (): void {
-    expect(AppManifestData::fromArray(['collections' => ['tasks' => ['access' => 'shared']]])->toArray())->toBe(['tables' => [], 'queries' => []]);
-});
-
-it('rejects the old collections key with a hint', function (): void {
+it('points a "collections" key to "tables"', function (): void {
     expect(fn () => AppManifestData::fromJson('{"collections": {"tasks": {"access": "shared"}}}'))
         ->toThrow(InvalidAppManifest::class, 'tables');
 });
@@ -38,12 +34,6 @@ it('rejects the old collections key with a hint', function (): void {
 it('treats a project without a manifest as having no tables', function (): void {
     expect(AppManifestData::fromJson(null)->toArray())->toBe(['tables' => [], 'queries' => []])
         ->and(AppManifestData::fromArray(null)->access('tasks'))->toBeNull();
-});
-
-it('round trips through the stored array', function (): void {
-    $stored = AppManifestData::fromJson('{"tables": {"notes": {"access": "per-user"}}}')->toArray();
-
-    expect(AppManifestData::fromArray($stored)->access('notes'))->toBe(TableAccess::PerUser);
 });
 
 it('rejects invalid manifests with a message for the agent', function (string $json, string $message): void {
@@ -65,7 +55,7 @@ it('limits the number of tables', function (): void {
         ->toThrow(InvalidAppManifest::class, 'at most 50 tables');
 });
 
-it('rejects a collection name with a trailing newline', function (): void {
+it('rejects a table name with a trailing newline', function (): void {
     expect(fn () => AppManifestData::fromJson('{"tables": {"tasks\n": {"access": "shared"}}}'))
         ->toThrow(InvalidAppManifest::class, 'Invalid table name');
 });

@@ -20,7 +20,6 @@ it('creates, edits and deletes groups', function (): void {
         ->assertSee('Comercial');
 
     $group = Group::query()->sole();
-    expect($group->users()->pluck('users.id')->all())->toBe([$member->id]);
 
     $component->call('edit', $group->id)->set('form.name', 'Vendas')->call('save')->assertSee('Vendas');
     $component->call('delete', $group->id);

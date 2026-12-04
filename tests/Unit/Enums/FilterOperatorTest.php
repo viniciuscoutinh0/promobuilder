@@ -51,10 +51,16 @@ it('documents every operator in the agent skills', function (string $skill, arra
 ]);
 
 it('keeps NULL rows on app tables for ne but not on datasets', function (): void {
-    expect(FilterOperator::Ne->appTableSql('"x"', 1))->toBe(['("x" <> ? OR "x" IS NULL)', [1]]);
+    $pdo = new PDO('sqlite::memory:');
+    $pdo->exec('CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1), (2), (NULL)');
 
-    $query = (new SQLiteConnection(new PDO('sqlite::memory:')))->query()->from('t');
-    FilterOperator::Ne->applyToDataset($query, 'x', 1);
+    [$condition, $bindings] = FilterOperator::Ne->appTableSql('"x"', 1);
+    $appTable = $pdo->prepare("SELECT count(*) FROM t WHERE {$condition}");
+    $appTable->execute($bindings);
 
-    expect($query->toSql())->toBe('select * from "t" where "x" <> ?');
+    $dataset = (new SQLiteConnection($pdo))->query()->from('t');
+    FilterOperator::Ne->applyToDataset($dataset, 'x', 1);
+
+    expect($appTable->fetchColumn())->toBe(2)
+        ->and($dataset->count())->toBe(1);
 });

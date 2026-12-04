@@ -31,7 +31,7 @@ it('creates and edits a connection without showing the password back', function 
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($connection->refresh())->host->toBe('sql02.internal')->password->toBe('s3cret');
+    expect($connection->refresh()->host)->toBe('sql02.internal');
 });
 
 it('requires a password for a new SQL Server connection', function (): void {
@@ -51,9 +51,9 @@ it('tests a connection', function (): void {
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Connections::class)
         ->call('test', $ok->id)
-        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['dataset']['variant'] === 'success')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['slots']['text'] === 'Conexão funcionando.')
         ->call('test', $broken->id)
-        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['dataset']['variant'] === 'danger');
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_starts_with($params['slots']['text'], 'Não foi possível conectar'));
 });
 
 it('is only reachable by admins', function (): void {

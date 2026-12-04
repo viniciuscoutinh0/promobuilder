@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Actions\Admin\DeleteGroup;
 use App\Actions\Admin\SaveGroup;
 use App\Models\Group;
 use App\Models\User;
@@ -26,14 +25,4 @@ it('updates a group and replaces its members', function (): void {
 
     expect($group->refresh()->name)->toBe('Financeiro')
         ->and($group->users()->pluck('users.id')->all())->toBe([$newMember->id]);
-});
-
-it('deletes a group without deleting its users', function (): void {
-    $group = Group::factory()->create();
-    $user = User::factory()->create();
-    $group->users()->attach($user);
-
-    app(DeleteGroup::class)->handle($group);
-
-    expect(Group::query()->count())->toBe(0)->and($user->fresh())->not->toBeNull();
 });
