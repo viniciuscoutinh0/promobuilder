@@ -14,6 +14,7 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\AppData\AppQueryCompiler;
 use App\Services\AppData\AppSchema;
+use App\Services\Builder\BuilderContract;
 
 final readonly class PreparePreviewDatabase
 {
@@ -48,7 +49,7 @@ final readonly class PreparePreviewDatabase
             $missing = array_diff($manifest->tableNames(), array_keys($this->schema->tables($db)));
 
             if ($missing !== []) {
-                throw InvalidAppSql::because('Declared in '.AppManifestData::FILE.' but created by no migration: '.implode(', ', $missing).'.');
+                throw InvalidAppSql::because('Declared in '.BuilderContract::appConfigFile().' but created by no migration: '.implode(', ', $missing).'.');
             }
 
             $queries = $this->compiler->compile($db, $queryFiles);

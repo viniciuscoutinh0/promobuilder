@@ -3,6 +3,7 @@
   "buildConfigPattern": "^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\\.config\\.[a-z]+|\\.babelrc(?:\\.[a-z]+)?|\\.postcssrc(?:\\.[a-z]+)?)$",
   "platformFiles": ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"],
   "maxSourceBytes": 200000,
+  "appConfig": { "file": "app.config.json", "maxBytes": 64000 },
   "timeouts": { "buildMs": 120000, "checkMs": 100000, "checkerMs": 90000 },
   "buildDirs": { "preview": "{project}/{version}", "live": "{project}/live/{version}" },
   "db": { "migrations": "db/migrations", "queries": "db/queries", "maxFiles": 200, "maxFileBytes": 5242880 },

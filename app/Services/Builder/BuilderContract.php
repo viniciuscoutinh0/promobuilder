@@ -10,7 +10,7 @@ namespace App\Services\Builder;
  */
 final class BuilderContract
 {
-    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
+    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
     private static ?array $contract = null;
 
     /**
@@ -46,6 +46,22 @@ final class BuilderContract
     public static function maxSourceBytes(): int
     {
         return self::contract()['maxSourceBytes'];
+    }
+
+    /**
+     * The app's data access rules at the project root, returned with every build.
+     */
+    public static function appConfigFile(): string
+    {
+        return self::contract()['appConfig']['file'];
+    }
+
+    /**
+     * Largest app config the builder reads; the platform writes none above it.
+     */
+    public static function appConfigMaxBytes(): int
+    {
+        return self::contract()['appConfig']['maxBytes'];
     }
 
     /**
@@ -128,11 +144,11 @@ final class BuilderContract
     }
 
     /**
-     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
+     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
      */
     private static function contract(): array
     {
-        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
+        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
         $contract = self::$contract ??= json_decode((string) file_get_contents(base_path('.docker/builder/contract.json')), true, flags: JSON_THROW_ON_ERROR);
 
         return $contract;

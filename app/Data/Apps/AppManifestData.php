@@ -8,13 +8,12 @@ use App\Data\AppData\CompiledQueryData;
 use App\Enums\TableAccess;
 use App\Exceptions\AppData\InvalidAppManifest;
 use App\Services\AppData\AppSchemaRules;
+use App\Services\Builder\BuilderContract;
 use JsonException;
 use stdClass;
 
 final readonly class AppManifestData
 {
-    public const string FILE = 'app.config.json';
-
     public const int MAX_TABLES = 50;
 
     /**
@@ -33,11 +32,11 @@ final readonly class AppManifestData
             // Objects stay objects here, so "{}" and "[]" can be told apart.
             $decoded = json_decode($json, false, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw InvalidAppManifest::because('app.config.json is not valid JSON: '.$exception->getMessage().'.');
+            throw InvalidAppManifest::because(BuilderContract::appConfigFile().' is not valid JSON: '.$exception->getMessage().'.');
         }
 
         if (! $decoded instanceof stdClass) {
-            throw InvalidAppManifest::because('app.config.json must be a JSON object.');
+            throw InvalidAppManifest::because(BuilderContract::appConfigFile().' must be a JSON object.');
         }
 
         if (property_exists($decoded, 'collections')) {

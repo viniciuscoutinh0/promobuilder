@@ -15,6 +15,7 @@ use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
+use App\Services\Builder\BuilderContract;
 
 final readonly class BuildVersion
 {
@@ -49,7 +50,7 @@ final readonly class BuildVersion
             } catch (InvalidAppManifest $exception) {
                 // The gateway enforces this file, so a broken one fails the build like a compile error.
                 $failure = BuildFailure::Code;
-                $log = trim($log."\n\nInvalid ".AppManifestData::FILE.': '.$exception->getMessage());
+                $log = trim($log."\n\nInvalid ".BuilderContract::appConfigFile().': '.$exception->getMessage());
             } catch (InvalidAppSql $exception) {
                 $failure = BuildFailure::Code;
                 $log = trim($log."\n\nDatabase: ".$exception->getMessage());

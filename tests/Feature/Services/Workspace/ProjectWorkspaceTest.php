@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Models\Project;
+use App\Services\Builder\BuilderContract;
 use App\Services\Workspace\ProjectWorkspace;
 
 usesTemporaryWorkspaces();
@@ -75,6 +76,16 @@ it('rejects files above the size limit', function (): void {
 
     expect(fn () => $workspace->writeFile($project, 'src/big.ts', str_repeat('a', 11)))
         ->toThrow(InvalidWorkspacePath::class);
+});
+
+it('rejects an app config larger than the builder reads', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $json = '{"tables":{}}'.str_repeat(' ', BuilderContract::appConfigMaxBytes());
+
+    expect(BuilderContract::appConfigMaxBytes())->toBeLessThan(config('promobuilder.max_file_bytes'))
+        ->and(fn () => $workspace->writeFile($project, '/'.BuilderContract::appConfigFile(), $json))->toThrow(InvalidWorkspacePath::class);
 });
 
 it('protects build manifests and files the platform generates from writes and deletes', function (string $path): void {

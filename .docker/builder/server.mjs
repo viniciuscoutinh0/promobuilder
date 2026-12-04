@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
@@ -19,9 +19,6 @@ const BUILDS = process.env.BUILDS_PATH ?? "/builds";
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
 const BUILD_TIMEOUT_MS = TIMEOUTS.buildMs;
 const MAX_LOG_CHARS = 20_000;
-// Data access rules of the app, validated by the platform after the build.
-const APP_CONFIG = "app.config.json";
-const MAX_APP_CONFIG_BYTES = 64_000;
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -134,19 +131,19 @@ async function disallowedPackages(directory) {
 }
 
 async function readAppConfig(directory) {
-  const file = path.join(directory, APP_CONFIG);
+  const file = path.join(directory, APP_CONFIG.file);
   let info;
   try {
     // lstat: a committed symlink (to /dev/zero, another project...) must never be followed.
     info = await lstat(file);
   } catch (error) {
-    return error?.code === "ENOENT" ? { contents: null } : { error: `Could not read ${APP_CONFIG}: ${error?.message ?? error}` };
+    return error?.code === "ENOENT" ? { contents: null } : { error: `Could not read ${APP_CONFIG.file}: ${error?.message ?? error}` };
   }
   if (!info.isFile()) {
-    return { error: `${APP_CONFIG} must be a regular file.` };
+    return { error: `${APP_CONFIG.file} must be a regular file.` };
   }
-  if (info.size > MAX_APP_CONFIG_BYTES) {
-    return { error: `${APP_CONFIG} is larger than ${MAX_APP_CONFIG_BYTES} bytes.` };
+  if (info.size > APP_CONFIG.maxBytes) {
+    return { error: `${APP_CONFIG.file} is larger than ${APP_CONFIG.maxBytes} bytes.` };
   }
   return { contents: await readFile(file, "utf8") };
 }

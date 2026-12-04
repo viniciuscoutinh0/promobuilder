@@ -131,6 +131,11 @@ final readonly class ProjectWorkspace
     {
         $limit = $maxBytes ?? (int) config('promobuilder.max_file_bytes');
 
+        // The builder refuses a larger app.config.json: the write fails now, not the next build.
+        if ($this->normalize($relativePath) === BuilderContract::appConfigFile()) {
+            $limit = min($limit, BuilderContract::appConfigMaxBytes());
+        }
+
         if (strlen($contents) > $limit) {
             throw InvalidWorkspacePath::tooLarge($relativePath, strlen($contents), $limit);
         }
@@ -267,9 +272,14 @@ final readonly class ProjectWorkspace
         return $result->output();
     }
 
+    private function normalize(string $relativePath): string
+    {
+        return Str::of($relativePath)->replace('\\', '/')->ltrim('/')->toString();
+    }
+
     private function resolve(Project $project, string $relativePath, bool $forWriting = true): string
     {
-        $normalized = Str::of($relativePath)->replace('\\', '/')->ltrim('/')->toString();
+        $normalized = $this->normalize($relativePath);
         $segments = explode('/', $normalized);
 
         $isUnsafe = $normalized === ''
