@@ -2,13 +2,13 @@
     {{-- Tables --}}
     <aside class="flex w-56 shrink-0 flex-col gap-3 border-e border-zinc-200 p-3 dark:border-zinc-700">
         @if (count($this->allowedEnvironments) > 1)
-            <flux:radio.group variant="segmented" size="sm" :value="$environment" x-on:change="$wire.selectEnvironment($event.target.value)">
+            <flux:radio.group variant="segmented" size="sm" :value="$environment->value" x-on:change="$wire.selectEnvironment($event.target.value)">
                 @foreach ($this->allowedEnvironments as $option)
                     <flux:radio :value="$option->value" :label="$option->label()" />
                 @endforeach
             </flux:radio.group>
         @else
-            <flux:badge size="sm">{{ \App\Enums\AppEnvironment::from($environment)->label() }}</flux:badge>
+            <flux:badge size="sm">{{ $environment->label() }}</flux:badge>
         @endif
 
         <flux:navlist class="min-h-0 flex-1 overflow-y-auto">
@@ -165,7 +165,7 @@
                     </thead>
                     <tbody>
                         @forelse ($this->rows['rows'] as $row)
-                            <tr class="border-b border-zinc-100 dark:border-zinc-700/50" wire:key="row-{{ $environment }}-{{ $table }}-{{ $row['id'] ?? $loop->index }}">
+                            <tr class="border-b border-zinc-100 dark:border-zinc-700/50" wire:key="row-{{ $environment->value }}-{{ $table }}-{{ $row['id'] ?? $loop->index }}">
                                 @if ($this->canEditData)
                                     <td class="px-3 py-1.5"><input type="checkbox" value="{{ $row['id'] }}" wire:model.live="selected" class="rounded" aria-label="Selecionar linha {{ $row['id'] }}"></td>
                                 @endif

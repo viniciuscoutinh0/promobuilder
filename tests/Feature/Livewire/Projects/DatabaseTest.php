@@ -112,12 +112,12 @@ it('shows production data only to the owner and admins', function (): void {
         ->assertSee('Real de produção');
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Database::class, ['project' => $this->project])
-        ->assertSet('environment', 'production')
+        ->assertSet('environment', AppEnvironment::Production)
         ->assertSee('Real de produção');
 
     Livewire::actingAs($editor)->test(Database::class, ['project' => $this->project])
         ->call('selectEnvironment', 'production')
-        ->assertSet('environment', 'preview')
+        ->assertSet('environment', AppEnvironment::Preview)
         ->assertDontSee('Real de produção');
 });
 
