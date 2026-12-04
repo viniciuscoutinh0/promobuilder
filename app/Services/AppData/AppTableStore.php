@@ -9,6 +9,7 @@ use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\CompiledQueryData;
 use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
+use App\Data\Apps\RowsPageData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
 use App\Exceptions\Apps\AppDatabaseBusy;
@@ -47,10 +48,7 @@ final class AppTableStore
         return $this->schemas[$key][$table->name] ?? throw AppTableNotDeclared::named($table->name);
     }
 
-    /**
-     * @return array{rows: list<array<string, mixed>>, hasMore: bool}
-     */
-    public function list(AppTableData $table, AppRowFilterData $filter): array
+    public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
     {
         [$conditions, $bindings] = $this->conditions($table, $filter->where);
         $columns = $filter->select === [] ? '*' : implode(', ', array_map($this->quote(...), $filter->select));
@@ -66,7 +64,7 @@ final class AppTableStore
             return $statement->fetchAll();
         });
 
-        return ['rows' => array_slice($rows, 0, $filter->perPage), 'hasMore' => count($rows) > $filter->perPage];
+        return RowsPageData::fromOneExtraRow($rows, $filter->page, $filter->perPage);
     }
 
     /**

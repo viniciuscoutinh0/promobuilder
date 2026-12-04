@@ -26,10 +26,7 @@ final class TableController extends Controller
 {
     public function index(ListAppRowsRequest $request, AppTableStore $store): JsonResponse
     {
-        $filter = $request->filter();
-        $page = $store->list($request->table(), $filter);
-
-        return response()->json(['data' => $page['rows'], 'page' => $filter->page, 'perPage' => $filter->perPage, 'hasMore' => $page['hasMore']]);
+        return response()->json($store->list($request->table(), $request->filter())->toArray());
     }
 
     public function show(Request $request, AppTableStore $store): JsonResponse

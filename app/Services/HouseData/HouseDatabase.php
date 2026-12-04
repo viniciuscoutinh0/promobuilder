@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\HouseData;
 
+use App\Data\Apps\RowsPageData;
 use App\Data\HouseData\DatasetFilterData;
 use App\Enums\ColumnType;
 use App\Enums\DbDriver;
@@ -116,10 +117,7 @@ final class HouseDatabase
         return array_map(fn (string $type): ColumnType => ColumnType::from($type), $types);
     }
 
-    /**
-     * @return array{rows: list<array<string, mixed>>, hasMore: bool}
-     */
-    public function selectDataset(Dataset $dataset, DatasetFilterData $filter): array
+    public function selectDataset(Dataset $dataset, DatasetFilterData $filter): RowsPageData
     {
         $types = $dataset->columnTypes();
         $first = (string) array_key_first($types);
@@ -135,7 +133,7 @@ final class HouseDatabase
         $perPage = max(1, min($filter->perPage, (int) config('promobuilder.house_data.max_page_size')));
         $page = max(1, $filter->page);
 
-        return $this->attempt($dataset->connection, function (ConnectionInterface $db) use ($dataset, $filter, $types, $orderBy, $first, $page, $perPage): array {
+        return $this->attempt($dataset->connection, function (ConnectionInterface $db) use ($dataset, $filter, $types, $orderBy, $first, $page, $perPage): RowsPageData {
             $query = $db->table($dataset->source)->select(array_keys($types));
 
             foreach ($filter->where as $column => $condition) {
@@ -153,10 +151,7 @@ final class HouseDatabase
             // One extra row tells whether another page exists, without a COUNT over a large table.
             $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
 
-            return [
-                'rows' => $rows->take($perPage)->map(fn (object $row): array => $this->typed((array) $row, $types))->values()->all(),
-                'hasMore' => $rows->count() > $perPage,
-            ];
+            return RowsPageData::fromOneExtraRow($rows->map(fn (object $row): array => $this->typed((array) $row, $types))->values()->all(), $page, $perPage);
         });
     }
 

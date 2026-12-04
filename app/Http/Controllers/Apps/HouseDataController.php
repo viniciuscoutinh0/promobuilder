@@ -22,11 +22,10 @@ final class HouseDataController extends Controller
 {
     public function dataset(ListDatasetRowsRequest $request, HouseDatabase $database): JsonResponse
     {
-        $filter = $request->filter();
         $name = $request->dataset()->name;
 
         try {
-            $page = $database->selectDataset($request->dataset(), $filter);
+            $page = $database->selectDataset($request->dataset(), $request->filter());
         } catch (HouseDatabaseBusy $exception) {
             throw AppSourceBusy::because($name, $exception);
         } catch (HouseDatabaseUnavailable $exception) {
@@ -35,12 +34,7 @@ final class HouseDataController extends Controller
             throw AppSourceUnavailable::because($name, $exception);
         }
 
-        return response()->json([
-            'data' => $page['rows'],
-            'page' => $filter->page,
-            'perPage' => $filter->perPage,
-            'hasMore' => $page['hasMore'],
-        ]);
+        return response()->json($page->toArray());
     }
 
     public function query(RunNamedQueryRequest $request, HouseDatabase $database): JsonResponse
