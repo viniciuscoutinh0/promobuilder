@@ -53,10 +53,6 @@ final class Groups extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         $this->formOpened = true;
@@ -65,10 +61,6 @@ final class Groups extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(Group::query()->findOrFail($id));
         $this->formOpened = true;
@@ -77,10 +69,6 @@ final class Groups extends Component
 
     public function save(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $data = $this->form->validate();
 
         app(SaveGroup::class)->handle(
@@ -98,10 +86,6 @@ final class Groups extends Component
 
     public function delete(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         app(DeleteGroup::class)->handle(Group::query()->findOrFail($id));
 
         unset($this->groups);

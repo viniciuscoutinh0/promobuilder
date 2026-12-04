@@ -44,7 +44,7 @@ final class Edit extends Component
 
     public function save(): void
     {
-        if (! $this->allowed() || $this->form->user === null) {
+        if ($this->form->user === null) {
             return;
         }
 

@@ -68,10 +68,6 @@ final class DataGrants extends Component
 
     private function decide(int $id, bool $approve, DecideDataGrant $decide): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         /** @var User $admin */
         $admin = auth()->user();
 

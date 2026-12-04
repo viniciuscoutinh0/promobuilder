@@ -46,10 +46,6 @@ final class NamedQueries extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         Flux::modal('query-form')->show();
@@ -57,10 +53,6 @@ final class NamedQueries extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(NamedQuery::query()->findOrFail($id));
         Flux::modal('query-form')->show();
@@ -78,10 +70,6 @@ final class NamedQueries extends Component
 
     public function save(SaveNamedQuery $save): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $data = $this->form->toData();
         $query = $this->form->queryId === null ? null : NamedQuery::query()->findOrFail($this->form->queryId);
 

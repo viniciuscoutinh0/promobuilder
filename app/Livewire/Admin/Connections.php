@@ -37,10 +37,6 @@ final class Connections extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         Flux::modal('connection-form')->show();
@@ -48,10 +44,6 @@ final class Connections extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(DbConnection::query()->findOrFail($id));
         Flux::modal('connection-form')->show();
@@ -59,10 +51,6 @@ final class Connections extends Component
 
     public function save(SaveDbConnection $save): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $connection = $this->form->connectionId === null ? null : DbConnection::query()->findOrFail($this->form->connectionId);
 
         try {
@@ -82,10 +70,6 @@ final class Connections extends Component
 
     public function test(int $id, HouseDatabase $database): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $connection = DbConnection::query()->findOrFail($id);
 
         try {
