@@ -27,8 +27,8 @@ final class SaveAppRowRequest extends FormRequest
     {
         /** @var AppContextData $context */
         $context = $this->attributes->get(AppContextData::class);
-        $this->table = $context->table((string) $this->route('table'));
-        $this->columns = AppSchemaRules::editableColumns($store->schemaOf($this->table)->columnNames());
+        $this->table = $store->appTable($context, (string) $this->route('table'));
+        $this->columns = AppSchemaRules::editableColumns($this->table->schema->columnNames());
 
         return true;
     }

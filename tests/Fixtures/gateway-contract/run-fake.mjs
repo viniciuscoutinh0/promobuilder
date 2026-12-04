@@ -1,11 +1,13 @@
-// Runs every scenario of scenarios.json against the template's in-memory gateway and prints the results as JSON.
-// Needs a Node.js that strips TypeScript types (22.18+).
+// Runs every scenario of scenarios.json against the template's in-memory gateway, and records the
+// headers the template's real SDK sends; prints both as JSON. Needs a Node.js that strips TypeScript
+// types (22.18+).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fake = await import(path.resolve(here, "../../../resources/project-template/src/lib/promobuilder-fake.ts"));
+const sdk = await import(path.resolve(here, "../../../resources/project-template/src/lib/promobuilder.ts"));
 const { seed, scenarios } = JSON.parse(readFileSync(path.join(here, "scenarios.json"), "utf8"));
 const user = { id: 1, name: "Pessoa de Teste", email: "teste@example.com" };
 
@@ -41,4 +43,13 @@ for (const scenario of scenarios) {
   fake.restoreFakePb();
 }
 
-process.stdout.write(JSON.stringify(results));
+const originalFetch = globalThis.fetch;
+let sdkHeaders = null;
+globalThis.fetch = async (input, init) => {
+  sdkHeaders = Object.fromEntries(new Headers(init?.headers).entries());
+  return new Response(JSON.stringify(user), { status: 200, headers: { "Content-Type": "application/json" } });
+};
+await sdk.pb.user.me();
+globalThis.fetch = originalFetch;
+
+process.stdout.write(JSON.stringify({ answers: results, sdkHeaders }));

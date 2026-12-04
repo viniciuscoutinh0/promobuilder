@@ -32,7 +32,6 @@ function buildArgs(): array
 it('sends the commit to the builder and maps the result', function (): void {
     Http::fake(['builder.test/build' => Http::response(['ok' => false, 'failure' => 'code', 'log' => 'Syntax error'])]);
     $version = Version::factory()->pendingBuild()->create(['number' => 3]);
-    config()->set('promobuilder.app_databases.max_files', 7);
 
     $result = app(BuilderClient::class)->build($version->project, $version);
 
@@ -41,8 +40,7 @@ it('sends the commit to the builder and maps the result', function (): void {
         ->and($result->log)->toBe('Syntax error');
     Http::assertSent(fn (Request $request): bool => $request['project'] === $version->project->public_id
         && $request['sha'] === $version->commit_sha
-        && $request['version'] === 3
-        && $request['dbLimits']['maxFiles'] === 7);
+        && $request['version'] === 3);
 });
 
 it('never hands a failure of an unknown kind to the agent', function (): void {

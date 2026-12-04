@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Data\Apps;
 
 use App\Enums\AppEnvironment;
-use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
 use App\Models\User;
 
@@ -17,11 +16,4 @@ final readonly class AppContextData
         public AppEnvironment $environment,
         public AppManifestData $manifest,
     ) {}
-
-    public function table(string $name): AppTableData
-    {
-        $access = $this->manifest->access($name) ?? throw AppTableNotDeclared::named($name);
-
-        return new AppTableData($this->project, $this->environment, $name, $access, $this->user->id);
-    }
 }

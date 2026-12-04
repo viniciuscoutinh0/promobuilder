@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\AppData;
 
+use App\Data\AppData\AppRowFilterData;
 use App\Enums\FilterOperator;
 
 /**
@@ -32,6 +33,17 @@ final class RowConditions
         }
 
         return [$conditions, $bindings];
+    }
+
+    /**
+     * By the filter's column, then by id: rows with equal values keep one order, so pages never
+     * repeat or skip a row.
+     */
+    public static function orderBy(AppRowFilterData $filter): string
+    {
+        $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
+
+        return ' ORDER BY '.AppSchemaRules::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
     }
 
     /**

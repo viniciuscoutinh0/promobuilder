@@ -9,6 +9,12 @@ export const ID_PATTERN = new RegExp(`^${contract.publicIdPattern}$`);
 export const BUILD_CONFIG_PATTERN = new RegExp(contract.buildConfigPattern, "i");
 // SDK, its test fake and test types: always the platform's copy, never the project's.
 export const PLATFORM_FILES = contract.platformFiles;
+// Largest source file the platform writes or edits (agent, code editor, Visual Edits).
+export const MAX_SOURCE_BYTES = contract.maxSourceBytes;
+// Database files of the app (migrations and queries), applied by the platform after the build. The
+// platform writes no file into them above maxFileBytes, the seed migrations of import_spreadsheet
+// included, so every file it accepted builds.
+export const DB = contract.db;
 
 const BUILD_FAILURES = new Set(contract.buildFailures);
 const VISUAL_REFUSALS = new Set(contract.visualRefusals);

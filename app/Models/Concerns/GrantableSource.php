@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models\Concerns;
 
 use App\Enums\ColumnType;
-use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
 use App\Models\DbConnection;
 use App\Models\Project;
@@ -48,11 +47,6 @@ trait GrantableSource
         $query->available()->whereHas('grants', fn (Builder $grant) => $grant
             ->where('project_id', $project->id)
             ->where('status', GrantStatus::Approved->value));
-    }
-
-    public function grantableKind(): GrantableKind
-    {
-        return GrantableKind::from($this->getMorphClass());
     }
 
     public function isAvailable(): bool

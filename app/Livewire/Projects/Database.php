@@ -465,15 +465,13 @@ final class Database extends Component
         }
 
         $filter = $this->filter();
+        $export = new AppRowFilterData(where: $filter->where, select: $this->visibleColumns, orderBy: $filter->orderBy, direction: $filter->direction);
 
         $this->redirect(URL::temporarySignedRoute('projects.data.csv', now()->addMinutes(5), [
             'project' => $this->project->slug,
             'environment' => $this->environment->value,
             'table' => $this->schema->name,
-            'where' => json_encode($filter->where),
-            'orderBy' => $filter->orderBy,
-            'order' => $filter->direction,
-            'columns' => implode(',', $this->visibleColumns),
+            ...$export->toQuery(),
         ]));
     }
 

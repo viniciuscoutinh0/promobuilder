@@ -19,40 +19,34 @@ final readonly class AppDatabase
 {
     public function __construct(private AppSchema $schema) {}
 
-    public function path(Project $project, AppEnvironment $environment): string
-    {
-        return rtrim((string) config('promobuilder.app_databases.path'), '/')."/{$project->public_id}/{$environment->value}.sqlite";
-    }
-
     public function exists(Project $project, AppEnvironment $environment): bool
     {
         return File::exists($this->path($project, $environment));
     }
 
-    public function connect(Project $project, AppEnvironment $environment, bool $readOnly = false): Sqlite
+    /**
+     * Reads and writes; creates the environment's database when it has none yet.
+     */
+    public function connect(Project $project, AppEnvironment $environment): Sqlite
     {
         $path = $this->path($project, $environment);
         File::ensureDirectoryExists(dirname($path));
 
-        $db = new Sqlite('sqlite:'.$path, options: [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]);
+        return $this->open($project, $environment, Sqlite::OPEN_READWRITE | Sqlite::OPEN_CREATE);
+    }
 
-        $db->exec('PRAGMA busy_timeout = '.(int) config('promobuilder.app_databases.busy_timeout_ms'));
-        $db->exec('PRAGMA journal_mode = WAL');
-        $db->exec('PRAGMA foreign_keys = ON');
-        // Functions in the schema (defaults, generated columns) may not reach side-effecting SQL functions.
-        $db->exec('PRAGMA trusted_schema = OFF');
-
-        // SQLite enforces the size cap itself: writes past it fail with SQLITE_FULL.
-        $maxBytes = $this->maxMegabytes($project, $environment) * 1024 * 1024;
-        $pageSize = (int) $db->query('PRAGMA page_size')->fetchColumn();
-        $db->exec('PRAGMA max_page_count = '.max(1, intdiv($maxBytes, $pageSize)));
-
-        if ($readOnly) {
-            $db->exec('PRAGMA query_only = ON');
+    /**
+     * A connection that cannot write, or null when the environment has no database: reading never
+     * creates one.
+     */
+    public function connectReadOnly(Project $project, AppEnvironment $environment): ?Sqlite
+    {
+        if (! $this->exists($project, $environment)) {
+            return null;
         }
+
+        $db = $this->open($project, $environment, Sqlite::OPEN_READWRITE);
+        $db->exec('PRAGMA query_only = ON');
 
         return $db;
     }
@@ -172,5 +166,35 @@ final readonly class AppDatabase
         $path = $this->path($project, $environment);
 
         return array_sum(array_map(fn (string $file): int => File::exists($file) ? File::size($file) : 0, [$path, "{$path}-wal"]));
+    }
+
+    private function path(Project $project, AppEnvironment $environment): string
+    {
+        return rtrim((string) config('promobuilder.app_databases.path'), '/')."/{$project->public_id}/{$environment->value}.sqlite";
+    }
+
+    /**
+     * @param  int  $flags  without OPEN_CREATE, a missing file fails instead of being created
+     */
+    private function open(Project $project, AppEnvironment $environment, int $flags): Sqlite
+    {
+        $db = new Sqlite('sqlite:'.$this->path($project, $environment), options: [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            Sqlite::ATTR_OPEN_FLAGS => $flags,
+        ]);
+
+        $db->exec('PRAGMA busy_timeout = '.(int) config('promobuilder.app_databases.busy_timeout_ms'));
+        $db->exec('PRAGMA journal_mode = WAL');
+        $db->exec('PRAGMA foreign_keys = ON');
+        // Functions in the schema (defaults, generated columns) may not reach side-effecting SQL functions.
+        $db->exec('PRAGMA trusted_schema = OFF');
+
+        // SQLite enforces the size cap itself: writes past it fail with SQLITE_FULL.
+        $maxBytes = $this->maxMegabytes($project, $environment) * 1024 * 1024;
+        $pageSize = (int) $db->query('PRAGMA page_size')->fetchColumn();
+        $db->exec('PRAGMA max_page_count = '.max(1, intdiv($maxBytes, $pageSize)));
+
+        return $db;
     }
 }

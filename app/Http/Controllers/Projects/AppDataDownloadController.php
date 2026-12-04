@@ -56,15 +56,12 @@ final class AppDataDownloadController
         Gate::authorize('viewAppData', [$project, $env]);
 
         $schema = $query->tables($project, $env)[$table] ?? abort(404);
-        $where = json_decode((string) $request->query('where', '{}'), true);
-        $orderBy = (string) $request->query('orderBy', 'id');
+        $filter = AppRowFilterData::fromQuery($request->query()) ?? abort(404);
 
-        abort_if(WhereFilter::forAppTable($schema->columnNames())->problem($where) !== null, 404);
-        abort_unless(in_array($orderBy, $schema->columnNames(), true), 404);
+        abort_if(WhereFilter::forAppTable($schema->columnNames())->problem($filter->where) !== null, 404);
+        abort_unless(in_array($filter->orderBy, $schema->columnNames(), true), 404);
 
-        $columns = array_values(array_filter(explode(',', (string) $request->query('columns', ''))));
-        /** @var array<string, mixed> $where */
-        $filter = new AppRowFilterData(where: $where, orderBy: $orderBy, direction: $request->query('order') === 'desc' ? 'desc' : 'asc');
+        $columns = $filter->select;
         $rows = $query->cursor($project, $env, $schema, $filter);
 
         $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Export, $table);

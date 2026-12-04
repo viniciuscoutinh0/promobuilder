@@ -49,6 +49,17 @@ enum HostKind: string
     }
 
     /**
+     * The app database the host's gateway reads and writes.
+     */
+    public function environment(): AppEnvironment
+    {
+        return match ($this) {
+            self::Preview => AppEnvironment::Preview,
+            self::App => AppEnvironment::Production,
+        };
+    }
+
+    /**
      * @return HasOne<Version, Project>|BelongsTo<Version, Project>
      */
     public function servedVersion(Project $project): HasOne|BelongsTo

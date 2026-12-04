@@ -114,7 +114,7 @@ final readonly class AppMigrator
                 try {
                     $db->exec($statement->sql);
                 } catch (PDOException $exception) {
-                    throw InvalidAppSql::because("db/migrations/{$migration->name} failed: ".SqliteErrors::message($exception));
+                    throw InvalidAppSql::because(AppMigrationData::path($migration->name).' failed: '.SqliteErrors::message($exception));
                 }
             }
 
@@ -147,7 +147,7 @@ final readonly class AppMigrator
             if ($hash === null) {
                 $pending[] = $migration;
             } elseif (! hash_equals($hash, $migration->hash)) {
-                throw InvalidAppSql::because("db/migrations/{$migration->name} was changed after it was applied. "
+                throw InvalidAppSql::because(AppMigrationData::path($migration->name).' was changed after it was applied. '
                     .'Restore its original contents and put the change in a new migration file.');
             }
         }

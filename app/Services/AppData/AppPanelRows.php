@@ -5,34 +5,20 @@ declare(strict_types=1);
 namespace App\Services\AppData;
 
 use App\Data\Apps\AppTableData;
-use App\Enums\AppEnvironment;
-use App\Enums\TableAccess;
 use App\Exceptions\AppData\ColumnsNotEditable;
-use App\Models\Project;
-use App\Models\User;
 
 /**
- * The panel sees every user's rows, so it works as "shared".
+ * What the "Banco" panel may write into a row.
  */
 final readonly class AppPanelRows
 {
-    public function __construct(private AppTableStore $store) {}
-
-    public function table(Project $project, AppEnvironment $environment, string $table, User $user): AppTableData
-    {
-        $appTable = new AppTableData($project, $environment, $table, TableAccess::Shared, $user->id);
-        $this->store->schemaOf($appTable);
-
-        return $appTable;
-    }
-
     /**
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
     public function values(AppTableData $table, array $values): array
     {
-        $editable = AppSchemaRules::editableColumns($this->store->schemaOf($table)->columnNames());
+        $editable = AppSchemaRules::editableColumns($table->schema->columnNames());
         $unknown = array_diff(array_keys($values), $editable);
 
         if ($unknown !== []) {

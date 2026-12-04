@@ -26,8 +26,7 @@ final class TableController
 
     public function show(Request $request, AppTableStore $store): JsonResponse
     {
-        $appTable = $this->context($request)->table((string) $request->route('table'));
-        $store->schemaOf($appTable);
+        $appTable = $store->appTable($this->context($request), (string) $request->route('table'));
         $id = $this->id($request);
 
         return response()->json($store->find($appTable, $id) ?? throw AppRowNotFound::in($appTable->name, $id));
@@ -45,8 +44,7 @@ final class TableController
 
     public function destroy(Request $request, DeleteAppRow $delete, AppTableStore $store): Response
     {
-        $appTable = $this->context($request)->table((string) $request->route('table'));
-        $store->schemaOf($appTable);
+        $appTable = $store->appTable($this->context($request), (string) $request->route('table'));
         $delete->handle($appTable, $this->id($request));
 
         return response()->noContent();

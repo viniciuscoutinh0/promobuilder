@@ -26,8 +26,8 @@ final class ListDatasetRowsRequest extends FormRequest
         $context = $this->attributes->get(AppContextData::class);
         $name = (string) $this->route('dataset');
 
-        $this->dataset = $granted->handle($context->project, Dataset::class, $name)
-            ?? throw AppDataNotGranted::for(GrantableKind::Dataset, $name);
+        $dataset = $granted->handle($context->project, GrantableKind::Dataset, $name);
+        $this->dataset = $dataset instanceof Dataset ? $dataset : throw AppDataNotGranted::for(GrantableKind::Dataset, $name);
 
         return true;
     }

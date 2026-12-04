@@ -16,6 +16,12 @@ enum GrantableKind: string
     case NamedQuery = 'named_query';
 
     /**
+     * A source's name, as apps call it (api.dataset("produtos"), api.query("vendas_por_loja")): the
+     * admin forms' rule and the gateway's route constraint. Up to 64 characters, like its column.
+     */
+    public const string NAME = '[a-z][a-z0-9_]{0,63}';
+
+    /**
      * @return array<string, class-string<Dataset|NamedQuery>>
      */
     public static function morphMap(): array

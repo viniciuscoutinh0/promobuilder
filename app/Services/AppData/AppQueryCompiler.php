@@ -6,6 +6,7 @@ namespace App\Services\AppData;
 
 use App\Data\AppData\CompiledQueryData;
 use App\Exceptions\AppData\InvalidAppSql;
+use App\Services\Builder\BuilderContract;
 use PDO;
 use PDOException;
 
@@ -36,14 +37,14 @@ final readonly class AppQueryCompiler
                 $statement = SqlStatements::readQuery($sql);
                 $tables = $this->tablesRead($db, $statement);
             } catch (InvalidAppSql $exception) {
-                throw InvalidAppSql::because("db/queries/{$file}: {$exception->getMessage()}");
+                throw InvalidAppSql::because(BuilderContract::queriesDirectory()."/{$file}: {$exception->getMessage()}");
             }
 
             $parameters = SqlStatements::parameters($statement);
 
             foreach ($tables as $table) {
                 if (AppSchemaRules::isReserved($table)) {
-                    throw InvalidAppSql::because("db/queries/{$file} reads \"{$table}\", which belongs to the platform.");
+                    throw InvalidAppSql::because(BuilderContract::queriesDirectory()."/{$file} reads \"{$table}\", which belongs to the platform.");
                 }
             }
 

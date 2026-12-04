@@ -18,7 +18,7 @@ it('lists the active sources with the project status', function (): void {
     NamedQuery::factory()->create(['label' => 'Vendas por loja']);
     Dataset::factory()->create(['label' => 'Desligado', 'is_active' => false]);
     Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create(['label' => 'Conexão desligada']);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $granted->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($granted, 'grantable')->create();
 
     Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
         ->assertSee('Produtos ativos')

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Admin\HouseData\DescribeNamedQuery;
 use App\Exceptions\HouseData\HouseDataException;
 use App\Models\NamedQuery;
-use App\Services\HouseData\HouseDatabase;
 use Illuminate\Console\Command;
 
 /**
@@ -19,14 +19,14 @@ final class DescribeNamedQueries extends Command
 
     protected $description = 'Describe the columns of named queries that have none yet, for the agent';
 
-    public function handle(HouseDatabase $database): int
+    public function handle(DescribeNamedQuery $describe): int
     {
         $queries = NamedQuery::query()->with('connection')->whereNull('columns')->orderBy('name')->get();
         $described = 0;
 
         foreach ($queries as $query) {
             try {
-                $query->update(['columns' => $database->describeQuery($query->connection, $query->sql, $query->parameters)]);
+                $describe->handle($query);
                 $described++;
             } catch (HouseDataException $exception) {
                 $this->components->warn("{$query->name}: {$exception->getMessage()}");

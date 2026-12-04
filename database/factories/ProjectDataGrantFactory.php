@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
 use App\Models\Dataset;
 use App\Models\Project;
@@ -22,7 +23,7 @@ final class ProjectDataGrantFactory extends Factory
     {
         return [
             'project_id' => Project::factory(),
-            'grantable_type' => 'dataset',
+            'grantable_type' => GrantableKind::Dataset->value,
             'grantable_id' => Dataset::factory(),
             'status' => GrantStatus::Pending,
             'reason' => 'Mostrar o catálogo no app.',

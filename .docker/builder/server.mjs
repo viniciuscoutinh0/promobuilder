@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, PLATFORM_FILES, visualRefusal } from "./contract.mjs";
+import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, visualRefusal } from "./contract.mjs";
+import { readDbFiles } from "./db-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -21,9 +22,6 @@ const MAX_LOG_CHARS = 20_000;
 // Data access rules of the app, validated by the platform after the build.
 const APP_CONFIG = "app.config.json";
 const MAX_APP_CONFIG_BYTES = 64_000;
-// Database files of the app (migrations and queries), validated and applied by the platform,
-// which also sends their limits with each build (config promobuilder.app_databases).
-const DB_DIRS = { migrations: "db/migrations", queries: "db/queries" };
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -51,8 +49,8 @@ function authorized(request) {
 // The checker container (checker.mjs) and the time a check may take, upload included.
 const CHECKER_URL = process.env.CHECKER_URL ?? "http://builder_checker:8080";
 const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
-// A source file (capped by the platform at promobuilder.max_file_bytes) plus the edit, JSON-escaped.
-const MAX_VISUAL_BODY = 600_000;
+// A source file plus the edit, JSON-escaped.
+const MAX_VISUAL_BODY = 3 * MAX_SOURCE_BYTES;
 // Parsing and printing run on this process's event loop: few at a time, so builds keep going.
 const MAX_VISUAL_CONCURRENCY = 2;
 let visualRunning = 0;
@@ -153,41 +151,6 @@ async function readAppConfig(directory) {
   return { contents: await readFile(file, "utf8") };
 }
 
-// The .sql files of db/migrations and db/queries, as {migrations: {name: sql}, queries: {name: sql}}.
-async function readDbFiles(directory, { maxFiles, maxFileBytes }) {
-  const files = {};
-  for (const [kind, relative] of Object.entries(DB_DIRS)) {
-    files[kind] = {};
-    const dir = path.join(directory, relative);
-    let info;
-    try {
-      info = await lstat(dir);
-    } catch (error) {
-      if (error?.code === "ENOENT") continue;
-      return { error: `Could not read ${relative}: ${error?.message ?? error}` };
-    }
-    if (!info.isDirectory()) {
-      return { error: `${relative} must be a directory.` };
-    }
-    const names = (await readdir(dir)).filter((name) => name.endsWith(".sql")).sort();
-    if (names.length > maxFiles) {
-      return { error: `${relative} has more than ${maxFiles} files.` };
-    }
-    for (const name of names) {
-      // lstat: a committed symlink must never be followed.
-      const file = await lstat(path.join(dir, name));
-      if (!file.isFile()) {
-        return { error: `${relative}/${name} must be a regular file.` };
-      }
-      if (file.size > maxFileBytes) {
-        return { error: `${relative}/${name} is larger than ${maxFileBytes} bytes.` };
-      }
-      files[kind][name] = await readFile(path.join(dir, name), "utf8");
-    }
-  }
-  return { files };
-}
-
 // Exports a commit into workdir and applies the platform's rules: allowed packages only, no
 // build tool configs, platform files replaced. Returns an error message, or null when ready.
 async function prepare(project, sha, workdir) {
@@ -205,8 +168,7 @@ async function prepare(project, sha, workdir) {
     }
   }
 
-  // Platform files (SDK, its test fake, test types) always come from the platform: older
-  // projects lack them, edited copies are replaced.
+  // Older projects lack the platform files, and edited copies are replaced.
   for (const file of PLATFORM_FILES) {
     await mkdir(path.join(workdir, file, ".."), { recursive: true });
     await rm(path.join(workdir, file), { force: true });
@@ -245,7 +207,7 @@ async function gate(workdir) {
 // Why a tool run failed: its own timeout, or the code it ran on.
 const runFailure = (result, kind) => (result.timedOut ? "timeout" : kind);
 
-async function build({ project, sha, version, checks, dbLimits }) {
+async function build({ project, sha, version, checks }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
     const refused = await prepare(project, sha, workdir);
@@ -258,7 +220,7 @@ async function build({ project, sha, version, checks, dbLimits }) {
       return buildFailure("code", appConfig.error);
     }
 
-    const db = await readDbFiles(workdir, dbLimits);
+    const db = await readDbFiles(workdir);
     if (db.error) {
       return buildFailure("code", db.error);
     }
@@ -392,7 +354,7 @@ createServer(async (request, response) => {
     }
   }
 
-  const { project, sha, version, checks = false, dbLimits } = payload ?? {};
+  const { project, sha, version, checks = false } = payload ?? {};
   if (isCheck) {
     if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "")) {
       return respond(response, 422, { ok: false, error: "Invalid check request." });
@@ -405,8 +367,7 @@ createServer(async (request, response) => {
     }
   }
 
-  const validLimits = Number.isInteger(dbLimits?.maxFiles) && dbLimits.maxFiles > 0 && Number.isInteger(dbLimits?.maxFileBytes) && dbLimits.maxFileBytes > 0;
-  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1 || typeof checks !== "boolean" || !validLimits) {
+  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1 || typeof checks !== "boolean") {
     return respond(response, 422, { ok: false, log: "Invalid build request." });
   }
 
@@ -416,7 +377,7 @@ createServer(async (request, response) => {
 
   running.add(project);
   try {
-    respond(response, 200, await build({ project, sha, version, checks, dbLimits }));
+    respond(response, 200, await build({ project, sha, version, checks }));
   } catch (error) {
     // Export, disk or permission failures: nothing in the project's code to repair.
     respond(response, 200, buildFailure("internal", String(error?.message ?? error)));

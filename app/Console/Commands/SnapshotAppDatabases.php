@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\AppData\PruneAppDatabaseSnapshots;
 use App\Actions\AppData\SnapshotAppDatabase;
 use App\Models\Project;
-use App\Services\AppData\AppDatabaseSnapshots;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\File;
 
 final class SnapshotAppDatabases extends Command
 {
@@ -16,10 +15,9 @@ final class SnapshotAppDatabases extends Command
 
     protected $description = 'Snapshot every production app database and drop snapshots past the retention';
 
-    public function handle(SnapshotAppDatabase $snapshot, AppDatabaseSnapshots $snapshots): int
+    public function handle(SnapshotAppDatabase $snapshot, PruneAppDatabaseSnapshots $prune): int
     {
         $taken = 0;
-        $keepAfter = now()->subDays((int) config('promobuilder.app_databases.backup_days'));
 
         foreach (Project::query()->select(['id', 'public_id', 'app_db_max_mb'])->lazyById() as $project) {
             try {
@@ -29,15 +27,7 @@ final class SnapshotAppDatabases extends Command
                 report($exception);
             }
 
-            $directory = $snapshots->directory($project);
-
-            foreach (File::isDirectory($directory) ? File::files($directory) : [] as $file) {
-                $takenAt = AppDatabaseSnapshots::takenAt($file->getFilename());
-
-                if ($takenAt !== null && $takenAt->lessThan($keepAfter)) {
-                    File::delete($file->getPathname());
-                }
-            }
+            $prune->handle($project);
         }
 
         $this->components->info("Took {$taken} snapshots.");

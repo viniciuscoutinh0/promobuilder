@@ -26,19 +26,21 @@ function gatewayContract(): array
 }
 
 /**
- * @return array<string, array{status: int, body: mixed}>
+ * The fake's answer to every scenario, and the headers the template's real SDK sends.
+ *
+ * @return array{answers: array<string, array{status: int, body: mixed}>, sdkHeaders: array<string, string>}
  */
-function fakeGatewayAnswers(): array
+function templateRun(): array
 {
-    static $answers = null;
+    static $run = null;
 
-    if ($answers === null) {
+    if ($run === null) {
         $result = Process::path(base_path())->run(['node', 'tests/Fixtures/gateway-contract/run-fake.mjs']);
         expect($result->successful())->toBeTrue($result->errorOutput());
-        $answers = json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
+        $run = json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
     }
 
-    return $answers;
+    return $run;
 }
 
 /**
@@ -103,7 +105,7 @@ function contractProject(array $seed, string $databasesPath): Project
         'source' => 'produtos',
         'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string'], ['name' => 'preco', 'type' => 'decimal']],
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $dataset->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
 
     return $project;
 }
@@ -128,8 +130,18 @@ it('answers the SDK the same in the gateway and in the template fake', function 
 
     expect(['status' => $response->status(), 'body' => contractShape($response->status(), $response->status() === 204 ? null : $response->json(), $project->owner->id)])
         ->toEqual($expected, 'gateway')
-        ->and(fakeGatewayAnswers()[$scenario['name']] ?? null)->toEqual($expected, 'promobuilder-fake.ts');
+        ->and(templateRun()['answers'][$scenario['name']] ?? null)->toEqual($expected, 'promobuilder-fake.ts');
 })->with(fn (): array => array_combine(
     array_column(gatewayContract()['scenarios'], 'name'),
     array_map(fn (array $scenario): array => [$scenario], gatewayContract()['scenarios']),
 ));
+
+it('accepts the requests of the template SDK', function (): void {
+    $project = contractProject(gatewayContract()['seed'], $this->databasesPath);
+
+    $this->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project))
+        ->withHeaders(templateRun()['sdkHeaders'])
+        ->get(apiUrl($project, '/me'))
+        ->assertOk()
+        ->assertJsonPath('id', $project->owner->id);
+});

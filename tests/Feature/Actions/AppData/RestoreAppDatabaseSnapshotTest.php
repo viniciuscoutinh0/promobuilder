@@ -35,18 +35,6 @@ afterEach(function (): void {
     File::deleteDirectory($this->root);
 });
 
-it('takes a snapshot of the production database and lists it', function (): void {
-    $this->travelTo('2026-11-14 02:30:00');
-
-    $name = app(SnapshotAppDatabase::class)->handle($this->project);
-
-    $snapshots = app(AppDatabaseSnapshotsQuery::class)->handle($this->project);
-    expect($name)->toBe('2026-11-14_023000.sqlite')
-        ->and($snapshots)->toHaveCount(1)
-        ->and($snapshots[0]['name'])->toBe($name)
-        ->and($snapshots[0]['size'])->toBeGreaterThan(0);
-});
-
 it('restores a snapshot, keeping the state before the restore as another snapshot', function (): void {
     $this->travelTo('2026-11-13 02:30:00');
     $name = app(SnapshotAppDatabase::class)->handle($this->project);
@@ -87,22 +75,3 @@ it('refuses snapshot names that are not snapshots of this project', function (st
     expect(fn () => app(RestoreAppDatabaseSnapshot::class)->handle($this->project, $this->project->owner, $name))
         ->toThrow(SnapshotNotFound::class);
 })->with(['../databases/x/production.sqlite', '2026-01-01_000000.sqlite', 'qualquer.sqlite']);
-
-it('keeps snapshots for a week', function (): void {
-    $this->travelTo('2026-11-01 02:30:00');
-    app(SnapshotAppDatabase::class)->handle($this->project);
-    $this->travelTo('2026-11-14 02:30:00');
-
-    $this->artisan('promobuilder:snapshot-app-databases')->assertSuccessful();
-
-    expect(array_column(app(AppDatabaseSnapshotsQuery::class)->handle($this->project), 'name'))->toBe(['2026-11-14_023000.sqlite']);
-});
-
-it('skips projects without a production database', function (): void {
-    $other = Project::factory()->create();
-
-    $this->artisan('promobuilder:snapshot-app-databases')->assertSuccessful();
-
-    expect(app(AppDatabaseSnapshotsQuery::class)->handle($other))->toBe([])
-        ->and(app(AppDatabase::class)->exists($other, AppEnvironment::Production))->toBeFalse();
-});
