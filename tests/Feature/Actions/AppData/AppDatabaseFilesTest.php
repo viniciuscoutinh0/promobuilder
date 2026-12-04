@@ -35,6 +35,14 @@ it('resets the preview data to the migrations and seed rows of the current build
         ->and($db->query('SELECT name FROM _migrations')->fetchAll(PDO::FETCH_COLUMN))->toBe(['001_tasks.sql']);
 });
 
+it('ignores a newer version whose build failed', function (): void {
+    Version::factory()->for($this->project)->failedBuild()->create(['number' => 2, 'app_migrations' => [['name' => '001_tasks.sql', 'sql' => 'ALTER TABLE nada ADD COLUMN x TEXT;']]]);
+
+    app(ResetPreviewDatabase::class)->handle($this->project);
+
+    expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->query('SELECT title FROM tasks')->fetchAll(PDO::FETCH_COLUMN))->toBe(['semente']);
+});
+
 it('keeps the old data when the reset cannot rebuild the schema', function (): void {
     Version::query()->update(['app_migrations' => [['name' => '001_tasks.sql', 'sql' => 'ALTER TABLE nada ADD COLUMN x TEXT;']]]);
 

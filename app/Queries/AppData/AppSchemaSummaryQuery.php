@@ -6,7 +6,6 @@ namespace App\Queries\AppData;
 
 use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
-use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
@@ -28,11 +27,7 @@ final readonly class AppSchemaSummaryQuery
     public function handle(Project $project): array
     {
         /** @var array<string, mixed>|null $config */
-        $config = $project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
-            ->orderByDesc('number')
-            ->first(['app_config'])
-            ?->app_config;
+        $config = $project->latestBuiltVersion()->first(['versions.app_config'])?->app_config;
         $manifest = AppManifestData::fromArray($config);
         $queries = $manifest->queryParameters();
 

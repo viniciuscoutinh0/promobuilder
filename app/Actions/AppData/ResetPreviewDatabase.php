@@ -6,7 +6,6 @@ namespace App\Actions\AppData;
 
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
-use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
@@ -30,11 +29,7 @@ final readonly class ResetPreviewDatabase
         }
 
         /** @var list<array{name: string, sql: string}> $stored */
-        $stored = $project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
-            ->orderByDesc('number')
-            ->first(['app_migrations'])
-            ?->app_migrations ?? [];
+        $stored = $project->latestBuiltVersion()->first(['versions.app_migrations'])?->app_migrations ?? [];
 
         $migrations = AppMigrationData::fromStored($stored);
         $db = $this->databases->connect($project, AppEnvironment::Preview);
