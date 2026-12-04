@@ -20,7 +20,7 @@ Pest 5 + `pest-plugin-laravel` + `pest-plugin-livewire`. Create with `php artisa
 - Console command → `tests/Feature/Console/...` — `$this->artisan('name --option')->assertSuccessful()` plus an assertion on the Action's effect or a faked queue push.
 - Model → no test file of its own. A cast, a scope or a relationship is exercised through the Action or Query that uses it.
 - Rule guard over all Blade views (e.g. icon variants from `.ai/rules/views.md`) → `tests/Feature/Views/...`, scanning `resource_path('views')`.
-- Enum / DTO → no test file of its own either, unless it carries real logic (`isFinal()`, `fromResponse()` mapping); then `tests/Unit/Enums/...` or `tests/Unit/Data/...` with a dataset over `cases()`.
+- Enum / DTO → no test file of its own either, unless it carries real logic (`isFinal()`, `fromResponse()` mapping); then `tests/Unit/Enums/...` or `tests/Unit/Data/...` with a dataset over `cases()`. When that logic needs the framework or the database (models, config), the test goes to `tests/Feature/Enums/...` or `tests/Feature/Data/...` instead: the Unit suite boots neither.
 - Form object → covered through its component's test.
 
 **Rules**

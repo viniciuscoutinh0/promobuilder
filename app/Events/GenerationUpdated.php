@@ -20,9 +20,6 @@ final class GenerationUpdated implements ShouldBroadcastNow
 
     public const string NAME = 'generation.updated';
 
-    /**
-     * The Livewire listener of this event on the component's project.
-     */
     public const string ON = ProjectChannel::LISTENER.self::NAME;
 
     public function __construct(

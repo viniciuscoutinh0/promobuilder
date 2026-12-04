@@ -120,7 +120,7 @@ enum FileType: string
     }
 
     /**
-     * Whether copy_upload_to_app may put the file in the app's public/ folder: raster images and PDFs.
+     * Whether the file may be copied into the app's public/ folder: raster images and PDFs.
      */
     public function copyableToApp(): bool
     {
@@ -128,7 +128,7 @@ enum FileType: string
     }
 
     /**
-     * The extensions copy_upload_to_app takes, for its description: "PNG, JPG, …".
+     * The copyable extensions, for a description: "PNG, JPG, …".
      */
     public static function copyableList(): string
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * Why a file uploaded to a project was not kept (StoreProjectFile). The label is what the person reads.
+ * Why a file uploaded to a project was not kept. The label is what the person reads.
  */
 enum UploadRefusal: string
 {

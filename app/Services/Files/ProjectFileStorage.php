@@ -19,9 +19,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final readonly class ProjectFileStorage
 {
-    /**
-     * The disk's name, for code that hands the file to a library by disk and path (model attachments).
-     */
     public function diskName(): string
     {
         return (string) config('promobuilder.files.disk');

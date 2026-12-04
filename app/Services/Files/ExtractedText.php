@@ -6,8 +6,8 @@ namespace App\Services\Files;
 
 /**
  * The section format of a project file's extracted text (ADR 0007): each page, slide or sheet starts
- * with a "## " heading. FileTextExtractor writes it; read_upload and search_uploads read it, and the
- * agent names a section by its heading. Changing a heading here changes all of them.
+ * with a "## " heading, and the agent names a section by its heading. Changing a heading here changes
+ * every writer and reader of the format.
  */
 final readonly class ExtractedText
 {

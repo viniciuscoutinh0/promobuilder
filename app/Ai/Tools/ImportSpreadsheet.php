@@ -118,9 +118,6 @@ final readonly class ImportSpreadsheet implements AgentTool
         return "Wrote {$path} with ".count($rows).' rows into '.$table.'. It runs once in each environment (preview on the next build, production when published).';
     }
 
-    /**
-     * Above this, the data belongs in the company databases, not in a migration.
-     */
     private function maxRows(): int
     {
         return (int) config('promobuilder.files.max_seed_rows');

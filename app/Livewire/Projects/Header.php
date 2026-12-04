@@ -40,7 +40,6 @@ final class Header extends Component
 
     /**
      * The project name named from the first request is often only a start: people rename it here.
-     * The slug, and so the project's address, stays.
      */
     public function rename(): void
     {
