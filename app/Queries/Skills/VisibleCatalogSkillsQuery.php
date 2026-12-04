@@ -20,11 +20,10 @@ final readonly class VisibleCatalogSkillsQuery
     public function handle(User $user): Collection
     {
         return AgentSkill::query()
-            ->where('is_active', true)
+            ->usable()
             ->unless($user->is_admin, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
                 ->whereDoesntHave('groups')
                 ->orWhereHas('groups', fn (Builder $groups) => $groups->whereIn('groups.id', $user->groups()->select('groups.id')))))
-            ->with('creator:id,name')
             ->orderBy('title')
             ->get();
     }

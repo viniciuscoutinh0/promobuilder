@@ -7,8 +7,8 @@ namespace App\Ai\Skills;
 use App\Data\Skills\SkillMarkdownData;
 use App\Data\Skills\SkillPackageData;
 use App\Data\Skills\SkillReferenceData;
-use App\Exceptions\Agent\MalformedSkillMarkdown;
 use App\Exceptions\Skills\InvalidSkillPackage;
+use App\Exceptions\Skills\MalformedSkillMarkdown;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -18,15 +18,6 @@ use ZipArchive;
  */
 final readonly class SkillPackageReader
 {
-    public const int MAX_BODY_BYTES = 20 * 1024;
-
-    public const int MAX_REFERENCE_BYTES = 50 * 1024;
-
-    public const int MAX_REFERENCES = 20;
-
-    /** A reference path the form also accepts: under references/, plain ASCII name, .md or .txt. */
-    public const string REFERENCE_PATH = '/\Areferences\/[A-Za-z0-9._\/-]+\.(md|txt)\z/';
-
     public function __construct(private SkillMarkdown $markdown) {}
 
     /**
@@ -61,20 +52,20 @@ final readonly class SkillPackageReader
                 continue;
             }
 
-            if (! str_starts_with($name, $root) || ! $this->isReference($relative)) {
+            if (! str_starts_with($name, $root) || ! SkillPackageLimits::isReferencePath($relative)) {
                 $ignored[] = $name;
 
                 continue;
             }
 
-            if (count($references) === self::MAX_REFERENCES) {
+            if (count($references) === SkillPackageLimits::MAX_REFERENCES) {
                 throw InvalidSkillPackage::tooManyReferences();
             }
 
-            $references[] = new SkillReferenceData($relative, $this->text($zip, $index, $relative, self::MAX_REFERENCE_BYTES, fn (): InvalidSkillPackage => InvalidSkillPackage::referenceTooLarge($relative)));
+            $references[] = new SkillReferenceData($relative, $this->text($zip, $index, $relative, SkillPackageLimits::MAX_REFERENCE_BYTES, fn (): InvalidSkillPackage => InvalidSkillPackage::referenceTooLarge($relative)));
         }
 
-        $skill = $this->skill($this->text($zip, $entries[$root.'SKILL.md'], 'SKILL.md', self::MAX_BODY_BYTES, InvalidSkillPackage::skillFileTooLarge(...)));
+        $skill = $this->skill($this->text($zip, $entries[$root.'SKILL.md'], 'SKILL.md', SkillPackageLimits::MAX_BODY_BYTES, InvalidSkillPackage::skillFileTooLarge(...)));
         usort($references, fn (SkillReferenceData $a, SkillReferenceData $b): int => strcmp($a->path, $b->path));
 
         return new SkillPackageData(
@@ -127,11 +118,6 @@ final readonly class SkillPackageReader
         }
 
         throw InvalidSkillPackage::missingSkillFile();
-    }
-
-    private function isReference(string $relative): bool
-    {
-        return preg_match(self::REFERENCE_PATH, $relative) === 1 && ! str_contains($relative, '..');
     }
 
     /**

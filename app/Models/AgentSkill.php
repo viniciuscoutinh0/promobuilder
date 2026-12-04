@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\AgentSkillFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -51,6 +53,28 @@ final class AgentSkill extends Model
     public function editor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    /**
+     * Skills the agent may use: turned on in the catalog.
+     *
+     * @param  Builder<AgentSkill>  $query
+     */
+    #[Scope]
+    protected function usable(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('is_active'), true);
+    }
+
+    /**
+     * Loads the paths of the references, which CatalogSkillPrompt lists (their content is read on demand).
+     *
+     * @param  Builder<AgentSkill>  $query
+     */
+    #[Scope]
+    protected function withReferencePaths(Builder $query): void
+    {
+        $query->with('references:id,agent_skill_id,path');
     }
 
     /**

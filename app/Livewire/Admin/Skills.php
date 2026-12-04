@@ -7,6 +7,7 @@ namespace App\Livewire\Admin;
 use App\Actions\Skills\DeleteCatalogSkill;
 use App\Actions\Skills\SaveCatalogSkill;
 use App\Actions\Skills\SetCatalogSkillActive;
+use App\Ai\Skills\SkillPackageLimits;
 use App\Ai\Skills\SkillPackageReader;
 use App\Exceptions\Skills\CatalogSkillStillActive;
 use App\Exceptions\Skills\InvalidSkillPackage;
@@ -38,7 +39,7 @@ final class Skills extends Component
     public CatalogSkillForm $form;
 
     /** A skill .zip; reading it fills the form, saving is a separate step. */
-    #[Validate(['file', 'max:1024', 'extensions:zip'])]
+    #[Validate(['file', 'max:'.SkillPackageLimits::MAX_PACKAGE_KB, 'extensions:zip'])]
     public ?TemporaryUploadedFile $package = null;
 
     /** @var list<string> Files the last .zip held that were left out. */

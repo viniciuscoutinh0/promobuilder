@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Ai\Skills\SkillPackageLimits;
 use App\Livewire\Admin\Skills;
 use App\Models\AgentSkill;
 use App\Models\Group;
@@ -50,6 +51,26 @@ it('refuses a name already used by a platform skill', function (): void {
         ->set('form.body', 'y')
         ->call('save')
         ->assertHasErrors(['form.name']);
+});
+
+it('counts the instructions in bytes, as a .zip import does', function (): void {
+    // Under the limit in characters, over it in bytes: each "á" takes two.
+    Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
+        ->call('create')
+        ->set('form.name', 'acentos')
+        ->set('form.title', 'Acentos')
+        ->set('form.description', 'x')
+        ->set('form.body', str_repeat('á', intdiv(SkillPackageLimits::MAX_BODY_BYTES, 2) + 1))
+        ->call('save')
+        ->assertHasErrors(['form.body']);
+});
+
+it('refuses a reference path outside references/', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
+        ->call('create')
+        ->set('form.references', [['path' => 'references/../segredo.md', 'content' => 'x']])
+        ->call('save')
+        ->assertHasErrors(['form.references.0.path']);
 });
 
 it('edits a skill, its references and groups', function (): void {

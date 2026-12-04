@@ -87,7 +87,7 @@ final readonly class RunEvalCase
 
         $skills = [];
         foreach ($case->skills as $name) {
-            $skills[] = AgentSkill::query()->where('name', $name)->where('is_active', true)->value('id')
+            $skills[] = AgentSkill::query()->where('name', $name)->usable()->value('id')
                 ?? throw UnknownEvalSkill::named($case->slug, $name);
         }
 

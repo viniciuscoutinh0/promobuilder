@@ -7,7 +7,7 @@ namespace App\Livewire\Projects;
 use App\Actions\Skills\ActivateProjectSkill;
 use App\Actions\Skills\DeactivateProjectSkill;
 use App\Ai\Skills\PlatformSkills;
-use App\Data\Agent\PlatformSkillData;
+use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Models\AgentSkill;
@@ -96,7 +96,7 @@ final class Skills extends Component
     }
 
     /**
-     * @return list<PlatformSkillData>
+     * @return list<SkillMarkdownData>
      */
     #[Computed]
     public function platform(): array
