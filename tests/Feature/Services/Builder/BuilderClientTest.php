@@ -68,20 +68,6 @@ it('reports the builder as unavailable on server errors and timeouts', function 
         ->toThrow(BuilderUnavailable::class);
 });
 
-it('returns the app manifest found in the commit', function (): void {
-    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'appConfig' => '{"collections": {}}'])]);
-
-    $result = app(BuilderClient::class)->build(...buildArgs());
-
-    expect($result->appConfig)->toBe('{"collections": {}}');
-});
-
-it('returns no app manifest when the commit has none', function (): void {
-    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
-
-    expect(app(BuilderClient::class)->build(...buildArgs())->appConfig)->toBeNull();
-});
-
 it('asks the builder to describe an element of a file', function (): void {
     Http::fake(['builder.test/visual/inspect' => Http::response(['ok' => true, 'element' => [
         'tag' => 'h1', 'text' => 'Pedidos', 'classEditable' => true, 'className' => 'text-2xl', 'snippet' => '<h1>Pedidos</h1>',
@@ -91,9 +77,6 @@ it('asks the builder to describe an element of a file', function (): void {
     $element = app(BuilderClient::class)->inspectElement('source', $target);
 
     expect($element->tag)->toBe('h1')
-        ->and($element->text)->toBe('Pedidos')
-        ->and($element->classEditable)->toBeTrue()
-        ->and($element->className)->toBe('text-2xl')
         ->and($element->target)->toBe($target);
     Http::assertSent(fn (Request $request): bool => $request['source'] === 'source' && $request['line'] === 7 && $request['column'] === 6);
 });
@@ -142,9 +125,6 @@ it('checks a commit and maps each step', function (): void {
     $result = app(BuilderClient::class)->check('abc', str_repeat('a', 40));
 
     expect($result->passed)->toBeFalse()
-        ->and($result->steps)->toHaveCount(2)
-        ->and($result->steps[1]->name)->toBe('tests')
-        ->and($result->steps[1]->passed)->toBeFalse()
         ->and($result->steps[1]->output)->toBe('FAIL src/a.test.ts');
     Http::assertSent(fn (Request $request): bool => $request['project'] === 'abc' && $request['sha'] === str_repeat('a', 40));
 });

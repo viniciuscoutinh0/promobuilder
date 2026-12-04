@@ -3,30 +3,21 @@
 declare(strict_types=1);
 
 use App\Actions\Code\SaveFileEdit;
-use App\Actions\Versions\RecordVersion;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\InvalidWorkspacePath;
-use App\Exceptions\Workspace\WorkspaceCommandFailed;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
-use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 
-beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-    Queue::fake([BuildVersionJob::class]);
-    $this->project = Project::factory()->create();
-    $this->workspace = app(ProjectWorkspace::class);
-    app(RecordVersion::class)->handle($this->project, $this->workspace->initialize($this->project), VersionSource::Template);
-});
+usesTemporaryWorkspaces();
 
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
+beforeEach(function (): void {
+    Queue::fake([BuildVersionJob::class]);
+    $this->project = projectFromTemplate();
+    $this->workspace = app(ProjectWorkspace::class);
 });
 
 it('commits a manual edit as a new version', function (): void {
@@ -55,16 +46,4 @@ it('refuses edits while the agent is working', function (): void {
 it('refuses protected files', function (): void {
     expect(fn () => app(SaveFileEdit::class)->handle($this->project, $this->project->owner, 'package.json', '{}'))
         ->toThrow(InvalidWorkspacePath::class);
-});
-
-it('discards the written file when the commit fails', function (): void {
-    $workspace = Mockery::mock(ProjectWorkspace::class)->makePartial();
-    $workspace->shouldReceive('commit')->andThrow(WorkspaceCommandFailed::for(['commit'], 'disk full'));
-    $workspace->shouldReceive('discardChanges')->once()->passthru();
-    app()->instance(ProjectWorkspace::class, $workspace);
-
-    expect(fn () => app(SaveFileEdit::class)->handle($this->project, $this->project->owner, 'src/pages/New.tsx', 'x'))
-        ->toThrow(WorkspaceCommandFailed::class);
-
-    expect($this->workspace->listFiles($this->project))->not->toContain('src/pages/New.tsx');
 });

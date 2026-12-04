@@ -2,13 +2,44 @@
 
 use App\Actions\Auth\ExchangeHostCode;
 use App\Actions\Auth\IssueHostCode;
+use App\Actions\Versions\RecordVersion;
 use App\Enums\HostKind;
+use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
+
+/**
+ * Gives every test of the calling file its own empty workspaces folder, deleted after the test.
+ */
+function usesTemporaryWorkspaces(): void
+{
+    beforeEach(function (): void {
+        $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid('', true);
+        config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->workspacesPath);
+    });
+}
+
+/**
+ * A project whose repository holds the template, recorded as its first version. Fake the build
+ * queue first: recording a version queues its build.
+ */
+function projectFromTemplate(): Project
+{
+    $project = Project::factory()->create();
+    app(RecordVersion::class)->handle($project, app(ProjectWorkspace::class)->initialize($project), VersionSource::Template);
+
+    return $project->refresh();
+}
 
 /**
  * A SQLite file standing in for a house SQL Server database: products and sales tables.

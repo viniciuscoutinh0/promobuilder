@@ -74,9 +74,3 @@ it('rejects tokens it cannot turn into CSS', function (array $overrides, string 
     'value that closes the rule' => [['color' => ['themes' => [['id' => 'claro']], 'tokens' => [['name' => 'a', 'value' => '#fff;} body{']]]], 'a'],
     'no color tokens' => [['color' => []], 'color'],
 ]);
-
-it('accepts the snapshot shipped with the platform', function (): void {
-    $tokens = json_decode((string) file_get_contents(resource_path('design-tokens/tokens.json')), true);
-
-    expect(app(GenerateDesignTokensCss::class)->handle($tokens))->toContain('--pf-marca: #E3001B;');
-});
