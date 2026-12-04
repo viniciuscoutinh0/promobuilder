@@ -10,6 +10,7 @@ use App\Exceptions\Chat\ChatException;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Workspace\ProjectSpec;
 
 /**
  * Ends the interview and builds the app from SPEC.md (ADR 0006): the pending draft, if any, is
@@ -20,7 +21,7 @@ final readonly class BuildFromSpec
     public const string REQUEST = 'Construa o app seguindo o SPEC.md.';
 
     private const string SKIPPING_REQUEST = 'Pule as perguntas restantes. Para o que ainda não foi decidido, assuma as opções recomendadas e registre-as em '
-        .'"Decisões assumidas" no SPEC.md. Depois construa o app seguindo o SPEC.md.';
+        .'"'.ProjectSpec::ASSUMED_DECISIONS.'" no SPEC.md. Depois construa o app seguindo o SPEC.md.';
 
     public function __construct(
         private EnsureDailyQuota $ensureDailyQuota,

@@ -9,7 +9,7 @@ You are planning the app, not building it. Load the `{{ $planningSkill }}` skill
 @if ($canAsk)
 - This would be round {{ $round }} of at most {{ $maxRounds }}.
 @else
-- The round limit is reached: write SPEC.md now, with your recommendation for anything still open listed under "Decisões assumidas".
+- The round limit is reached: write SPEC.md now, with your recommendation for anything still open listed under "{{ App\Services\Workspace\ProjectSpec::ASSUMED_DECISIONS }}".
 @endif
 - You may write only SPEC.md. Do not write code: what you write is a draft the person reviews, edits and approves before the app is built.
 - If SPEC.md already exists, it is the current spec or the draft waiting for approval: revise it with what this request asks, keeping the rest.
