@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Skills\PlatformSkills;
-use App\Exceptions\Agent\InvalidPlatformSkill;
+use App\Exceptions\Skills\InvalidPlatformSkill;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
@@ -57,10 +57,11 @@ it('rejects a skill file that is not well formed', function (string $contents): 
     'invalid yaml' => ["---\nname: [forms\n---\nBody\n"],
 ]);
 
-it('ships valid skills', function (): void {
+it('ships only skills that parse, one per folder', function (): void {
+    // A malformed shipped skill would fail every page that lists skills: it must fail here first.
     config()->set('promobuilder.agent_skills_path', resource_path('agent-skills'));
 
     $names = array_map(fn ($skill) => $skill->name, app(PlatformSkills::class)->all());
 
-    expect($names)->toBe(['company-datasets', 'crud-page', 'design-system', 'forms', 'planning', 'sqlite-data', 'testing']);
+    expect($names)->toEqualCanonicalizing(array_map(basename(...), File::directories(resource_path('agent-skills'))));
 });

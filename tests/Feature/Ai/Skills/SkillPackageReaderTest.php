@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Ai\Skills\SkillPackageLimits;
 use App\Ai\Skills\SkillPackageReader;
 use App\Enums\SkillPackageProblem;
 use App\Exceptions\Skills\InvalidSkillPackage;
@@ -70,11 +71,11 @@ it('refuses a package it cannot use', function (array $files, SkillPackageProble
     'no SKILL.md' => [['README.md' => 'oi'], SkillPackageProblem::MissingSkillFile, null],
     'no description' => [['SKILL.md' => "---\nname: x\n---\nCorpo\n"], SkillPackageProblem::MalformedSkillFile, '"description" is required.'],
     'empty body' => [['SKILL.md' => "---\nname: x\ndescription: y\n---\n\n"], SkillPackageProblem::MalformedSkillFile, 'the body is empty.'],
-    'SKILL.md too large' => [['SKILL.md' => VALID_SKILL.str_repeat('a', 20 * 1024)], SkillPackageProblem::SkillFileTooLarge, 'SKILL.md'],
-    'reference too large' => [['SKILL.md' => VALID_SKILL, 'references/big.md' => str_repeat('a', 50 * 1024 + 1)], SkillPackageProblem::ReferenceTooLarge, 'references/big.md'],
+    'SKILL.md too large' => [['SKILL.md' => VALID_SKILL.str_repeat('a', SkillPackageLimits::MAX_BODY_BYTES)], SkillPackageProblem::SkillFileTooLarge, 'SKILL.md'],
+    'reference too large' => [['SKILL.md' => VALID_SKILL, 'references/big.md' => str_repeat('a', SkillPackageLimits::MAX_REFERENCE_BYTES + 1)], SkillPackageProblem::ReferenceTooLarge, 'references/big.md'],
     'too many references' => [['SKILL.md' => VALID_SKILL] + array_combine(
-        array_map(fn (int $i): string => "references/r{$i}.md", range(1, 21)),
-        array_fill(0, 21, 'texto'),
+        array_map(fn (int $i): string => "references/r{$i}.md", range(1, SkillPackageLimits::MAX_REFERENCES + 1)),
+        array_fill(0, SkillPackageLimits::MAX_REFERENCES + 1, 'texto'),
     ), SkillPackageProblem::TooManyReferences, null],
     'reference not UTF-8' => [['SKILL.md' => VALID_SKILL, 'references/latin1.md' => "caf\xE9"], SkillPackageProblem::NotText, 'references/latin1.md'],
 ]);

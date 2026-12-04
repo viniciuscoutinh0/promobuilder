@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Queries\Evals;
 
 use App\Models\Project;
+use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Str;
 
 /**
  * Colors the agent wrote outside the Promofarma design tokens: hex values, Tailwind palette colors
@@ -28,8 +28,7 @@ final readonly class StyleViolationsQuery
         $pattern = '/(?<![\w-])(?:(?:'.self::UTILITIES.')-(?:(?:'.self::PALETTE.')-\d{2,3}|white|black)\b|#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b)/';
         $files = array_filter(
             $this->workspace->listFiles($project),
-            fn (string $file): bool => Str::startsWith($file, 'src/')
-                && ! Str::startsWith($file, 'src/components/ui/')
+            fn (string $file): bool => AppCodePaths::isAgentOwned($file)
                 && $file !== 'src/design-tokens.css'
                 && preg_match('/\.(tsx?|css)$/', $file) === 1,
         );

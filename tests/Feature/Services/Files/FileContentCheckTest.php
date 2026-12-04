@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\FileType;
 use App\Services\Files\FileContentCheck;
 use Illuminate\Http\UploadedFile;
 
@@ -29,7 +30,7 @@ function zipWith(string $entry): string
 }
 
 it('accepts contents that match the extension', function (string $name, string $bytes): void {
-    expect(app(FileContentCheck::class)->matches(uploadWith($name, $bytes), pathinfo($name, PATHINFO_EXTENSION)))->toBeTrue();
+    expect(app(FileContentCheck::class)->matches(uploadWith($name, $bytes), FileType::from(pathinfo($name, PATHINFO_EXTENSION))))->toBeTrue();
 })->with([
     'png' => ['logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')],
     'csv' => ['lojas.csv', "loja;meta\nCentro;1000\n"],
@@ -40,15 +41,15 @@ it('accepts contents that match the extension', function (string $name, string $
 it('accepts a real Word document', function (): void {
     $docx = new UploadedFile(base_path('tests/evals/fixtures/briefing-metas.docx'), 'briefing.docx', null, null, true);
 
-    expect(app(FileContentCheck::class)->matches($docx, 'docx'))->toBeTrue();
+    expect(app(FileContentCheck::class)->matches($docx, FileType::Docx))->toBeTrue();
 });
 
 it('accepts an Office package read as a plain zip when it holds the part its extension names', function (): void {
-    expect(app(FileContentCheck::class)->matches(uploadWith('slides.pptx', zipWith('ppt/presentation.xml')), 'pptx'))->toBeTrue();
+    expect(app(FileContentCheck::class)->matches(uploadWith('slides.pptx', zipWith('ppt/presentation.xml')), FileType::Pptx))->toBeTrue();
 });
 
 it('refuses contents that are not what the extension says', function (string $name, string $bytes): void {
-    expect(app(FileContentCheck::class)->matches(uploadWith($name, $bytes), pathinfo($name, PATHINFO_EXTENSION)))->toBeFalse();
+    expect(app(FileContentCheck::class)->matches(uploadWith($name, $bytes), FileType::from(pathinfo($name, PATHINFO_EXTENSION))))->toBeFalse();
 })->with([
     'text as png' => ['tela.png', 'só texto, não uma imagem'],
     'html as pdf' => ['manual.pdf', '<html><body>oi</body></html>'],
@@ -56,6 +57,6 @@ it('refuses contents that are not what the extension says', function (string $na
 ]);
 
 it('refuses any zip renamed to an Office extension', function (): void {
-    expect(app(FileContentCheck::class)->matches(uploadWith('briefing.docx', zipWith('fotos/praia.txt')), 'docx'))->toBeFalse()
-        ->and(app(FileContentCheck::class)->matches(uploadWith('slides.pptx', zipWith('word/document.xml')), 'pptx'))->toBeFalse();
+    expect(app(FileContentCheck::class)->matches(uploadWith('briefing.docx', zipWith('fotos/praia.txt')), FileType::Docx))->toBeFalse()
+        ->and(app(FileContentCheck::class)->matches(uploadWith('slides.pptx', zipWith('word/document.xml')), FileType::Pptx))->toBeFalse();
 });

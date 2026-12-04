@@ -24,8 +24,8 @@ final readonly class MessageSkillsQuery
 
         $skills = AgentSkill::query()
             ->whereKey($ids)
-            ->where('is_active', true)
-            ->with('references:id,agent_skill_id,path')
+            ->usable()
+            ->withReferencePaths()
             ->get()
             ->keyBy('id');
 

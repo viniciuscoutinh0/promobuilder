@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Ai\Skills;
 
 use App\Data\Skills\SkillMarkdownData;
-use App\Exceptions\Agent\MalformedSkillMarkdown;
+use App\Exceptions\Skills\MalformedSkillMarkdown;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 

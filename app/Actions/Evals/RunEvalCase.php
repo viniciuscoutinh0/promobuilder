@@ -31,6 +31,7 @@ use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
+use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -47,13 +48,13 @@ use Throwable;
 final readonly class RunEvalCase
 {
     /**
-     * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
-     */
-    /**
      * Sections the planning skill asks for (resources/agent-skills/planning/SKILL.md).
      */
     private const array SPEC_SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', 'Decisões assumidas'];
 
+    /**
+     * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
+     */
     private const string OUT_OF_CREDITS = '/no credits remaining|insufficient_quota|exceeded your current quota/i';
 
     public function __construct(
@@ -87,7 +88,7 @@ final readonly class RunEvalCase
 
         $skills = [];
         foreach ($case->skills as $name) {
-            $skills[] = AgentSkill::query()->where('name', $name)->where('is_active', true)->value('id')
+            $skills[] = AgentSkill::query()->where('name', $name)->usable()->value('id')
                 ?? throw UnknownEvalSkill::named($case->slug, $name);
         }
 
@@ -127,18 +128,22 @@ final readonly class RunEvalCase
             $error = Str::limit($exception->getMessage(), 500);
         }
 
+        $interview = $this->interviewStats($project, $case);
+
         return EvalResultData::fromRun(
-            $case,
-            $project->public_id,
-            $this->stats->handle($project),
-            $this->unmetExpectations->handle($project, $case),
-            round(microtime(true) - $started, 1),
-            $error,
-            count($this->styleViolations->handle($project)),
-            count(preg_grep('#^src/.+\.test\.tsx?$#', $this->workspace->listFiles($project)) ?: []),
-            $this->finalChecks($project->public_id, $this->workspace->head($project)),
-            $this->testTampering->handle($project),
-            ...$this->interviewStats($project, $case),
+            case: $case,
+            projectPublicId: $project->public_id,
+            stats: $this->stats->handle($project),
+            failedExpectations: $this->unmetExpectations->handle($project, $case),
+            seconds: round(microtime(true) - $started, 1),
+            error: $error,
+            styleViolations: count($this->styleViolations->handle($project)),
+            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project)),
+            finalChecksOk: $this->finalChecks($project->public_id, $this->workspace->head($project)),
+            testTampering: $this->testTampering->handle($project),
+            rounds: $interview['rounds'],
+            questions: $interview['questions'],
+            specOk: $interview['specOk'],
         );
     }
 

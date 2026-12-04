@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Exceptions\Files\UnreadableFile;
 use App\Services\Files\FileTextExtractor;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
@@ -36,7 +36,7 @@ it('reads a spreadsheet as sheets with headers and sample rows', function (): vo
     $sheet->fromArray([['Loja', 'Meta'], ['Centro', 1000], ['Norte', 2500]]);
     (new Xlsx($book))->save($path = $this->dir.'metas.xlsx');
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Spreadsheet, 'xlsx');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Xlsx);
 
     expect($data->summary)->toBe('Planilha · abas: Lojas (2 linhas)')
         ->and($data->content)->toContain('## Aba: Lojas (2 linhas de dados)')
@@ -47,7 +47,7 @@ it('reads a spreadsheet as sheets with headers and sample rows', function (): vo
 it('shows a sample of a long sheet and says so', function (): void {
     file_put_contents($path = $this->dir.'itens.csv', "item\n".implode("\n", range(1, 30)));
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Spreadsheet, 'csv');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Csv);
 
     expect($data->content)->toContain('[Mostrando 20 de 30 linhas.]')
         ->not->toContain('| 25 |');
@@ -62,7 +62,7 @@ it('reads a Word document as markdown, with headings and tables', function (): v
         .'<w:tr><w:tc><w:p><w:r><w:t>Loja</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Texto</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
         .'</w:body></w:document>']);
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Document, 'docx');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Docx);
 
     expect($data->summary)->toBe('Documento · Controle de trocas')
         ->and($data->content)->toContain('# Controle de trocas')
@@ -79,7 +79,7 @@ it('reads a PowerPoint deck slide by slide, in order', function (): void {
         'ppt/slides/slide1.xml' => $slide('Objetivo'),
     ]);
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Presentation, 'pptx');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Pptx);
 
     expect($data->summary)->toBe('Apresentação · 3 slides')
         ->and($data->content)->toMatch('/## Slide 1\s+Objetivo.*## Slide 2\s+Telas.*## Slide 10\s+Fim/s');
@@ -89,7 +89,7 @@ it('gives an image no text, only its size', function (): void {
     $image = imagecreatetruecolor(40, 20);
     imagepng($image, $path = $this->dir.'tela.png');
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Image, 'png');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Png);
 
     expect($data->summary)->toBe('Imagem · 40×20')
         ->and($data->content)->toBeNull();
@@ -99,7 +99,7 @@ it('reads the text of a PDF page by page', function (): void {
     $path = $this->dir.'regras.pdf';
     file_put_contents($path, minimalPdf('Regras da troca'));
 
-    $data = app(FileTextExtractor::class)->extract($path, FileKind::Pdf, 'pdf');
+    $data = app(FileTextExtractor::class)->extract($path, FileType::Pdf);
 
     expect($data->summary)->toBe('PDF · 1 página')
         ->and($data->content)->toContain('## Página 1')
@@ -155,12 +155,12 @@ it('refuses a sheet that claims more cells than the limit, before loading it', f
     config()->set('promobuilder.files.max_sheet_cells', 10);
     file_put_contents($path = $this->dir.'grande.csv', implode("\n", array_fill(0, 6, 'a,b')));
 
-    app(FileTextExtractor::class)->extract($path, FileKind::Spreadsheet, 'csv');
+    app(FileTextExtractor::class)->extract($path, FileType::Csv);
 })->throws(UnreadableFile::class, 'too large');
 
 it('refuses an Office file whose part expands beyond the limit (zip bomb)', function (): void {
     config()->set('promobuilder.files.max_entry_bytes', 1000);
     $path = officeFile($this->dir.'bomba.docx', ['word/document.xml' => str_repeat('<w:p/>', 1000)]);
 
-    app(FileTextExtractor::class)->extract($path, FileKind::Document, 'docx');
+    app(FileTextExtractor::class)->extract($path, FileType::Docx);
 })->throws(UnreadableFile::class, 'expands to');

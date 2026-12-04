@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Data\Evals;
 
+use App\Enums\EvalMetric;
+
 /**
  * The outcome of one eval case, as stored in a report.
  */
@@ -112,31 +114,18 @@ final readonly class EvalResultData
      */
     public function toArray(): array
     {
+        $metrics = [];
+        foreach (EvalMetric::cases() as $metric) {
+            $metrics[$metric->value] = $metric->of($this);
+        }
+
         return [
             'slug' => $this->slug,
             'name' => $this->name,
             'project' => $this->projectPublicId,
             'passed' => $this->passed(),
-            'chat_versions' => $this->chatVersions,
-            'first_try_builds' => $this->firstTryBuilds,
-            'final_build_ok' => $this->finalBuildOk,
-            'autofix_attempts' => $this->autofixAttempts,
-            'type_error_builds' => $this->typeErrorBuilds,
-            'failed_answers' => $this->failedAnswers,
-            'input_tokens' => $this->inputTokens,
-            'output_tokens' => $this->outputTokens,
-            'cached_input_tokens' => $this->cachedInputTokens,
-            'steps' => $this->steps,
-            'tool_calls' => $this->toolCalls,
-            'rounds' => $this->rounds,
-            'questions' => $this->questions,
-            'spec_ok' => $this->specOk,
-            'seconds' => $this->seconds,
+            ...$metrics,
             'failed_expectations' => $this->failedExpectations,
-            'style_violations' => $this->styleViolations,
-            'test_files' => $this->testFiles,
-            'final_checks_ok' => $this->finalChecksOk,
-            'test_tampering' => $this->testTampering,
             'error' => $this->error,
         ];
     }

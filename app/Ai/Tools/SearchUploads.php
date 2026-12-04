@@ -6,6 +6,7 @@ namespace App\Ai\Tools;
 
 use App\Models\Project;
 use App\Queries\Files\SearchProjectFilesQuery;
+use App\Services\Files\ExtractedText;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
@@ -42,13 +43,7 @@ final readonly class SearchUploads implements Tool
         $matches = [];
 
         foreach (app(SearchProjectFilesQuery::class)->handle($this->project, $term) as $file) {
-            $section = '';
-
-            foreach (explode("\n", (string) $file->content) as $line) {
-                if (str_starts_with($line, '## ')) {
-                    $section = mb_substr($line, 3);
-                }
-
+            foreach (ExtractedText::lines((string) $file->content) as ['section' => $section, 'line' => $line]) {
                 if (mb_stripos($line, $term) !== false) {
                     $matches[] = "{$file->name}".($section !== '' ? " > {$section}" : '').': '.mb_strimwidth(trim($line), 0, 300, '…');
                 }

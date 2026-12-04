@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
-use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Models\Project;
 use App\Queries\Files\ProjectFileByNameQuery;
@@ -29,7 +29,7 @@ final readonly class CopyUploadToApp implements Tool
 
     public function description(): string
     {
-        return 'Copy an uploaded image (PNG, JPG, WebP, GIF; not SVG) or PDF into the app\'s public/ folder (e.g. path "images/logo.png" becomes public/images/logo.png, '
+        return 'Copy an uploaded file ('.FileType::copyableList().'; not SVG) into the app\'s public/ folder (e.g. path "images/logo.png" becomes public/images/logo.png, '
             .'served at "/images/logo.png"). Use it for files the app shows or lets people download.';
     }
 
@@ -41,13 +41,15 @@ final readonly class CopyUploadToApp implements Tool
             return ReadUpload::notUploaded((string) $request['name']);
         }
 
-        if (! in_array($file->kind, [FileKind::Image, FileKind::Pdf], true)) {
-            return "Error: only images and PDFs are copied into the app; read {$file->name} with read_upload or import it with import_spreadsheet.";
-        }
+        $type = $file->type();
 
         // An SVG is markup: served by the app, a script inside it would run on the app's domain.
-        if (FileKind::isVectorImage($file->extension)) {
+        if ($type->isMarkup()) {
             return "Error: {$file->name} is an SVG, which can carry scripts, so it is not copied into the app. Ask the person for a PNG, JPG or WebP version.";
+        }
+
+        if (! $type->copyableToApp()) {
+            return "Error: only images and PDFs are copied into the app; read {$file->name} with read_upload or import it with import_spreadsheet.";
         }
 
         if (! $file->status->isReady()) {

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Actions\Files\StoreProjectFile;
 use App\Actions\Files\StoreProjectUploads;
 use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -30,7 +30,7 @@ it('keeps every file it can and tells why each of the others was refused', funct
     expect($stored->ids())->toBe([$project->files()->sole()->id])
         ->and($stored->refusals)->toBe([
             'tela.png: o conteúdo não corresponde à extensão do arquivo.',
-            'Não foi possível guardar antigo.doc.',
+            'antigo.doc: formato não aceito. Envie Excel, Word, PowerPoint, PDF ou imagens.',
         ]);
 });
 
@@ -51,7 +51,7 @@ it('asks to try again when another upload to the project holds the lock', functi
     $this->freezeTime();
     Sleep::fake();
     Sleep::syncWithCarbon();
-    $lock = Cache::lock("project-files:{$project->id}", 30);
+    $lock = StoreProjectFile::lock($project);
     $lock->get();
 
     try {

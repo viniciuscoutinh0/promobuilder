@@ -19,8 +19,8 @@ final readonly class ProjectSkillsQuery
     public function handle(Project $project): Collection
     {
         return $project->agentSkills()
-            ->where('agent_skills.is_active', true)
-            ->with('references:id,agent_skill_id,path')
+            ->usable()
+            ->withReferencePaths()
             ->orderBy('agent_skills.name')
             ->get();
     }

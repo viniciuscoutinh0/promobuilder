@@ -1,16 +1,13 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Habilidades</flux:heading>
-            <flux:text>Instruções que o agente segue quando a pessoa ativa no projeto ou escolhe na mensagem.</flux:text>
-        </div>
+@use('App\Ai\Skills\SkillPackageLimits')
+<x-admin.page title="Habilidades" subtitle="Instruções que o agente segue quando a pessoa ativa no projeto ou escolhe na mensagem.">
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova habilidade</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Habilidades do catálogo</flux:card.heading>
-            <flux:card.subheading>{{ $this->skills->count() }} {{ $this->skills->count() === 1 ? 'habilidade' : 'habilidades' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->skills->count()" one="habilidade" many="habilidades" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -38,7 +35,7 @@
                             <flux:table.cell>{{ $skill->groups->isEmpty() ? 'Todos' : $skill->groups->pluck('name')->join(', ') }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ $skill->references_count }}</flux:table.cell>
                             <flux:table.cell>
-                                <div>{{ $skill->updated_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</div>
+                                <div><x-datetime :value="$skill->updated_at" /></div>
                                 <div class="text-xs text-zinc-500">{{ $skill->editor?->name ?? '—' }}</div>
                             </flux:table.cell>
                             <flux:table.cell align="end">
@@ -87,16 +84,16 @@
                 @else
                     <flux:file-upload wire:model="package" label="Importar .zip" label:sr-only accept=".zip">
                         <flux:file-upload.dropzone heading="Solte o .zip da habilidade ou clique para escolher"
-                            text="SKILL.md com name e description, e references/ opcional. Até 1 MB. Os campos são preenchidos para você revisar." inline with-progress />
+                            text="SKILL.md com name e description, e references/ opcional. Até {{ SkillPackageLimits::MAX_PACKAGE_KB / 1024 }} MB. Os campos são preenchidos para você revisar." inline with-progress />
                     </flux:file-upload>
                 @endif
                 <div wire:loading wire:target="package" class="text-sm" role="status">
-                    <span class="t-think"><span class="t-think-sizer" aria-hidden="true">Lendo o .zip…</span><span class="t-think-text" data-text="Lendo o .zip…">Lendo o .zip…</span></span>
+                    <x-thinking-text text="Lendo o .zip…" />
                 </div>
                 <flux:error name="package" />
                 @if ($ignoredFiles !== [])
                     <flux:callout icon="information-circle" color="amber" heading="Arquivos deixados de fora"
-                        text="Só .md e .txt dentro de references/ entram: {{ implode(', ', $ignoredFiles) }}" />
+                        text="Só entram referências como {{ SkillPackageLimits::REFERENCE_PATH_FORMAT }}: {{ implode(', ', $ignoredFiles) }}" />
                 @endif
             </div>
 
@@ -104,7 +101,8 @@
                 <flux:tabs size="sm">
                     <flux:tab name="general" icon:variant="mini" icon="adjustments-horizontal">
                         Geral
-                        @if ($errors->hasAny(['form.title', 'form.name', 'form.description', 'form.group_ids', 'form.group_ids.*']))
+                        {{-- Every form field outside the other two tabs lives here. --}}
+                        @if (collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'form.') && ! str_starts_with($key, 'form.body') && ! str_starts_with($key, 'form.references')))
                             <span class="size-1.5 rounded-full bg-red-500" aria-label="com erro"></span>
                         @endif
                     </flux:tab>
@@ -142,20 +140,18 @@
 
                 <flux:tab.panel name="instructions">
                     <flux:textarea wire:model="form.body" label="SKILL.md" label:sr-only rows="22" resize="vertical" class="font-mono text-sm"
-                        description="Instruções em markdown que o agente segue quando a habilidade é usada. Até 20 KB." />
+                        description="Instruções em markdown que o agente segue quando a habilidade é usada. Até {{ SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_BODY_BYTES) }} KB." />
                 </flux:tab.panel>
 
                 <flux:tab.panel name="references" class="space-y-3">
                     <div class="flex items-center justify-between gap-4">
-                        <flux:text size="sm">Lidas pelo agente só quando precisa. Até 20, com 50 KB cada.</flux:text>
+                        <flux:text size="sm">Lidas pelo agente só quando precisa. Até {{ SkillPackageLimits::MAX_REFERENCES }}, com {{ SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_REFERENCE_BYTES) }} KB cada.</flux:text>
                         <flux:button size="sm" icon="plus" wire:click="addReference">Adicionar</flux:button>
                     </div>
                     <flux:error name="form.references" />
 
                     @if ($form->references === [])
-                        <div class="rounded-lg border border-dashed border-zinc-200 py-8 text-center dark:border-white/10">
-                            <flux:text>Nenhuma referência. Use para material longo que o agente só precisa às vezes.</flux:text>
-                        </div>
+                        <x-empty-state text="Nenhuma referência. Use para material longo que o agente só precisa às vezes." />
                     @else
                         <flux:accordion transition>
                             @foreach ($form->references as $index => $reference)
@@ -189,4 +185,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

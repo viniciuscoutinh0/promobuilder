@@ -11,7 +11,7 @@ final readonly class SkillPackageData
 {
     /**
      * @param  list<SkillReferenceData>  $references  Sorted by path.
-     * @param  list<string>  $ignored  Files left out: outside references/ or not .md/.txt.
+     * @param  list<string>  $ignored  Files left out: not a SkillPackageLimits reference path.
      */
     public function __construct(
         public string $name,

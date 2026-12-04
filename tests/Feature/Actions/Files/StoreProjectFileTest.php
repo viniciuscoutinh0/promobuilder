@@ -13,7 +13,6 @@ use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -66,7 +65,7 @@ it('gives up with a domain error when another upload to the project holds the lo
     $this->freezeTime();
     Sleep::fake();
     Sleep::syncWithCarbon();
-    $lock = Cache::lock("project-files:{$this->project->id}", 30);
+    $lock = StoreProjectFile::lock($this->project);
     $lock->get();
 
     try {

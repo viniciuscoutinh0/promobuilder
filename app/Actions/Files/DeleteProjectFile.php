@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Files;
 
 use App\Models\ProjectFile;
-use Illuminate\Support\Facades\Storage;
+use App\Services\Files\ProjectFileStorage;
 
 /**
  * Removes a project file and its extracted text. Copies already made into the app's code (an
@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\Storage;
  */
 final readonly class DeleteProjectFile
 {
+    public function __construct(private ProjectFileStorage $storage) {}
+
     public function handle(ProjectFile $file): void
     {
-        Storage::disk(config('promobuilder.files.disk'))->delete($file->path);
+        $this->storage->delete($file->path);
         $file->delete();
     }
 }

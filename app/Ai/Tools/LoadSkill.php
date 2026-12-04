@@ -20,12 +20,11 @@ use Laravel\Ai\Tools\Request;
 final readonly class LoadSkill implements Tool
 {
     /**
-     * @param  Collection<int, AgentSkill>  $catalog  Catalog skills this run may load, with their reference paths.
+     * @param  Collection<int, AgentSkill>  $catalog  Catalog skills this run may load, queried withReferencePaths().
      */
     public function __construct(
         private PlatformSkills $skills,
-        private Collection $catalog = new Collection,
-        private CatalogSkillPrompt $prompt = new CatalogSkillPrompt,
+        private Collection $catalog,
     ) {}
 
     public function name(): string
@@ -52,7 +51,7 @@ final readonly class LoadSkill implements Tool
         $skill = $this->catalog->firstWhere('name', $name);
 
         if ($skill instanceof AgentSkill) {
-            return $reference === '' ? $this->prompt->loaded($skill) : $this->reference($skill, $reference);
+            return $reference === '' ? (new CatalogSkillPrompt)->loaded($skill) : $this->reference($skill, $reference);
         }
 
         return "Error: there is no skill named \"{$name}\". Available skills: {$this->available()}.";

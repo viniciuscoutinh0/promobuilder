@@ -19,12 +19,6 @@ it('tells the kind of a file from its extension, ignoring case', function (strin
     ['exe', null],
 ]);
 
-it('lists every accepted extension', function (): void {
-    expect(FileKind::extensions())->toContain('xlsx', 'docx', 'pptx', 'pdf', 'png')
-        ->not->toContain('doc', 'ppt');
-});
-
-it('treats only SVG as a vector image, ignoring case', function (): void {
-    expect(FileKind::isVectorImage('SVG'))->toBeTrue()
-        ->and(FileKind::isVectorImage('png'))->toBeFalse();
+it('names the accepted formats as people call them', function (): void {
+    expect(FileKind::acceptedFormats())->toBe('Excel, Word, PowerPoint, PDF ou imagens');
 });
