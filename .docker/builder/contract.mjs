@@ -20,7 +20,13 @@ export const DB = contract.db;
 // then type checks and builds within buildMs. The platform's HTTP timeouts are derived from them.
 export const TIMEOUTS = contract.timeouts;
 
-const BUILD_FAILURES = new Set(contract.buildFailures);
+// Folder of a version's build under the builds root, preview or published ("live"): nginx serves
+// the same folders (.docker/nginx/default.conf).
+export function buildDir(kind, project, version) {
+  return contract.buildDirs[kind].replace("{project}", project).replace("{version}", String(version));
+}
+
+const BUILD_FAILURES =new Set(contract.buildFailures);
 const VISUAL_REFUSALS = new Set(contract.visualRefusals);
 
 // A failed build: kind tells the platform whether a code change can repair it (BuildFailure in PHP).

@@ -6,12 +6,11 @@ use App\Enums\HostKind;
 use App\Http\Controllers\Auth\HostAuthController;
 use App\Http\Controllers\Preview\PreviewController;
 use App\Http\Middleware\AuthenticateAppRequest;
-use App\Services\Builder\BuilderContract;
 use Illuminate\Support\Facades\Route;
 
 // Preview host: no "web" middleware, so no platform session, CSRF or encrypted cookies here.
 Route::domain('{'.HostKind::Preview->routeParameter().'}.'.config('promobuilder.preview_domain'))
-    ->where([HostKind::Preview->routeParameter() => BuilderContract::publicIdPattern()])
+    ->where([HostKind::Preview->routeParameter() => HostKind::Preview->subdomainPattern()])
     ->group(function (): void {
         Route::get('/__pb/auth', HostAuthController::class)->defaults('host', HostKind::Preview->value)->name('preview.auth');
         Route::get('/__pb/check', [PreviewController::class, 'check'])->name('preview.check');

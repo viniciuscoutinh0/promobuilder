@@ -10,7 +10,7 @@ namespace App\Services\Builder;
  */
 final class BuilderContract
 {
-    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
+    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
     private static ?array $contract = null;
 
     /**
@@ -76,6 +76,17 @@ final class BuilderContract
     }
 
     /**
+     * Folder of a version's build under the builds root, with {project} and {version} placeholders:
+     * "preview" for the preview host, "live" for the published app. nginx serves these folders.
+     *
+     * @param  'preview'|'live'  $kind
+     */
+    public static function buildDir(string $kind): string
+    {
+        return self::contract()['buildDirs'][$kind];
+    }
+
+    /**
      * Folder of the app's migrations, read by the builder with every build.
      */
     public static function migrationsDirectory(): string
@@ -117,11 +128,11 @@ final class BuilderContract
     }
 
     /**
-     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
+     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
      */
     private static function contract(): array
     {
-        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
+        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
         $contract = self::$contract ??= json_decode((string) file_get_contents(base_path('.docker/builder/contract.json')), true, flags: JSON_THROW_ON_ERROR);
 
         return $contract;

@@ -6,6 +6,7 @@ namespace App\Enums;
 
 use App\Models\Project;
 use App\Models\Version;
+use App\Services\Builder\BuilderContract;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -24,6 +25,18 @@ enum HostKind: string
         return match ($this) {
             self::Preview => 'publicId',
             self::App => 'slug',
+        };
+    }
+
+    /**
+     * Regex of the host's subdomain, without anchors: the route constraint, which nginx's
+     * server_name repeats (.docker/nginx/default.conf). A slug is a DNS label.
+     */
+    public function subdomainPattern(): string
+    {
+        return match ($this) {
+            self::Preview => BuilderContract::publicIdPattern(),
+            self::App => '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',
         };
     }
 

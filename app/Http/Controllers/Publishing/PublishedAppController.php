@@ -24,6 +24,13 @@ final class PublishedAppController
      */
     public const string RETURN_HEADER = 'X-PB-Return';
 
+    /**
+     * Headers of /__pb/check naming the build folder nginx serves: builds/{project}/live/{version}.
+     */
+    public const string PROJECT_HEADER = 'X-App-Project';
+
+    public const string VERSION_HEADER = 'X-App-Version';
+
     public function check(Request $request, string $slug, ResolveServedBuild $resolve): Response
     {
         // 403, not 404: nginx then sends the user to the platform, which explains what is missing.
@@ -46,8 +53,8 @@ final class PublishedAppController
         }
 
         return response()->noContent()
-            ->header('X-App-Project', $project->public_id)
-            ->header('X-App-Version', (string) $version);
+            ->header(self::PROJECT_HEADER, $project->public_id)
+            ->header(self::VERSION_HEADER, (string) $version);
     }
 
     /**

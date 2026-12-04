@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
@@ -238,8 +238,8 @@ async function build({ project, sha, version, checks }) {
 
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
-    const previewDir = path.join(BUILDS, project, String(version));
-    const liveDir = path.join(BUILDS, project, "live", String(version));
+    const previewDir = path.join(BUILDS, buildDir("preview", project, version));
+    const liveDir = path.join(BUILDS, buildDir("live", project, version));
     await mkdir(path.dirname(liveDir), { recursive: true });
 
     // Type check, preview build and published build share one BUILD_TIMEOUT_MS budget.

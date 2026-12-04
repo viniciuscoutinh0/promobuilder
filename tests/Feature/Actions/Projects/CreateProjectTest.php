@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Projects\CreateProject;
+use App\Enums\HostKind;
 use App\Enums\ProjectRole;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
@@ -44,9 +45,9 @@ it('keeps the slug a valid subdomain of the published app, unique suffix include
 
     $second = app(CreateProject::class)->handle(User::factory()->create(), $name);
 
-    // A DNS label: what the {slug} of the published app's host accepts (routes/apps.php).
-    expect($first->slug)->toMatch('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/')
-        ->and($second->slug)->toMatch('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/')
+    // What the {slug} of the published app's host accepts.
+    expect($first->slug)->toMatch('/^'.HostKind::App->subdomainPattern().'$/')
+        ->and($second->slug)->toMatch('/^'.HostKind::App->subdomainPattern().'$/')
         ->and($second->slug)->not->toBe($first->slug);
 });
 

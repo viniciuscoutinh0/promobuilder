@@ -17,6 +17,11 @@ use Illuminate\Http\Response;
  */
 final class PreviewController
 {
+    /**
+     * Header of /__pb/check naming the build folder nginx serves: builds/{public_id}/{version}.
+     */
+    public const string VERSION_HEADER = 'X-Preview-Version';
+
     public function check(Request $request, string $publicId, ResolveServedBuild $resolve): Response
     {
         $project = HostKind::Preview->findProject($publicId) ?? abort(404);
@@ -28,6 +33,6 @@ final class PreviewController
         }
 
         // 0 points nginx at a missing folder, which renders the "build in progress" page.
-        return response()->noContent()->header('X-Preview-Version', (string) ($version ?? 0));
+        return response()->noContent()->header(self::VERSION_HEADER, (string) ($version ?? 0));
     }
 }
