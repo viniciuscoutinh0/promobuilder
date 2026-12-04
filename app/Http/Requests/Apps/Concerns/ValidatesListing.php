@@ -7,10 +7,6 @@ namespace App\Http\Requests\Apps\Concerns;
 use App\Rules\WhereFilter;
 use Illuminate\Validation\Rule;
 
-/**
- * The query string of a list() call of the SDK, the same on app tables and datasets:
- * where (JSON), orderBy, order, page and perPage.
- */
 trait ValidatesListing
 {
     /**
@@ -30,9 +26,6 @@ trait ValidatesListing
     }
 
     /**
-     * The validated listing as named arguments of a filter DTO; what was not sent is left out, so
-     * the DTO's defaults apply.
-     *
      * @return array{where: array<string, mixed>, orderBy?: string, direction?: string, page?: int, perPage?: int}
      */
     private function listing(): array

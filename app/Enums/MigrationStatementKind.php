@@ -18,7 +18,7 @@ enum MigrationStatementKind
     case Insert;
 
     /**
-     * Removes data the previous version of the app may still read: publishing asks first.
+     * Removes data the previous version of the app may still read.
      */
     public function isDestructive(): bool
     {

@@ -8,10 +8,6 @@ use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
 
-/**
- * The dataset or named query an app may use right now: approved for the project, active, on an
- * active connection. Null otherwise.
- */
 final readonly class GrantedSourceQuery
 {
     /**

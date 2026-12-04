@@ -8,9 +8,6 @@ use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
 use App\Models\Project;
 
-/**
- * One table of the app's database as the gateway serves it to the signed-in user.
- */
 final readonly class AppTableData
 {
     public function __construct(

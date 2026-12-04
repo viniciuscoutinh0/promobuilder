@@ -8,16 +8,11 @@ use App\Data\AppData\AppTableSchemaData;
 use App\Exceptions\AppData\InvalidAppSql;
 use PDO;
 
-/**
- * Reads the structure of an app's SQLite database and checks the platform's rules on it.
- */
 final readonly class AppSchema
 {
     private const array ALLOWED_TYPES = ['INTEGER', 'INT', 'REAL', 'TEXT', 'ANY'];
 
     /**
-     * The app's tables, by name.
-     *
      * @return array<string, AppTableSchemaData>
      */
     public function tables(PDO $db): array

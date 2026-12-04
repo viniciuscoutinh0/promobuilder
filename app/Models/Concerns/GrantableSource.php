@@ -14,10 +14,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-/**
- * House data a project can be granted (a dataset or a named query): read from a connection,
- * switched on and off by admins, used by a project only after an admin approves it.
- */
 trait GrantableSource
 {
     /**
@@ -37,8 +33,6 @@ trait GrantableSource
     }
 
     /**
-     * Active, on an active connection: a source anyone may ask for.
-     *
      * @param  Builder<$this>  $query
      */
     public function scopeAvailable(Builder $query): void
@@ -47,8 +41,6 @@ trait GrantableSource
     }
 
     /**
-     * Available and approved for $project: a source its app may use now.
-     *
      * @param  Builder<$this>  $query
      */
     public function scopeUsableBy(Builder $query, Project $project): void
@@ -69,9 +61,7 @@ trait GrantableSource
     }
 
     /**
-     * Typed columns: a dataset's exposed ones, or what a named query was described to return.
-     *
-     * @return array<string, ColumnType> Column name => type.
+     * @return array<string, ColumnType>
      */
     public function columnTypes(): array
     {

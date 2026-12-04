@@ -12,9 +12,6 @@ use App\Models\User;
 use App\Services\AppData\AppPanelRows;
 use App\Services\AppData\AppTableStore;
 
-/**
- * Inline edit of one cell in the Banco panel.
- */
 final readonly class UpdateAppRowCell
 {
     public function __construct(
@@ -32,7 +29,6 @@ final readonly class UpdateAppRowCell
         $values = $this->rows->values($appTable, [$column => $value]);
         $before = $this->store->find($appTable, $id) ?? throw AppRowNotFound::in($table, $id);
 
-        // Only the edited column is kept in the audit.
         return $this->audited->handle($project, $user, $environment, AppDataAuditAction::Update, $table, $id, [$column => $before[$column] ?? null],
             fn (): array => $this->store->update($appTable, $id, $values) ?? throw AppRowNotFound::in($table, $id),
             fn (array $after): array => ['after' => [$column => $after[$column] ?? null]],

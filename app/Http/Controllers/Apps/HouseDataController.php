@@ -18,10 +18,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/**
- * api.dataset(...) and api.query(...) of the SDK: read-only access to the house databases,
- * limited to what an admin approved for the project. Input is validated by the form requests.
- */
 final class HouseDataController
 {
     public function dataset(ListDatasetRowsRequest $request, HouseDatabase $database): JsonResponse
@@ -41,9 +37,6 @@ final class HouseDataController
     }
 
     /**
-     * Runs $read, turning house database failures into gateway errors (see bootstrap/app.php for
-     * the 422 shape of a ValidationException).
-     *
      * @template T
      *
      * @param  Closure(): T  $read

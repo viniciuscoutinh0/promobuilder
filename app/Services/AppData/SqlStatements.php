@@ -8,14 +8,8 @@ use App\Data\AppData\MigrationStatementData;
 use App\Enums\MigrationStatementKind;
 use App\Exceptions\AppData\InvalidAppSql;
 
-/**
- * Reads SQL written by the agent for an app's SQLite database: splits it into statements and
- * accepts only the allowlisted shapes. Structure (STRICT, required columns) is checked afterwards
- * on the real database by AppSchema.
- */
 final class SqlStatements
 {
-    /** Identifier, optionally double-quoted; no schema prefix ("main."), no reserved names. */
     private const string NAME = '"?('.AppSchemaRules::NAME.')"?';
 
     /**
@@ -32,9 +26,6 @@ final class SqlStatements
     ];
 
     /**
-     * Statements without comments, in order. Quotes and comments are honored, so ";" inside them
-     * does not split.
-     *
      * @return list<string>
      */
     public static function split(string $sql): array
@@ -120,9 +111,6 @@ final class SqlStatements
             .'DROP TABLE, CREATE/DROP INDEX or INSERT, with lowercase snake_case names): '.self::preview($statement));
     }
 
-    /**
-     * The single SELECT (or WITH ... SELECT) of a project query.
-     */
     public static function readQuery(string $sql): string
     {
         $statements = self::split($sql);
@@ -155,8 +143,6 @@ final class SqlStatements
     }
 
     /**
-     * Named parameters (":name") outside strings and quoted identifiers, in order of appearance.
-     *
      * @return list<string>
      */
     public static function parameters(string $statement): array
@@ -167,9 +153,6 @@ final class SqlStatements
         return array_values(array_unique(array_map('strtolower', $matches[1])));
     }
 
-    /**
-     * The statement with single-quoted string literals emptied, identifiers kept.
-     */
     private static function withoutStrings(string $statement): string
     {
         return (string) preg_replace('/\'(?:[^\']|\'\')*\'/', "''", $statement);
@@ -202,7 +185,6 @@ final class SqlStatements
      */
     private static function push(array &$statements, string $statement): void
     {
-        // Only trimmed: collapsing whitespace would also change the text inside string literals.
         $trimmed = trim($statement);
 
         if ($trimmed !== '') {

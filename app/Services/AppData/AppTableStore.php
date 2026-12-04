@@ -86,7 +86,7 @@ final class AppTableStore
     }
 
     /**
-     * @param  array<string, mixed>  $data  Validated column => value, platform columns excluded.
+     * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
     public function insert(AppTableData $table, array $data): array
@@ -106,8 +106,8 @@ final class AppTableStore
     }
 
     /**
-     * @param  array<string, mixed>  $data  Validated column => value, platform columns excluded.
-     * @return array<string, mixed>|null Null when the row does not exist for this user.
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
      */
     public function update(AppTableData $table, int $id, array $data): ?array
     {
@@ -144,7 +144,7 @@ final class AppTableStore
      * there by a TEMP view holding only the caller's rows (TEMP names resolve before main, and the
      * compiler refuses "main." prefixes), so no shape of query can read other users' rows.
      *
-     * @param  array<string, mixed>  $parameters  Declared parameters, validated.
+     * @param  array<string, mixed>  $parameters
      * @return list<array<string, mixed>>
      */
     public function query(AppContextData $context, CompiledQueryData $query, array $parameters): array
@@ -174,7 +174,6 @@ final class AppTableStore
             $rows = [];
             $bytes = 0;
 
-            // Row by row, so one huge result stops at the cap instead of filling the memory.
             while (($row = $statement->fetch()) !== false) {
                 $bytes += strlen((string) json_encode($row));
 
@@ -192,8 +191,6 @@ final class AppTableStore
     }
 
     /**
-     * Per-user tables only show the caller's rows; the where filter adds validated conditions.
-     *
      * @param  array<string, mixed>  $where
      * @return array{0: list<string>, 1: list<mixed>}
      */
@@ -218,8 +215,6 @@ final class AppTableStore
     }
 
     /**
-     * Booleans as 0/1 and lists or objects as JSON text: the conventions of the app schema.
-     *
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */

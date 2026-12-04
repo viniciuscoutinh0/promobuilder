@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Type of an exposed dataset column or a named query parameter, as the SDK and the agent see it.
- */
 enum ColumnType: string
 {
     case String = 'string';
@@ -29,8 +26,6 @@ enum ColumnType: string
     }
 
     /**
-     * Validation of a named query parameter of this type, as the app sends it.
-     *
      * @return list<string>
      */
     public function validationRules(): array
@@ -45,9 +40,6 @@ enum ColumnType: string
         };
     }
 
-    /**
-     * A validated parameter value, typed for the database.
-     */
     public function fromInput(mixed $value): mixed
     {
         return $value === null ? null : match ($this) {
@@ -59,7 +51,7 @@ enum ColumnType: string
     }
 
     /**
-     * A value read from a house database, typed for JSON (SQL Server sends decimals as strings).
+     * SQL Server sends decimals as strings.
      */
     public function fromDatabase(mixed $value): mixed
     {
@@ -71,9 +63,6 @@ enum ColumnType: string
         };
     }
 
-    /**
-     * The T-SQL type a parameter of this type is declared with when SQL Server describes a query.
-     */
     public function sqlServerDeclaration(): string
     {
         return match ($this) {
@@ -95,10 +84,6 @@ enum ColumnType: string
         };
     }
 
-    /**
-     * Maps a SQL Server / SQLite column type name to the closest exposed type. Null for types an app
-     * cannot use as JSON (binary, spatial, rowversion...).
-     */
     public static function fromSqlType(string $sqlType): ?self
     {
         $type = strtolower(preg_replace('/\(.*$/', '', trim($sqlType)) ?? '');

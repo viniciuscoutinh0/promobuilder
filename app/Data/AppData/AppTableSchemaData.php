@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\AppData;
 
-/**
- * A table of an app's SQLite database, as read from the database itself.
- */
 final readonly class AppTableSchemaData
 {
     /**

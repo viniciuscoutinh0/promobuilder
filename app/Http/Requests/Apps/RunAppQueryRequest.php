@@ -11,10 +11,6 @@ use App\Services\AppData\AppQueryCompiler;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * db.query(name, params): a query from db/queries of the served version. Every declared parameter
- * must be sent (null allowed); :current_user always comes from the session.
- */
 final class RunAppQueryRequest extends FormRequest
 {
     private ?CompiledQueryData $appQuery = null;

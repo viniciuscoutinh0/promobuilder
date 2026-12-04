@@ -10,15 +10,12 @@ use PDO;
 use PDOException;
 
 /**
- * Checks db/queries against the app's schema at build time: one read statement that prepares
- * cleanly and reads only app tables. Per-user isolation is not checked here but enforced when the
- * query runs (AppTableStore::query shadows per-user tables with views filtered by the caller).
+ * Per-user isolation is not checked here: it is enforced when the query runs.
  */
 final readonly class AppQueryCompiler
 {
     private const string FILE_PATTERN = '/^('.AppSchemaRules::NAME.')\.sql\z/';
 
-    /** Parameter the gateway fills with the signed-in user's id. */
     public const string CURRENT_USER = 'current_user';
 
     /**

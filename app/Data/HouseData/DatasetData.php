@@ -7,7 +7,7 @@ namespace App\Data\HouseData;
 final readonly class DatasetData
 {
     /**
-     * @param  list<string>  $columns  Exposed column names, in display order.
+     * @param  list<string>  $columns
      */
     public function __construct(
         public int $connectionId,

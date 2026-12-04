@@ -15,10 +15,6 @@ use App\Services\AppData\AppMigrator;
 use App\Services\AppData\AppQueryCompiler;
 use App\Services\AppData\AppSchema;
 
-/**
- * After a successful build: applies the commit's migrations to the preview database and checks the
- * manifest and the project queries against the resulting schema. Any problem fails the build.
- */
 final readonly class PreparePreviewDatabase
 {
     public function __construct(

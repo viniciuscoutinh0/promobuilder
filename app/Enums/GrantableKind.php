@@ -8,8 +8,7 @@ use App\Models\Dataset;
 use App\Models\NamedQuery;
 
 /**
- * The kinds of house data a project can be granted. The value is the morph alias stored in
- * project_data_grants.grantable_type.
+ * The value is the morph alias stored in project_data_grants.grantable_type.
  */
 enum GrantableKind: string
 {
@@ -38,9 +37,6 @@ enum GrantableKind: string
         };
     }
 
-    /**
-     * Singular, lowercase, as admins and owners read it.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -49,9 +45,6 @@ enum GrantableKind: string
         };
     }
 
-    /**
-     * Plural heading of the "Dados" panel.
-     */
     public function pluralLabel(): string
     {
         return match ($this) {
@@ -60,9 +53,6 @@ enum GrantableKind: string
         };
     }
 
-    /**
-     * How the SDK calls it: api.dataset(...) and api.query(...).
-     */
     public function sdkName(): string
     {
         return match ($this) {

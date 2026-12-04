@@ -20,9 +20,6 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
-/**
- * "Dados" of a project: company sources the app may use, and access requests by the owner.
- */
 final class DataAccess extends Component
 {
     #[Locked]

@@ -19,9 +19,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * House databases. Single component: a short list without filters (see the Livewire rule).
- */
 #[Title('Conexões')]
 final class Connections extends Component
 {

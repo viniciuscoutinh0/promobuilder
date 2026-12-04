@@ -11,9 +11,6 @@ use App\Models\User;
 use App\Services\AppData\AppPanelRows;
 use App\Services\AppData\AppTableStore;
 
-/**
- * "Adicionar linha" in the Banco panel. The row belongs to the person adding it.
- */
 final readonly class AddAppRow
 {
     public function __construct(
@@ -23,7 +20,7 @@ final readonly class AddAppRow
     ) {}
 
     /**
-     * @param  array<string, mixed>  $values  column => text from the form
+     * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, array $values): array

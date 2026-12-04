@@ -11,9 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A write to an app's data made from the Banco panel. In production it never lands without its
- * audit row: the row is written first, in a platform transaction the app write must finish inside,
- * then completed with what the write produced. Elsewhere the write just runs.
+ * In production a write never lands without its audit row.
  */
 final readonly class AuditProductionWrite
 {

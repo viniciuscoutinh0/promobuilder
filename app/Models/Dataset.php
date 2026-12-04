@@ -9,9 +9,6 @@ use Database\Factories\DatasetFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * A table or view of a house database exposed to apps, limited to the columns the admin chose.
- */
 final class Dataset extends Model
 {
     use GrantableSource;

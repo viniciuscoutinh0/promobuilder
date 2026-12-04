@@ -17,10 +17,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/**
- * db.table(...) and db.query(...) of the SDK: the app's own SQLite database, under the access rules
- * of app.config.json. Input is validated by the form requests.
- */
 final class TableController
 {
     public function index(ListAppRowsRequest $request, AppTableStore $store): JsonResponse

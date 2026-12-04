@@ -9,9 +9,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * A where filter sent as JSON: {column: value} (equality) or {column: {operator: value}}, on known
- * columns, with operators of the filter path and operands they accept. The messages are read by the
- * app's developer (the agent), in English.
+ * The messages are read by the app's developer (the agent), in English.
  */
 final readonly class WhereFilter implements ValidationRule
 {
@@ -50,9 +48,6 @@ final readonly class WhereFilter implements ValidationRule
         }
     }
 
-    /**
-     * What is wrong with a decoded filter, or null when it is valid.
-     */
     public function problem(mixed $where): ?string
     {
         if (! is_array($where) || ($where !== [] && array_is_list($where))) {

@@ -1,5 +1,4 @@
 <div class="flex h-full min-h-0 bg-white dark:bg-zinc-800">
-    {{-- Tables --}}
     <aside class="flex w-56 shrink-0 flex-col gap-3 border-e border-zinc-200 p-3 dark:border-zinc-700">
         @if (count($this->allowedEnvironments) > 1)
             <flux:radio.group variant="segmented" size="sm" :value="$environment->value" x-on:change="$wire.selectEnvironment($event.target.value)">
@@ -49,7 +48,6 @@
         @endif
     </aside>
 
-    {{-- Rows --}}
     <section class="flex min-w-0 flex-1 flex-col">
         @if ($this->schema)
             <div class="flex flex-wrap items-center gap-2 border-b border-zinc-200 p-3 dark:border-zinc-700">

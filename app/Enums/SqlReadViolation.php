@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Why ReadOnlySql refused an admin-written query.
- */
 enum SqlReadViolation
 {
     case NotASelect;
@@ -14,9 +11,6 @@ enum SqlReadViolation
     case ForbiddenKeyword;
     case Unterminated;
 
-    /**
-     * Shown to the admin under the SQL field. $keyword is the refused word, for ForbiddenKeyword.
-     */
     public function label(?string $keyword = null): string
     {
         return match ($this) {

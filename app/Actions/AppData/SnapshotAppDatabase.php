@@ -16,10 +16,6 @@ final readonly class SnapshotAppDatabase
         private AppDatabaseSnapshots $snapshots,
     ) {}
 
-    /**
-     * @param  bool  $beforeRestore  Taken by a restore, of the state it is about to replace.
-     * @return string|null The snapshot's name; null when the project has no production database.
-     */
     public function handle(Project $project, bool $beforeRestore = false): ?string
     {
         if (! $this->databases->exists($project, AppEnvironment::Production)) {

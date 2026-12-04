@@ -15,10 +15,6 @@ use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
 
-/**
- * Turns the preview cookie into the gateway context: the user, the preview data environment and
- * the manifest of the build the preview serves.
- */
 final readonly class ResolvePreviewAppSession
 {
     public function __construct(private ResolveHostUser $resolveUser) {}

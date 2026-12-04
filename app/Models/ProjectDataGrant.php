@@ -11,9 +11,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-/**
- * A project's request to read a dataset or run a named query, decided by an admin.
- */
 final class ProjectDataGrant extends Model
 {
     /** @use HasFactory<ProjectDataGrantFactory> */

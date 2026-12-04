@@ -9,9 +9,6 @@ use App\Services\AppData\AppDatabaseSnapshots;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
 
-/**
- * Snapshots of a project's production database, newest first.
- */
 final readonly class AppDatabaseSnapshotsQuery
 {
     public function __construct(private AppDatabaseSnapshots $snapshots) {}

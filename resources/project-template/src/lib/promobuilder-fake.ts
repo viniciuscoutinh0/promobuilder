@@ -8,8 +8,8 @@
 //   expect(await screen.findByText("Dipirona")).toBeInTheDocument();
 //   expect(backend.rows("products")).toHaveLength(1);
 //
-// It answers like the platform's gateway (the platform checks it against the real one): pages of 50
-// ordered by id, booleans stored as 0/1 and lists or objects as JSON text, id/owner_id/dates filled
+// It answers like the platform's gateway (the platform checks it against the real one): the same
+// page sizes and order, booleans stored as 0/1 and lists or objects as JSON text, id/owner_id/dates filled
 // by the platform, the same filter operators and the same error codes. The columns of a table or
 // dataset are those of its seeded rows; tables seeded with no rows accept any column.
 //
@@ -52,7 +52,6 @@ const MAX_IN_VALUES = 500;
 const TABLE_OPERATORS: readonly Operator[] = ["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "startsWith", "isNull"];
 const DATASET_OPERATORS: readonly DatasetOperator[] = ["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "startsWith"];
 
-/** What differs between filtering an app table and a company dataset. */
 type Source = {
   operators: readonly string[];
   /** Known columns; null when any column is accepted. */
@@ -217,12 +216,11 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   return backend;
 }
 
-/** Restores fetch if a test installed the fake (called by the platform's test setup). */
+/** Restores fetch if a test installed the fake. */
 export function restoreFakePb(): void {
   active?.restore();
 }
 
-/** Booleans as 0/1 and lists or objects as JSON text, as the app's database stores them. */
 function storable(data: Data): Data {
   return Object.fromEntries(
     Object.entries(data).map(([column, value]) => [
@@ -276,7 +274,6 @@ function list<T extends Data>(rows: T[], url: URL, source: Source): ListPage<Dat
   return { data, page, perPage, hasMore: sorted.length > start + perPage };
 }
 
-/** The where filter as [column, operator, operand] triples, checked like the gateway does. */
 function validWhere(where: unknown, source: Source, known: (column: string) => boolean): [string, string, unknown][] {
   if (where === null || typeof where !== "object" || Array.isArray(where)) {
     throw new Invalid("where must be a JSON object of column: value or column: {operator: value}.");

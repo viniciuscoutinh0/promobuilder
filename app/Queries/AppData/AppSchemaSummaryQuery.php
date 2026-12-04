@@ -11,8 +11,7 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 
 /**
- * The app database as the agent sees it: the preview schema, access rules and row counts of the
- * newest successful build. Never row data.
+ * What the agent sees of the app database: never row data.
  */
 final readonly class AppSchemaSummaryQuery
 {

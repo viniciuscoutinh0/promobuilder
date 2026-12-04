@@ -12,8 +12,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * db.table(name).create(data) and .update(id, data): only the table's own columns, never the
- * platform ones (id, owner_id, created_at, updated_at), which are silently ignored.
+ * Platform columns sent by the app are silently ignored.
  */
 final class SaveAppRowRequest extends FormRequest
 {

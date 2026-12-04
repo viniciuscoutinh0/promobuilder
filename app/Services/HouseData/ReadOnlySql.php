@@ -7,10 +7,6 @@ namespace App\Services\HouseData;
 use App\Enums\SqlReadViolation;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 
-/**
- * Static checks on admin-written SQL. Defense in depth only: the read-only login (checked by
- * HouseDatabase::test()) and the rolled back transaction in HouseDatabase::runQuery() matter more.
- */
 final readonly class ReadOnlySql
 {
     private const string FORBIDDEN = '/\b(insert|update|delete|merge|drop|alter|create|truncate|exec|execute|grant|revoke|deny|into|openrowset|opendatasource|openquery|openxml|bulk|backup|restore|shutdown|waitfor|dbcc|reconfigure|kill|use|set|declare|xp_\w+|sp_\w+)\b/i';
@@ -38,14 +34,13 @@ final readonly class ReadOnlySql
             throw InvalidNamedQuery::notARead(SqlReadViolation::ForbiddenKeyword, strtoupper($match[1]));
         }
 
-        // An unterminated quote or comment would hide whatever follows it.
         if (preg_match("/['\"\\[]|\\/\\*|--/", $statement) === 1) {
             throw InvalidNamedQuery::notARead(SqlReadViolation::Unterminated);
         }
     }
 
     /**
-     * @return list<string> Placeholder names (:loja) in order of first use.
+     * @return list<string>
      */
     public function placeholders(string $sql): array
     {
@@ -55,7 +50,7 @@ final readonly class ReadOnlySql
     /**
      * Rewrites :name placeholders as "?" (PDO_SQLSRV rejects a repeated named parameter).
      *
-     * @return array{sql: string, names: list<string>} names in binding order, repeats included.
+     * @return array{sql: string, names: list<string>}
      */
     public function positional(string $sql): array
     {
@@ -86,9 +81,6 @@ final readonly class ReadOnlySql
         );
     }
 
-    /**
-     * The SQL with literals, quoted identifiers and comments blanked out; placeholders kept.
-     */
     private function code(string $sql): string
     {
         return (string) preg_replace_callback(

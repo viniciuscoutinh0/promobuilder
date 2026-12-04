@@ -9,9 +9,6 @@ use Database\Factories\NamedQueryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * SQL written by an admin (reports, aggregations); apps call it by name with typed parameters.
- */
 final class NamedQuery extends Model
 {
     use GrantableSource;

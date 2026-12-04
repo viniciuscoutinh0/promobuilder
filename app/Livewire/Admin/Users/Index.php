@@ -57,7 +57,6 @@ final class Index extends Component
         ]);
     }
 
-    /** The search term from the query string, which a hand-edited URL can leave out or turn into an array. */
     private function search(): string
     {
         $search = $this->filters['search'] ?? '';

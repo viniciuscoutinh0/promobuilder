@@ -10,21 +10,16 @@ use PDO;
 use PDOException;
 
 /**
- * Applies db/migrations to an app's database, forward only. Applied files are recorded in
- * _migrations with their hash; changing one afterwards is refused. Files applied earlier but missing
- * now (a restored or rolled back version) are fine: the schema only moves forward.
+ * Forward only: files applied earlier but missing now (a restored or rolled back version) are fine.
  */
 final readonly class AppMigrator
 {
     public function __construct(private AppSchema $schema) {}
 
     /**
-     * Applies the pending files in one transaction: all of them, or none. $beforeCommit runs inside
-     * it, on the migrated schema: whatever it throws undoes the migrations too.
-     *
      * @param  list<AppMigrationData>  $migrations
      * @param  (callable(PDO): void)|null  $beforeCommit
-     * @return list<string> Names applied now.
+     * @return list<string>
      */
     public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null): array
     {
@@ -40,12 +35,10 @@ final readonly class AppMigrator
     }
 
     /**
-     * Drops every app table, forgets every applied file and applies $migrations from scratch, in one
-     * transaction: a failure leaves the old data, never an empty database. Foreign keys between app
-     * tables must be off (AppDatabase::withoutForeignKeys), or dropping them one by one fails.
+     * Foreign keys between app tables must be off, or dropping them one by one fails.
      *
      * @param  list<AppMigrationData>  $migrations
-     * @return list<string> Names applied.
+     * @return list<string>
      */
     public function rebuild(PDO $db, array $migrations): array
     {
@@ -61,8 +54,6 @@ final readonly class AppMigrator
     }
 
     /**
-     * Statements of pending files that remove tables or columns: publishing asks before applying.
-     *
      * @param  list<AppMigrationData>  $migrations
      * @return list<string>
      */
@@ -110,10 +101,8 @@ final readonly class AppMigrator
     }
 
     /**
-     * Runs the pending files and records them, then checks the resulting schema.
-     *
      * @param  list<AppMigrationData>  $migrations
-     * @return list<string> Names applied.
+     * @return list<string>
      */
     private function apply(PDO $db, array $migrations): array
     {

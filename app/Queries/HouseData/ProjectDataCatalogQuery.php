@@ -9,9 +9,6 @@ use App\Models\NamedQuery;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * Datasets and named queries the project may use now.
- */
 final readonly class ProjectDataCatalogQuery
 {
     /**

@@ -11,8 +11,7 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 
 /**
- * Empties the preview database and rebuilds it from the migrations (and seed rows) of the newest
- * successful build. Tables are dropped inside the database instead of deleting the file, so open
+ * Tables are dropped inside the database instead of deleting the file, so open
  * connections of the gateway never write into an orphaned file.
  */
 final readonly class ResetPreviewDatabase

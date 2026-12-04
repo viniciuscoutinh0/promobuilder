@@ -11,13 +11,6 @@ use App\Services\AppData\AppSchemaRules;
 use JsonException;
 use stdClass;
 
-/**
- * The app.config.json of a project: which tables of its database the app uses and who sees their
- * rows. Written by the agent, validated at build time, enforced by the gateway. The build adds the
- * compiled db/queries, so the stored manifest is everything the gateway needs for that version.
- *
- *     {"tables": {"tasks": {"access": "per-user"}, "products": {"access": "shared"}}}
- */
 final readonly class AppManifestData
 {
     public const string FILE = 'app.config.json';
@@ -65,8 +58,6 @@ final readonly class AppManifestData
     }
 
     /**
-     * Rebuilds a manifest stored by toArray(); null means the version has none.
-     *
      * @param  array<string, mixed>|null  $stored
      */
     public static function fromArray(?array $stored): self

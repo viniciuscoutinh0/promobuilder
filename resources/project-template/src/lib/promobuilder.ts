@@ -37,7 +37,7 @@ export type ListOptions<T> = {
   orderBy?: keyof Row<T> & string;
   order?: "asc" | "desc";
   page?: number;
-  /** 1 to 100, default 50. */
+  /** Capped by the platform. */
   perPage?: number;
 };
 
@@ -59,7 +59,7 @@ export type DatasetListOptions<T> = {
   orderBy?: keyof T & string;
   order?: "asc" | "desc";
   page?: number;
-  /** 1 to 100, default 50. */
+  /** Capped by the platform. */
   perPage?: number;
 };
 

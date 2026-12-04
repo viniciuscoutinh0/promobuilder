@@ -16,8 +16,7 @@ use Generator;
 use PDO;
 
 /**
- * The "Banco" panel's view of an app table: every user's rows (no access rules: the caller is
- * authorized for the whole environment), with the total for pagination. Read-only connection.
+ * Every user's rows, with no access rules: the caller is authorized for the whole environment.
  */
 final readonly class BrowseAppTableQuery
 {
@@ -27,7 +26,7 @@ final readonly class BrowseAppTableQuery
     ) {}
 
     /**
-     * @return array<string, AppTableSchemaData> Empty when the environment has no database yet.
+     * @return array<string, AppTableSchemaData>
      */
     public function tables(Project $project, AppEnvironment $environment): array
     {
@@ -58,8 +57,6 @@ final readonly class BrowseAppTableQuery
     }
 
     /**
-     * Every row matching the filter, one at a time (CSV export).
-     *
      * @return Generator<int, array<string, mixed>>
      */
     public function cursor(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): Generator

@@ -17,9 +17,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Single component: the group list has no pagination or filters (see the Livewire rule).
- */
 #[Title('Grupos')]
 final class Groups extends Component
 {

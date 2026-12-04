@@ -7,7 +7,7 @@ namespace App\Exceptions\HouseData;
 use App\Models\DbConnection;
 
 /**
- * The login of a house connection can change data. The platform requires a read-only login.
+ * The platform requires a read-only login.
  */
 final class HouseDatabaseWritable extends HouseDataException
 {
