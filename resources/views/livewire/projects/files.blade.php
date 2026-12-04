@@ -5,10 +5,10 @@
         {{-- The dropzone and the notice about what happens to the files read as one block. --}}
         <div class="space-y-2">
             <x-files.upload-guard>
-                <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only>
+                <flux:file-upload wire:model="uploads" multiple label="Enviar arquivos" label:sr-only accept="{{ \App\Enums\FileKind::acceptAttribute() }}">
                     <flux:file-upload.dropzone
                         heading="Solte arquivos aqui ou clique para escolher"
-                        text="Excel, Word, PowerPoint, PDF ou imagens, até {{ (int) (config('promobuilder.files.max_file_kb') / 1024) }} MB cada." with-progress inline />
+                        text="{{ \App\Enums\FileKind::acceptedFormats() }}, até {{ (int) (config('promobuilder.files.max_file_kb') / 1024) }} MB cada." with-progress inline />
                 </flux:file-upload>
             </x-files.upload-guard>
             <flux:error name="uploads.*" />

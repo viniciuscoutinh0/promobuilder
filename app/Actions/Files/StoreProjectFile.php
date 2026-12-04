@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Files;
 
-use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Enums\ProjectFileStatus;
 use App\Exceptions\Files\FileContentMismatch;
 use App\Exceptions\Files\FileTypeNotAllowed;
@@ -39,20 +39,19 @@ final readonly class StoreProjectFile
     public function handle(Project $project, User $user, UploadedFile $upload): ProjectFile
     {
         $name = Str::limit($upload->getClientOriginalName(), 250, '');
-        $extension = strtolower($upload->getClientOriginalExtension());
-        $kind = FileKind::fromExtension($extension) ?? throw FileTypeNotAllowed::for($name);
+        $type = FileType::fromExtension($upload->getClientOriginalExtension()) ?? throw FileTypeNotAllowed::for($name);
 
-        if (! $this->contentCheck->matches($upload, $extension)) {
+        if (! $this->contentCheck->matches($upload, $type)) {
             throw FileContentMismatch::for($name, (string) $upload->getMimeType());
         }
 
         // A cache lock serializes uploads to one project on every database, so two at once cannot
         // both fit in the room left (a row lock does nothing on SQLite).
         try {
-            $file = Cache::lock("project-files:{$project->id}", 30)->block(10, function () use ($project, $user, $upload, $name, $extension, $kind): ProjectFile {
+            $file = Cache::lock("project-files:{$project->id}", 30)->block(10, function () use ($project, $user, $upload, $name, $type): ProjectFile {
                 $this->ensureRoom($project, (int) $upload->getSize());
 
-                return $this->keep($project, $user, $upload, $name, $extension, $kind);
+                return $this->keep($project, $user, $upload, $name, $type);
             });
         } catch (LockTimeoutException) {
             throw ProjectFilesBusy::for($project);
@@ -72,12 +71,12 @@ final readonly class StoreProjectFile
         }
     }
 
-    private function keep(Project $project, User $user, UploadedFile $upload, string $name, string $extension, FileKind $kind): ProjectFile
+    private function keep(Project $project, User $user, UploadedFile $upload, string $name, FileType $type): ProjectFile
     {
         $disk = (string) config('promobuilder.files.disk');
         $path = (string) $upload->storeAs(
             config('promobuilder.files.directory').'/'.$project->id,
-            Str::lower((string) Str::ulid()).'.'.$extension,
+            Str::lower((string) Str::ulid()).'.'.$type->value,
             $disk,
         );
 
@@ -85,8 +84,8 @@ final readonly class StoreProjectFile
             return $project->files()->create([
                 'uploaded_by' => $user->id,
                 'name' => $name,
-                'extension' => $extension,
-                'kind' => $kind,
+                'extension' => $type->value,
+                'kind' => $type->kind(),
                 'size' => (int) $upload->getSize(),
                 'path' => $path,
                 'status' => ProjectFileStatus::Processing,

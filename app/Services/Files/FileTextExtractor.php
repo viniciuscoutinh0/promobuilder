@@ -6,6 +6,7 @@ namespace App\Services\Files;
 
 use App\Data\Files\ExtractedFileData;
 use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Exceptions\Files\UnreadableFile;
 use DOMDocument;
 use DOMElement;
@@ -28,21 +29,21 @@ final readonly class FileTextExtractor
     /**
      * Rows of each sheet shown to the agent; the whole sheet is read only to import it.
      */
-    public const int SAMPLE_ROWS = 20;
+    private const int SAMPLE_ROWS = 20;
 
     /**
      * Text kept per file: enough for a long briefing, small enough for the database and a prompt.
      */
-    public const int MAX_CHARS = 500_000;
+    private const int MAX_CHARS = 500_000;
 
-    public function extract(string $path, FileKind $kind, string $extension): ExtractedFileData
+    public function extract(string $path, FileType $type): ExtractedFileData
     {
-        $data = match ($kind) {
-            FileKind::Spreadsheet => $this->spreadsheet($path, $extension),
+        $data = match ($type->kind()) {
+            FileKind::Spreadsheet => $this->spreadsheet($path, $type),
             FileKind::Document => $this->document($path),
             FileKind::Presentation => $this->presentation($path),
             FileKind::Pdf => $this->pdf($path),
-            FileKind::Image => $this->image($path, $extension),
+            FileKind::Image => $this->image($path, $type),
         };
 
         return $data->content === null || mb_strlen($data->content) <= self::MAX_CHARS
@@ -59,7 +60,7 @@ final readonly class FileTextExtractor
     {
         $sheets = [];
 
-        foreach ($this->book($path, $extension)->getAllSheets() as $sheet) {
+        foreach ($this->book($path, FileType::from(strtolower($extension)))->getAllSheets() as $sheet) {
             $sheets[$sheet->getTitle()] = $this->rows($sheet);
         }
 
@@ -72,13 +73,9 @@ final readonly class FileTextExtractor
      *
      * @throws UnreadableFile
      */
-    private function book(string $path, string $extension): Spreadsheet
+    private function book(string $path, FileType $type): Spreadsheet
     {
-        $reader = IOFactory::createReader(match ($extension) {
-            'csv' => 'Csv',
-            'xls' => 'Xls',
-            default => 'Xlsx',
-        });
+        $reader = IOFactory::createReader($type->spreadsheetReader() ?? 'Xlsx');
         $limit = (int) config('promobuilder.files.max_sheet_cells');
 
         foreach ($reader->listWorksheetInfo($path) as $info) {
@@ -91,9 +88,9 @@ final readonly class FileTextExtractor
         return $reader->load($path);
     }
 
-    private function spreadsheet(string $path, string $extension): ExtractedFileData
+    private function spreadsheet(string $path, FileType $type): ExtractedFileData
     {
-        $book = $this->book($path, $extension);
+        $book = $this->book($path, $type);
         $parts = [];
         $sheets = [];
 
@@ -255,9 +252,9 @@ final readonly class FileTextExtractor
             : new ExtractedFileData("PDF · {$count}", implode("\n\n", $parts));
     }
 
-    private function image(string $path, string $extension): ExtractedFileData
+    private function image(string $path, FileType $type): ExtractedFileData
     {
-        $size = FileKind::isVectorImage($extension) ? false : @getimagesize($path);
+        $size = $type->isMarkup() ? false : @getimagesize($path);
 
         return new ExtractedFileData($size === false ? 'Imagem' : "Imagem · {$size[0]}×{$size[1]}", null);
     }

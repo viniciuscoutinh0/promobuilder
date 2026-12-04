@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Enums\ProjectFileStatus;
 use Database\Factories\ProjectFileFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -35,6 +36,14 @@ final class ProjectFile extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    /**
+     * What the extension means: its kind, how it is read and where it may go.
+     */
+    public function type(): FileType
+    {
+        return FileType::from($this->extension);
     }
 
     /**
