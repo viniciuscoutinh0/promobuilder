@@ -21,4 +21,12 @@ final class SkillNotAvailable extends SkillsException
     {
         return new self("Catalog skill [{$id}] is not available to user [{$user->id}].");
     }
+
+    /**
+     * What people see, in pt-BR.
+     */
+    public function notice(): string
+    {
+        return 'Essa habilidade não está disponível para você.';
+    }
 }
