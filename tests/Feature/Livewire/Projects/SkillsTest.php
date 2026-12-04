@@ -10,6 +10,14 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use Livewire\Livewire;
 
+it('stops showing the skills when the user loses access', function (): void {
+    $member = ProjectMember::factory()->viewer()->create();
+    $component = Livewire::actingAs($member->user)->test(Skills::class, ['project' => $member->project]);
+    $member->delete();
+
+    $component->call('$refresh')->assertForbidden();
+});
+
 it('lists the catalog and platform skills and lets an editor turn one on and off', function (): void {
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create(['title' => 'Laws of UX']);

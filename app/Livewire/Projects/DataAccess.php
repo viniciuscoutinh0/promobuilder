@@ -8,6 +8,7 @@ use App\Actions\Projects\Data\RequestDataAccess;
 use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
@@ -22,6 +23,10 @@ use Livewire\Component;
 
 final class DataAccess extends Component
 {
+    use AuthorizesProject;
+
+    public const string ONLY_OWNER = 'Só o dono do projeto pode pedir acesso.';
+
     #[Locked]
     public Project $project;
 
@@ -33,14 +38,6 @@ final class DataAccess extends Component
 
     #[Validate('required|string|min:5|max:1000')]
     public string $reason = '';
-
-    /**
-     * Livewire updates skip mount(): re-check access on every later request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
-    }
 
     public function mount(Project $project): void
     {
@@ -92,7 +89,9 @@ final class DataAccess extends Component
 
     public function startRequest(string $type, int $id): void
     {
-        $this->authorize('requestData', $this->project);
+        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
+            return;
+        }
 
         $this->requestType = GrantableKind::tryFrom($type)?->value;
         $this->requestId = $id;
@@ -103,7 +102,10 @@ final class DataAccess extends Component
 
     public function request(RequestDataAccess $requestAccess): void
     {
-        $this->authorize('requestData', $this->project);
+        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
+            return;
+        }
+
         $this->validate();
 
         $kind = GrantableKind::tryFrom((string) $this->requestType);

@@ -38,12 +38,6 @@ final class Header extends Component
         $this->newName = $project->name;
     }
 
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
-    }
-
     /**
      * The project name named from the first request is often only a start: people rename it here.
      * The slug, and so the project's address, stays.

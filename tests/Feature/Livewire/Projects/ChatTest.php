@@ -9,6 +9,7 @@ use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\ProjectFileStatus;
+use App\Enums\ProjectRole;
 use App\Enums\QuestionType;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
@@ -734,6 +735,22 @@ it('does not let viewers rate answers', function (): void {
         ->call('rate', $answer->id, 'up');
 
     expect(MessageFeedback::query()->count())->toBe(0);
+});
+
+it('tells an editor who became a viewer that the feedback was not saved', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->assistant()->create();
+    $member = ProjectMember::factory()->for($project)->create();
+
+    $component = Livewire::actingAs($member->user)->test(Chat::class, ['project' => $project])
+        ->call('rate', $answer->id, 'down');
+    $member->update(['role' => ProjectRole::Viewer]);
+
+    $component->set('feedback.reason', 'not_working')
+        ->call('saveFeedback')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Você só pode visualizar este projeto.');
+
+    expect(MessageFeedback::query()->sole()->reason)->toBeNull();
 });
 
 it('ignores answers of other projects', function (): void {

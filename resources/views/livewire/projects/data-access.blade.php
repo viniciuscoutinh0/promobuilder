@@ -42,7 +42,7 @@
             @endforeach
 
             @unless ($this->canRequest)
-                <flux:text class="text-sm">Só o dono do projeto pode pedir acesso.</flux:text>
+                <flux:text class="text-sm">{{ App\Livewire\Projects\DataAccess::ONLY_OWNER }}</flux:text>
             @endunless
         </div>
     </flux:modal>

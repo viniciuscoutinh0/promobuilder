@@ -10,12 +10,12 @@ use App\Ai\Skills\PlatformSkills;
 use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\Skills\ProjectSkillsQuery;
 use App\Queries\Skills\VisibleCatalogSkillsQuery;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +28,8 @@ use Livewire\Component;
  */
 final class Skills extends Component
 {
+    use AuthorizesProject;
+
     #[Locked]
     public Project $project;
 
@@ -104,19 +106,9 @@ final class Skills extends Component
         return app(PlatformSkills::class)->all();
     }
 
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
-    }
-
     public function toggle(int $id, ActivateProjectSkill $activate, DeactivateProjectSkill $deactivate): void
     {
-        try {
-            $this->authorize('update', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
+        if (! $this->allowed('update')) {
             return;
         }
 

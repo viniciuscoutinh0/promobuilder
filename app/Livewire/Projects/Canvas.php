@@ -45,12 +45,6 @@ final class Canvas extends Component
     }
 
     #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
-    }
-
-    #[Computed]
     public function canSeeData(): bool
     {
         return Auth::user()->appDataEnvironments($this->project) !== [];

@@ -67,12 +67,6 @@ final class Code extends Component
         return $folders;
     }
 
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
-    }
-
     public function open(string $path): void
     {
         $workspace = app(ProjectWorkspace::class);

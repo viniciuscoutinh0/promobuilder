@@ -24,6 +24,7 @@ use App\Exceptions\Apps\AppQueryOutOfDate;
 use App\Exceptions\Apps\AppRowNotFound;
 use App\Exceptions\Apps\AppRowRejected;
 use App\Exceptions\Apps\AppTableNotDeclared;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
@@ -44,6 +45,8 @@ use Livewire\Component;
 
 final class Database extends Component
 {
+    use AuthorizesProject;
+
     public const array PAGE_SIZES = [25, 50, 100];
 
     public const int MAX_FILTERS = 10;
@@ -367,11 +370,7 @@ final class Database extends Component
 
     public function saveLimit(SetAppDatabaseLimit $setLimit): void
     {
-        try {
-            $this->authorize('limitAppData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só admins mudam o limite do banco.', variant: 'danger');
-
+        if (! $this->allowed('limitAppData', 'Só admins mudam o limite do banco.')) {
             return;
         }
 
@@ -480,11 +479,7 @@ final class Database extends Component
 
     public function downloadDatabase(): void
     {
-        try {
-            $this->authorize('downloadAppData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só o dono do projeto baixa o banco inteiro.', variant: 'danger');
-
+        if (! $this->allowed('downloadAppData', 'Só o dono do projeto baixa o banco inteiro.')) {
             return;
         }
 
@@ -493,11 +488,7 @@ final class Database extends Component
 
     public function resetPreview(ResetPreviewDatabase $reset): void
     {
-        try {
-            $this->authorize('resetPreviewData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só o dono do projeto reseta os dados do preview.', variant: 'danger');
-
+        if (! $this->allowed('resetPreviewData', 'Só o dono do projeto reseta os dados do preview.')) {
             return;
         }
 

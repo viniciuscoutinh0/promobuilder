@@ -57,12 +57,9 @@ it('does not let editors request access', function (): void {
 
     Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
         ->call('startRequest', 'dataset', $dataset->id)
-        ->assertForbidden();
-
-    Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === DataAccess::ONLY_OWNER)
         ->set('reason', 'Listar produtos')
-        ->call('request')
-        ->assertForbidden();
+        ->call('request');
 
     expect(ProjectDataGrant::query()->count())->toBe(0);
 });

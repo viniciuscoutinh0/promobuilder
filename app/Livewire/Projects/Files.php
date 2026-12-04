@@ -13,7 +13,6 @@ use App\Queries\Files\ProjectFilesQuery;
 use App\Rules\ProjectFileUpload;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -62,12 +61,6 @@ final class Files extends Component
     public function refreshFiles(): void
     {
         unset($this->files);
-    }
-
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
     }
 
     public function updatedUploads(): void

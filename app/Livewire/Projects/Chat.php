@@ -120,12 +120,6 @@ final class Chat extends Component
         return new ConversationData($this->project->messages()->with('user')->oldest('id')->get());
     }
 
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
-    }
-
     /**
      * @return Collection<int, MessageFeedback>
      */
@@ -180,7 +174,7 @@ final class Chat extends Component
 
     public function saveFeedback(): void
     {
-        if (! $this->canEdit || $this->feedbackMessageId === null) {
+        if ($this->feedbackMessageId === null || ! $this->allowed('update')) {
             return;
         }
 
