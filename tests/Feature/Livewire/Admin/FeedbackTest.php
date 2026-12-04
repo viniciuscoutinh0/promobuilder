@@ -24,7 +24,7 @@ it('filters by reason', function (): void {
     MessageFeedback::factory()->down(FeedbackReason::BadVisual)->create(['comment' => 'feio']);
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Feedback::class)
-        ->set('filters.reason', 'bad_visual')
+        ->set('filters.reason', FeedbackReason::BadVisual->value)
         ->assertSee('feio')
         ->assertDontSee('quebrou');
 });
@@ -34,7 +34,7 @@ it('titles the table with the active filters and the count', function (): void {
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Feedback::class)
         ->assertSee(['Todos os motivos', '1 resposta · Últimos 30 dias'])
-        ->set('filters.reason', 'bad_visual')
+        ->set('filters.reason', FeedbackReason::BadVisual->value)
         ->set('filters.days', '')
         ->assertSee(['Visual ruim', '1 resposta · Todo o período']);
 });

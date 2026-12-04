@@ -30,8 +30,8 @@ it('refuses a skill the person cannot use', function (AgentSkill $skill): void {
     'unknown' => fn () => new AgentSkill(['id' => 999, 'name' => 'nada']),
 ]);
 
-it('refuses a fourth skill', function (): void {
-    $ids = AgentSkill::factory()->count(4)->create()->pluck('id')->all();
+it('refuses more skills than the limit', function (): void {
+    $ids = AgentSkill::factory()->count(ResolveMessageSkills::LIMIT + 1)->create()->pluck('id')->all();
 
     expect(fn () => app(ResolveMessageSkills::class)->handle(User::factory()->create(), $ids))->toThrow(TooManyMessageSkills::class);
 });

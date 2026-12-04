@@ -41,9 +41,9 @@ it('refuses an inactive skill', function (): void {
         ->toThrow(SkillNotAvailable::class);
 });
 
-it('refuses the eleventh skill in a project', function (): void {
+it('refuses a skill over the limit of a project', function (): void {
     $project = Project::factory()->create();
-    $project->agentSkills()->attach(AgentSkill::factory()->count(10)->create());
+    $project->agentSkills()->attach(AgentSkill::factory()->count(ActivateProjectSkill::LIMIT)->create());
 
     expect(fn () => app(ActivateProjectSkill::class)->handle($project, AgentSkill::factory()->create(), $project->owner))
         ->toThrow(ProjectSkillLimitReached::class);
@@ -51,10 +51,10 @@ it('refuses the eleventh skill in a project', function (): void {
 
 it('does not count a skill turned off in the catalog toward the limit', function (): void {
     $project = Project::factory()->create();
-    $project->agentSkills()->attach(AgentSkill::factory()->count(9)->create());
+    $project->agentSkills()->attach(AgentSkill::factory()->count(ActivateProjectSkill::LIMIT - 1)->create());
     $project->agentSkills()->attach(AgentSkill::factory()->inactive()->create());
 
     app(ActivateProjectSkill::class)->handle($project, AgentSkill::factory()->create(), $project->owner);
 
-    expect($project->agentSkills()->count())->toBe(11);
+    expect($project->agentSkills()->count())->toBe(ActivateProjectSkill::LIMIT + 1);
 });

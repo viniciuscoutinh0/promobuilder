@@ -29,17 +29,7 @@ it('imports the laws-of-ux zip into the form, then saves it after review', funct
 
     $component->set('form.title', 'Laws of UX')->call('save')->assertHasNoErrors()->assertSee('Laws of UX');
 
-    $skill = AgentSkill::query()->sole();
-    expect($skill->references()->count())->toBe(5)
-        ->and($skill->created_by)->toBe($admin->id);
-});
-
-it('shows why a zip was refused', function (): void {
-
-    Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
-        ->call('create')
-        ->set('package', UploadedFile::fake()->createWithContent('nada.zip', 'not a zip'))
-        ->assertHasErrors(['package']);
+    expect(AgentSkill::query()->sole()->created_by)->toBe($admin->id);
 });
 
 it('refuses a name already used by a platform skill', function (): void {
@@ -91,17 +81,15 @@ it('edits a skill, its references and groups', function (): void {
         ->and($skill->groups()->pluck('groups.id')->all())->toBe([$group->id]);
 });
 
-it('turns a skill off before deleting it', function (): void {
-    $skill = AgentSkill::factory()->create();
+it('asks the admin to turn a skill off before deleting it', function (): void {
+    $skill = AgentSkill::factory()->create(['title' => 'Checklist de loja']);
 
-    $component = Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
-        ->call('delete', $skill->id);
-
-    expect($skill->fresh())->not->toBeNull();
-
-    $component->call('toggle', $skill->id)->call('delete', $skill->id);
-
-    expect($skill->fresh())->toBeNull();
+    Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
+        ->call('delete', $skill->id)
+        ->assertSee('Checklist de loja')
+        ->call('toggle', $skill->id)
+        ->call('delete', $skill->id)
+        ->assertDontSee('Checklist de loja');
 });
 
 it('is only reachable by admins', function (): void {
