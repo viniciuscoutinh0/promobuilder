@@ -61,9 +61,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     public function __construct(
         private readonly Project $project,
         private readonly ProjectWorkspace $workspace,
-        private readonly array $history = [],
-        private readonly Interview $interview = new Interview(allowed: false),
-        private readonly Collection $requestSkills = new Collection,
+        private readonly array $history,
+        private readonly Interview $interview,
+        private readonly Collection $requestSkills,
     ) {
         $this->completedUsage = new TextUsage;
     }
