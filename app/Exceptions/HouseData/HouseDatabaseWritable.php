@@ -14,8 +14,16 @@ final class HouseDatabaseWritable extends HouseDataException
     /**
      * @param  list<string>  $permissions
      */
+    private function __construct(string $message, public readonly array $permissions)
+    {
+        parent::__construct($message);
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     */
     public static function for(DbConnection $connection, array $permissions): self
     {
-        return new self("O login da conexão \"{$connection->name}\" tem permissões de escrita: ".implode(', ', $permissions).'. Use um login somente leitura.');
+        return new self("The login of connection \"{$connection->name}\" can write: ".implode(', ', $permissions).'. Use a read-only login.', $permissions);
     }
 }

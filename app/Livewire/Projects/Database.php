@@ -17,7 +17,13 @@ use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
 use App\Enums\FilterOperator;
 use App\Exceptions\AppData\SnapshotNotFound;
+use App\Exceptions\Apps\AppDatabaseBusy;
+use App\Exceptions\Apps\AppDatabaseFull;
 use App\Exceptions\Apps\AppException;
+use App\Exceptions\Apps\AppQueryOutOfDate;
+use App\Exceptions\Apps\AppRowNotFound;
+use App\Exceptions\Apps\AppRowRejected;
+use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
@@ -284,7 +290,7 @@ final class Database extends Component
         try {
             $add->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $values);
         } catch (AppException $exception) {
-            $this->addError('newRow', $exception->getMessage());
+            $this->addError('newRow', $this->problem($exception));
 
             return;
         }
@@ -310,7 +316,7 @@ final class Database extends Component
         try {
             $update->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $id, $column, $value);
         } catch (AppException $exception) {
-            Flux::toast($exception->getMessage(), variant: 'danger');
+            Flux::toast($this->problem($exception), variant: 'danger');
 
             return;
         }
@@ -551,6 +557,21 @@ final class Database extends Component
         Flux::toast('Você não pode editar os dados deste ambiente.', variant: 'danger');
 
         return false;
+    }
+
+    /**
+     * The app exceptions carry English text for the SDK and the agent; the panel speaks pt-BR.
+     */
+    private function problem(AppException $exception): string
+    {
+        return match (true) {
+            $exception instanceof AppRowRejected => 'O banco recusou o valor: '.$exception->getMessage(),
+            $exception instanceof AppRowNotFound => 'Essa linha não existe mais.',
+            $exception instanceof AppDatabaseFull => 'O banco desse ambiente atingiu o limite de tamanho.',
+            $exception instanceof AppDatabaseBusy => 'O banco está ocupado. Tente de novo em instantes.',
+            $exception instanceof AppQueryOutOfDate, $exception instanceof AppTableNotDeclared => 'A estrutura da tabela mudou. Recarregue o painel.',
+            default => 'Não foi possível salvar a alteração.',
+        };
     }
 
     private function afterWrite(): void

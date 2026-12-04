@@ -44,7 +44,8 @@ it('shows why the SQL was refused', function (): void {
         ->set('form.label', 'Apaga')
         ->set('form.sql', 'delete from vendas')
         ->call('save')
-        ->assertHasErrors(['form.sql']);
+        ->assertHasErrors(['form.sql'])
+        ->assertSee('A query precisa ser uma única leitura (SELECT ou WITH): deve começar com SELECT ou WITH.');
 
     expect(NamedQuery::query()->count())->toBe(0);
 });

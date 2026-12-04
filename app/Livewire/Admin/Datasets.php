@@ -123,7 +123,9 @@ final class Datasets extends Component
         try {
             $save->handle($dataset, $data);
         } catch (InvalidDataset $exception) {
-            $this->addError('form.columns', $exception->getMessage());
+            $this->addError('form.columns', $exception->source !== null
+                ? "A tabela ou view \"{$exception->source}\" não existe nessa conexão."
+                : 'Colunas inexistentes: '.implode(', ', $exception->columns).'.');
 
             return;
         } catch (HouseDatabaseUnavailable|HouseDatabaseBusy $exception) {

@@ -7,11 +7,11 @@ namespace App\Livewire\Admin\Users;
 use App\Actions\Admin\UpdateUserAccess;
 use App\Exceptions\Admin\ActorIsNotAdmin;
 use App\Exceptions\Admin\CannotRemoveOwnAdmin;
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Forms\UserAccessForm;
 use App\Models\Group;
 use App\Models\User;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -21,15 +21,9 @@ use Livewire\Component;
 
 final class Edit extends Component
 {
-    public UserAccessForm $form;
+    use AuthorizesAdmin;
 
-    /**
-     * Livewire updates skip the route middleware: check on every request.
-     */
-    public function boot(): void
-    {
-        $this->authorize('admin');
-    }
+    public UserAccessForm $form;
 
     /**
      * @return Collection<int, Group>
@@ -43,10 +37,6 @@ final class Edit extends Component
     #[On('users::edit')]
     public function onShow(int $id): void
     {
-        if (! Auth::user()->can('admin')) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(User::query()->findOrFail($id));
         Flux::modal('users-edit')->show();
@@ -54,15 +44,7 @@ final class Edit extends Component
 
     public function save(): void
     {
-        try {
-            $this->authorize('admin');
-        } catch (AuthorizationException) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return;
-        }
-
-        if ($this->form->user === null) {
+        if (! $this->allowed() || $this->form->user === null) {
             return;
         }
 
