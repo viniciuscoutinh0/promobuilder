@@ -18,9 +18,8 @@ final readonly class ProjectFilesQuery
     public function handle(Project $project): Collection
     {
         return $project->files()
-            ->with('uploader:id,name')
             ->latest('created_at')
             ->latest('id')
-            ->get(['id', 'project_id', 'uploaded_by', 'name', 'extension', 'kind', 'size', 'status', 'summary', 'error', 'created_at']);
+            ->get(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status', 'summary', 'error', 'created_at']);
     }
 }

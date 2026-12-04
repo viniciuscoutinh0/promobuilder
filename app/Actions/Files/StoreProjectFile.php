@@ -15,10 +15,11 @@ use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\User;
 use App\Services\Files\FileContentCheck;
+use App\Services\Files\ProjectFileStorage;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -28,7 +29,7 @@ use Throwable;
  */
 final readonly class StoreProjectFile
 {
-    public function __construct(private FileContentCheck $contentCheck) {}
+    public function __construct(private FileContentCheck $contentCheck, private ProjectFileStorage $storage) {}
 
     /**
      * @throws FileTypeNotAllowed
@@ -48,7 +49,7 @@ final readonly class StoreProjectFile
         // A cache lock serializes uploads to one project on every database, so two at once cannot
         // both fit in the room left (a row lock does nothing on SQLite).
         try {
-            $file = Cache::lock("project-files:{$project->id}", 30)->block(10, function () use ($project, $user, $upload, $name, $type): ProjectFile {
+            $file = self::lock($project)->block(10, function () use ($project, $user, $upload, $name, $type): ProjectFile {
                 $this->ensureRoom($project, (int) $upload->getSize());
 
                 return $this->keep($project, $user, $upload, $name, $type);
@@ -62,6 +63,14 @@ final readonly class StoreProjectFile
         return $file;
     }
 
+    /**
+     * The lock every upload to the project takes while it checks the room left and keeps the file.
+     */
+    public static function lock(Project $project): Lock
+    {
+        return Cache::lock("project-files:{$project->id}", 30);
+    }
+
     private function ensureRoom(Project $project, int $size): void
     {
         $used = (int) $project->files()->sum('size');
@@ -73,12 +82,7 @@ final readonly class StoreProjectFile
 
     private function keep(Project $project, User $user, UploadedFile $upload, string $name, FileType $type): ProjectFile
     {
-        $disk = (string) config('promobuilder.files.disk');
-        $path = (string) $upload->storeAs(
-            config('promobuilder.files.directory').'/'.$project->id,
-            Str::lower((string) Str::ulid()).'.'.$type->value,
-            $disk,
-        );
+        $path = $this->storage->store($project, $upload, $type);
 
         try {
             return $project->files()->create([
@@ -92,7 +96,7 @@ final readonly class StoreProjectFile
             ]);
         } catch (Throwable $exception) {
             // No record, no file: never leave an orphan on the disk.
-            Storage::disk($disk)->delete($path);
+            $this->storage->delete($path);
 
             throw $exception;
         }
