@@ -6,6 +6,7 @@ namespace App\Actions\Versions;
 
 use App\Actions\AppData\PreparePreviewDatabase;
 use App\Actions\Autofix\StartAutofix;
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Events\VersionUpdated;
 use App\Exceptions\AppData\InvalidAppSql;
@@ -31,37 +32,38 @@ final readonly class BuildVersion
 
         $version->update(['build_status' => BuildStatus::Building]);
 
-        $project = $version->project()->firstOrFail(['id', 'public_id', 'template_version']);
-        $result = $this->builder->build($version, $project->public_id, $project->buildRunsChecks());
-        $succeeded = $result->succeeded;
+        $project = $version->project()->firstOrFail();
+        $result = $this->builder->build($project, $version);
+        $failure = $result->failure;
         $log = $result->log;
         $appConfig = null;
         $appMigrations = null;
 
-        if ($succeeded) {
+        if ($failure === null) {
             try {
                 $manifest = AppManifest::fromJson($result->appConfig);
-                $prepared = $this->prepareDatabase->handle($version->project()->firstOrFail(), $manifest, $result->migrations, $result->queries);
+                $prepared = $this->prepareDatabase->handle($project, $manifest, $result->migrations, $result->queries);
                 $appConfig = $prepared->manifest->toArray();
                 $appMigrations = $prepared->migrations;
             } catch (InvalidAppManifest $exception) {
                 // The gateway enforces this file, so a broken one fails the build like a compile error.
-                $succeeded = false;
+                $failure = BuildFailure::Code;
                 $log = trim($log."\n\nInvalid ".AppManifest::FILE.': '.$exception->getMessage());
             } catch (InvalidAppSql $exception) {
-                $succeeded = false;
+                $failure = BuildFailure::Code;
                 $log = trim($log."\n\nDatabase: ".$exception->getMessage());
             } catch (\PDOException|AppException $exception) {
                 // Busy or broken preview database: a failed build the person can retry, not a crashed job.
                 report($exception);
-                $succeeded = false;
+                $failure = BuildFailure::Internal;
                 $log = trim($log."\n\nDatabase: the preview database could not be prepared. Try again.");
             }
         }
 
         $version->update([
-            'build_status' => $succeeded ? BuildStatus::Succeeded : BuildStatus::Failed,
+            'build_status' => $failure === null ? BuildStatus::Succeeded : BuildStatus::Failed,
             'build_log' => $log === '' ? null : $log,
+            'build_failure' => $failure,
             'app_config' => $appConfig,
             'app_migrations' => $appMigrations,
             'built_at' => now(),
@@ -71,7 +73,7 @@ final readonly class BuildVersion
         rescue(fn () => VersionUpdated::dispatch($version->project_id, $version->id, $version->number, $version->build_status));
 
         // Builds broken by the agent are repaired by the agent; people decide for their own edits.
-        if (! $succeeded && $version->source->isByAgent()) {
+        if ($failure !== null && $version->source->isByAgent()) {
             rescue(fn () => $this->startAutofix->handle($version));
         }
 

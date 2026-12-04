@@ -18,7 +18,7 @@ test("the failure log names each failed step and keeps its output, passing steps
   assert.doesNotMatch(log, /typecheck|Type check/);
 });
 
-test("a failed type check keeps the tsc wording the eval stats look for", () => {
+test("a failed type check keeps the tsc heading once", () => {
   const log = checksFailureLog([{ name: "typecheck", ok: false, output: "Type check failed (tsc):\nsrc/a.ts(1,7): error TS2322" }]);
 
   assert.match(log, /Type check failed \(tsc\):\nsrc\/a\.ts\(1,7\): error TS2322/);

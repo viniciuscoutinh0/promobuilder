@@ -91,7 +91,7 @@ it('runs the prompts in a new project and passes when the build succeeds and exp
 it('counts the auto-fix attempts and type errors it took to get a working build', function (): void {
     builderAnswers(
         ['ok' => true, 'log' => ''],
-        ['ok' => false, 'log' => "Checks failed (typecheck, tests).\n\nType check failed (tsc):\nsrc/pages/Produtos.tsx(1,7): error TS2322"],
+        ['ok' => false, 'failure' => 'typecheck', 'log' => "Checks failed (typecheck, tests).\n\nType check failed (tsc):\nsrc/pages/Produtos.tsx(1,7): error TS2322"],
         ['ok' => true, 'log' => ''],
     );
     CodeAgent::fake([
@@ -117,7 +117,7 @@ it('counts the auto-fix attempts and type errors it took to get a working build'
 it('reports the tests the auto-fix deleted to make the build pass', function (): void {
     builderAnswers(
         ['ok' => true, 'log' => ''],
-        ['ok' => false, 'log' => "Checks failed (tests).\n\nTests failed (vitest):\nFAIL src/lib/total.test.ts"],
+        ['ok' => false, 'failure' => 'tests', 'log' => "Checks failed (tests).\n\nTests failed (vitest):\nFAIL src/lib/total.test.ts"],
         ['ok' => true, 'log' => ''],
     );
     CodeAgent::fake([
@@ -186,7 +186,7 @@ it('answers a round the agent asks outside the planning mode too', function (): 
 });
 
 it('fails when the final build is still broken', function (): void {
-    builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom']);
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'failure' => 'code', 'log' => 'boom'], ['ok' => false, 'failure' => 'code', 'log' => 'boom'], ['ok' => false, 'failure' => 'code', 'log' => 'boom']);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'a',
         new ToolCall('call_2', 'write_file', ['path' => 'src/a.ts', 'content' => '2']), 'b',

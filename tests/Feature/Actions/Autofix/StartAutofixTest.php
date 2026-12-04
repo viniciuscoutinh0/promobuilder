@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Autofix\StartAutofix;
+use App\Enums\BuildFailure;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
@@ -106,18 +107,20 @@ it('skips versions without an author instead of billing the owner', function ():
     expect(app(StartAutofix::class)->handle(Version::factory()->failedBuild()->create(['created_by' => null])))->toBeNull();
 });
 
-it('skips failures the agent cannot fix', function (string $log): void {
+it('skips failures the agent cannot fix', function (BuildFailure $failure): void {
     Queue::fake([GenerateChangeJob::class]);
-    $version = Version::factory()->failedBuild()->create(['build_log' => $log]);
+    $version = Version::factory()->failedBuild()->create(['build_failure' => $failure]);
     $version->update(['created_by' => $version->project->owner_id]);
 
     expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
-})->with([
-    'Packages not allowed in this platform: left-pad.',
-    "vite output\nBuild timed out after 120s.",
-    'Checks could not run: the checker stayed busy. Try the build again.',
-    'Checks could not run: fetch failed',
-]);
+})->with(array_filter(BuildFailure::cases(), fn (BuildFailure $failure): bool => ! $failure->agentCanFix()));
+
+it('still fixes any failure when a person asks for it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create(['build_failure' => BuildFailure::Timeout]);
+
+    expect(app(StartAutofix::class)->handle($version, $version->project->owner))->not->toBeNull();
+});
 
 it('keeps the build log from breaking out of its quoted block', function (): void {
     Queue::fake([GenerateChangeJob::class]);

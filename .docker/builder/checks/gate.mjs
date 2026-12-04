@@ -3,12 +3,21 @@
 // build. The builder never runs project code itself: it sees every project's files.
 
 const HEADINGS = {
-  // typecheck.mjs already starts its output with "Type check failed (tsc):", which the eval
-  // stats look for.
+  // typecheck.mjs already starts its output with "Type check failed (tsc):".
   typecheck: null,
   tests: "Tests failed (vitest):",
   lint: "Lint errors (oxlint):",
 };
+
+// Why a check failed, as a build failure kind: a timeout first (no code change repairs it), else
+// the first failed step in the order they run (typecheck, tests, lint).
+export function checksFailureKind(steps) {
+  const failed = steps.filter((step) => !step.ok);
+  if (failed.some((step) => step.timedOut)) {
+    return "timeout";
+  }
+  return ["typecheck", "tests", "lint"].find((name) => failed.some((step) => step.name === name)) ?? "code";
+}
 
 // The build log of a failed check, read by people and by the auto-fix: each failed step with its output.
 export function checksFailureLog(steps) {

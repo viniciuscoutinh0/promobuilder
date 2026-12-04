@@ -77,6 +77,7 @@ return [
         // Nightly consistent copies of every production database, kept for backup_days.
         'backups_path' => env('PROMOBUILDER_APP_DATABASE_BACKUPS_PATH', storage_path('app/database-backups')),
         'backup_days' => 7,
+        // Per folder (db/migrations, db/queries), sent to the builder with every build.
         'max_files' => 200,
         'max_file_bytes' => 64_000,
     ],

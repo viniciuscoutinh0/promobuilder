@@ -25,11 +25,6 @@ final readonly class StartAutofix
 
     private const int LOG_CHARS = 4000;
 
-    /**
-     * Builder failures no code change can repair (see .docker/builder/server.mjs).
-     */
-    private const array NON_CODE_FAILURES = ['Packages not allowed in this platform', 'Build timed out after', 'Checks could not run:'];
-
     public function __construct(
         private SendMessage $sendMessage,
         private VersionRequestSkillsQuery $requestSkills,
@@ -53,7 +48,8 @@ final readonly class StartAutofix
         $project = $version->project()->firstOrFail();
         $log = (string) $version->build_log;
 
-        if ($requestedBy === null && $this->isOutsideTheCode($log)) {
+        // Automatic runs only for failures a code change can repair.
+        if ($requestedBy === null && $version->build_failure?->agentCanFix() !== true) {
             return null;
         }
 
@@ -77,10 +73,5 @@ final readonly class StartAutofix
             // Busy project or spent quota: the failed build stays visible with its "Corrigir" button.
             return null;
         }
-    }
-
-    private function isOutsideTheCode(string $log): bool
-    {
-        return Str::contains($log, self::NON_CODE_FAILURES);
     }
 }

@@ -24,7 +24,7 @@ COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev
 COPY .docker/builder/visual/ /app/visual/
 COPY .docker/builder/checks/ /app/checks/
-COPY .docker/builder/server.mjs .docker/builder/checker.mjs /app/
+COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json /app/
 USER node
 ENV NODE_ENV=production PORT=8080
 EXPOSE 8080

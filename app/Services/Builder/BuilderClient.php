@@ -8,13 +8,16 @@ use App\Data\Builder\BuildResultData;
 use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
+use App\Enums\VisualRefusal;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
 use App\Exceptions\Builder\ChecksBusy;
 use App\Exceptions\Visual\VisualEditUnsupported;
+use App\Models\Project;
 use App\Models\Version;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -23,32 +26,37 @@ use Illuminate\Support\Facades\Http;
 final readonly class BuilderClient
 {
     /**
-     * @param  bool  $runChecks  Also run the tests and the lint errors check before the build.
+     * Builds a version of the project into its preview and published outputs, behind the project's
+     * build gate (Project::buildRunsChecks()).
      */
-    public function build(Version $version, string $projectPublicId, bool $runChecks = false): BuildResultData
+    public function build(Project $project, Version $version): BuildResultData
     {
         try {
             $response = $this->http()
                 ->timeout((int) config('services.builder.timeout'))
                 ->post('/build', [
-                    'project' => $projectPublicId,
+                    'project' => $project->public_id,
                     'sha' => $version->commit_sha,
                     'version' => $version->number,
-                    'checks' => $runChecks,
+                    'checks' => $project->buildRunsChecks(),
+                    'dbLimits' => [
+                        'maxFiles' => (int) config('promobuilder.app_databases.max_files'),
+                        'maxFileBytes' => (int) config('promobuilder.app_databases.max_file_bytes'),
+                    ],
                 ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }
 
         if ($response->status() === 409) {
-            throw BuildAlreadyRunning::forProject($projectPublicId);
+            throw BuildAlreadyRunning::forProject($project->public_id);
         }
 
         if ($response->failed()) {
-            throw BuilderUnavailable::because("HTTP {$response->status()}");
+            throw BuilderUnavailable::because($this->failureOf($response));
         }
 
-        /** @var array{ok?: mixed, log?: mixed, appConfig?: mixed, db?: mixed} $payload */
+        /** @var array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed} $payload */
         $payload = $response->json() ?? [];
 
         return BuildResultData::fromResponse($payload);
@@ -61,7 +69,7 @@ final readonly class BuilderClient
     {
         try {
             $response = $this->http()
-                ->timeout((int) config('services.builder.check_timeout', 120))
+                ->timeout((int) config('services.builder.check_timeout'))
                 ->post('/check', ['project' => $projectPublicId, 'sha' => $sha]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
@@ -72,7 +80,7 @@ final readonly class BuilderClient
         }
 
         if ($response->failed()) {
-            throw BuilderUnavailable::because("HTTP {$response->status()}");
+            throw BuilderUnavailable::because($this->failureOf($response));
         }
 
         /** @var array{ok?: mixed, steps?: mixed} $payload */
@@ -120,21 +128,32 @@ final readonly class BuilderClient
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }
 
+        // 429 (busy), 422 (a request the builder refused) and 5xx (a builder bug) alike.
         if ($response->failed()) {
-            throw BuilderUnavailable::because("HTTP {$response->status()}");
+            throw BuilderUnavailable::because($this->failureOf($response));
         }
 
         /** @var array<string, mixed> $payload */
         $payload = $response->json() ?? [];
 
         if (($payload['ok'] ?? false) !== true) {
-            throw VisualEditUnsupported::because(
-                is_string($payload['reason'] ?? null) ? $payload['reason'] : 'failed',
-                is_string($payload['message'] ?? null) ? $payload['message'] : 'The builder could not edit the element.',
-            );
+            $reason = VisualRefusal::tryFrom(is_string($payload['reason'] ?? null) ? $payload['reason'] : '')
+                ?? throw BuilderUnavailable::because('visual edit refused without a known reason');
+
+            throw VisualEditUnsupported::because($reason, is_string($payload['message'] ?? null) ? $payload['message'] : 'The builder could not edit the element.');
         }
 
         return $payload;
+    }
+
+    /**
+     * The status and the builder's own explanation ("error", "message" or "log"), for the logs.
+     */
+    private function failureOf(Response $response): string
+    {
+        $reason = collect(['error', 'message', 'log'])->map(fn (string $key): mixed => $response->json($key))->first(fn (mixed $value): bool => is_string($value));
+
+        return "HTTP {$response->status()}".(is_string($reason) ? ": {$reason}" : '');
     }
 
     private function http(): PendingRequest

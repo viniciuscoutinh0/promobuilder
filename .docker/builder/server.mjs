@@ -1,5 +1,5 @@
 // Build agent for generated React projects.
-// Receives POST /build {project, sha, version, checks}, exports the commit from the project's Git
+// Receives POST /build {project, sha, version, checks, dbLimits}, exports the commit from the project's Git
 // repository, type checks it with tsc (with checks: type check, tests and lint errors in the
 // isolated checker container), runs "vite build" against the shared template node_modules
 // and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
@@ -14,10 +14,11 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { askChecker, checksFailureLog } from "./checks/gate.mjs";
+import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { apply as applyVisualEdit, inspect as inspectElement, VisualEditError } from "./visual/edit.mjs";
+import { BUILD_CONFIG_PATTERN, buildFailure, ID_PATTERN, PLATFORM_FILES, visualRefusal } from "./contract.mjs";
+import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WORKSPACES = process.env.WORKSPACES_PATH ?? "/workspaces";
@@ -28,11 +29,9 @@ const MAX_LOG_CHARS = 20_000;
 // Data access rules of the app, validated by the platform after the build.
 const APP_CONFIG = "app.config.json";
 const MAX_APP_CONFIG_BYTES = 64_000;
-const PLATFORM_FILES = ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"];
-// Database files of the app (migrations and queries), validated and applied by the platform.
+// Database files of the app (migrations and queries), validated and applied by the platform,
+// which also sends their limits with each build (config promobuilder.app_databases).
 const DB_DIRS = { migrations: "db/migrations", queries: "db/queries" };
-const MAX_DB_FILES = 200;
-const MAX_DB_FILE_BYTES = 64_000;
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -42,8 +41,6 @@ const PLATFORM_ORIGIN = (() => {
     return "*";
   }
 })();
-// Root-level files a build tool would load and execute; removed from every export.
-const BUILD_CONFIG_PATTERN = /^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i;
 
 const MAX_BUILD_BODY = 10_000;
 // Only the platform may call the builder: the checker container shares a network with it and
@@ -70,7 +67,6 @@ let visualRunning = 0;
 const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "visual/selector.js"), "utf8"))
   .replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
 
-const ID_PATTERN = /^[0-9a-z]{26}$/;
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 const templatePackage = JSON.parse(await readFile(path.join(TEMPLATE, "package.json"), "utf8"));
@@ -166,7 +162,7 @@ async function readAppConfig(directory) {
 }
 
 // The .sql files of db/migrations and db/queries, as {migrations: {name: sql}, queries: {name: sql}}.
-async function readDbFiles(directory) {
+async function readDbFiles(directory, { maxFiles, maxFileBytes }) {
   const files = {};
   for (const [kind, relative] of Object.entries(DB_DIRS)) {
     files[kind] = {};
@@ -182,8 +178,8 @@ async function readDbFiles(directory) {
       return { error: `${relative} must be a directory.` };
     }
     const names = (await readdir(dir)).filter((name) => name.endsWith(".sql")).sort();
-    if (names.length > MAX_DB_FILES) {
-      return { error: `${relative} has more than ${MAX_DB_FILES} files.` };
+    if (names.length > maxFiles) {
+      return { error: `${relative} has more than ${maxFiles} files.` };
     }
     for (const name of names) {
       // lstat: a committed symlink must never be followed.
@@ -191,8 +187,8 @@ async function readDbFiles(directory) {
       if (!file.isFile()) {
         return { error: `${relative}/${name} must be a regular file.` };
       }
-      if (file.size > MAX_DB_FILE_BYTES) {
-        return { error: `${relative}/${name} is larger than ${MAX_DB_FILE_BYTES} bytes.` };
+      if (file.size > maxFileBytes) {
+        return { error: `${relative}/${name} is larger than ${maxFileBytes} bytes.` };
       }
       files[kind][name] = await readFile(path.join(dir, name), "utf8");
     }
@@ -239,50 +235,50 @@ function pack(workdir) {
   });
 }
 
-// Prefixes of failures no code change can repair: the platform skips the auto-fix for them.
-const CHECKER_BUSY = "Checks could not run: the checker stayed busy.";
-const CHECKER_FAILED = "Checks could not run:";
-
 // Type check, tests and lint errors of a prepared workdir, for the build gate.
-// Returns {ok, log}, the log being empty when every step passed.
+// Returns null when every step passed, else {kind, log}.
 async function gate(workdir) {
   let result;
   try {
     result = await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
   } catch (error) {
-    return { ok: false, log: `${CHECKER_FAILED} ${error?.message ?? error}` };
+    return { kind: "checker_unavailable", log: `Checks could not run: ${error?.message ?? error}` };
   }
   if (result.busy) {
-    return { ok: false, log: `${CHECKER_BUSY} Try the build again.` };
+    return { kind: "checker_unavailable", log: "Checks could not run: the checker stayed busy. Try the build again." };
   }
-  return result.ok ? { ok: true, log: "" } : { ok: false, log: checksFailureLog(result.steps) };
+  return result.ok ? null : { kind: checksFailureKind(result.steps), log: checksFailureLog(result.steps) };
 }
 
-async function build({ project, sha, version, checks }) {
+// Why a tool run failed: its own timeout, or the code it ran on.
+const runFailure = (result, kind) => (result.timedOut ? "timeout" : kind);
+
+async function build({ project, sha, version, checks, dbLimits }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
     const refused = await prepare(project, sha, workdir);
     if (refused) {
-      return { ok: false, log: refused };
+      return buildFailure("packages", refused);
     }
 
     const appConfig = await readAppConfig(workdir);
     if (appConfig.error) {
-      return { ok: false, log: appConfig.error };
+      return buildFailure("code", appConfig.error);
     }
 
-    const db = await readDbFiles(workdir);
+    const db = await readDbFiles(workdir, dbLimits);
     if (db.error) {
-      return { ok: false, log: db.error };
+      return buildFailure("code", db.error);
     }
+
+    const files = { appConfig: appConfig.contents, db: db.files };
 
     // Projects from the vitest template: type check, tests and lint errors in the checker, on
     // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.
-    let checked = { ok: true, log: "" };
     if (checks) {
-      checked = await gate(workdir);
-      if (!checked.ok) {
-        return { ok: false, log: checked.log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      const failed = await gate(workdir);
+      if (failed) {
+        return buildFailure(failed.kind, failed.log.slice(-MAX_LOG_CHARS), files);
       }
     }
 
@@ -298,20 +294,23 @@ async function build({ project, sha, version, checks }) {
       ? { ok: true, output: "" }
       : await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
     if (!types.ok) {
-      return { ok: false, log: types.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      return buildFailure(runFailure(types, "typecheck"), types.output.slice(-MAX_LOG_CHARS), files);
     }
 
     const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
     if (!preview.ok) {
-      return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      return buildFailure(runFailure(preview, "code"), preview.output.slice(-MAX_LOG_CHARS), files);
     }
     await injectPreviewScripts(previewDir, version);
 
     // Same code without the preview-only marks and scripts: what a publish of this version serves.
     const live = await viteBuild(workdir, liveDir, {}, deadline);
-    const log = types.output + (live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`);
+    if (!live.ok) {
+      const log = `${types.output}${preview.output}\nPublished build failed:\n${live.output}`;
+      return buildFailure(runFailure(live, "code"), log.slice(-MAX_LOG_CHARS), files);
+    }
 
-    return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+    return { ok: true, failure: null, log: (types.output + preview.output).slice(-MAX_LOG_CHARS), ...files };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }
@@ -347,10 +346,10 @@ function visualEdit(url, payload) {
       ? [200, { ok: true, element: inspectElement(source, line, column) }]
       : [200, { ok: true, source: applyVisualEdit(source, line, column, { text, className }) }];
   } catch (error) {
-    if (error instanceof VisualEditError) {
-      return [200, { ok: false, reason: error.reason, message: error.message }];
-    }
-    return [200, { ok: false, reason: "failed", message: String(error?.message ?? error) }];
+    const refusal = visualRefusal(error);
+    // Anything else is a bug of the builder, not an element it cannot edit: the platform reports
+    // it as unavailable.
+    return refusal ? [200, refusal] : [500, { ok: false, error: String(error?.message ?? error) }];
   }
 }
 
@@ -401,7 +400,7 @@ createServer(async (request, response) => {
     }
   }
 
-  const { project, sha, version, checks = false } = payload ?? {};
+  const { project, sha, version, checks = false, dbLimits } = payload ?? {};
   if (isCheck) {
     if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "")) {
       return respond(response, 422, { ok: false, error: "Invalid check request." });
@@ -414,7 +413,8 @@ createServer(async (request, response) => {
     }
   }
 
-  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1 || typeof checks !== "boolean") {
+  const validLimits = Number.isInteger(dbLimits?.maxFiles) && dbLimits.maxFiles > 0 && Number.isInteger(dbLimits?.maxFileBytes) && dbLimits.maxFileBytes > 0;
+  if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "") || !Number.isInteger(version) || version < 1 || typeof checks !== "boolean" || !validLimits) {
     return respond(response, 422, { ok: false, log: "Invalid build request." });
   }
 
@@ -424,9 +424,10 @@ createServer(async (request, response) => {
 
   running.add(project);
   try {
-    respond(response, 200, await build({ project, sha, version, checks }));
+    respond(response, 200, await build({ project, sha, version, checks, dbLimits }));
   } catch (error) {
-    respond(response, 200, { ok: false, log: String(error?.message ?? error) });
+    // Export, disk or permission failures: nothing in the project's code to repair.
+    respond(response, 200, buildFailure("internal", String(error?.message ?? error)));
   } finally {
     running.delete(project);
   }

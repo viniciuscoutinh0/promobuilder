@@ -1,0 +1,51 @@
+{
+  "build": {
+    "succeeded": {
+      "ok": true,
+      "failure": null,
+      "log": "vite v7 building for production...",
+      "appConfig": "{\"tables\":{}}",
+      "db": { "migrations": { "001_create_tasks.sql": "CREATE TABLE tasks (id INTEGER PRIMARY KEY);" }, "queries": {} }
+    },
+    "typecheck": {
+      "ok": false,
+      "failure": "typecheck",
+      "log": "Type check failed (tsc):\nsrc/a.ts(1,7): error TS2322",
+      "appConfig": null,
+      "db": { "migrations": {}, "queries": {} }
+    },
+    "packages": { "ok": false, "failure": "packages", "log": "Packages not allowed in this platform: left-pad." },
+    "timeout": {
+      "ok": false,
+      "failure": "timeout",
+      "log": "\nBuild timed out after 120s.",
+      "appConfig": null,
+      "db": { "migrations": {}, "queries": {} }
+    },
+    "internal": { "ok": false, "failure": "internal", "log": "Could not export commit 0123: fatal: bad object" }
+  },
+  "check": {
+    "ok": false,
+    "steps": [
+      { "name": "typecheck", "ok": true, "output": "", "timedOut": false },
+      { "name": "tests", "ok": false, "output": "FAIL src/lib/total.test.ts > soma os itens", "timedOut": false },
+      { "name": "lint", "ok": true, "output": "", "timedOut": false }
+    ]
+  },
+  "visual": {
+    "source": "export default function Index() {\n  return (\n    <h1 className=\"text-2xl\">Pedidos</h1>\n  );\n}\n",
+    "line": 3,
+    "column": 4,
+    "inspect": {
+      "ok": true,
+      "element": {
+        "tag": "h1",
+        "text": "Pedidos",
+        "classEditable": true,
+        "className": "text-2xl",
+        "snippet": "    <h1 className=\"text-2xl\">Pedidos</h1>"
+      }
+    },
+    "refusal": { "ok": false, "reason": "not_found", "message": "No JSX element starts at 1:0." }
+  }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Actions\Versions\BuildVersion;
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Models\Version;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,6 +50,7 @@ final class BuildVersionJob implements ShouldQueue
             ->update([
                 'build_status' => BuildStatus::Failed->value,
                 'build_log' => 'O serviço de build não respondeu. Tente novamente.',
+                'build_failure' => BuildFailure::Internal->value,
                 'built_at' => now(),
             ]);
     }

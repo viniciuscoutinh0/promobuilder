@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use Database\Factories\VersionFactory;
@@ -55,6 +56,7 @@ final class Version extends Model
             'autofix_attempt' => 'int',
             'source' => VersionSource::class,
             'build_status' => BuildStatus::class,
+            'build_failure' => BuildFailure::class,
             'built_at' => 'datetime',
             'app_config' => 'array',
             'app_migrations' => 'array',
