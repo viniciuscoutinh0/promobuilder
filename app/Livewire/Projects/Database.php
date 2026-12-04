@@ -42,11 +42,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/**
- * "Banco" tab: the app's tables, schema and rows per environment, with editing (audited in
- * production), CSV export, download of the .sqlite file, preview reset, production snapshots and
- * the database size cap.
- */
 final class Database extends Component
 {
     public const array PAGE_SIZES = [25, 50, 100];
@@ -89,7 +84,7 @@ final class Database extends Component
 
     public bool $showSchema = false;
 
-    /** @var array<string, string> column => value typed in "Adicionar linha" */
+    /** @var array<string, string> */
     public array $newRow = [];
 
     /** @var list<int> */
@@ -360,7 +355,6 @@ final class Database extends Component
 
             return;
         } catch (\Throwable $exception) {
-            // Restore runs in one transaction: production is as it was.
             report($exception);
             Flux::toast('Não foi possível restaurar o backup agora. Os dados de produção não mudaram.', variant: 'danger');
 
@@ -403,7 +397,6 @@ final class Database extends Component
 
         $filter = ['column' => $this->newColumn, 'operator' => $this->newOperator, 'value' => $this->newValue];
 
-        // One condition per column and operator: a second one replaces the first, as the badges show.
         $existing = array_search([$filter['column'], $filter['operator']], array_map(fn (array $f): array => [$f['column'], $f['operator']], $this->filters), true);
 
         if ($existing !== false) {
@@ -469,9 +462,6 @@ final class Database extends Component
         $this->selected = [];
     }
 
-    /**
-     * Downloads go through a route that streams the file; the browser stays on this page.
-     */
     public function exportCsv(): void
     {
         if ($this->schema === null) {
@@ -522,7 +512,6 @@ final class Database extends Component
 
     public function render(RecordAdminRead $recordAdminRead): View
     {
-        // Each render shows the table's rows: a read of the data.
         if ($this->schema !== null) {
             $recordAdminRead->handle($this->project, Auth::user(), $this->environment, AppDataAuditAction::View, $this->table);
         }

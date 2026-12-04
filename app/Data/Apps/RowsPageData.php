@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\Apps;
 
-/**
- * One page of a list() call of the SDK, on an app table or a dataset. Typed as `ListPage` in the
- * template's src/lib/promobuilder.ts.
- */
 final readonly class RowsPageData
 {
     /**
@@ -21,8 +17,6 @@ final readonly class RowsPageData
     ) {}
 
     /**
-     * $rows holds up to one row more than the page: the extra row only tells that another page exists.
-     *
      * @param  list<array<string, mixed>>  $rows
      */
     public static function fromOneExtraRow(array $rows, int $page, int $perPage): self

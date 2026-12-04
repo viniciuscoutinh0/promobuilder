@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Data\AppData;
 
-/**
- * list() of the SDK's table API, already validated against the table's columns.
- */
 final readonly class AppRowFilterData
 {
     /**
-     * @param  array<string, mixed>  $where  column => value (equality) or {operator: value}, operators of FilterOperator::forAppTables()
+     * @param  array<string, mixed>  $where
      * @param  list<string>  $select  Columns to return; empty for all.
      * @param  'asc'|'desc'  $direction
      */

@@ -21,9 +21,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Tables and views exposed to apps, with the chosen columns.
- */
 #[Title('Datasets')]
 final class Datasets extends Component
 {

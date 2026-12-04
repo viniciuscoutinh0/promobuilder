@@ -9,9 +9,6 @@ use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
 use App\Models\User;
 
-/**
- * Who is calling the gateway, for which app and data environment, under which manifest.
- */
 final readonly class AppContextData
 {
     public function __construct(

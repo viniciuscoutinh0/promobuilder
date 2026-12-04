@@ -19,9 +19,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * SQL written by admins for reports and aggregations, called by apps by name.
- */
 #[Title('Queries')]
 final class NamedQueries extends Component
 {
@@ -69,9 +66,6 @@ final class NamedQueries extends Component
         Flux::modal('query-form')->show();
     }
 
-    /**
-     * One parameter per :placeholder in the SQL, keeping what was already filled for known names.
-     */
     public function detectParameters(ReadOnlySql $sql): void
     {
         $known = array_column($this->form->parameters, null, 'name');

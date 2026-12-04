@@ -14,10 +14,6 @@ use App\Queries\HouseData\GrantedSourceQuery;
 use App\Rules\WhereFilter;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * api.dataset(name).list(...): the dataset is resolved first, because the valid filters and
- * orderings are its exposed columns.
- */
 final class ListDatasetRowsRequest extends FormRequest
 {
     use ValidatesListing;

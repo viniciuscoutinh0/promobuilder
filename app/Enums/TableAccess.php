@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Who reads and writes the rows of an app table through the SDK (app.config.json "tables").
- */
 enum TableAccess: string
 {
     /** Every user of the app reads and writes every row. */

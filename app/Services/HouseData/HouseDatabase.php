@@ -34,9 +34,6 @@ use PDOException;
  */
 final class HouseDatabase
 {
-    /**
-     * SQL Server permissions that mean the login can change data or run code.
-     */
     private const array WRITE_PERMISSIONS = ['INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CONTROL', 'EXECUTE', 'TAKE OWNERSHIP', 'CREATE TABLE', 'CREATE PROCEDURE', 'ALTER ANY SCHEMA'];
 
     /**
@@ -46,9 +43,6 @@ final class HouseDatabase
 
     public function __construct(private readonly ReadOnlySql $readOnlySql) {}
 
-    /**
-     * Checks that the connection answers and, on SQL Server, that its login cannot write.
-     */
     public function test(DbConnection $connection): void
     {
         $granted = $this->attempt($connection, function (ConnectionInterface $db) use ($connection): array {
@@ -71,8 +65,6 @@ final class HouseDatabase
     }
 
     /**
-     * Tables and views an admin may expose, schema-qualified on SQL Server (dbo.Produtos).
-     *
      * @return list<string>
      */
     public function sources(DbConnection $connection): array
@@ -95,8 +87,6 @@ final class HouseDatabase
     }
 
     /**
-     * Columns an app can use; binary and other non-JSON types are left out.
-     *
      * @return array<string, ColumnType>
      */
     public function columns(DbConnection $connection, string $source): array
@@ -125,7 +115,6 @@ final class HouseDatabase
         $first = (string) array_key_first($types);
         $orderBy = $filter->orderBy ?? $first;
 
-        // The gateway validates too; the service never reaches a column the admin did not expose.
         $hidden = array_diff([...array_keys($filter->where), $orderBy], array_keys($types));
 
         if ($hidden !== []) {
@@ -150,7 +139,6 @@ final class HouseDatabase
                 $query->orderBy($first, $direction);
             }
 
-            // One extra row tells whether another page exists, without a COUNT over a large table.
             $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
 
             return RowsPageData::fromOneExtraRow($rows->map(fn (object $row): array => $this->typed((array) $row, $types))->values()->all(), $page, $perPage);
@@ -158,7 +146,7 @@ final class HouseDatabase
     }
 
     /**
-     * @param  array<string, mixed>  $parameters  Already validated against the query's parameters.
+     * @param  array<string, mixed>  $parameters
      * @return list<array<string, mixed>>
      */
     public function runQuery(NamedQuery $query, array $parameters): array
@@ -166,7 +154,6 @@ final class HouseDatabase
         $limit = (int) config('promobuilder.house_data.max_query_rows');
         $statement = $this->readOnlySql->positional($query->sql);
         $bindings = array_map(fn (string $name): mixed => $parameters[$name] ?? null, $statement['names']);
-        // Described queries return typed values like datasets.
         $types = $query->columnTypes();
 
         return $this->attempt($query->connection, function (ConnectionInterface $db) use ($statement, $bindings, $limit, $types): array {
@@ -190,12 +177,8 @@ final class HouseDatabase
     }
 
     /**
-     * Columns a named query returns, asked to the database without reading any row: SQL Server
-     * describes the statement (sp_describe_first_result_set); SQLite (dev and tests only) runs it
-     * with null parameters in a rolled back transaction and reads the column metadata.
-     *
      * @param  list<array{name: string, type: string, required?: bool}>  $parameters
-     * @return list<array{name: string, type: string}> Columns an app cannot use as JSON are left out.
+     * @return list<array{name: string, type: string}>
      */
     public function describeQuery(DbConnection $connection, string $sql, array $parameters): array
     {
@@ -319,9 +302,6 @@ final class HouseDatabase
         }
     }
 
-    /**
-     * At most max_concurrent_queries open queries per house database, across all workers.
-     */
     private function acquireSlot(DbConnection $connection): Lock
     {
         $slots = (int) config('promobuilder.house_data.max_concurrent_queries');
@@ -341,7 +321,6 @@ final class HouseDatabase
     private function connect(DbConnection $connection): ConnectionInterface
     {
         $config = $this->config($connection);
-        // Keyed by the settings: an edited connection opens a new one; the old one is closed.
         $name = 'house_'.$connection->id.'_'.substr(hash('sha256', (string) json_encode($config)), 0, 16);
         $previous = self::$opened[$connection->id] ?? null;
 

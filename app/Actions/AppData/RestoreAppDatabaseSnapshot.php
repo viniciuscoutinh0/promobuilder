@@ -11,9 +11,6 @@ use App\Models\User;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppDatabaseSnapshots;
 
-/**
- * Puts a snapshot back in production. The current state becomes a snapshot first.
- */
 final readonly class RestoreAppDatabaseSnapshot
 {
     public function __construct(

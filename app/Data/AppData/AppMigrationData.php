@@ -7,9 +7,6 @@ namespace App\Data\AppData;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Services\AppData\SqlStatements;
 
-/**
- * One file of db/migrations, already checked against the statement allowlist.
- */
 final readonly class AppMigrationData
 {
     public const string NAME_PATTERN = '/^[0-9]{3,}_[a-z0-9_]{1,80}\.sql\z/';
@@ -55,8 +52,6 @@ final readonly class AppMigrationData
     }
 
     /**
-     * Migrations a build stored with toArray(), checked again.
-     *
      * @param  list<array{name: string, sql: string}>  $stored
      * @return list<self>
      */

@@ -13,9 +13,7 @@ use Pdo\Sqlite;
 use PDOException;
 
 /**
- * The SQLite files holding each project's own data, one per environment:
- * {app_databases.path}/{public_id}/{preview|production}.sqlite. The platform is the only reader
- * and writer; apps reach them through the gateway.
+ * The platform is the only reader and writer of these files; apps reach them through the gateway.
  */
 final readonly class AppDatabase
 {
@@ -31,10 +29,6 @@ final readonly class AppDatabase
         return File::exists($this->path($project, $environment));
     }
 
-    /**
-     * Opens the file, creating it when missing. $readOnly connections refuse every write
-     * (PRAGMA query_only): used for the project's queries.
-     */
     public function connect(Project $project, AppEnvironment $environment, bool $readOnly = false): Sqlite
     {
         $path = $this->path($project, $environment);
@@ -63,13 +57,9 @@ final readonly class AppDatabase
         return $db;
     }
 
-    /**
-     * Consistent copy of the database to $target, even while the app writes (VACUUM INTO).
-     */
     public function copyTo(Project $project, AppEnvironment $environment, string $target): void
     {
         File::ensureDirectoryExists(dirname($target));
-        // Written under a temporary name: a copy that fails halfway never looks like a valid backup.
         $partial = $target.'.partial';
         File::delete([$target, $partial]);
 
@@ -82,9 +72,8 @@ final readonly class AppDatabase
     }
 
     /**
-     * Replaces every table of the database (and the migrations ledger) with those of $snapshot, in
-     * one transaction inside the live file instead of swapping files, so connections the gateway
-     * holds never keep writing into a replaced file. Any failure leaves the database as it was.
+     * Replaces the tables inside the live file instead of swapping files, so connections the gateway
+     * holds never keep writing into a replaced file.
      *
      * @throws InvalidSnapshot when the snapshot holds an object the platform never creates.
      */
@@ -102,7 +91,7 @@ final readonly class AppDatabase
                     $db->exec('DROP TABLE IF EXISTS '.AppSchemaRules::quote($table));
                 }
 
-                // Tables first, then their indexes; SQLite's own objects are recreated by SQLite.
+                // SQLite's own objects are recreated by SQLite.
                 $objects = $db->query("SELECT type, name, sql FROM snapshot.sqlite_schema WHERE sql IS NOT NULL AND type IN ('table', 'index') "
                     ."ORDER BY type = 'index', rowid")->fetchAll();
 
@@ -144,7 +133,6 @@ final readonly class AppDatabase
     }
 
     /**
-     * Runs $work with foreign keys off, for work that drops and recreates app tables one by one.
      * The pragma cannot change inside a transaction, so $work opens its own.
      *
      * @template T
@@ -163,22 +151,15 @@ final readonly class AppDatabase
         }
     }
 
-    /**
-     * Gives the space of deleted rows back to the disk. Only an optimization: a database busy with
-     * the gateway just keeps its size until the next time.
-     */
     public function compact(PDO $db): void
     {
         try {
             $db->exec('VACUUM');
         } catch (PDOException) {
-            // Busy or locked: nothing to undo, the next reset tries again.
+            // Only an optimization: a database busy with the gateway keeps its size until the next time.
         }
     }
 
-    /**
-     * Size cap: the platform default, or for production the project's own (raised by an admin).
-     */
     public function maxMegabytes(Project $project, AppEnvironment $environment): int
     {
         $default = (int) config("promobuilder.app_databases.max_megabytes.{$environment->value}");
@@ -186,9 +167,6 @@ final readonly class AppDatabase
         return $environment === AppEnvironment::Production ? ($project->app_db_max_mb ?? $default) : $default;
     }
 
-    /**
-     * Bytes on disk, write-ahead log included.
-     */
     public function size(Project $project, AppEnvironment $environment): int
     {
         $path = $this->path($project, $environment);

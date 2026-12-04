@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\AppData;
 
-/**
- * A db/queries file checked at build time: its single read statement and the parameters the app
- * must send (":current_user" left out: the gateway fills it).
- */
 final readonly class CompiledQueryData
 {
     /**

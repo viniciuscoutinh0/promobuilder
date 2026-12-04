@@ -15,10 +15,6 @@ use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
 
-/**
- * Turns the published app's cookie into the gateway context: the user, the production data
- * environment and the manifest of the published version.
- */
 final readonly class ResolvePublishedAppSession
 {
     public function __construct(private ResolveHostUser $resolveUser) {}

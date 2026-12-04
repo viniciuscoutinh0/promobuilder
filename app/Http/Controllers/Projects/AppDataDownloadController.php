@@ -36,7 +36,6 @@ final class AppDataDownloadController
         try {
             $databases->copyTo($project, $env, $copy);
         } catch (\Throwable $exception) {
-            // Sent files are deleted after sending; a failed copy must not stay behind either.
             @unlink($copy);
 
             throw $exception;
@@ -48,7 +47,7 @@ final class AppDataDownloadController
     }
 
     /**
-     * Signed URL from the panel. The table may have changed since the link was made (a new build
+     * The table may have changed since the link was made (a new build
      * dropped it or a filtered column): such a link is not found.
      */
     public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAdminRead $recordAdminRead): StreamedResponse

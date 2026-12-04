@@ -1,5 +1,4 @@
 <div>
-    {{-- Opened from the project menu (Show). --}}
     <flux:modal name="data-access" class="w-full max-w-2xl">
         <div class="space-y-6">
             <div>

@@ -20,9 +20,6 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/**
- * Projects asking to read datasets or run named queries.
- */
 #[Title('Acessos a dados')]
 final class DataGrants extends Component
 {

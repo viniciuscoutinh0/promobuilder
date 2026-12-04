@@ -13,9 +13,6 @@ use App\Queries\HouseData\GrantedSourceQuery;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * api.query(name, params): parameters are validated and typed from the query's declaration.
- */
 final class RunNamedQueryRequest extends FormRequest
 {
     private ?NamedQuery $namedQuery = null;
@@ -73,8 +70,6 @@ final class RunNamedQueryRequest extends FormRequest
     }
 
     /**
-     * Every declared parameter, typed; missing optional ones are null.
-     *
      * @return array<string, mixed>
      */
     public function parameters(): array

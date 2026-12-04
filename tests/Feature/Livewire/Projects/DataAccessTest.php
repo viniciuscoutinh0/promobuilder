@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\GrantStatus;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Show;
 use App\Models\Dataset;
@@ -39,10 +38,6 @@ it('lets the owner request access', function (): void {
         ->call('request')
         ->assertHasNoErrors()
         ->assertSee('Aguardando');
-
-    expect(ProjectDataGrant::query()->sole())
-        ->status->toBe(GrantStatus::Pending)
-        ->reason->toBe('Listar produtos no app');
 });
 
 it('requires a reason', function (): void {

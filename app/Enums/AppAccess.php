@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Who may open a project's published app.
- */
 enum AppAccess: string
 {
     /** Any user who signs in to the platform. */

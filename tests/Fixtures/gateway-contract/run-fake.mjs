@@ -1,7 +1,5 @@
-// Runs every scenario of scenarios.json against the template's in-memory gateway
-// (src/lib/promobuilder-fake.ts) and prints {name: {status, body}} as JSON, normalized like the PHP
-// side: rows without created_at/updated_at, owner_id "me" for the signed-in user, errors as their code.
-// Needs a Node.js that strips TypeScript types (22.18+). Used by tests/Feature/Http/Apps/GatewayContractTest.php.
+// Runs every scenario of scenarios.json against the template's in-memory gateway and prints the results as JSON.
+// Needs a Node.js that strips TypeScript types (22.18+).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

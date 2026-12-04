@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * Database engines the house connections may use. SQLite exists for tests and local demos only.
+ * SQLite exists for tests and local demos only.
  */
 enum DbDriver: string
 {

@@ -7,7 +7,7 @@ namespace App\Exceptions\HouseData;
 final class InvalidDataset extends HouseDataException
 {
     /**
-     * @param  list<string>  $columns  Unknown columns, for unknownColumns().
+     * @param  list<string>  $columns
      */
     private function __construct(string $message, public readonly ?string $source = null, public readonly array $columns = [])
     {

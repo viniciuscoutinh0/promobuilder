@@ -15,12 +15,10 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Gateway entry (/_api/* on the app host): only the app's own pages may call it, with a valid session.
  * The parameter is the HostKind value of the host the route lives on.
  */
 final readonly class AuthenticateAppRequest
 {
-    /** Sent by the template SDK (resources/project-template/src/lib/promobuilder.ts) on every gateway call. */
     public const string CLIENT_HEADER = 'X-PromoBuilder';
 
     public const string CLIENT_HEADER_VALUE = '1';

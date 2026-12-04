@@ -11,9 +11,6 @@ use App\Models\User;
 use App\Services\AppData\AppPanelRows;
 use App\Services\AppData\AppTableStore;
 
-/**
- * "Excluir selecionadas" in the Banco panel. Ids that no longer exist are skipped.
- */
 final readonly class DeleteAppRows
 {
     public const int MAX_ROWS = 100;
@@ -26,7 +23,6 @@ final readonly class DeleteAppRows
 
     /**
      * @param  list<int>  $ids
-     * @return int Rows deleted.
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, array $ids): int
     {

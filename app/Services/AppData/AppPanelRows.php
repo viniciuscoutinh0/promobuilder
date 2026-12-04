@@ -12,8 +12,7 @@ use App\Models\Project;
 use App\Models\User;
 
 /**
- * Turns what the "Banco" panel sends (text from inputs) into rows the table store accepts: only the
- * table's own columns, empty text as NULL. The panel sees every user's rows, so it works as "shared".
+ * The panel sees every user's rows, so it works as "shared".
  */
 final readonly class AppPanelRows
 {

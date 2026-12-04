@@ -13,9 +13,6 @@ use App\Models\ProjectDataGrant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/**
- * The project owner asks to use a dataset or named query; an admin decides (DecideDataGrant).
- */
 final readonly class RequestDataAccess
 {
     public function handle(Project $project, User $requester, Dataset|NamedQuery $source, string $reason): ProjectDataGrant

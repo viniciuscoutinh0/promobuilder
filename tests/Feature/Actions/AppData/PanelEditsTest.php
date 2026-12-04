@@ -90,11 +90,10 @@ it('lets an admin raise the production size cap of one project', function (): vo
 
     app(SetAppDatabaseLimit::class)->handle($this->project, $admin, 2048);
 
-    $db = app(AppDatabase::class)->connect($this->project->refresh(), AppEnvironment::Production);
-    expect((int) $db->query('PRAGMA max_page_count')->fetchColumn() * (int) $db->query('PRAGMA page_size')->fetchColumn())
-        ->toBe(2048 * 1024 * 1024)
+    expect(app(AppDatabase::class)->maxMegabytes($this->project->refresh(), AppEnvironment::Production))->toBe(2048)
+        ->and(app(AppDatabase::class)->maxMegabytes($this->project, AppEnvironment::Preview))->toBe((int) config('promobuilder.app_databases.max_megabytes.preview'))
         ->and(AppDataAudit::query()->sole()->after)->toBe(['max_mb' => 2048]);
 
     app(SetAppDatabaseLimit::class)->handle($this->project, $admin, null);
-    expect($this->project->refresh()->app_db_max_mb)->toBeNull();
+    expect(app(AppDatabase::class)->maxMegabytes($this->project->refresh(), AppEnvironment::Production))->toBe((int) config('promobuilder.app_databases.max_megabytes.production'));
 });

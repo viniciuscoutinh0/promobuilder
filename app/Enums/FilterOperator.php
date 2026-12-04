@@ -7,12 +7,7 @@ namespace App\Enums;
 use Illuminate\Database\Query\Builder;
 
 /**
- * The operators of a where filter, {column: {operator: value}}, on both filter paths: the app's own
- * tables (SDK db.table().list(), the Banco panel and its CSV export) and the house datasets (SDK
- * api.dataset().list()). The SDK's TypeScript `Operator` union lists the same values
- * (resources/project-template/src/lib/promobuilder.ts; checked by a test).
- *
- * The two paths do not mean exactly the same thing by every operator, and that is on purpose:
+ * App tables and house datasets do not mean exactly the same thing by every operator, on purpose:
  * - `ne` keeps NULL rows on app tables (SQLite "x <> v" alone drops them, which surprised apps
  *   filtering optional columns) and drops them on datasets (plain SQL, the same on SQL Server).
  * - `contains`/`startsWith` use SQLite LIKE on app tables (case-insensitive for ASCII only) and
@@ -55,9 +50,6 @@ enum FilterOperator: string
         return $this !== self::IsNull;
     }
 
-    /**
-     * How the operator reads in the Banco panel, in the picker and on the filter chips.
-     */
     public function label(): string
     {
         return match ($this) {
@@ -74,9 +66,6 @@ enum FilterOperator: string
         };
     }
 
-    /**
-     * Whether $value is a valid operand (JSON-decoded) for this operator.
-     */
     public function accepts(mixed $value): bool
     {
         return match ($this) {
@@ -88,9 +77,6 @@ enum FilterOperator: string
         };
     }
 
-    /**
-     * The operand typed into the Banco panel's filter box, as the filter carries it.
-     */
     public function fromPanelText(string $text): mixed
     {
         return match ($this) {
@@ -101,8 +87,6 @@ enum FilterOperator: string
     }
 
     /**
-     * SQLite condition on an app table, with its bindings. $quoted is the quoted column name.
-     *
      * @return array{0: string, 1: list<mixed>}
      */
     public function appTableSql(string $quoted, mixed $value): array
@@ -124,9 +108,6 @@ enum FilterOperator: string
         };
     }
 
-    /**
-     * Adds the condition to a query on a house dataset (SQL Server, or SQLite in dev and tests).
-     */
     public function applyToDataset(Builder $query, string $column, mixed $value): void
     {
         $like = 'lower('.$query->getGrammar()->wrap($column).") like ? escape '!'";
@@ -138,7 +119,6 @@ enum FilterOperator: string
             self::Gte => $query->where($column, '>=', $value),
             self::Lt => $query->where($column, '<', $value),
             self::Lte => $query->where($column, '<=', $value),
-            // Same case rule on both engines: lower() on both sides (.ai/rules/database.md).
             self::Contains => $query->whereRaw($like, ['%'.self::escapeDatasetLike(mb_strtolower((string) $value)).'%']),
             self::StartsWith => $query->whereRaw($like, [self::escapeDatasetLike(mb_strtolower((string) $value)).'%']),
             self::In => $query->whereIn($column, (array) $value),

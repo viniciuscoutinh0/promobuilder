@@ -11,8 +11,7 @@ use App\Models\User;
 
 /**
  * Admins see production data without answering for it (they are not its owner): each look, copy
- * or export is recorded. Views are kept to one record per admin and table every 10 minutes, since
- * every page, filter and sort of the Banco panel is a read.
+ * or export is recorded. Views are thinned out: every page, filter and sort of the panel is a read.
  */
 final readonly class RecordAdminRead
 {

@@ -13,9 +13,6 @@ use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 
-/**
- * Applies a version's pending migrations to the production database, as part of publishing it.
- */
 final readonly class MigrateProductionDatabase
 {
     public function __construct(
@@ -24,10 +21,10 @@ final readonly class MigrateProductionDatabase
     ) {}
 
     /**
-     * @param  list<string>  $confirmedDrops  Destructive statements the publisher saw and confirmed.
+     * @param  list<string>  $confirmedDrops
      *
-     * @throws PublishNeedsConfirmation when pending migrations remove data the publisher did not confirm.
-     * @throws ProductionMigrationFailed when a migration fails; production keeps its schema.
+     * @throws PublishNeedsConfirmation
+     * @throws ProductionMigrationFailed
      */
     public function handle(Version $version, array $confirmedDrops): void
     {

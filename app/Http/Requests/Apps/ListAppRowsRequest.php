@@ -13,9 +13,6 @@ use App\Services\AppData\AppTableStore;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * db.table(name).list(...): filters, ordering and columns are checked against the table's schema.
- */
 final class ListAppRowsRequest extends FormRequest
 {
     use ValidatesListing;

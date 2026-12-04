@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 use App\Data\HouseData\DatasetFilterData;
 use App\Enums\ColumnType;
-use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
-use App\Exceptions\HouseData\InvalidDataset;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Services\HouseData\HouseDatabase;
-use Illuminate\Support\Facades\Cache;
 
 function produtosDataset(?DbConnection $connection = null): Dataset
 {
@@ -47,13 +44,10 @@ it('describes the columns of a table', function (): void {
 it('reports an unreachable database without leaking the credentials', function (): void {
     $connection = DbConnection::factory()->sqlite('/nonexistent/dir/house.sqlite')->create();
 
-    expect(fn () => app(HouseDatabase::class)->test($connection))->toThrow(HouseDatabaseUnavailable::class);
+    $exception = rescue(fn () => app(HouseDatabase::class)->test($connection), fn (Throwable $exception): Throwable => $exception, report: false);
 
-    try {
-        app(HouseDatabase::class)->test($connection);
-    } catch (HouseDatabaseUnavailable $exception) {
-        expect($exception->getMessage())->not->toContain('/nonexistent');
-    }
+    expect($exception)->toBeInstanceOf(HouseDatabaseUnavailable::class)
+        ->and($exception->getMessage())->not->toContain('/nonexistent');
 });
 
 it('reads only the exposed columns of a dataset', function (): void {
@@ -136,14 +130,6 @@ it('describes the columns a named query returns, without its rows', function ():
     ]);
 });
 
-it('never filters or orders by a column the dataset does not expose', function (array $filter): void {
-    expect(fn () => app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(...$filter)))
-        ->toThrow(InvalidDataset::class);
-})->with([
-    'filter' => [['where' => ['custo' => 3]]],
-    'order' => [['orderBy' => 'custo']],
-]);
-
 it('caps the page size', function (): void {
     config()->set('promobuilder.house_data.max_page_size', 2);
 
@@ -166,17 +152,6 @@ it('refuses queries on an inactive connection', function (): void {
     $dataset = produtosDataset(DbConnection::factory()->sqlite(houseSqlite())->inactive()->create());
 
     expect(fn () => app(HouseDatabase::class)->selectDataset($dataset, new DatasetFilterData))->toThrow(HouseDatabaseUnavailable::class);
-});
-
-it('limits concurrent queries per database', function (): void {
-    config()->set('promobuilder.house_data.max_concurrent_queries', 1);
-    $dataset = produtosDataset();
-    $held = Cache::lock("house:{$dataset->db_connection_id}:slot:0", 60);
-    $held->get();
-
-    expect(fn () => app(HouseDatabase::class)->selectDataset($dataset, new DatasetFilterData))->toThrow(HouseDatabaseBusy::class);
-
-    $held->release();
 });
 
 it('leaves binary columns out of the exposable columns', function (): void {

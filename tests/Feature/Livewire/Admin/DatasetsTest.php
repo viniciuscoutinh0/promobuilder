@@ -24,7 +24,7 @@ it('creates a dataset from a table and chosen columns', function (): void {
         ->assertHasNoErrors()
         ->assertSee('Produtos');
 
-    expect(Dataset::query()->sole()->columns)->toBe([['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string']]);
+    expect(array_keys(Dataset::query()->sole()->columnTypes()))->toBe(['id', 'nome']);
 });
 
 it('requires an api name in the SDK format', function (): void {
