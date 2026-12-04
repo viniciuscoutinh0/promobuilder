@@ -99,7 +99,7 @@ it('stores a round of questions and stops before another model step', function (
 
     $this->answer->refresh();
     expect($this->answer->status)->toBe(MessageStatus::Completed)
-        ->and($this->answer->questions[0]['title'])->toBe('Quem usa o app?')
+        ->and($this->answer->questions[0]->title)->toBe('Quem usa o app?')
         ->and($this->answer->steps)->toBe(1)
         ->and($this->answer->content)->not->toContain('não deve acontecer')
         ->and($this->project->versions()->count())->toBe(0);
@@ -175,7 +175,7 @@ it('keeps interviewing in the planning mode until the round limit', function (in
     $this->prompt->update(['plan_mode' => true]);
     $request = $this->prompt;
     for ($round = 0; $round < $roundsAsked; $round++) {
-        Message::factory()->for($this->project)->assistant()->create(['plan_mode' => true, 'questions' => [['id' => 'q1', 'title' => 'x', 'type' => 'single', 'options' => []]]]);
+        Message::factory()->for($this->project)->questionRound()->create(['plan_mode' => true]);
         $request = Message::factory()->for($this->project)->create(['kind' => MessageKind::Answers, 'plan_mode' => true]);
     }
 

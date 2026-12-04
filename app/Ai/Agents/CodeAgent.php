@@ -116,6 +116,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'planning' => $this->interview->planning,
             'round' => $this->interview->round,
             'maxRounds' => Interview::MAX_ROUNDS,
+            'maxQuestions' => Interview::MAX_QUESTIONS,
             'spec' => in_array('SPEC.md', $paths, true)
                 ? Str::limit(trim($this->workspace->readFile($this->project, 'SPEC.md')), self::MAX_SPEC_CHARS)
                 : null,

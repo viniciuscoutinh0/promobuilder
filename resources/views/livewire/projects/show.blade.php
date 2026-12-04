@@ -62,8 +62,8 @@
                             <flux:icon.wrench-screwdriver variant="mini" class="size-4 shrink-0" />
                             <span>Correção automática do build{{ $message->autofix_attempt ? ' · tentativa '.$message->autofix_attempt : '' }}</span>
                         </div>
-                    @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null)
-                        <x-chat.answers :message="$message" />
+                    @elseif ($message->kind === \App\Enums\MessageKind::Answers && $message->answers !== null && ($round = $this->messages->get($loop->index - 1))?->questions !== null)
+                        <x-chat.answers :questions="$round->questions" :answers="$message->answers" />
                     @elseif ($message->role === \App\Enums\MessageRole::User)
                         <div class="flex max-w-[85%] flex-col items-end gap-1.5">
                             <div class="rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Data\Chat\QuestionData;
 use App\Enums\BuildStatus;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\ProjectFileStatus;
+use App\Enums\QuestionType;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
@@ -164,13 +166,7 @@ it('starts a new series of runtime fixes after a prompt of the person', function
 
 function openRound(Project $project): Message
 {
-    return Message::factory()->for($project)->assistant()->create([
-        'content' => 'Antes de começar, preciso de algumas respostas.',
-        'questions' => [['id' => 'q1', 'title' => 'Quem usa o app?', 'type' => 'single', 'options' => [
-            ['id' => 'q1o1', 'label' => 'A equipe da loja', 'description' => 'Só funcionários.', 'recommended' => true],
-            ['id' => 'q1o2', 'label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
-        ]]],
-    ]);
+    return Message::factory()->for($project)->questionRound()->create();
 }
 
 it('shows the open round as a questionnaire to people who edit the project', function (): void {
@@ -193,7 +189,7 @@ it('shows the round without the questionnaire to viewers', function (): void {
     Livewire::actingAs($viewer)->test(Show::class, ['project' => $project])
         ->assertSee('Quem usa o app?')
         ->assertDontSee('Enviar respostas')
-        ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
+        ->call('answerQuestions', $project->messages()->sole()->id, ['q1' => ['options' => ['q1o1'], 'other' => null], 'q2' => ['options' => ['q2o1'], 'other' => null]]);
 
     expect($project->messages()->count())->toBe(1);
 });
@@ -290,7 +286,7 @@ it('sends the answers of the open round', function (): void {
     $round = openRound($project);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o2'], 'other' => null]])
+        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o2'], 'other' => null], 'q2' => ['options' => ['q2o1'], 'other' => null]])
         ->assertHasNoErrors();
 
     $request = $project->messages()->where('role', MessageRole::User->value)->sole();
@@ -315,7 +311,10 @@ it('takes a message typed while a round is open as a free answer that closes it'
 it('shows answered rounds as a read-only summary', function (): void {
     $project = Project::factory()->create();
     openRound($project);
-    Message::factory()->for($project)->create(['kind' => MessageKind::Answers, 'content' => "Respostas:\n- Quem usa o app? → Toda a empresa"]);
+    Message::factory()->for($project)->create(['kind' => MessageKind::Answers, 'content' => 'Respostas: …', 'answers' => [
+        'q1' => ['options' => ['q1o2'], 'other' => null],
+        'q2' => ['options' => ['q2o1'], 'other' => null],
+    ]]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSee('Respostas')
@@ -352,7 +351,7 @@ it('keeps answers in the planning mode of their round', function (): void {
     $round->update(['plan_mode' => true]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o1'], 'other' => null]]);
+        ->call('answerQuestions', $round->id, ['q1' => ['options' => ['q1o1'], 'other' => null], 'q2' => ['options' => ['q2o1'], 'other' => null]]);
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->plan_mode)->toBeTrue();
 });
@@ -534,13 +533,7 @@ it('enters only the messages that arrive after the page opened', function (): vo
 
 it('slides between the steps of the questionnaire and draws the check of a chosen option', function (): void {
     $project = Project::factory()->create();
-    Message::factory()->for($project)->assistant()->create([
-        'content' => 'Antes de começar, preciso de algumas respostas.',
-        'questions' => [['id' => 'q1', 'title' => 'Quem usa o app?', 'type' => 'single', 'options' => [
-            ['id' => 'q1o1', 'label' => 'Funcionários', 'description' => 'Só funcionários.', 'recommended' => true],
-            ['id' => 'q1o2', 'label' => 'Toda a empresa', 'description' => 'Qualquer login.', 'recommended' => false],
-        ]]],
-    ]);
+    openRound($project);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
         ->assertSeeHtml('class="t-page-slide')
@@ -757,19 +750,25 @@ it('shows no actions line for answers without tool calls', function (): void {
         ->assertDontSee('ação executada');
 });
 
-it('shows sent answers as questions over chips of the chosen options', function (): void {
+it('shows sent answers as the questions of their round over chips of the chosen options', function (): void {
     $project = Project::factory()->create();
+    Message::factory()->for($project)->questionRound([
+        QuestionData::numbered(1, 'O que você quer ver → além do nome?', QuestionType::Multiple, [
+            ['label' => 'Categoria e marca', 'description' => 'a', 'recommended' => true],
+            ['label' => 'Preço', 'description' => 'b', 'recommended' => false],
+            ['label' => 'Estoque', 'description' => 'c', 'recommended' => false],
+        ]),
+    ])->create();
     Message::factory()->for($project)->create([
         'user_id' => $project->owner_id,
         'kind' => MessageKind::Answers,
-        'answers' => ['q1' => ['options' => ['q1o1'], 'other' => null]],
-        'content' => "Respostas:\n- O que você quer ver → além do nome? → Categoria e marca; Preço; Outro: Validade",
+        'answers' => ['q1' => ['options' => ['q1o1', 'q1o2'], 'other' => 'Validade']],
+        'content' => 'Respostas: …',
     ]);
 
     Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])
-        ->assertSeeHtml('<dt class="text-xs text-zinc-500 dark:text-zinc-400">O que você quer ver → além do nome?</dt>')
-        ->assertSeeHtml('dark:bg-white/10 dark:text-zinc-100">Categoria e marca</span>')
-        ->assertSeeHtml('dark:text-zinc-100">Preço</span>')
+        ->assertSeeInOrder(['O que você quer ver → além do nome?', 'Categoria e marca', 'Preço', 'Validade'])
+        ->assertDontSee('Estoque')
         ->assertSeeHtml('border-dashed');
 });
 

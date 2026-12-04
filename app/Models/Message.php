@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Chat\AnswerData;
+use App\Data\Chat\QuestionData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\SpecDraftState;
 use Database\Factories\MessageFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,9 +71,6 @@ final class Message extends Model
     }
 
     /**
-     * @return array<string, string>
-     */
-    /**
      * An agent answer the person stopped (not a cancelled round of questions, shown in its questionnaire).
      */
     public function isCancelledAnswer(): bool
@@ -86,6 +86,61 @@ final class Message extends Model
         return "generation:{$this->id}:cancelled";
     }
 
+    /**
+     * The round of questions an agent answer asked (ADR 0005).
+     *
+     * @return Attribute<list<QuestionData>|null, list<QuestionData|array<string, mixed>>|null>
+     */
+    protected function questions(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value): ?array => $value === null
+                ? null
+                : array_map(QuestionData::fromArray(...), array_values(json_decode($value, true, flags: JSON_THROW_ON_ERROR))),
+            set: fn (?array $questions): ?string => $questions === null
+                ? null
+                : json_encode(array_map(
+                    fn (QuestionData|array $question): array => $question instanceof QuestionData ? $question->toArray() : QuestionData::fromArray($question)->toArray(),
+                    array_values($questions),
+                ), JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * A person's answers to a round, by question id.
+     *
+     * @return Attribute<array<string, AnswerData>|null, array<string, AnswerData|array<string, mixed>>|null>
+     */
+    protected function answers(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value): ?array => $value === null
+                ? null
+                : array_map(AnswerData::fromArray(...), json_decode($value, true, flags: JSON_THROW_ON_ERROR)),
+            set: fn (?array $answers): ?string => $answers === null
+                ? null
+                : json_encode(array_map(
+                    fn (AnswerData|array $answer): array => $answer instanceof AnswerData ? $answer->toArray() : AnswerData::fromArray($answer)->toArray(),
+                    $answers,
+                ), JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * Ids of the catalog skills tagged on a request (ADR 0008).
+     *
+     * @return Attribute<list<int>|null, list<int>|null>
+     */
+    protected function skills(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value): ?array => $value === null
+                ? null
+                : array_values(array_map(intval(...), json_decode($value, true, flags: JSON_THROW_ON_ERROR))),
+            set: fn (?array $skills): ?string => $skills === null || $skills === [] ? null : json_encode(array_values($skills), JSON_THROW_ON_ERROR),
+        );
+    }
+
     protected function casts(): array
     {
         return [
@@ -98,12 +153,9 @@ final class Message extends Model
             'steps' => 'int',
             'tool_calls' => 'int',
             'cached_input_tokens' => 'int',
-            'questions' => 'array',
             'activity' => 'array',
             'attachments' => 'array',
-            'skills' => 'array',
             'spec_state' => SpecDraftState::class,
-            'answers' => 'array',
             'plan_mode' => 'bool',
         ];
     }

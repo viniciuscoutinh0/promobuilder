@@ -10,7 +10,7 @@ use App\Queries\Chat\OpenQuestionRoundQuery;
 
 it('closes the open round without building anything', function (): void {
     $project = Project::factory()->create();
-    $round = Message::factory()->for($project)->assistant()->create(['questions' => [['id' => 'q1', 'title' => 'Quem usa?', 'type' => 'single', 'options' => []]]]);
+    $round = Message::factory()->for($project)->questionRound()->create();
 
     app(CancelInterview::class)->handle($round);
 

@@ -10,6 +10,7 @@ use App\Actions\Chat\SendMessage;
 use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
 use App\Ai\Interview\Interview;
+use App\Data\Chat\QuestionData;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
@@ -172,7 +173,7 @@ final readonly class RunEvalCase
             $round = $this->openRound->handle($project);
 
             if ($round !== null) {
-                $this->answerQuestions->handle($round, $user, $this->recommended((array) $round->questions));
+                $this->answerQuestions->handle($round, $user, $this->recommended($round->questions ?? []));
 
                 continue;
             }
@@ -190,15 +191,14 @@ final readonly class RunEvalCase
     }
 
     /**
-     * @param  list<array{id: string, type: string, options: list<array{id: string, recommended: bool}>}>  $questions
-     * @return array<string, array{options: list<string>, other: null}>
+     * @param  list<QuestionData>  $questions
+     * @return array<string, array{options: list<string>, other: string|null}>
      */
     private function recommended(array $questions): array
     {
         $answers = [];
         foreach ($questions as $question) {
-            $ids = array_values(array_map(fn (array $option): string => $option['id'], array_filter($question['options'], fn (array $option): bool => $option['recommended'])));
-            $answers[$question['id']] = ['options' => $question['type'] === 'single' ? array_slice($ids, 0, 1) : $ids, 'other' => null];
+            $answers[$question->id] = $question->recommendedAnswer()->toArray();
         }
 
         return $answers;
@@ -219,7 +219,7 @@ final readonly class RunEvalCase
 
         return [
             'rounds' => $rounds->count(),
-            'questions' => $rounds->sum(fn (Message $message): int => count((array) $message->questions)),
+            'questions' => $rounds->sum(fn (Message $message): int => count($message->questions ?? [])),
             'specOk' => $specOk,
         ];
     }
