@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AppEnvironment;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +32,19 @@ final class User extends Authenticatable
     public function effectiveDailyTokenLimit(): int
     {
         return $this->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
+    }
+
+    /**
+     * The environments whose app data (the "Banco" panel) the person may see in this project.
+     *
+     * @return list<AppEnvironment>
+     */
+    public function appDataEnvironments(Project $project): array
+    {
+        return array_values(array_filter(
+            AppEnvironment::cases(),
+            fn (AppEnvironment $environment): bool => $this->can('viewAppData', [$project, $environment]),
+        ));
     }
 
     /**

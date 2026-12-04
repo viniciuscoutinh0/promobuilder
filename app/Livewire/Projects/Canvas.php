@@ -6,7 +6,6 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Auth\IssueHostCode;
 use App\Data\Projects\VersionUpdateData;
-use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
 use App\Enums\HostKind;
 use App\Events\VersionUpdated;
@@ -61,8 +60,7 @@ final class Canvas extends Component
     #[Computed]
     public function canSeeData(): bool
     {
-        return collect(AppEnvironment::cases())
-            ->contains(fn (AppEnvironment $environment): bool => Auth::user()->can('viewAppData', [$this->project, $environment]));
+        return Auth::user()->appDataEnvironments($this->project) !== [];
     }
 
     /**

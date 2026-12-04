@@ -122,10 +122,7 @@ final class Database extends Component
     #[Computed]
     public function allowedEnvironments(): array
     {
-        return array_values(array_filter(
-            AppEnvironment::cases(),
-            fn (AppEnvironment $environment): bool => Auth::user()->can('viewAppData', [$this->project, $environment]),
-        ));
+        return Auth::user()->appDataEnvironments($this->project);
     }
 
     /**
