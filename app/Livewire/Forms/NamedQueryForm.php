@@ -8,6 +8,7 @@ use App\Data\HouseData\NamedQueryData;
 use App\Enums\ColumnType;
 use App\Enums\GrantableKind;
 use App\Models\NamedQuery;
+use App\Services\HouseData\ReadOnlySql;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Form;
@@ -76,7 +77,7 @@ final class NamedQueryForm extends Form
             'description' => ['nullable', 'string', 'max:2000'],
             'sql' => ['required', 'string', 'max:20000'],
             'parameters' => ['array', 'max:30'],
-            'parameters.*.name' => ['required', 'string', 'regex:/^[A-Za-z_]\w*\z/', 'distinct'],
+            'parameters.*.name' => ['required', 'string', 'regex:/^'.ReadOnlySql::PARAMETER.'\z/', 'distinct'],
             'parameters.*.type' => ['required', Rule::enum(ColumnType::class)],
             'parameters.*.required' => ['boolean'],
             'is_active' => ['boolean'],

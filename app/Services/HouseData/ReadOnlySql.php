@@ -9,13 +9,18 @@ use App\Exceptions\HouseData\InvalidNamedQuery;
 
 final readonly class ReadOnlySql
 {
+    /**
+     * Name of a :placeholder, without anchors: what a named query's parameters may be called.
+     */
+    public const string PARAMETER = '[A-Za-z_]\w*';
+
     private const string FORBIDDEN = '/\b(insert|update|delete|merge|drop|alter|create|truncate|exec|execute|grant|revoke|deny|into|openrowset|opendatasource|openquery|openxml|bulk|backup|restore|shutdown|waitfor|dbcc|reconfigure|kill|use|set|declare|xp_\w+|sp_\w+)\b/i';
 
     /**
      * One pass, leftmost match first: a "--" inside a string stays inside the string, and a quote
      * inside a comment or a [bracketed] / "quoted" identifier never opens a string.
      */
-    private const string TOKENS = "/'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\\[(?:[^\\]]|\\]\\])*\\]|--[^\\n]*|\\/\\*.*?\\*\\/|(?<![:\\w]):([A-Za-z_]\\w*)/s";
+    private const string TOKENS = "/'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\\[(?:[^\\]]|\\]\\])*\\]|--[^\\n]*|\\/\\*.*?\\*\\/|(?<![:\\w]):(".self::PARAMETER.')/s';
 
     public function assertRead(string $sql): void
     {
