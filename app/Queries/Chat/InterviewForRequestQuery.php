@@ -17,6 +17,8 @@ use App\Models\Message;
  */
 final readonly class InterviewForRequestQuery
 {
+    public function __construct(private PreviousRequestQuery $previousRequest) {}
+
     public function handle(Message $request): Interview
     {
         if ($request->plan_mode && in_array($request->kind, [MessageKind::Prompt, MessageKind::Answers], true)) {
@@ -32,11 +34,7 @@ final readonly class InterviewForRequestQuery
     {
         $start = $request->kind === MessageKind::Prompt
             ? $request->id
-            : (int) $request->project->messages()
-                ->where('id', '<', $request->id)
-                ->where('role', MessageRole::User->value)
-                ->where('kind', MessageKind::Prompt->value)
-                ->max('id');
+            : $this->previousRequest->handle($request, MessageKind::Prompt)->id ?? 0;
 
         return $request->project->messages()
             ->where('id', '>', $start)

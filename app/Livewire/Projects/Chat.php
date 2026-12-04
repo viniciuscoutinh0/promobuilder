@@ -39,6 +39,7 @@ use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\Version;
+use App\Queries\Chat\ConversationQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
@@ -117,7 +118,7 @@ final class Chat extends Component
     #[Computed]
     public function conversation(): ConversationData
     {
-        return new ConversationData($this->project->messages()->with('user')->oldest('id')->get());
+        return app(ConversationQuery::class)->handle($this->project);
     }
 
     /**
@@ -220,7 +221,7 @@ final class Chat extends Component
      */
     public function cancelInterview(int $messageId): void
     {
-        $round = $this->conversation->openRound();
+        $round = $this->conversation->openRound;
 
         if (! $this->allowed('update') || $round?->id !== $messageId) {
             return;
@@ -236,11 +237,11 @@ final class Chat extends Component
      */
     public function skipQuestions(int $messageId): void
     {
-        if (! $this->allowed('update') || $this->conversation->openRound()?->id !== $messageId) {
+        if (! $this->allowed('update') || $this->conversation->openRound?->id !== $messageId) {
             return;
         }
 
-        $this->watch($this->orToastRefusal(fn (): Message => app(BuildFromSpec::class)->handle($this->project, Auth::user(), $this->conversation->pendingDraft(), skippingQuestions: true)));
+        $this->watch($this->orToastRefusal(fn (): Message => app(BuildFromSpec::class)->handle($this->project, Auth::user(), $this->conversation->pendingDraft, skippingQuestions: true)));
     }
 
     /**
@@ -248,7 +249,7 @@ final class Chat extends Component
      */
     public function approveSpec(): void
     {
-        $draft = $this->conversation->pendingDraft();
+        $draft = $this->conversation->pendingDraft;
 
         if ($draft === null || ! $this->allowed('update')) {
             return;
@@ -259,7 +260,7 @@ final class Chat extends Component
 
     public function discardSpec(): void
     {
-        $draft = $this->conversation->pendingDraft();
+        $draft = $this->conversation->pendingDraft;
 
         if ($draft !== null && $this->allowed('update')) {
             app(DiscardSpecDraft::class)->handle($draft);
@@ -269,7 +270,7 @@ final class Chat extends Component
 
     public function editSpec(): void
     {
-        $draft = $this->conversation->pendingDraft();
+        $draft = $this->conversation->pendingDraft;
 
         if ($draft === null || ! $this->allowed('update')) {
             return;
@@ -281,7 +282,7 @@ final class Chat extends Component
 
     public function saveSpec(): void
     {
-        $draft = $this->conversation->pendingDraft();
+        $draft = $this->conversation->pendingDraft;
 
         if ($draft === null || ! $this->allowed('update')) {
             return;
@@ -302,7 +303,7 @@ final class Chat extends Component
 
     public function retry(int $answerId): void
     {
-        $answer = $this->conversation->retryable();
+        $answer = $this->conversation->retryable;
 
         if (! $this->allowed('update') || $answer?->id !== $answerId) {
             return;
@@ -320,7 +321,7 @@ final class Chat extends Component
             return;
         }
 
-        $answer = $this->conversation->activeAnswer();
+        $answer = $this->conversation->activeAnswer;
 
         if ($answer !== null && app(CancelGeneration::class)->handle($answer)) {
             $this->liveMessageId = null;
@@ -550,9 +551,9 @@ final class Chat extends Component
 
         return view('livewire.projects.chat', [
             'conversation' => $conversation,
-            'openRoundId' => $conversation->openRound()?->id,
-            'pendingDraftId' => $conversation->pendingDraft()?->id,
-            'retryableId' => $conversation->retryable()?->id,
+            'openRoundId' => $conversation->openRound?->id,
+            'pendingDraftId' => $conversation->pendingDraft?->id,
+            'retryableId' => $conversation->retryable?->id,
             'busy' => $conversation->isBusy(),
             'feedbackReasons' => FeedbackReason::cases(),
         ]);

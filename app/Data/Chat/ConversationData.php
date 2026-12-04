@@ -8,62 +8,32 @@ use App\Enums\MessageKind;
 use App\Enums\MessagePresentation;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Enums\SpecDraftState;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Collection;
 
+/**
+ * A project's chat as the page shows it. Which messages the person may act on is decided by
+ * ConversationQuery with the same queries the Actions check.
+ */
 final readonly class ConversationData
 {
     /**
      * @param  Collection<int, Message>  $messages  Oldest first.
+     * @param  Message|null  $openRound  The agent's round of questions nobody answered yet.
+     * @param  Message|null  $pendingDraft  The spec draft waiting for the person's decision.
+     * @param  Message|null  $retryable  The answer "Refazer" runs again.
      */
-    public function __construct(public Collection $messages) {}
-
-    /**
-     * The agent's round of questions nobody answered yet: the last message, when it asks.
-     */
-    public function openRound(): ?Message
-    {
-        $last = $this->messages->last();
-
-        return $last?->awaitsAnswers() === true ? $last : null;
-    }
-
-    public function pendingDraft(): ?Message
-    {
-        return $this->messages->last(fn (Message $message): bool => $message->spec_state === SpecDraftState::Pending);
-    }
-
-    public function activeAnswer(): ?Message
-    {
-        return $this->messages->first(fn (Message $message): bool => ! $message->status->isFinal());
-    }
+    public function __construct(
+        public Collection $messages,
+        public ?Message $activeAnswer,
+        public ?Message $openRound,
+        public ?Message $pendingDraft,
+        public ?Message $retryable,
+    ) {}
 
     public function isBusy(): bool
     {
-        return $this->activeAnswer() !== null;
-    }
-
-    /**
-     * The answer "Refazer" runs again: only the last one, finished, and answering a typed request.
-     */
-    public function retryable(): ?Message
-    {
-        $answer = $this->messages->last(fn (Message $message): bool => $message->role === MessageRole::Assistant);
-
-        if ($answer === null || $this->isBusy()) {
-            return null;
-        }
-
-        return $this->requestOf($answer)?->kind === MessageKind::Prompt ? $answer : null;
-    }
-
-    /**
-     * The last request a person sent before the message (PreviousRequestQuery, in memory).
-     */
-    public function requestOf(Message $message): ?Message
-    {
-        return $this->messages->last(fn (Message $candidate): bool => $candidate->id < $message->id && $candidate->role === MessageRole::User);
+        return $this->activeAnswer !== null;
     }
 
     /**

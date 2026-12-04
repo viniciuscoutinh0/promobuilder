@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * How the chat shows a message (ConversationData::presentation).
+ * How the chat shows a message.
  */
 enum MessagePresentation
 {
