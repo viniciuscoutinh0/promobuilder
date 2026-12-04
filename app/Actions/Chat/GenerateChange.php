@@ -404,11 +404,8 @@ final readonly class GenerateChange
         return '[Files edited by hand since your last change; read them before editing: '.implode(', ', $files)."]\n\n";
     }
 
-    /**
-     * Live updates are best effort: a WebSocket outage must not fail the run.
-     */
     private function broadcast(Message $answer, string $content, ?string $activity = null): void
     {
-        rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, $answer->status, $content, $activity));
+        GenerationUpdated::send($answer, $content, $activity);
     }
 }

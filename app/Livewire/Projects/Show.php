@@ -18,6 +18,8 @@ use App\Actions\Preview\IssuePreviewCode;
 use App\Actions\Projects\RenameProject;
 use App\Actions\Versions\RestoreVersion;
 use App\Ai\Prompts\QuotedBlock;
+use App\Data\Chat\GenerationUpdateData;
+use App\Data\Projects\VersionUpdateData;
 use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
 use App\Enums\FeedbackRating;
@@ -26,6 +28,8 @@ use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\ProjectFileStatus;
+use App\Events\GenerationUpdated;
+use App\Events\VersionUpdated;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Chat\InvalidAnswers;
@@ -794,16 +798,17 @@ final class Show extends Component
     }
 
     /**
-     * @param  array{message_id: int, status: string, content: string, activity: ?string}  $payload
+     * @param  array{message_id: int, status: string, content: string, activity?: ?string}  $payload
      */
-    #[On('echo-private:projects.{project.id},.generation.updated')]
+    #[On(GenerationUpdated::ON)]
     public function onGenerationUpdated(array $payload): void
     {
-        $this->liveMessageId = $payload['message_id'];
-        $this->liveContent = $payload['content'];
-        $this->liveActivity = $payload['activity'] ?? $this->liveActivity;
+        $update = GenerationUpdateData::fromPayload($payload);
+        $this->liveMessageId = $update->messageId;
+        $this->liveContent = $update->content;
+        $this->liveActivity = $update->activity ?? $this->liveActivity;
 
-        if (MessageStatus::from($payload['status'])->isFinal()) {
+        if ($update->status->isFinal()) {
             $this->liveMessageId = null;
             $this->liveActivity = null;
             unset($this->messages, $this->versions, $this->currentVersion, $this->openRoundId, $this->pendingDraft, $this->specReadyId, $this->isBuilding, $this->isGenerating, $this->retryableAnswerId);
@@ -813,13 +818,13 @@ final class Show extends Component
     /**
      * @param  array{version_id: int, number: int, build_status: string}  $payload
      */
-    #[On('echo-private:projects.{project.id},.version.updated')]
+    #[On(VersionUpdated::ON)]
     public function onVersionUpdated(array $payload): void
     {
         $this->project->refresh();
         unset($this->versions, $this->currentVersion, $this->messages, $this->openRoundId, $this->pendingDraft, $this->specReadyId, $this->hasBuiltPreview, $this->isBuilding);
 
-        if ($payload['build_status'] === 'succeeded') {
+        if (VersionUpdateData::fromPayload($payload)->buildStatus === BuildStatus::Succeeded) {
             $this->dispatch('preview-reload');
         }
     }

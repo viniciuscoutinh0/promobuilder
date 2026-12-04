@@ -17,7 +17,7 @@ it('cancels a queued answer at once and tells the people watching', function ():
     expect(app(CancelGeneration::class)->handle($answer))->toBeTrue()
         ->and($answer->refresh()->status)->toBe(MessageStatus::Cancelled)
         ->and(app(CancellationRequestedQuery::class)->handle($answer))->toBeTrue();
-    Event::assertDispatched(GenerationUpdated::class, fn (GenerationUpdated $event): bool => $event->status === MessageStatus::Cancelled);
+    Event::assertDispatched(GenerationUpdated::class, fn (GenerationUpdated $event): bool => $event->update->status === MessageStatus::Cancelled);
 });
 
 it('cancels a running answer, which the run notices at its next event', function (): void {

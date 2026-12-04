@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Code\SaveFileEdit;
+use App\Events\VersionUpdated;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Livewire\Concerns\AuthorizesProject;
@@ -132,7 +133,7 @@ final class Code extends Component
         Flux::toast($version === null ? 'Nada mudou.' : "Salvo como versão {$version->number}.");
     }
 
-    #[On('echo-private:projects.{project.id},.version.updated')]
+    #[On(VersionUpdated::ON)]
     public function refreshFiles(): void
     {
         unset($this->files);
