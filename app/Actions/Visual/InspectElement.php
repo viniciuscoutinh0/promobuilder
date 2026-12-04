@@ -10,9 +10,6 @@ use App\Models\Project;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 
-/**
- * Reads the element picked in the preview from the project's current code.
- */
 final readonly class InspectElement
 {
     public function __construct(

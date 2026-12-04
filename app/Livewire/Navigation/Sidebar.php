@@ -16,8 +16,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * The app navigation (docs/design.md, "Layout inspirado no Lovable"): new, search (Ctrl K),
- * projects, recent projects and the admin section with the pending access requests.
+ * The app navigation (docs/design.md, "Layout inspirado no Lovable").
  */
 final class Sidebar extends Component
 {

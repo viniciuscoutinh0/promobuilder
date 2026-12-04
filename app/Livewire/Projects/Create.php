@@ -23,10 +23,6 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-/**
- * The start screen: one request creates the project, names it and sends the request to the agent
- * (docs/design.md, "Layout inspirado no Lovable").
- */
 #[Title('Novo projeto')]
 final class Create extends Component
 {
@@ -87,9 +83,6 @@ final class Create extends Component
         $this->pendingUploads = [];
     }
 
-    /**
-     * Takes a file off the first request.
-     */
     public function detach(int $index): void
     {
         $this->authorize('create', Project::class);

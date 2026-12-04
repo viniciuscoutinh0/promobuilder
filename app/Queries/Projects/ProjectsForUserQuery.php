@@ -13,8 +13,6 @@ use Illuminate\Support\Str;
 final readonly class ProjectsForUserQuery
 {
     /**
-     * The person's projects, most recently changed first, filtered by name and by who owns them.
-     *
      * @return Collection<int, Project>
      */
     public function handle(User $user, string $search = '', ProjectScope $scope = ProjectScope::All): Collection

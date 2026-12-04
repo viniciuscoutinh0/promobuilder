@@ -1,12 +1,4 @@
-// Build agent for generated React projects.
-// Receives POST /build {project, sha, version, checks, dbLimits}, exports the commit from the project's Git
-// repository, type checks it with tsc (with checks: type check, tests and lint errors in the
-// isolated checker container), runs "vite build" against the shared template node_modules
-// and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
-// reporter, element picker) and the published app to /builds/{project}/live/{version} (none of those).
-// POST /check runs the type check, tests and lint of a commit in the isolated checker container.
-// POST /visual/inspect and /visual/apply read and change one JSX element of a file sent in the
-// body (Visual Edits); they touch no file. Holds no secrets and has no database access.
+// Build agent for generated React projects. Has no database access.
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";

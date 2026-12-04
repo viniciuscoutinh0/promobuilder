@@ -25,10 +25,6 @@ use Illuminate\Support\Facades\Http;
  */
 final readonly class BuilderClient
 {
-    /**
-     * Builds a version of the project into its preview and published outputs, behind the project's
-     * build gate (Project::buildRunsChecks()).
-     */
     public function build(Project $project, Version $version): BuildResultData
     {
         try {

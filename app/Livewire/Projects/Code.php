@@ -49,8 +49,6 @@ final class Code extends Component
     }
 
     /**
-     * The files chunked by folder, root files first, so the list shows short names under a folder heading.
-     *
      * @return array<string, list<string>>
      */
     #[Computed]

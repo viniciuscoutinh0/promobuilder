@@ -19,9 +19,6 @@ enum HostKind: string
     case Preview = 'preview';
     case App = 'app';
 
-    /**
-     * Name of the host's subdomain parameter in routes/preview.php and routes/apps.php.
-     */
     public function routeParameter(): string
     {
         return match ($this) {
@@ -30,9 +27,6 @@ enum HostKind: string
         };
     }
 
-    /**
-     * Prefix of the host's route names (preview.auth, apps.check...).
-     */
     public function routeName(): string
     {
         return match ($this) {
@@ -46,9 +40,6 @@ enum HostKind: string
         return Project::query()->where($this->projectColumn(), $subdomain)->first();
     }
 
-    /**
-     * Ability of ProjectPolicy a session of this host needs, on every request.
-     */
     public function ability(): string
     {
         return match ($this) {
@@ -58,9 +49,6 @@ enum HostKind: string
     }
 
     /**
-     * The version whose build this host serves: the newest built one on the preview, the published
-     * one on the app.
-     *
      * @return HasOne<Version, Project>|BelongsTo<Version, Project>
      */
     public function servedVersion(Project $project): HasOne|BelongsTo

@@ -40,12 +40,13 @@ return [
 
     'builder' => [
         'url' => env('BUILDER_URL', 'http://builder_builder:8080'),
-        // Build gate (checks, up to 100 s, waiting included) plus tsc and both vite builds (120 s).
+        // Above the builder's CHECK_TIMEOUT_MS plus BUILD_TIMEOUT_MS (.docker/builder/server.mjs), so
+        // the builder reports its own timeout first.
         'timeout' => (int) env('BUILDER_TIMEOUT', 260),
         // Shared with the builder only: the checker container, which runs untrusted tests next to
         // the builder, must not be able to start builds.
         'token' => env('BUILDER_TOKEN'),
-        // Type check, tests and lint of one commit (the checker itself stops at 90 s).
+        // Above the checker's CHECK_TIMEOUT_MS (.docker/builder/checker.mjs), so it reports its own timeout first.
         'check_timeout' => (int) env('BUILDER_CHECK_TIMEOUT', 120),
     ],
 

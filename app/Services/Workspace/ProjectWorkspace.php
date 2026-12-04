@@ -43,9 +43,6 @@ final readonly class ProjectWorkspace
         return rtrim((string) config('promobuilder.workspaces_path'), '/').'/'.$project->public_id;
     }
 
-    /**
-     * Copies the template into a new repository and returns the initial commit.
-     */
     public function initialize(Project $project): string
     {
         $path = $this->path($project);
@@ -146,7 +143,7 @@ final readonly class ProjectWorkspace
     }
 
     /**
-     * Commits every pending change. Returns null when the tree did not change.
+     * @return string|null Null when the tree did not change.
      */
     public function commit(Project $project, string $message): ?string
     {
@@ -162,9 +159,8 @@ final readonly class ProjectWorkspace
     }
 
     /**
-     * Stores the working tree, new files included, as a commit object outside every branch and
-     * returns its SHA. HEAD, the branch and the index stay as they are: used to check edits the
-     * agent has not committed yet. Git prunes these objects with its usual garbage collection.
+     * A commit of the working tree outside every branch, to check edits the agent has not
+     * committed yet. Git prunes these objects with its usual garbage collection.
      */
     public function snapshot(Project $project): string
     {
@@ -186,10 +182,6 @@ final readonly class ProjectWorkspace
         $this->resetTo($project, 'HEAD');
     }
 
-    /**
-     * Moves the branch back to an earlier commit, dropping the commits after it and any edit.
-     * Used when an answer is stopped right after its edits were committed.
-     */
     public function resetTo(Project $project, string $sha): void
     {
         $this->git($project, ['reset', '--quiet', '--hard', $sha]);
@@ -216,8 +208,6 @@ final readonly class ProjectWorkspace
     }
 
     /**
-     * Changes between two commits as a unified diff without context lines.
-     *
      * @param  list<string>  $pathspecs  Git pathspecs limiting the diff, e.g. "*.test.ts".
      */
     public function diff(Project $project, string $fromSha, string $toSha, array $pathspecs = []): string

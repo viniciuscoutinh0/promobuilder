@@ -8,10 +8,6 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * Just enough of the person's projects to link to them (sidebar and search): id, name and slug,
- * most recently changed first, without relations.
- */
 final readonly class ProjectLinksForUserQuery
 {
     /**

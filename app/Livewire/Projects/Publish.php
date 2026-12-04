@@ -60,7 +60,6 @@ final class Publish extends Component
     #[Locked]
     public array $pendingDrops = [];
 
-    /** What the confirmation repeats. */
     #[Locked]
     public ?PublicationChange $confirming = null;
 
