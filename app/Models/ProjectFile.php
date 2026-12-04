@@ -36,6 +36,16 @@ final class ProjectFile extends Model
     }
 
     /**
+     * Derived from the extension, which is what the row stores.
+     *
+     * @return Attribute<FileKind, never>
+     */
+    protected function kind(): Attribute
+    {
+        return Attribute::get(fn (): FileKind => $this->type()->kind());
+    }
+
+    /**
      * @return Attribute<string, never>
      */
     protected function localPath(): Attribute
@@ -49,7 +59,6 @@ final class ProjectFile extends Model
     protected function casts(): array
     {
         return [
-            'kind' => FileKind::class,
             'status' => ProjectFileStatus::class,
             'size' => 'int',
             // Not a column: present only when a query selects it (strict mode throws otherwise).

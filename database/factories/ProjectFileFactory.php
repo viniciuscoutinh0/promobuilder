@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -25,7 +24,6 @@ final class ProjectFileFactory extends Factory
             'uploaded_by' => null,
             'name' => 'briefing.docx',
             'extension' => 'docx',
-            'kind' => FileKind::Document,
             'size' => 1024,
             'path' => 'project-files/'.fake()->uuid().'.docx',
             'status' => ProjectFileStatus::Ready,
@@ -48,7 +46,7 @@ final class ProjectFileFactory extends Factory
     public function image(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'name' => 'tela.png', 'extension' => 'png', 'kind' => FileKind::Image, 'path' => 'project-files/'.fake()->uuid().'.png',
+            'name' => 'tela.png', 'extension' => 'png', 'path' => 'project-files/'.fake()->uuid().'.png',
         ]);
     }
 }

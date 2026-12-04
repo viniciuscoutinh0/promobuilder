@@ -86,7 +86,6 @@ final readonly class StoreProjectFile
                 'uploaded_by' => $user->id,
                 'name' => $name,
                 'extension' => $type->value,
-                'kind' => $type->kind(),
                 'size' => (int) $upload->getSize(),
                 'path' => $path,
                 'status' => ProjectFileStatus::Processing,

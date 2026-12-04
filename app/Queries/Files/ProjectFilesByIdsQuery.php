@@ -26,7 +26,7 @@ final readonly class ProjectFilesByIdsQuery
 
         return $project->files()
             ->whereKey($ids)
-            ->select(['id', 'project_id', 'name', 'extension', 'kind', 'size', 'status', 'path'])
+            ->select(['id', 'project_id', 'name', 'extension', 'size', 'status', 'path'])
             ->selectRaw('content is not null as has_text')
             ->get()
             ->keyBy('id');

@@ -11,7 +11,6 @@ use App\Ai\Tools\WriteFile;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
-use App\Enums\FileKind;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Dataset;
@@ -227,8 +226,8 @@ it('gives the agent the project design decisions, or asks it to write them', fun
 it('lists the uploaded files and offers the tools that read them, also when planning', function (): void {
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
-    ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx', 'kind' => FileKind::Spreadsheet, 'summary' => 'Planilha · abas: Lojas (12 linhas)']);
-    ProjectFile::factory()->for($project)->processing()->create(['name' => 'novo.pdf', 'kind' => FileKind::Pdf]);
+    ProjectFile::factory()->for($project)->create(['name' => 'Metas.xlsx', 'extension' => 'xlsx', 'summary' => 'Planilha · abas: Lojas (12 linhas)']);
+    ProjectFile::factory()->for($project)->processing()->create(['name' => 'novo.pdf', 'extension' => 'pdf']);
     $tools = fn (bool $planning): array => collect((codeAgent($project, new Interview(allowed: $planning, planning: $planning)))->tools())
         ->map(fn ($tool): string => $tool->name())->all();
 
