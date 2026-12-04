@@ -28,7 +28,7 @@ final readonly class UsersForAdminQuery
                 'tokens_today' => TokenUsage::query()
                     ->selectRaw('input_tokens + output_tokens')
                     ->whereColumn('token_usages.user_id', 'users.id')
-                    ->whereDate('date', now()->toDateString())
+                    ->today()
                     ->limit(1),
             ])
             ->when(trim($search) !== '', fn ($query) => $query->where(fn ($inner) => $inner

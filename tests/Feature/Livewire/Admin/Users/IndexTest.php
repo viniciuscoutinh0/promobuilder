@@ -40,3 +40,13 @@ it('stops serving the list to an admin demoted while the page is open', function
 
     $component->set('filters.search', 'x')->assertForbidden();
 });
+
+it('shows the daily token limit each user really has', function (): void {
+    config(['promobuilder.default_daily_token_limit' => 200000]);
+    User::factory()->create(['name' => 'Carla Mendes', 'daily_token_limit' => 50000]);
+    User::factory()->create(['name' => 'Diego Ramos', 'daily_token_limit' => null]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSee('/ 50.000')
+        ->assertSee('/ 200.000 (padrão)');
+});

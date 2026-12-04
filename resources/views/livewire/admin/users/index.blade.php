@@ -36,7 +36,7 @@
                             <flux:table.cell>{{ $user->groups->pluck('name')->join(', ') ?: '—' }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">
                                 {{ number_format((int) $user->tokens_today, 0, ',', '.') }}
-                                <span class="text-zinc-400">/ {{ $user->daily_token_limit !== null ? number_format($user->daily_token_limit, 0, ',', '.') : 'padrão' }}</span>
+                                <span class="text-zinc-400">/ {{ number_format($user->effectiveDailyTokenLimit(), 0, ',', '.') }}{{ $user->daily_token_limit === null ? ' (padrão)' : '' }}</span>
                             </flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:dropdown position="bottom" align="end">
