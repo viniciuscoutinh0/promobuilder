@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
 use App\Exceptions\Publishing\BuildNotPublishable;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
-use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
@@ -94,7 +94,7 @@ describe('production database', function (): void {
         $broken = Version::factory()->for($project)->create(['number' => 2, 'app_migrations' => [['name' => '001_x.sql', 'sql' => 'ALTER TABLE nada ADD COLUMN x TEXT;']]]);
 
         expect(fn () => app(PublishVersion::class)->handle($broken, $project->owner))
-            ->toThrow(VersionNotPublishable::class, '001_x.sql');
+            ->toThrow(ProductionMigrationFailed::class, '001_x.sql');
         expect($project->refresh()->published_version_id)->toBe($live->id);
     });
 });

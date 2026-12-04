@@ -8,8 +8,8 @@ use App\Actions\AppData\MigrateProductionDatabase;
 use App\Actions\Projects\LockProject;
 use App\Enums\BuildStatus;
 use App\Exceptions\Publishing\BuildNotPublishable;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
-use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Deployment;
 use App\Models\User;
 use App\Models\Version;
@@ -31,7 +31,7 @@ final readonly class PublishVersion
      *
      * @throws BuildNotPublishable
      * @throws PublishNeedsConfirmation
-     * @throws VersionNotPublishable when the production database refuses the version's migrations.
+     * @throws ProductionMigrationFailed when the production database refuses the version's migrations.
      */
     public function handle(Version $version, User $publisher, array $confirmedDrops = []): Deployment
     {

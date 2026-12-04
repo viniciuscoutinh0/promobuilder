@@ -7,8 +7,8 @@ namespace App\Actions\AppData;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\AppData\InvalidAppSql;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
-use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
@@ -27,7 +27,7 @@ final readonly class MigrateProductionDatabase
      * @param  list<string>  $confirmedDrops  Destructive statements the publisher saw and confirmed.
      *
      * @throws PublishNeedsConfirmation when pending migrations remove data the publisher did not confirm.
-     * @throws VersionNotPublishable when a migration fails; production keeps its schema.
+     * @throws ProductionMigrationFailed when a migration fails; production keeps its schema.
      */
     public function handle(Version $version, array $confirmedDrops): void
     {
@@ -51,11 +51,11 @@ final readonly class MigrateProductionDatabase
 
             $this->migrator->migrate($db, $migrations);
         } catch (InvalidAppSql $exception) {
-            throw VersionNotPublishable::migrationFailed($exception->getMessage());
+            throw ProductionMigrationFailed::because($exception->getMessage());
         } catch (\PDOException $exception) {
             report($exception);
 
-            throw VersionNotPublishable::migrationFailed('the production database is busy or unavailable. Try again.');
+            throw ProductionMigrationFailed::because('the production database is busy or unavailable. Try again.');
         }
     }
 }

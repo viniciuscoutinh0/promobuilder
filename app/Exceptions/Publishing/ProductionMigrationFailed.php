@@ -7,9 +7,9 @@ namespace App\Exceptions\Publishing;
 /**
  * The production database refused the migrations of the version being published.
  */
-final class VersionNotPublishable extends PublishingException
+final class ProductionMigrationFailed extends PublishingException
 {
-    public static function migrationFailed(string $reason): self
+    public static function because(string $reason): self
     {
         return new self("The production database could not be migrated: {$reason}");
     }

@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Actions\Publishing\PublishVersion;
+use App\Actions\Publishing\RollbackPublication;
 use App\Enums\AppAccess;
+use App\Enums\PublicationChange;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Livewire\Projects\Publish;
 use App\Livewire\Projects\Show;
 use App\Models\Group;
@@ -59,6 +62,18 @@ it('rolls back to the previously published version', function (): void {
         ->call('rollback');
 
     expect($project->refresh()->published_version_id)->toBe($first->id);
+});
+
+it('tells the publisher when production refuses the migrations of a rollback', function (): void {
+    $project = Project::factory()->create();
+    $rollback = Mockery::mock(RollbackPublication::class);
+    $rollback->shouldReceive('handle')->andThrow(ProductionMigrationFailed::because('the production database is busy or unavailable. Try again.'));
+    app()->instance(RollbackPublication::class, $rollback);
+
+    Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
+        ->call('rollback')
+        ->assertHasNoErrors()
+        ->assertSet('confirming', null);
 });
 
 it('takes the app offline', function (): void {
@@ -157,12 +172,12 @@ it('asks before publishing migrations that remove production data', function ():
     $component = Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project->refresh()])
         ->set('versionId', $dropping->id)
         ->call('publish')
-        ->assertSet('confirming', 'publish')
+        ->assertSet('confirming', PublicationChange::Publish)
         ->assertSee('DROP TABLE tasks');
 
     expect($project->refresh()->published_version_id)->not->toBe($dropping->id);
 
-    $component->call('publish', true)->assertSet('confirming', null);
+    $component->call('confirm')->assertSet('confirming', null);
 
     expect($project->refresh()->published_version_id)->toBe($dropping->id);
     File::deleteDirectory($databasesPath);
