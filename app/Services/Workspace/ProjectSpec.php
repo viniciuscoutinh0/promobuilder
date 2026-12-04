@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Workspace;
 
 use App\Models\Project;
-use App\Queries\Chat\PendingSpecDraftQuery;
 
 /**
  * The project's functional spec, SPEC.md (ADR 0006): what the planning mode writes as a draft, what an
@@ -25,10 +24,7 @@ final readonly class ProjectSpec
      */
     public const array SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', self::ASSUMED_DECISIONS];
 
-    public function __construct(
-        private ProjectWorkspace $workspace,
-        private PendingSpecDraftQuery $pendingDraft,
-    ) {}
+    public function __construct(private ProjectWorkspace $workspace) {}
 
     public function read(Project $project): ?string
     {
@@ -58,10 +54,8 @@ final readonly class ProjectSpec
      * Writes the pending draft, if any, into the workspace, uncommitted, so a planning run reads and
      * revises it. Returns the SPEC.md the run starts from.
      */
-    public function openDraft(Project $project): ?string
+    public function openDraft(Project $project, ?string $draft): ?string
     {
-        $draft = $this->pendingDraft->handle($project)?->spec_draft;
-
         if ($draft !== null) {
             $this->write($project, $draft);
 

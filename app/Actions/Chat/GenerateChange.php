@@ -14,6 +14,7 @@ use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Models\Project;
 use App\Queries\Chat\InterviewForRequestQuery;
+use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Queries\Skills\MessageSkillsQuery;
 use App\Services\Chat\CancellationSignal;
@@ -34,6 +35,7 @@ final readonly class GenerateChange
         private RecordTokenUsage $recordTokenUsage,
         private CancellationSignal $cancellation,
         private InterviewForRequestQuery $interviewFor,
+        private PendingSpecDraftQuery $pendingDraft,
         private MessageSkillsQuery $messageSkills,
         private ProjectFilesByIdsQuery $filesByIds,
     ) {}
@@ -68,7 +70,7 @@ final readonly class GenerateChange
 
         $interview = $this->interviewFor->handle($prompt);
         // The planning mode works on the pending draft, if any, written in the workspace for this run only.
-        $specBefore = $interview->planning ? $this->spec->openDraft($project) : null;
+        $specBefore = $interview->planning ? $this->spec->openDraft($project, $this->pendingDraft->handle($project)?->spec_draft) : null;
         $requestSkills = $this->messageSkills->handle($prompt->skills ?? []);
         // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
         $answer->skillsUsed()->sync($requestSkills->modelKeys());
