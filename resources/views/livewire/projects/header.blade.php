@@ -29,7 +29,7 @@
                         :disabled="! $this->canEdit || $version->id === $project->current_version_id"
                         wire:click="restore({{ $version->id }})"
                         wire:confirm="Restaurar a versão {{ $version->number }}? O código atual continua no histórico.">
-                        <div class="flex w-full items-center justify-between gap-3" @if ($version->id === $project->current_version_id) data-current-version @endif>
+                        <div class="flex w-full items-center justify-between gap-3">
                             <span class="truncate">v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}</span>
                             <span class="flex shrink-0 gap-1">
                                 @if ($version->id === $project->current_version_id)

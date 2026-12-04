@@ -88,7 +88,7 @@
         </div>
     </div>
 
-    <div data-canvas-panel class="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+    <div class="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
     <div class="relative min-h-0 flex-1" x-show="tab === 'preview'">
         @if ($this->canEdit)
             <livewire:projects.visual-edit :project="$project" />

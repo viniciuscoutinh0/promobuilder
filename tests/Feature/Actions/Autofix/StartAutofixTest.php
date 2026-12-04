@@ -60,8 +60,10 @@ it('counts attempts from the failed autofix version', function (): void {
 
 it('stops after two attempts', function (): void {
     Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create(['autofix_attempt' => 2]);
+    $version->update(['created_by' => $version->project->owner_id]);
 
-    expect(app(StartAutofix::class)->handle(Version::factory()->failedBuild()->create(['autofix_attempt' => 2])))->toBeNull();
+    expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
     Queue::assertNothingPushed();
 });
 
@@ -77,6 +79,7 @@ it('skips while another generation is in progress', function (): void {
 });
 
 it('skips when the user who caused the version spent the daily quota', function (): void {
+    $this->freezeTime();
     Queue::fake([GenerateChangeJob::class]);
     $user = User::factory()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
@@ -89,8 +92,11 @@ it('skips when the user who caused the version spent the daily quota', function 
 
 it('ignores versions whose build did not fail', function (): void {
     Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->create();
+    $version->update(['created_by' => $version->project->owner_id]);
 
-    expect(app(StartAutofix::class)->handle(Version::factory()->create()))->toBeNull();
+    expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
+    Queue::assertNothingPushed();
 });
 
 it('skips when the person who caused the version lost edit access', function (): void {

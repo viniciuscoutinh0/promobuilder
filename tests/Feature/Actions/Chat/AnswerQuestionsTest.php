@@ -62,10 +62,13 @@ it('refuses a round that was already answered', function (): void {
         ->toThrow(InvalidAnswers::class);
 });
 
-it('finds the open round only while nobody wrote after it', function (): void {
-    expect(app(OpenQuestionRoundQuery::class)->handle($this->project)?->id)->toBe($this->round->id);
+it('keeps the answers in the planning mode of their round', function (): void {
+    $this->round->update(['plan_mode' => true]);
 
-    Message::factory()->for($this->project)->create(['content' => 'Na verdade, quero outra coisa.']);
+    app(AnswerQuestions::class)->handle($this->round, $this->project->owner, [
+        'q1' => ['options' => ['q1o1'], 'other' => null],
+        'q2' => ['options' => ['q2o1'], 'other' => null],
+    ]);
 
-    expect(app(OpenQuestionRoundQuery::class)->handle($this->project))->toBeNull();
+    expect($this->project->messages()->where('role', 'user')->sole()->plan_mode)->toBeTrue();
 });

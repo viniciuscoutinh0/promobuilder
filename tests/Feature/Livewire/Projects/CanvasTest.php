@@ -5,44 +5,46 @@ declare(strict_types=1);
 use App\Enums\BuildStatus;
 use App\Livewire\Projects\Canvas;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\Version;
 use Livewire\Livewire;
 
-it('holds a skeleton over the preview until the project has its first build', function (): void {
+it('knows the preview has nothing to show until the project has its first build', function (): void {
     $project = Project::factory()->create();
     $version = Version::factory()->for($project)->pendingBuild()->create();
     $project->update(['current_version_id' => $version->id]);
 
-    Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
-        ->assertSeeHtml('t-skel-skeleton')
-        ->assertSeeHtml('class="t-skel h-full"')
-        ->assertSeeHtml('built: false');
+    $canvas = Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project]);
+
+    expect($canvas->instance()->hasBuiltPreview)->toBeFalse();
+
+    $version->update(['build_status' => BuildStatus::Succeeded]);
+
+    expect(Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])->instance()->hasBuiltPreview)->toBeTrue();
 });
 
-it('keeps the built preview visible with a shimmer bar while a new build runs', function (): void {
+it('says a new preview is being generated only while a build runs', function (): void {
     $project = Project::factory()->create();
     Version::factory()->for($project)->create();
     $building = Version::factory()->for($project)->pendingBuild()->create();
     $project->update(['current_version_id' => $building->id]);
 
     Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
-        ->assertSeeHtml('class="t-skel h-full is-revealed"')
-        ->assertSeeHtml('built: true')
-        ->assertSeeHtml('t-build-bar');
+        ->assertSeeHtml('aria-label="Gerando o preview"');
 
     $building->update(['build_status' => BuildStatus::Succeeded]);
 
     Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
-        ->assertDontSeeHtml('t-build-bar');
+        ->assertDontSeeHtml('aria-label="Gerando o preview"');
 });
 
-it('puts the canvas views, the page address and publishing in the canvas toolbar', function (): void {
+it('offers the app data tab only to people who may see the data of some environment', function (): void {
     $project = Project::factory()->create();
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
 
     Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
-        ->assertSeeHtml('aria-label="Preview"')
-        ->assertSeeHtml('aria-label="Código"')
-        ->assertSeeHtml('aria-label="Endereço da página"')
-        ->assertSeeHtml('aria-label="Abrir em nova aba"')
-        ->assertSeeHtml('data-canvas-panel');
+        ->assertSeeHtml('aria-label="Banco"');
+
+    Livewire::actingAs($viewer)->test(Canvas::class, ['project' => $project])
+        ->assertDontSeeHtml('aria-label="Banco"');
 });

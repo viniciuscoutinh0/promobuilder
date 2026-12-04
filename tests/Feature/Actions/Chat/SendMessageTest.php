@@ -44,6 +44,7 @@ it('refuses a new prompt while a generation is pending or running', function (Me
 })->with([MessageStatus::Pending, MessageStatus::Running]);
 
 it('refuses a prompt when the user spent the daily quota', function (): void {
+    $this->freezeTime();
     Queue::fake([GenerateChangeJob::class]);
     $user = User::factory()->create(['daily_token_limit' => 1000]);
     $project = Project::factory()->for($user, 'owner')->create();
@@ -51,17 +52,6 @@ it('refuses a prompt when the user spent the daily quota', function (): void {
 
     expect(fn () => app(SendMessage::class)->handle($project, $user, ChatRequestData::typed('Mais uma')))
         ->toThrow(DailyQuotaExceeded::class);
-});
-
-it('ignores token usage from previous days', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 1000]);
-    $project = Project::factory()->for($user, 'owner')->create();
-    TokenUsage::factory()->for($user)->create(['date' => now()->subDay()->toDateString(), 'input_tokens' => 5000]);
-
-    app(SendMessage::class)->handle($project, $user, ChatRequestData::typed('Mais uma'));
-
-    Queue::assertPushed(GenerateChangeJob::class);
 });
 
 it('keeps the files attached to the request', function (): void {

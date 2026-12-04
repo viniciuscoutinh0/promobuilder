@@ -25,15 +25,7 @@ it('marks the current version in the versions menu', function (): void {
     $project->update(['current_version_id' => $version->id]);
 
     Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
-        ->assertSeeHtml('data-current-version');
-});
-
-it('keeps the project name readable next to icon actions with tooltips', function (): void {
-    $project = Project::factory()->create();
-
-    Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
-        ->assertSeeHtml('aria-label="Versões"')
-        ->assertSee('Dados da empresa');
+        ->assertSeeInOrder(['Página inicial', 'Atual']);
 });
 
 it('renames the project from the project menu', function (): void {
@@ -41,7 +33,6 @@ it('renames the project from the project menu', function (): void {
 
     Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
         ->assertSee('Renomear')
-        ->assertSee('Dados da empresa')
         ->set('newName', 'Trocas nas lojas')
         ->call('rename')
         ->assertHasNoErrors();

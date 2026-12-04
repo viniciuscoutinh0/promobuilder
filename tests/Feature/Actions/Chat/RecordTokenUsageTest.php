@@ -6,6 +6,10 @@ use App\Actions\Chat\RecordTokenUsage;
 use App\Models\TokenUsage;
 use App\Models\User;
 
+beforeEach(function (): void {
+    $this->freezeTime();
+});
+
 it('creates today\'s usage row and adds to it on later calls', function (): void {
     $user = User::factory()->create();
 
