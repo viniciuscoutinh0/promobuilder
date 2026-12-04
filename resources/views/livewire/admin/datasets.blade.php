@@ -1,16 +1,13 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Datasets</flux:heading>
-            <flux:text>Tabelas e views liberadas para os apps, só com as colunas escolhidas. No app: <code>api.dataset("nome")</code>.</flux:text>
-        </div>
+<x-admin.page title="Datasets">
+    <x-slot:subtitle>Tabelas e views liberadas para os apps, só com as colunas escolhidas. No app: <code>api.dataset("nome")</code>.</x-slot:subtitle>
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Novo dataset</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Datasets liberados</flux:card.heading>
-            <flux:card.subheading>{{ $this->datasets->count() }} {{ $this->datasets->count() === 1 ? 'dataset' : 'datasets' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->datasets->count()" one="dataset" many="datasets" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -45,9 +42,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhum dataset ainda.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="4">Nenhum dataset ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -99,4 +94,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

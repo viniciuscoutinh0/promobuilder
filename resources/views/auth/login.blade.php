@@ -5,9 +5,7 @@
 
         <header class="flex items-center justify-between gap-4 px-6 py-4">
             <span class="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-white">
-                <span class="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true">
-                    <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-5">
-                </span>
+                <x-brand-mark size="lg" />
                 PromoBuilder
             </span>
             <flux:text size="sm">Problemas para entrar? <span class="font-medium text-zinc-800 dark:text-white">Fale com a TI</span></flux:text>

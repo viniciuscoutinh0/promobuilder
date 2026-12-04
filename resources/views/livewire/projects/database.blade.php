@@ -252,7 +252,7 @@
                 <div class="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" wire:key="snapshot-{{ $snapshot['name'] }}">
                     <div class="min-w-0">
                         <div class="truncate font-mono text-sm">{{ $snapshot['name'] }}</div>
-                        <flux:text size="sm">{{ $snapshot['takenAt']?->timezone(config('app.timezone'))->format('d/m/Y H:i') }} · {{ \Illuminate\Support\Number::fileSize($snapshot['size'], precision: 1) }}</flux:text>
+                        <flux:text size="sm"><x-datetime :value="$snapshot['takenAt']" /> · {{ \Illuminate\Support\Number::fileSize($snapshot['size'], precision: 1) }}</flux:text>
                     </div>
                     @if ($this->canRestore)
                         <flux:button size="sm" wire:click="restoreSnapshot({{ \Illuminate\Support\Js::from($snapshot['name']) }})"
@@ -272,7 +272,7 @@
                 <div class="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700" wire:key="audit-{{ $audit->id }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span><strong>{{ $audit->user?->name ?? 'Usuário removido' }}</strong> · {{ $audit->action->label() }}{{ $audit->table_name ? ' · '.$audit->table_name : '' }}{{ $audit->row_id ? ' #'.$audit->row_id : '' }}</span>
-                        <flux:text size="sm">{{ $audit->created_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</flux:text>
+                        <flux:text size="sm"><x-datetime :value="$audit->created_at" /></flux:text>
                     </div>
                     @if ($audit->before || $audit->after)
                         <div class="mt-2 grid gap-2 font-mono text-xs sm:grid-cols-2">

@@ -6,9 +6,7 @@
         <flux:sidebar.header>
             <flux:sidebar.brand :href="route('home')" name="PromoBuilder" wire:navigate>
                 <x-slot name="logo">
-                    <span class="flex size-6 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                        <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-4">
-                    </span>
+                    <x-brand-mark />
                 </x-slot>
             </flux:sidebar.brand>
             <flux:sidebar.collapse tooltip="Recolher menu" />
@@ -81,9 +79,7 @@
         <flux:spacer />
         <flux:brand :href="route('home')" name="PromoBuilder" wire:navigate>
             <x-slot name="logo">
-                <span class="flex size-6 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                    <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-4">
-                </span>
+                <x-brand-mark />
             </x-slot>
         </flux:brand>
     </flux:header>

@@ -1,16 +1,12 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Conexões</flux:heading>
-            <flux:text>Bancos da casa que os apps podem ler. Use sempre um login somente leitura e, se existir, a réplica de leitura.</flux:text>
-        </div>
+<x-admin.page title="Conexões" subtitle="Bancos da casa que os apps podem ler. Use sempre um login somente leitura e, se existir, a réplica de leitura.">
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova conexão</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Bancos conectados</flux:card.heading>
-            <flux:card.subheading>{{ $this->connections->count() }} {{ $this->connections->count() === 1 ? 'conexão' : 'conexões' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->connections->count()" one="conexão" many="conexões" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -47,9 +43,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="6" class="text-center text-zinc-500">Nenhuma conexão ainda.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="6">Nenhuma conexão ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -96,4 +90,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

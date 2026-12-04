@@ -70,9 +70,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="5" class="text-center text-zinc-500">Nenhum 👎 no período.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="5">Nenhum 👎 no período.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

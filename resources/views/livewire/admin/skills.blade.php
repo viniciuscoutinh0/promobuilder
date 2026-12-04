@@ -54,9 +54,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="5" class="text-center text-zinc-500">Nenhuma habilidade ainda. Importe um .zip com SKILL.md para começar.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="5">Nenhuma habilidade ainda. Importe um .zip com SKILL.md para começar.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

@@ -1,16 +1,12 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Usuários</flux:heading>
-            <flux:text>Quem entrou pelo Entra ID. Defina quem cria projetos, a cota diária de IA e os grupos.</flux:text>
-        </div>
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar por nome ou e-mail" clearable aria-label="Buscar usuários" class="w-full sm:w-72" />
-    </div>
+<x-admin.page title="Usuários" subtitle="Quem entrou pelo Entra ID. Defina quem cria projetos, a cota diária de IA e os grupos.">
+    <x-slot:actions class="w-full sm:w-72">
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar por nome ou e-mail" clearable aria-label="Buscar usuários" />
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>{{ $listHeading }}</flux:card.heading>
-            <flux:card.subheading>{{ $this->users->total() }} {{ $this->users->total() === 1 ? 'usuário' : 'usuários' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->users->total()" one="usuário" many="usuários" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed :paginate="$this->users">
@@ -52,9 +48,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="5" class="text-center text-zinc-500">Nenhum usuário encontrado.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="5">Nenhum usuário encontrado.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -62,4 +56,4 @@
     </flux:card>
 
     <livewire:admin.users.edit />
-</div>
+</x-admin.page>
