@@ -3,7 +3,7 @@
 //   --entrypoint node lovable-builder_builder --test /src/checks/
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -89,19 +89,15 @@ test("stops at the build deadline with the build timeout message", needsTsc, asy
   assert.match(result.output, /Build timed out after 120s/);
 });
 
-test("new projects are type checked in strict mode", { skip: !existsSync(TEMPLATE_SOURCE) && `template not mounted at ${TEMPLATE_SOURCE}` }, async () => {
-  const config = JSON.parse(await readFile(path.join(TEMPLATE_SOURCE, "tsconfig.app.json"), "utf8"));
-
-  assert.equal(config.compilerOptions.strict, true);
-});
-
-test("the project template passes under its own tsconfig", { skip: needsTsc.skip || (!existsSync(TEMPLATE_SOURCE) && `template not mounted at ${TEMPLATE_SOURCE}`) }, async () => {
+test("new projects are type checked in strict mode", { skip: needsTsc.skip || (!existsSync(TEMPLATE_SOURCE) && `template not mounted at ${TEMPLATE_SOURCE}`) }, async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "template-"));
   dirs.push(dir);
   await cp(TEMPLATE_SOURCE, dir, { recursive: true, filter: (source) => !source.includes("node_modules") });
   await symlink(path.join(TEMPLATE, "node_modules"), path.join(dir, "node_modules"), "dir");
+  await writeFile(path.join(dir, "src/loose.ts"), "export function echo(value) {\n  return value;\n}\n");
 
   const result = await typecheck(dir, { tsc: TSC, deadline: soon() });
 
-  assert.equal(result.ok, true, result.output);
+  assert.equal(result.ok, false);
+  assert.match(result.output, /src\/loose\.ts.*TS7006/);
 });

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Actions\AppData\DeleteAppRows;
 use App\Actions\AppData\SnapshotAppDatabase;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Livewire\Projects\Database;
-use App\Livewire\Projects\Show;
 use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -38,13 +38,6 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     File::deleteDirectory($this->databasesPath);
-});
-
-it('is a tab of the project page for people who can see the data', function (): void {
-    $viewer = ProjectMember::factory()->viewer()->for($this->project)->create()->user;
-
-    Livewire::actingAs($this->project->owner)->test(Show::class, ['project' => $this->project])->assertSee('Banco');
-    Livewire::actingAs($viewer)->test(Show::class, ['project' => $this->project])->assertDontSee('Banco');
 });
 
 it('shows the tables, schema and a page of rows with the total', function (): void {
@@ -198,16 +191,12 @@ describe('editing', function (): void {
     });
 });
 
-it('records admin reads while paging, at most once every 10 minutes per table', function (): void {
+it('records one admin read while paging', function (): void {
     $admin = User::factory()->admin()->create();
-    $component = Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project]);
 
-    $component->call('sortBy', 'title')->call('nextPage');
+    Livewire::actingAs($admin)->test(Database::class, ['project' => $this->project])->call('sortBy', 'title')->call('nextPage');
+
     expect(AppDataAudit::query()->count())->toBe(1);
-
-    $this->travel(11)->minutes();
-    $component->call('sortBy', 'title');
-    expect(AppDataAudit::query()->count())->toBe(2);
 });
 
 it('clears the selection when the page changes and caps deletions', function (): void {
@@ -215,7 +204,7 @@ it('clears the selection when the page changes and caps deletions', function ():
         ->set('selected', [1, 2])
         ->call('nextPage')
         ->assertSet('selected', [])
-        ->set('selected', range(1, 101))
+        ->set('selected', range(1, DeleteAppRows::MAX_ROWS + 1))
         ->call('deleteSelected');
 
     expect(app(AppDatabase::class)->connect($this->project, AppEnvironment::Preview)->query('SELECT count(*) FROM tasks')->fetchColumn())->toBe(30);

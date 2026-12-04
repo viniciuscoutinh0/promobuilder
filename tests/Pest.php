@@ -3,10 +3,14 @@
 use App\Actions\Auth\ExchangeHostCode;
 use App\Actions\Auth\IssueHostCode;
 use App\Actions\Versions\RecordVersion;
+use App\Data\AppData\AppMigrationData;
+use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppMigrator;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -84,4 +88,44 @@ function asApp(Project $project, ?User $user = null): TestCase
 {
     return test()->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project, $user))
         ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
+}
+
+/**
+ * Gives every test of the calling file its own empty folder of app databases, deleted after the test.
+ */
+function usesTemporaryAppDatabases(): void
+{
+    beforeEach(function (): void {
+        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid('', true);
+        config()->set('promobuilder.app_databases.path', $this->databasesPath);
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->databasesPath);
+    });
+}
+
+/**
+ * A project whose preview and production databases hold a tasks table, each with one row of
+ * another user (id 1). Call usesTemporaryAppDatabases() in the file.
+ */
+function projectWithTasks(): Project
+{
+    $project = Project::factory()->create();
+
+    foreach (AppEnvironment::cases() as $environment) {
+        $db = app(AppDatabase::class)->connect($project, $environment);
+        app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_t.sql', 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, points INTEGER, created_at TEXT, updated_at TEXT) STRICT;')]);
+        $db->exec("INSERT INTO tasks (owner_id, title, points) VALUES (99, 'De outro usuário', 1)");
+    }
+
+    return $project;
+}
+
+/**
+ * @return array<string, mixed>|false
+ */
+function tasksRow(Project $project, AppEnvironment $environment, int $id): array|false
+{
+    return app(AppDatabase::class)->connect($project, $environment)->query("SELECT * FROM tasks WHERE id = {$id}")->fetch();
 }
