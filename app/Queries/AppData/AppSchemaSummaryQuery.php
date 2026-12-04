@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Queries\AppData;
 
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
-use App\Services\Apps\AppManifest;
 
 /**
  * The app database as the agent sees it: the preview schema, access rules and row counts of the
@@ -33,8 +33,8 @@ final readonly class AppSchemaSummaryQuery
             ->orderByDesc('number')
             ->first(['app_config'])
             ?->app_config;
-        $manifest = AppManifest::fromArray($config);
-        $queries = array_map(fn (array $query): array => $query['params'], $manifest->toArray()['queries']);
+        $manifest = AppManifestData::fromArray($config);
+        $queries = $manifest->queryParameters();
 
         // Opening the file would create it: apps without data have none.
         if (! $this->databases->exists($project, AppEnvironment::Preview)) {

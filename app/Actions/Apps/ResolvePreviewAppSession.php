@@ -6,13 +6,13 @@ namespace App\Actions\Apps;
 
 use App\Actions\Preview\IssuePreviewCode;
 use App\Data\Apps\AppContextData;
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Enums\BuildStatus;
 use App\Exceptions\Apps\AppForbidden;
 use App\Exceptions\Apps\AppUnauthenticated;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\Apps\AppManifest;
 use App\Services\Auth\HostSessionStore;
 
 /**
@@ -45,6 +45,6 @@ final readonly class ResolvePreviewAppSession
             ->first(['app_config'])
             ?->app_config;
 
-        return new AppContextData($project, $user, AppEnvironment::Preview, AppManifest::fromArray($config));
+        return new AppContextData($project, $user, AppEnvironment::Preview, AppManifestData::fromArray($config));
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Data\AppData\AppMigrationData;
+use App\Data\AppData\CompiledQueryData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Models\Project;
@@ -121,7 +122,7 @@ it('compiles project queries and lists their parameters', function (): void {
         'abertas.sql' => 'SELECT title FROM tasks WHERE done = :done',
     ]);
 
-    expect($queries)->toBe(['abertas' => ['sql' => 'SELECT title FROM tasks WHERE done = :done', 'params' => ['done']]]);
+    expect($queries)->toEqual(['abertas' => new CompiledQueryData('SELECT title FROM tasks WHERE done = :done', ['done'])]);
 });
 
 it('rejects queries that do not run against the schema or that write', function (array $files): void {

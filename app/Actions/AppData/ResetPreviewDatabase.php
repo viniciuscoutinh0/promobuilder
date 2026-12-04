@@ -36,7 +36,7 @@ final readonly class ResetPreviewDatabase
             ->first(['app_migrations'])
             ?->app_migrations ?? [];
 
-        $migrations = AppMigrationData::fromFiles(array_column($stored, 'sql', 'name'));
+        $migrations = AppMigrationData::fromStored($stored);
         $db = $this->databases->connect($project, AppEnvironment::Preview);
 
         $this->databases->withoutForeignKeys($db, fn (): array => $this->migrator->rebuild($db, $migrations));

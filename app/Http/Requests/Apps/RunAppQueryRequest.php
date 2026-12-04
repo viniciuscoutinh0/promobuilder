@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Apps;
 
+use App\Data\AppData\CompiledQueryData;
 use App\Data\Apps\AppContextData;
 use App\Exceptions\Apps\AppQueryNotFound;
 use App\Services\AppData\AppQueryCompiler;
@@ -16,8 +17,7 @@ use Illuminate\Validation\Validator;
  */
 final class RunAppQueryRequest extends FormRequest
 {
-    /** @var array{sql: string, params: list<string>}|null */
-    private ?array $appQuery = null;
+    private ?CompiledQueryData $appQuery = null;
 
     public function authorize(): bool
     {
@@ -37,7 +37,7 @@ final class RunAppQueryRequest extends FormRequest
     {
         $rules = ['params' => ['nullable', 'array']];
 
-        foreach ($this->appQuery['params'] ?? [] as $name) {
+        foreach ($this->appQuery->params ?? [] as $name) {
             $rules["params.{$name}"] = ['present'];
         }
 
@@ -56,7 +56,7 @@ final class RunAppQueryRequest extends FormRequest
                         continue;
                     }
 
-                    if (! in_array($name, $this->appQuery['params'] ?? [], true)) {
+                    if (! in_array($name, $this->appQuery->params ?? [], true)) {
                         $validator->errors()->add('params', "Unknown parameter \"{$name}\".");
                     } elseif (! is_scalar($value) && $value !== null) {
                         $validator->errors()->add('params', "Parameter \"{$name}\" must be a string, number, boolean or null.");
@@ -66,12 +66,9 @@ final class RunAppQueryRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array{sql: string, params: list<string>}
-     */
-    public function appQuery(): array
+    public function appQuery(): CompiledQueryData
     {
-        /** @var array{sql: string, params: list<string>} */
+        /** @var CompiledQueryData */
         return $this->appQuery;
     }
 
@@ -82,6 +79,6 @@ final class RunAppQueryRequest extends FormRequest
     {
         $given = (array) $this->input('params', []);
 
-        return array_intersect_key($given, array_flip($this->appQuery()['params']));
+        return array_intersect_key($given, array_flip($this->appQuery()->params));
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\AppData;
 
+use App\Data\AppData\CompiledQueryData;
 use App\Exceptions\AppData\InvalidAppSql;
 use PDO;
 use PDOException;
@@ -22,7 +23,7 @@ final readonly class AppQueryCompiler
 
     /**
      * @param  array<string, string>  $files  name.sql => SQL
-     * @return array<string, array{sql: string, params: list<string>}> name => query
+     * @return array<string, CompiledQueryData> name => query
      */
     public function compile(PDO $db, array $files): array
     {
@@ -49,10 +50,7 @@ final readonly class AppQueryCompiler
                 }
             }
 
-            $queries[$matches[1]] = [
-                'sql' => $statement,
-                'params' => array_values(array_diff($parameters, [self::CURRENT_USER])),
-            ];
+            $queries[$matches[1]] = new CompiledQueryData($statement, array_values(array_diff($parameters, [self::CURRENT_USER])));
         }
 
         return $queries;

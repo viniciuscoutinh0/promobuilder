@@ -6,12 +6,12 @@ namespace App\Actions\Apps;
 
 use App\Actions\Publishing\IssueAppCode;
 use App\Data\Apps\AppContextData;
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\Apps\AppForbidden;
 use App\Exceptions\Apps\AppUnauthenticated;
 use App\Models\Project;
 use App\Models\User;
-use App\Services\Apps\AppManifest;
 use App\Services\Auth\HostSessionStore;
 
 /**
@@ -40,6 +40,6 @@ final readonly class ResolvePublishedAppSession
             throw AppForbidden::noAccess();
         }
 
-        return new AppContextData($project, $user, AppEnvironment::Production, AppManifest::fromArray($version->app_config));
+        return new AppContextData($project, $user, AppEnvironment::Production, AppManifestData::fromArray($version->app_config));
     }
 }

@@ -6,6 +6,8 @@ namespace App\Services\AppData;
 
 use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
+use App\Data\AppData\CompiledQueryData;
+use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
@@ -144,30 +146,29 @@ final class AppTableStore
      * there by a TEMP view holding only the caller's rows (TEMP names resolve before main, and the
      * compiler refuses "main." prefixes), so no shape of query can read other users' rows.
      *
-     * @param  array{sql: string, params: list<string>}  $query
      * @param  array<string, mixed>  $parameters  Declared parameters, validated.
-     * @param  list<string>  $perUserTables
      * @return list<array<string, mixed>>
      */
-    public function query(Project $project, AppEnvironment $environment, array $query, array $parameters, int $userId, array $perUserTables): array
+    public function query(AppContextData $context, CompiledQueryData $query, array $parameters): array
     {
         $limit = (int) config('promobuilder.app_databases.max_query_rows');
         $maxBytes = (int) config('promobuilder.app_databases.max_query_bytes');
-        $db = $this->databases->connect($project, $environment);
+        $userId = $context->user->id;
+        $db = $this->databases->connect($context->project, $context->environment);
 
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            foreach (array_intersect($perUserTables, $existing) as $table) {
+            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
                 $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE \"owner_id\" = ".(int) $userId);
             }
 
             $db->exec('PRAGMA query_only = ON');
 
-            $statement = $db->prepare("SELECT * FROM ({$query['sql']}) LIMIT {$limit}");
+            $statement = $db->prepare("SELECT * FROM ({$query->sql}) LIMIT {$limit}");
             $bindings = [...$this->storable($parameters), AppQueryCompiler::CURRENT_USER => $userId];
 
-            foreach (SqlStatements::parameters($query['sql']) as $name) {
+            foreach (SqlStatements::parameters($query->sql) as $name) {
                 $statement->bindValue(':'.$name, $bindings[$name] ?? null);
             }
 

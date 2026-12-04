@@ -27,9 +27,4 @@ final readonly class AppTableSchemaData
     {
         return array_column($this->columns, 'name');
     }
-
-    public function hasColumn(string $name): bool
-    {
-        return in_array($name, $this->columnNames(), true);
-    }
 }

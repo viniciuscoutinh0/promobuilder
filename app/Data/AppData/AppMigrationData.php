@@ -44,8 +44,6 @@ final readonly class AppMigrationData
     }
 
     /**
-     * Files in the order they apply (by name).
-     *
      * @param  array<string, string>  $files  name => SQL
      * @return list<self>
      */
@@ -54,6 +52,17 @@ final readonly class AppMigrationData
         ksort($files, SORT_STRING);
 
         return array_values(array_map(self::fromFile(...), array_keys($files), $files));
+    }
+
+    /**
+     * Migrations a build stored with toArray(), checked again.
+     *
+     * @param  list<array{name: string, sql: string}>  $stored
+     * @return list<self>
+     */
+    public static function fromStored(array $stored): array
+    {
+        return self::fromFiles(array_column($stored, 'sql', 'name'));
     }
 
     /**

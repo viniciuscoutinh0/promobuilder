@@ -6,14 +6,14 @@ namespace App\Actions\Versions;
 
 use App\Actions\AppData\PreparePreviewDatabase;
 use App\Actions\Autofix\StartAutofix;
+use App\Data\Apps\AppManifestData;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
+use App\Exceptions\AppData\InvalidAppManifest;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
-use App\Exceptions\Apps\InvalidAppManifest;
 use App\Models\Version;
-use App\Services\Apps\AppManifest;
 use App\Services\Builder\BuilderClient;
 
 final readonly class BuildVersion
@@ -41,14 +41,14 @@ final readonly class BuildVersion
 
         if ($succeeded) {
             try {
-                $manifest = AppManifest::fromJson($result->appConfig);
+                $manifest = AppManifestData::fromJson($result->appConfig);
                 $prepared = $this->prepareDatabase->handle($version->project()->firstOrFail(), $manifest, $result->migrations, $result->queries);
                 $appConfig = $prepared->manifest->toArray();
                 $appMigrations = $prepared->migrations;
             } catch (InvalidAppManifest $exception) {
                 // The gateway enforces this file, so a broken one fails the build like a compile error.
                 $succeeded = false;
-                $log = trim($log."\n\nInvalid ".AppManifest::FILE.': '.$exception->getMessage());
+                $log = trim($log."\n\nInvalid ".AppManifestData::FILE.': '.$exception->getMessage());
             } catch (InvalidAppSql $exception) {
                 $succeeded = false;
                 $log = trim($log."\n\nDatabase: ".$exception->getMessage());
