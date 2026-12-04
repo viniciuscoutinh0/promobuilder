@@ -15,7 +15,7 @@ use PDOException;
  */
 final readonly class AppQueryCompiler
 {
-    public const string FILE_PATTERN = '/^([a-z][a-z0-9_]{0,62})\.sql\z/';
+    private const string FILE_PATTERN = '/^('.AppSchemaRules::NAME.')\.sql\z/';
 
     /** Parameter the gateway fills with the signed-in user's id. */
     public const string CURRENT_USER = 'current_user';
@@ -44,7 +44,7 @@ final readonly class AppQueryCompiler
             $parameters = SqlStatements::parameters($statement);
 
             foreach ($tables as $table) {
-                if (str_starts_with($table, '_') || str_starts_with($table, 'sqlite_')) {
+                if (AppSchemaRules::isReserved($table)) {
                     throw InvalidAppSql::because("db/queries/{$file} reads \"{$table}\", which belongs to the platform.");
                 }
             }

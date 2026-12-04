@@ -10,6 +10,7 @@ use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\RowConditions;
 use Generator;
 use InvalidArgumentException;
@@ -87,13 +88,13 @@ final readonly class BrowseAppTableQuery
         [$conditions, $bindings] = RowConditions::build($filter->where);
         $db = $this->databases->connect($project, $environment, readOnly: true);
 
-        return [$db, 'FROM '.RowConditions::quote($table).RowConditions::where($conditions), $bindings];
+        return [$db, 'FROM '.AppSchemaRules::quote($table).RowConditions::where($conditions), $bindings];
     }
 
     private function order(AppRowFilterData $filter): string
     {
         $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
 
-        return ' ORDER BY '.RowConditions::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
+        return ' ORDER BY '.AppSchemaRules::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
     }
 }

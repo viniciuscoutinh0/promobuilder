@@ -21,7 +21,7 @@ final class RowConditions
         $bindings = [];
 
         foreach ($where as $column => $condition) {
-            $quoted = self::quote((string) $column);
+            $quoted = AppSchemaRules::quote((string) $column);
 
             foreach (is_array($condition) ? $condition : ['eq' => $condition] as $operator => $value) {
                 $value = is_bool($value) ? (int) $value : $value;
@@ -59,11 +59,6 @@ final class RowConditions
     public static function where(array $conditions): string
     {
         return $conditions === [] ? '' : ' WHERE '.implode(' AND ', $conditions);
-    }
-
-    public static function quote(string $name): string
-    {
-        return '"'.str_replace('"', '""', $name).'"';
     }
 
     private static function escapeLike(string $value): string

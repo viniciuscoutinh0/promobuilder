@@ -11,7 +11,7 @@ use App\Models\User;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppDatabaseSnapshots;
 use App\Services\AppData\AppSchema;
-use App\Services\AppData\RowConditions;
+use App\Services\AppData\AppSchemaRules;
 
 /**
  * Puts a snapshot back in production. The current state becomes a snapshot first. The tables are
@@ -40,8 +40,8 @@ final readonly class RestoreAppDatabaseSnapshot
         try {
             $db->exec('BEGIN IMMEDIATE');
 
-            foreach ([...array_keys($this->schema->tables($db)), '_migrations'] as $table) {
-                $db->exec('DROP TABLE IF EXISTS '.RowConditions::quote($table));
+            foreach ([...array_keys($this->schema->tables($db)), AppSchemaRules::MIGRATIONS_TABLE] as $table) {
+                $db->exec('DROP TABLE IF EXISTS '.AppSchemaRules::quote($table));
             }
 
             // Tables first, then their indexes; SQLite's own objects are recreated by SQLite.
@@ -50,7 +50,7 @@ final readonly class RestoreAppDatabaseSnapshot
 
             foreach ($objects as $object) {
                 // Snapshots are copies the platform made of a validated schema; names are checked anyway.
-                if ($object['name'] !== '_migrations' && preg_match(AppSchema::NAME_PATTERN, (string) $object['name']) !== 1) {
+                if ($object['name'] !== AppSchemaRules::MIGRATIONS_TABLE && ! AppSchemaRules::isValidName((string) $object['name'])) {
                     throw new \RuntimeException("Unexpected object \"{$object['name']}\" in snapshot.");
                 }
 
@@ -60,8 +60,8 @@ final readonly class RestoreAppDatabaseSnapshot
                     // Stored columns only: generated ones are computed again by SQLite.
                     $columns = $db->prepare('SELECT name FROM snapshot.pragma_table_xinfo(?) WHERE hidden = 0 ORDER BY cid');
                     $columns->execute([$object['name']]);
-                    $list = implode(', ', array_map(RowConditions::quote(...), $columns->fetchAll(\PDO::FETCH_COLUMN)));
-                    $name = RowConditions::quote((string) $object['name']);
+                    $list = implode(', ', array_map(AppSchemaRules::quote(...), $columns->fetchAll(\PDO::FETCH_COLUMN)));
+                    $name = AppSchemaRules::quote((string) $object['name']);
                     $db->exec("INSERT INTO main.{$name} ({$list}) SELECT {$list} FROM snapshot.{$name}");
                 }
             }

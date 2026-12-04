@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 
 /**
  * Empties the preview database and rebuilds it from the migrations (and seed rows) of the newest
@@ -46,10 +47,10 @@ final readonly class ResetPreviewDatabase
             // Drops and migrations in one transaction: a failure leaves the old data, never an empty database.
             $this->migrator->migrate($db, AppMigrationData::fromFiles(array_column($stored, 'sql', 'name')), beforeApply: function (\PDO $db): void {
                 foreach (array_keys($this->schema->tables($db)) as $table) {
-                    $db->exec('DROP TABLE "'.$table.'"');
+                    $db->exec('DROP TABLE '.AppSchemaRules::quote($table));
                 }
 
-                $db->exec('DELETE FROM _migrations');
+                $db->exec('DELETE FROM '.AppSchemaRules::MIGRATIONS_TABLE);
             });
         } finally {
             $db->exec('PRAGMA foreign_keys = ON');

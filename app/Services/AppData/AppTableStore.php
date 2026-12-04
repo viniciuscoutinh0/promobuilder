@@ -274,7 +274,7 @@ final class AppTableStore
 
     private function quote(string $name): string
     {
-        return RowConditions::quote($name);
+        return AppSchemaRules::quote($name);
     }
 
     private function now(): string

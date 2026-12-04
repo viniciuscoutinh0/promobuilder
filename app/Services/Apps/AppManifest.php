@@ -6,6 +6,7 @@ namespace App\Services\Apps;
 
 use App\Enums\TableAccess;
 use App\Exceptions\Apps\InvalidAppManifest;
+use App\Services\AppData\AppSchemaRules;
 use JsonException;
 use stdClass;
 
@@ -21,8 +22,6 @@ final readonly class AppManifest
     public const string FILE = 'app.config.json';
 
     public const int MAX_TABLES = 50;
-
-    public const string NAME_PATTERN = '/^[a-z][a-z0-9_]{0,62}\z/';
 
     /**
      * @param  array<string, TableAccess>  $tables
@@ -154,7 +153,7 @@ final readonly class AppManifest
         foreach ($tables as $name => $definition) {
             $name = (string) $name;
 
-            if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+            if (! AppSchemaRules::isValidName($name)) {
                 throw InvalidAppManifest::because("Invalid table name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
             }
 

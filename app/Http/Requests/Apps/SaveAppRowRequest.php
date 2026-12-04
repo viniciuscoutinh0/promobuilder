@@ -6,7 +6,7 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
-use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\AppTableStore;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -29,7 +29,7 @@ final class SaveAppRowRequest extends FormRequest
         /** @var AppContextData $context */
         $context = $this->attributes->get(AppContextData::class);
         $this->table = $context->table((string) $this->route('table'));
-        $this->columns = array_values(array_diff($store->schemaOf($this->table)->columnNames(), array_keys(AppSchema::SYSTEM_COLUMNS)));
+        $this->columns = AppSchemaRules::editableColumns($store->schemaOf($this->table)->columnNames());
 
         return true;
     }
@@ -91,6 +91,6 @@ final class SaveAppRowRequest extends FormRequest
             return [];
         }
 
-        return array_diff_key($data, AppSchema::SYSTEM_COLUMNS);
+        return array_diff_key($data, AppSchemaRules::SYSTEM_COLUMNS);
     }
 }

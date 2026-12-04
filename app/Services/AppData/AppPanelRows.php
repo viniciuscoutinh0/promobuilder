@@ -33,7 +33,7 @@ final readonly class AppPanelRows
      */
     public function values(AppTableData $table, array $values): array
     {
-        $editable = array_diff($this->store->schemaOf($table)->columnNames(), array_keys(AppSchema::SYSTEM_COLUMNS));
+        $editable = AppSchemaRules::editableColumns($this->store->schemaOf($table)->columnNames());
         $unknown = array_diff(array_keys($values), $editable);
 
         if ($unknown !== []) {

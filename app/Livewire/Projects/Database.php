@@ -22,7 +22,7 @@ use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Queries\AppData\BrowseAppTableQuery;
 use App\Services\AppData\AppDatabase;
-use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -191,7 +191,7 @@ final class Database extends Component
     #[Computed]
     public function editableColumns(): array
     {
-        return array_values(array_diff($this->schema?->columnNames() ?? [], array_keys(AppSchema::SYSTEM_COLUMNS)));
+        return AppSchemaRules::editableColumns($this->schema?->columnNames() ?? []);
     }
 
     #[Computed]

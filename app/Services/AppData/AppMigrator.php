@@ -42,7 +42,7 @@ final readonly class AppMigrator
 
             $pending = $this->pending($db, $migrations);
 
-            $record = $db->prepare('INSERT INTO _migrations (name, hash, applied_at) VALUES (?, ?, ?)');
+            $record = $db->prepare('INSERT INTO '.AppSchemaRules::MIGRATIONS_TABLE.' (name, hash, applied_at) VALUES (?, ?, ?)');
 
             foreach ($pending as $migration) {
                 foreach ($migration->statements as $statement) {
@@ -103,13 +103,13 @@ final readonly class AppMigrator
      */
     private function ensureLedger(PDO $db): void
     {
-        $db->exec('CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, hash TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT');
+        $db->exec('CREATE TABLE IF NOT EXISTS '.AppSchemaRules::MIGRATIONS_TABLE.' (name TEXT PRIMARY KEY, hash TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT');
     }
 
     private function pending(PDO $db, array $migrations): array
     {
         /** @var array<string, string> $applied */
-        $applied = $db->query('SELECT name, hash FROM _migrations')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $applied = $db->query('SELECT name, hash FROM '.AppSchemaRules::MIGRATIONS_TABLE)->fetchAll(PDO::FETCH_KEY_PAIR);
         $pending = [];
 
         foreach ($migrations as $migration) {
