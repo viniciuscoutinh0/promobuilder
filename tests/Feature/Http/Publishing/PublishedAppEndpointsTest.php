@@ -166,11 +166,13 @@ it('treats array query values as missing instead of failing', function (): void 
         ->assertRedirect();
 });
 
-it('rejects gateway calls from sibling apps', function (): void {
+it('closes the gateway once the app is unpublished', function (): void {
     $project = liveApp();
+    $token = liveAppToken($project);
+    $project->update(['published_version_id' => null]);
 
-    $this->withCredentials()->withUnencryptedCookie('pb_app', liveAppToken($project))
-        ->withHeaders(['X-PromoBuilder' => '1', 'Sec-Fetch-Site' => 'same-site', 'Accept' => 'application/json'])
+    $this->withCredentials()->withUnencryptedCookie('pb_app', $token)
+        ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json'])
         ->getJson(appHost($project, '/_api/me'))
         ->assertForbidden();
 });

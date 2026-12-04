@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Actions\Apps\ResolvePreviewAppSession;
-use App\Actions\Apps\ResolvePublishedAppSession;
+use App\Actions\Apps\ResolveAppSession;
 use App\Data\Apps\AppContextData;
 use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
@@ -19,14 +18,11 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class AuthenticateAppRequest
 {
-    public const string CLIENT_HEADER = 'X-PromoBuilder';
+    private const string CLIENT_HEADER = 'X-PromoBuilder';
 
-    public const string CLIENT_HEADER_VALUE = '1';
+    private const string CLIENT_HEADER_VALUE = '1';
 
-    public function __construct(
-        private ResolvePreviewAppSession $preview,
-        private ResolvePublishedAppSession $published,
-    ) {}
+    public function __construct(private ResolveAppSession $resolveSession) {}
 
     public function handle(Request $request, Closure $next, string $host): Response
     {
@@ -42,12 +38,7 @@ final readonly class AuthenticateAppRequest
         $project = $host->findProject((string) $request->route($host->routeParameter())) ?? abort(404);
         $token = (string) $request->cookie(HostCookie::name($host));
 
-        $context = match ($host) {
-            HostKind::Preview => $this->preview->handle($project, $token),
-            HostKind::App => $this->published->handle($project, $token),
-        };
-
-        $request->attributes->set(AppContextData::class, $context);
+        $request->attributes->set(AppContextData::class, $this->resolveSession->handle($host, $project, $token));
 
         return $next($request);
     }
