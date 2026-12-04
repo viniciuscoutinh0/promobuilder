@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\MessageStatus;
+use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\BuildVersionJob;
 use App\Livewire\Projects\Code;
 use App\Models\Message;
@@ -67,7 +68,7 @@ it('does not save while the agent is working', function (): void {
 
     Livewire::actingAs($this->project->owner)->test(Code::class, ['project' => $this->project])
         ->call('save', 'src/pages/Index.tsx', 'x')
-        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Aguarde a IA terminar antes de salvar.')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === (new GenerationInProgress)->notice())
         ->assertNotDispatched('code-saved');
 });
 

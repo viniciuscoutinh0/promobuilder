@@ -10,7 +10,6 @@ use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\TagsSkills;
 use App\Models\Project;
-use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -126,13 +125,9 @@ final class Create extends Component
         $this->redirectRoute('projects.show', $started->project, navigate: true);
     }
 
-    /**
-     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
-     */
-    #[Computed]
-    public function skillPicker(): array
+    private function skillPickerProject(): null
     {
-        return app(SkillPickerQuery::class)->handle(Auth::user(), null);
+        return null;
     }
 
     public function render(): View

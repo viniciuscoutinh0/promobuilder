@@ -9,6 +9,7 @@ use App\Events\VersionUpdated;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\WorkspaceException;
 use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\ToastsChatRefusals;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Flux\Flux;
@@ -25,6 +26,7 @@ use Livewire\Component;
 final class Code extends Component
 {
     use AuthorizesProject;
+    use ToastsChatRefusals;
 
     #[Locked]
     public Project $project;
@@ -110,8 +112,8 @@ final class Code extends Component
 
         try {
             $version = app(SaveFileEdit::class)->handle($this->project, Auth::user(), $path, $content);
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a IA terminar antes de salvar.', variant: 'warning');
+        } catch (GenerationInProgress $exception) {
+            $this->toastRefusal($exception);
 
             return;
         } catch (WorkspaceException) {
