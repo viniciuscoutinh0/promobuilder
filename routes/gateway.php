@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\GrantableKind;
 use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
@@ -14,10 +15,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/me', MeController::class)->name('me');
 
 Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
-    ->where('dataset', '[a-z][a-z0-9_]{0,63}')
+    ->where('dataset', GrantableKind::NAME)
     ->name('datasets.list');
 Route::post('/queries/{query}', [HouseDataController::class, 'query'])
-    ->where('query', '[a-z][a-z0-9_]{0,63}')
+    ->where('query', GrantableKind::NAME)
     ->name('queries.run');
 
 // The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").

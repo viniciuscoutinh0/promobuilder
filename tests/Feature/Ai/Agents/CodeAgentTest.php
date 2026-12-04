@@ -52,10 +52,10 @@ it('tells the agent which company data the project may use', function (): void {
     $hidden = Dataset::factory()->create(['name' => 'salarios']);
     $pending = Dataset::factory()->create(['name' => 'clientes']);
 
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $dataset->id]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
-    ProjectDataGrant::factory()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $pending->id]);
-    ProjectDataGrant::factory()->approved()->create(['grantable_type' => 'dataset', 'grantable_id' => $hidden->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
+    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
+    ProjectDataGrant::factory()->for($project)->for($pending, 'grantable')->create();
+    ProjectDataGrant::factory()->approved()->for($hidden, 'grantable')->create();
 
     $instructions = (codeAgent($project))->instructions();
 
@@ -76,7 +76,7 @@ it('tells the agent to read the columns of a query that could not be described',
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
     $query = NamedQuery::factory()->create(['name' => 'ranking', 'parameters' => [], 'columns' => null]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
 
     expect((codeAgent($project))->instructions())
         ->toContain('Query "ranking"')

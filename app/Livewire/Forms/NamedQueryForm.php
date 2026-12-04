@@ -6,6 +6,7 @@ namespace App\Livewire\Forms;
 
 use App\Data\HouseData\NamedQueryData;
 use App\Enums\ColumnType;
+use App\Enums\GrantableKind;
 use App\Models\NamedQuery;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -70,7 +71,7 @@ final class NamedQueryForm extends Form
         return [
             'db_connection_id' => ['required', 'integer', 'exists:db_connections,id'],
             // The SDK name: api.query("vendas_por_loja", {...}).
-            'name' => ['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9_]*\z/', Rule::unique('named_queries', 'name')->ignore($this->queryId)],
+            'name' => ['required', 'string', 'regex:/^'.GrantableKind::NAME.'\z/', Rule::unique('named_queries', 'name')->ignore($this->queryId)],
             'label' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'sql' => ['required', 'string', 'max:20000'],

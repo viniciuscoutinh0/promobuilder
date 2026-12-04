@@ -103,7 +103,7 @@ function contractProject(array $seed, string $databasesPath): Project
         'source' => 'produtos',
         'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string'], ['name' => 'preco', 'type' => 'decimal']],
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $dataset->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
 
     return $project;
 }

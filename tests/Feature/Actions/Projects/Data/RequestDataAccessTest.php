@@ -28,7 +28,7 @@ it('opens a pending request for a dataset', function (): void {
 it('reopens a rejected request instead of duplicating it', function (): void {
     $project = Project::factory()->create();
     $query = NamedQuery::factory()->create();
-    $rejected = ProjectDataGrant::factory()->rejected()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
+    $rejected = ProjectDataGrant::factory()->rejected()->for($project)->for($query, 'grantable')->create();
 
     $grant = app(RequestDataAccess::class)->handle($project, $project->owner, $query, 'De novo');
 
