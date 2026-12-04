@@ -30,7 +30,7 @@ it('keeps every file it can and tells why each of the others was refused', funct
     expect($stored->ids())->toBe([$project->files()->sole()->id])
         ->and($stored->refusals)->toBe([
             'tela.png: o conteúdo não corresponde à extensão do arquivo.',
-            'Não foi possível guardar antigo.doc.',
+            'antigo.doc: formato não aceito. Envie Excel, Word, PowerPoint, PDF ou imagens.',
         ]);
 });
 
