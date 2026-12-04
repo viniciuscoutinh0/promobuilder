@@ -39,7 +39,7 @@ final class ListAppRowsRequest extends FormRequest
     {
         return [
             ...$this->listingRules($this->columns, WhereFilter::forAppTable($this->columns), (int) config('promobuilder.app_databases.max_page_size')),
-            'select' => ['nullable', 'string', 'max:2000'],
+            ...$this->selectRules(),
         ];
     }
 
@@ -48,15 +48,7 @@ final class ListAppRowsRequest extends FormRequest
      */
     public function after(): array
     {
-        return [
-            function (Validator $validator): void {
-                $unknown = array_diff($this->selected(), $this->columns);
-
-                if ($unknown !== []) {
-                    $validator->errors()->add('select', 'Unknown columns in select: '.implode(', ', $unknown).'.');
-                }
-            },
-        ];
+        return [fn (Validator $validator) => $this->rejectUnknownSelected($validator, $this->columns)];
     }
 
     public function table(): AppTableData
@@ -68,17 +60,5 @@ final class ListAppRowsRequest extends FormRequest
     public function filter(): AppRowFilterData
     {
         return new AppRowFilterData(...$this->listing(), select: $this->selected());
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function selected(): array
-    {
-        $select = $this->input('select');
-
-        return is_string($select) && $select !== ''
-            ? array_values(array_unique(array_map('trim', explode(',', $select))))
-            : [];
     }
 }

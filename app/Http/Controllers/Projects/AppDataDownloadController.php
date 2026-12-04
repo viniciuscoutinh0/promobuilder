@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Projects;
 
 use App\Actions\AppData\RecordAdminRead;
-use App\Data\AppData\AppRowFilterData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Http\Requests\Projects\ExportAppTableRequest;
 use App\Models\Project;
 use App\Queries\AppData\BrowseAppTableQuery;
-use App\Rules\WhereFilter;
 use App\Services\AppData\AppDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -46,25 +45,15 @@ final class AppDataDownloadController
         return response()->download($copy, "{$project->slug}-{$env->value}.sqlite")->deleteFileAfterSend();
     }
 
-    /**
-     * The table may have changed since the link was made (a new build
-     * dropped it or a filtered column): such a link is not found.
-     */
-    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAdminRead $recordAdminRead): StreamedResponse
+    public function csv(ExportAppTableRequest $request, Project $project, BrowseAppTableQuery $query, RecordAdminRead $recordAdminRead): StreamedResponse
     {
-        $env = AppEnvironment::tryFrom($environment) ?? abort(404);
-        Gate::authorize('viewAppData', [$project, $env]);
-
-        $schema = $query->tables($project, $env)[$table] ?? abort(404);
-        $filter = AppRowFilterData::fromQuery($request->query()) ?? abort(404);
-
-        abort_if(WhereFilter::forAppTable($schema->columnNames())->problem($filter->where) !== null, 404);
-        abort_unless(in_array($filter->orderBy, $schema->columnNames(), true), 404);
-
+        $env = $request->environment();
+        $filter = $request->filter();
         $columns = $filter->select;
-        $rows = $query->cursor($project, $env, $schema, $filter);
+        $table = $request->schema();
+        $rows = $query->cursor($project, $env, $table, $filter);
 
-        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Export, $table);
+        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Export, $table->name);
 
         return response()->streamDownload(function () use ($rows, $columns): void {
             $output = fopen('php://output', 'w');
@@ -75,7 +64,7 @@ final class AppDataDownloadController
             }
 
             fclose($output);
-        }, "{$table}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, "{$table->name}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

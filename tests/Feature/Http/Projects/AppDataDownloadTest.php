@@ -79,6 +79,13 @@ it('refuses CSV links with a malformed filter', function (string $where): void {
     'column the table no longer has' => [json_encode(['nada' => 1])],
 ]);
 
+it('refuses CSV links with columns the table no longer has', function (array $query): void {
+    $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', $query))->assertNotFound();
+})->with([
+    'in select' => [['select' => 'id,nada']],
+    'in orderBy' => [['orderBy' => 'nada']],
+]);
+
 it('lets admins download and export production data, recording each copy', function (): void {
     $admin = User::factory()->admin()->create();
 
