@@ -59,7 +59,7 @@ function authorized(request) {
 // The checker container (checker.mjs) and the time a check may take, upload included.
 const CHECKER_URL = process.env.CHECKER_URL ?? "http://builder_checker:8080";
 const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
-// A source file (the platform caps them at 200 KB) plus the edit, JSON-escaped.
+// A source file (capped by the platform at promobuilder.max_file_bytes) plus the edit, JSON-escaped.
 const MAX_VISUAL_BODY = 600_000;
 // Parsing and printing run on this process's event loop: few at a time, so builds keep going.
 const MAX_VISUAL_CONCURRENCY = 2;

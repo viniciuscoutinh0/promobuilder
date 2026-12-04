@@ -18,7 +18,7 @@ final class BuildVersionJob implements ShouldQueue
 
     public int $tries = 4;
 
-    // Above services.builder.timeout (260 s): the HTTP call gives up first.
+    // Above services.builder.timeout: the HTTP call gives up first.
     public int $timeout = 300;
 
     public function __construct(public readonly int $versionId) {}
