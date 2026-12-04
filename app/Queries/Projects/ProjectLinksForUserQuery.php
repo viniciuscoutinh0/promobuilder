@@ -16,7 +16,7 @@ final readonly class ProjectLinksForUserQuery
     public function handle(User $user): Collection
     {
         return Project::query()
-            ->whereHas('members', fn ($members) => $members->where('user_id', $user->id))
+            ->visibleTo($user)
             ->latest('updated_at')
             ->latest('id')
             ->get(['id', 'name', 'slug', 'updated_at']);

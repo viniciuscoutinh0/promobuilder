@@ -279,7 +279,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 
 - `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, `app_access` (`company` ou `restricted`).
 - `project_app_users` e `project_app_groups`: quem abre o app publicado no modo `restricted`, além do dono e dos editores.
-- `project_members`: project, user, role (`owner`, `editor`, `viewer`).
+- `project_members`: project, user, role (`editor`, `viewer`): as pessoas com quem o dono compartilhou o projeto. O dono é só `projects.owner_id`.
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
 - `deployments`: project, version (nula quando o app sai do ar), publicado por, data.
