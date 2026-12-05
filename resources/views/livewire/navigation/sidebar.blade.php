@@ -1,7 +1,10 @@
 {{-- display: contents keeps the sidebar, the mobile header and the search modal direct grid items of
      the Flux body layout. --}}
 <div class="contents">
+    {{-- Compact pages render the sidebar collapsed from the server, so the first paint already has the final
+         width; Flux's boot resets it to open and the script below collapses it again before the next paint. --}}
     <flux:sidebar sticky collapsible :persist="$compact ? 'false' : null"
+        :data-flux-sidebar-collapsed-desktop="$compact ? '' : null"
         class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.header>
             <flux:sidebar.brand :href="route('home')" name="PromoBuilder" wire:navigate>
@@ -70,8 +73,19 @@
     </flux:sidebar>
 
     @if ($compact)
-        {{-- The project page needs the room: start with the sidebar collapsed, for this page only. --}}
-        <div hidden x-init="$nextTick(() => document.querySelector('ui-sidebar')?.observable?.notify('desktopCollapsed'))"></div>
+        {{-- The project page needs the room: the sidebar stays collapsed, for this page only. Flux's boot opens
+             it (persist off), so collapse it in the mutation microtask right after boot, before the next paint;
+             a later Alpine x-init would let the open sidebar paint and shift the page twice. --}}
+        <script>
+            (() => {
+                const sidebar = document.querySelector('ui-sidebar');
+                const collapse = () => sidebar?.observable ? (sidebar.observable.notify('desktopCollapsed'), true) : false;
+                if (sidebar && ! collapse()) {
+                    const observer = new MutationObserver(() => collapse() && observer.disconnect());
+                    observer.observe(sidebar, { attributes: true });
+                }
+            })();
+        </script>
     @endif
 
     <flux:header class="border-b border-zinc-200 bg-white lg:hidden dark:border-zinc-700 dark:bg-zinc-900">

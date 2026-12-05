@@ -35,6 +35,13 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Flux sizes the composer's textarea from its `rows` in JS, after the page shows: a textarea without
+   `rows` paints at the browser's 2 lines first and grows when the script boots. Reserve the final
+   height from the first paint (lines + the textarea's py-1.5). The default of 2 rows needs nothing. */
+@layer components {
+    ui-composer[rows="3"] textarea { min-height: calc(3lh + 0.75rem); }
+}
+
 /* Markdown of the agent answers in the chat (components/chat/markdown). */
 @layer components {
     .chat-markdown { overflow-wrap: anywhere; }

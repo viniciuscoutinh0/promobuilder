@@ -10,7 +10,7 @@
         <livewire:navigation.sidebar :compact="$compactSidebar ?? false" />
     @endauth
 
-    <flux:main class="p-0! {{ ($compactSidebar ?? false) ? 'h-dvh overflow-hidden' : '' }}">
+    <flux:main class="p-0! {{ ($compactSidebar ?? false) ? 'h-[calc(100dvh-3.5rem)] overflow-hidden lg:h-dvh' : '' }}">
         {{ $slot }}
     </flux:main>
 
