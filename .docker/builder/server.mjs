@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { askChecker, checksFailureKind, checksFailureLog } from "./checks/gate.mjs";
+import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
 import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
@@ -175,23 +175,16 @@ async function prepare(project, sha, workdir) {
   return null;
 }
 
-// The project in workdir as a tar for the checker, without the linked node_modules.
-function pack(workdir) {
-  return new Promise((resolve, reject) => {
-    const tar = spawn("tar", ["-c", "-C", workdir, "--exclude=./node_modules", "."]);
-    const chunks = [];
-    tar.stdout.on("data", (chunk) => chunks.push(chunk));
-    tar.on("error", reject);
-    tar.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("Could not pack the project."))));
-  });
-}
-
 // Type check, tests and lint errors of a prepared workdir, for the build gate.
 // Returns null when every step passed, else {kind, log}.
 async function gate(workdir) {
   let result;
   try {
-    result = await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
+    const { archive, tooLarge } = await packForChecks(workdir);
+    if (tooLarge) {
+      return { kind: "code", log: tooLarge };
+    }
+    result = await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
   } catch (error) {
     return { kind: "checker_unavailable", log: `Checks could not run: ${error?.message ?? error}` };
   }
@@ -277,8 +270,13 @@ async function check({ project, sha }) {
       return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
     }
 
+    const { archive, tooLarge } = await packForChecks(workdir);
+    if (tooLarge) {
+      return { ok: false, steps: [{ name: "size", ok: false, output: tooLarge }] };
+    }
+
     // The agent waits for its answer, so a busy checker is reported at once (no retries).
-    return await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, waitWhenBusy: false });
+    return await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, waitWhenBusy: false });
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }

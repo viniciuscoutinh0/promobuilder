@@ -10,7 +10,7 @@ namespace App\Services\Builder;
  */
 final class BuilderContract
 {
-    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
+    /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, checker: array{maxArchiveBytes: int, skippedDirs: list<string>}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}|null */
     private static ?array $contract = null;
 
     /**
@@ -128,6 +128,17 @@ final class BuilderContract
     }
 
     /**
+     * Top-level folders the builder leaves out of what the checker gets: the checks never read
+     * them, and they can be far larger than the checker accepts (uploads, seeds).
+     *
+     * @return list<string>
+     */
+    public static function checkerSkippedDirs(): array
+    {
+        return self::contract()['checker']['skippedDirs'];
+    }
+
+    /**
      * @return list<string>
      */
     public static function buildFailures(): array
@@ -144,11 +155,11 @@ final class BuilderContract
     }
 
     /**
-     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
+     * @return array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, checker: array{maxArchiveBytes: int, skippedDirs: list<string>}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>}
      */
     private static function contract(): array
     {
-        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
+        /** @var array{publicIdPattern: string, buildConfigPattern: string, platformFiles: list<string>, maxSourceBytes: int, appConfig: array{file: string, maxBytes: int}, checker: array{maxArchiveBytes: int, skippedDirs: list<string>}, timeouts: array{buildMs: int, checkMs: int, checkerMs: int}, buildDirs: array{preview: string, live: string}, db: array{migrations: string, queries: string, maxFiles: int, maxFileBytes: int}, buildFailures: list<string>, visualRefusals: list<string>} $contract */
         $contract = self::$contract ??= json_decode((string) file_get_contents(base_path('.docker/builder/contract.json')), true, flags: JSON_THROW_ON_ERROR);
 
         return $contract;

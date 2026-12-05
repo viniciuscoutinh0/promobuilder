@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Ai\Tools\CopyUploadToApp;
 use App\Data\Builder\BuildResultData;
 use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
@@ -76,6 +77,12 @@ it('routes public ids of the format the builder accepts', function (): void {
 
 it('lets the agent write only database files the builder reads', function (): void {
     expect(BuilderContract::maxSourceBytes())->toBeLessThanOrEqual(BuilderContract::maxDbFileBytes());
+});
+
+it('keeps uploads and database files the platform writes out of what the checker gets, so their size never fails the checks', function (): void {
+    expect(BuilderContract::checkerSkippedDirs())
+        ->toContain(CopyUploadToApp::TARGET_DIRECTORY)
+        ->toContain(strtok(BuilderContract::migrationsDirectory(), '/'));
 });
 
 it('gives up on the builder only after the builder reports its own timeout', function (): void {

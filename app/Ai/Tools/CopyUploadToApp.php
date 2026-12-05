@@ -24,6 +24,9 @@ final readonly class CopyUploadToApp implements AgentTool
 
     public const string NAME = 'copy_upload_to_app';
 
+    /** The app's static folder: the builder leaves it out of the checks (BuilderContract::checkerSkippedDirs()). */
+    public const string TARGET_DIRECTORY = 'public';
+
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
     public function name(): string
@@ -71,14 +74,14 @@ final readonly class CopyUploadToApp implements AgentTool
         }
 
         $path = trim(str_replace('\\', '/', (string) $request['path']), '/');
-        $path = str_starts_with($path, 'public/') ? substr($path, 7) : $path;
+        $path = str_starts_with($path, self::TARGET_DIRECTORY.'/') ? substr($path, strlen(self::TARGET_DIRECTORY) + 1) : $path;
 
         if ($path === '' || strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== $file->extension) {
             throw ToolFailed::because("the path must end with .{$file->extension}, e.g. images/".pathinfo($file->name, PATHINFO_FILENAME).".{$file->extension}.");
         }
 
-        $this->workspace->copyInto($this->project, "public/{$path}", $file->local_path);
+        $this->workspace->copyInto($this->project, self::TARGET_DIRECTORY."/{$path}", $file->local_path);
 
-        return "Copied {$file->name} to public/{$path}. In the app, use \"/{$path}\".";
+        return "Copied {$file->name} to ".self::TARGET_DIRECTORY."/{$path}. In the app, use \"/{$path}\".";
     }
 }

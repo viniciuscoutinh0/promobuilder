@@ -18,6 +18,10 @@ export const DB = contract.db;
 // The app's data access rules, returned with every build for the platform to validate. The
 // platform writes none above maxBytes, so a size refusal here never fails a build.
 export const APP_CONFIG = contract.appConfig;
+// What the checker accepts: an archive of the project up to maxArchiveBytes, without skippedDirs,
+// which the checks never read (the linked node_modules; public/, where uploaded images and PDFs are
+// copied; db/, the migrations and seeds the platform applies) and which can be far larger.
+export const CHECKER = contract.checker;
 // Time budgets, each inside the one that waits for it: the checker's own run (checkerMs) inside
 // the builder's wait for the checker, upload included (checkMs); a build waits for the checks and
 // then type checks and builds within buildMs. The platform's HTTP timeouts are derived from them.
