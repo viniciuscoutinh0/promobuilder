@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
+use App\Data\Chat\ChatRequestData;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\TagsSkills;
 use App\Models\Project;
-use App\Queries\Skills\SkillPickerQuery;
 use App\Rules\ProjectFileUpload;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,17 +23,13 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-/**
- * The start screen: one request creates the project, names it and sends the request to the agent
- * (docs/design.md, "Layout inspirado no Lovable").
- */
 #[Title('Novo projeto')]
 final class Create extends Component
 {
     use TagsSkills;
     use WithFileUploads;
 
-    #[Validate('required|string|max:4000')]
+    #[Validate('required|string|max:'.ChatRequestData::MAX_TEXT)]
     public string $prompt = '';
 
     /**
@@ -87,9 +83,6 @@ final class Create extends Component
         $this->pendingUploads = [];
     }
 
-    /**
-     * Takes a file off the first request.
-     */
     public function detach(int $index): void
     {
         $this->authorize('create', Project::class);
@@ -112,8 +105,8 @@ final class Create extends Component
 
         try {
             $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
-        } catch (DailyQuotaExceeded) {
-            $this->addError('prompt', DailyQuotaExceeded::NOTICE);
+        } catch (DailyQuotaExceeded $exception) {
+            $this->addError('prompt', $exception->notice());
 
             return;
         } catch (SkillNotAvailable|TooManyMessageSkills) {
@@ -127,19 +120,15 @@ final class Create extends Component
         }
 
         if (! $started->queued) {
-            Flux::toast('Projeto criado, mas o pedido não foi enviado: '.DailyQuotaExceeded::NOTICE, variant: 'warning');
+            Flux::toast('Projeto criado, mas o pedido não foi enviado: '.$started->notQueuedNotice, variant: 'warning');
         }
 
         $this->redirectRoute('projects.show', $started->project, navigate: true);
     }
 
-    /**
-     * @return array{catalog: list<array{id: int, title: string, description: string, author: ?string, active: bool}>, platform: list<array{name: string, description: string}>}
-     */
-    #[Computed]
-    public function skillPicker(): array
+    private function skillPickerProject(): null
     {
-        return app(SkillPickerQuery::class)->handle(Auth::user(), null);
+        return null;
     }
 
     public function render(): View

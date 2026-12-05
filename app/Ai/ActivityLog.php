@@ -52,8 +52,6 @@ final class ActivityLog
     }
 
     /**
-     * The tool calls among stored entries (messages.activity).
-     *
      * @param  list<array<string, mixed>>  $entries
      * @return list<array<string, mixed>>
      */
@@ -86,9 +84,6 @@ final class ActivityLog
         $this->entries[] = ['type' => $type->value, 'text' => $delta];
     }
 
-    /**
-     * A text or thought entry ends when something else starts: trim it, and drop it when blank.
-     */
     private function trimLast(): void
     {
         $last = array_key_last($this->entries);

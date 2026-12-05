@@ -1,7 +1,12 @@
-// Pure logic, runs anywhere: node --test checks/gate.test.mjs
+// Runs anywhere with tar: node --test checks/gate.test.mjs
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { askChecker, checksFailureLog } from "./gate.mjs";
+import { CHECKER } from "../contract.mjs";
+import { askChecker, checksFailureLog, packForChecks } from "./gate.mjs";
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -18,7 +23,7 @@ test("the failure log names each failed step and keeps its output, passing steps
   assert.doesNotMatch(log, /typecheck|Type check/);
 });
 
-test("a failed type check keeps the tsc wording the eval stats look for", () => {
+test("a failed type check keeps the tsc heading once", () => {
   const log = checksFailureLog([{ name: "typecheck", ok: false, output: "Type check failed (tsc):\nsrc/a.ts(1,7): error TS2322" }]);
 
   assert.match(log, /Type check failed \(tsc\):\nsrc\/a\.ts\(1,7\): error TS2322/);
@@ -71,4 +76,38 @@ test("throws when the checker fails, so the build reports an infrastructure erro
   const fetch = async () => json(500, { ok: false, error: "disk full" });
 
   await assert.rejects(askChecker(Buffer.from("tar"), { url: "http://checker", deadline: Date.now() + 5_000, fetch }), /disk full/);
+});
+
+async function withWorkdir(files, callback) {
+  const workdir = await mkdtemp(path.join(tmpdir(), "pack-"));
+  try {
+    for (const [file, contents] of Object.entries(files)) {
+      await mkdir(path.join(workdir, path.dirname(file)), { recursive: true });
+      await writeFile(path.join(workdir, file), contents);
+    }
+    await callback(workdir);
+  } finally {
+    await rm(workdir, { recursive: true, force: true });
+  }
+}
+
+test("packs the code for the checker, leaving out node_modules, public/ and db/, which the checks never read", async () => {
+  const files = { "src/App.tsx": "x", "src/public/kept.ts": "x", "node_modules/x/index.js": "x", "public/images/logo.png": "x", "db/migrations/001_seed.sql": "x" };
+
+  await withWorkdir(files, async (workdir) => {
+    const { archive, tooLarge } = await packForChecks(workdir);
+
+    assert.equal(tooLarge, undefined);
+    const packed = execFileSync("tar", ["-t"], { input: archive }).toString().split("\n").filter((entry) => entry !== "" && !entry.endsWith("/"));
+    assert.deepEqual(packed.sort(), ["./src/App.tsx", "./src/public/kept.ts"]);
+  });
+});
+
+test("refuses code larger than the checker accepts instead of sending it to be cut off", async () => {
+  await withWorkdir({ "src/huge.ts": Buffer.alloc(CHECKER.maxArchiveBytes + 1) }, async (workdir) => {
+    const { archive, tooLarge } = await packForChecks(workdir);
+
+    assert.equal(archive, undefined);
+    assert.match(tooLarge, /larger than the checks accept/);
+  });
 });

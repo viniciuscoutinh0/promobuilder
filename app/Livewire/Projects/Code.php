@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Code\SaveFileEdit;
+use App\Events\VersionUpdated;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Workspace\WorkspaceException;
+use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\ToastsChatRefusals;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -23,6 +25,9 @@ use Livewire\Component;
  */
 final class Code extends Component
 {
+    use AuthorizesProject;
+    use ToastsChatRefusals;
+
     #[Locked]
     public Project $project;
 
@@ -32,14 +37,6 @@ final class Code extends Component
     {
         $this->authorize('view', $project);
         $this->project = $project;
-    }
-
-    /**
-     * Livewire updates skip the route middleware: re-check on every request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
     }
 
     /**
@@ -55,8 +52,6 @@ final class Code extends Component
     }
 
     /**
-     * The files chunked by folder, root files first, so the list shows short names under a folder heading.
-     *
      * @return array<string, list<string>>
      */
     #[Computed]
@@ -72,12 +67,6 @@ final class Code extends Component
         uksort($folders, fn (string $a, string $b): int => [$a !== '', $a] <=> [$b !== '', $b]);
 
         return $folders;
-    }
-
-    #[Computed]
-    public function canEdit(): bool
-    {
-        return Auth::user()->can('update', $this->project);
     }
 
     public function open(string $path): void
@@ -117,18 +106,14 @@ final class Code extends Component
 
     public function save(string $path, string $content): void
     {
-        try {
-            $this->authorize('update', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
-
+        if (! $this->allowed('update')) {
             return;
         }
 
         try {
             $version = app(SaveFileEdit::class)->handle($this->project, Auth::user(), $path, $content);
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a IA terminar antes de salvar.', variant: 'warning');
+        } catch (GenerationInProgress $exception) {
+            $this->toastRefusal($exception);
 
             return;
         } catch (WorkspaceException) {
@@ -142,7 +127,7 @@ final class Code extends Component
         Flux::toast($version === null ? 'Nada mudou.' : "Salvo como versão {$version->number}.");
     }
 
-    #[On('echo-private:projects.{project.id},.version.updated')]
+    #[On(VersionUpdated::ON)]
     public function refreshFiles(): void
     {
         unset($this->files);

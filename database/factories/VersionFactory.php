@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Models\Project;
@@ -50,6 +51,7 @@ final class VersionFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'build_status' => BuildStatus::Failed,
             'build_log' => 'error TS2304: Cannot find name',
+            'build_failure' => BuildFailure::TypeCheck,
             'built_at' => now(),
         ]);
     }

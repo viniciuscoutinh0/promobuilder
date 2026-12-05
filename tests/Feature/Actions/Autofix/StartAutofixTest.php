@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Actions\Autofix\StartAutofix;
+use App\Enums\BuildFailure;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
 use App\Models\Message;
@@ -59,8 +61,10 @@ it('counts attempts from the failed autofix version', function (): void {
 
 it('stops after two attempts', function (): void {
     Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create(['autofix_attempt' => 2]);
+    $version->update(['created_by' => $version->project->owner_id]);
 
-    expect(app(StartAutofix::class)->handle(Version::factory()->failedBuild()->create(['autofix_attempt' => 2])))->toBeNull();
+    expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
     Queue::assertNothingPushed();
 });
 
@@ -76,6 +80,7 @@ it('skips while another generation is in progress', function (): void {
 });
 
 it('skips when the user who caused the version spent the daily quota', function (): void {
+    $this->freezeTime();
     Queue::fake([GenerateChangeJob::class]);
     $user = User::factory()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
@@ -88,8 +93,11 @@ it('skips when the user who caused the version spent the daily quota', function 
 
 it('ignores versions whose build did not fail', function (): void {
     Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->create();
+    $version->update(['created_by' => $version->project->owner_id]);
 
-    expect(app(StartAutofix::class)->handle(Version::factory()->create()))->toBeNull();
+    expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
+    Queue::assertNothingPushed();
 });
 
 it('skips when the person who caused the version lost edit access', function (): void {
@@ -106,18 +114,28 @@ it('skips versions without an author instead of billing the owner', function ():
     expect(app(StartAutofix::class)->handle(Version::factory()->failedBuild()->create(['created_by' => null])))->toBeNull();
 });
 
-it('skips failures the agent cannot fix', function (string $log): void {
+it('skips failures the agent cannot fix', function (BuildFailure $failure): void {
     Queue::fake([GenerateChangeJob::class]);
-    $version = Version::factory()->failedBuild()->create(['build_log' => $log]);
+    $version = Version::factory()->failedBuild()->create(['build_failure' => $failure]);
     $version->update(['created_by' => $version->project->owner_id]);
 
     expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
-})->with([
-    'Packages not allowed in this platform: left-pad.',
-    "vite output\nBuild timed out after 120s.",
-    'Checks could not run: the checker stayed busy. Try the build again.',
-    'Checks could not run: fetch failed',
-]);
+})->with([BuildFailure::Packages, BuildFailure::Timeout, BuildFailure::CheckerUnavailable, BuildFailure::Internal]);
+
+it('still fixes any failure when a person asks for it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create(['build_failure' => BuildFailure::Timeout]);
+
+    expect(app(StartAutofix::class)->requested($version, $version->project->owner))->not->toBeNull();
+});
+
+it('lets a person asking for a fix see why the chat refused it', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create();
+    Message::factory()->for($version->project)->pending()->create();
+
+    app(StartAutofix::class)->requested($version, $version->project->owner);
+})->throws(GenerationInProgress::class);
 
 it('keeps the build log from breaking out of its quoted block', function (): void {
     Queue::fake([GenerateChangeJob::class]);

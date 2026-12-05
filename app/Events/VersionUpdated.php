@@ -4,34 +4,45 @@ declare(strict_types=1);
 
 namespace App\Events;
 
-use App\Enums\BuildStatus;
+use App\Data\Projects\VersionUpdateData;
+use App\Models\Version;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A version was created or its build changed state.
+ * A version was recorded, or its build started or ended.
  */
 final class VersionUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets;
 
+    public const string NAME = 'version.updated';
+
+    public const string ON = ProjectChannel::LISTENER.self::NAME;
+
     public function __construct(
         public readonly int $projectId,
-        public readonly int $versionId,
-        public readonly int $number,
-        public readonly BuildStatus $buildStatus,
+        public readonly VersionUpdateData $update,
     ) {}
+
+    /**
+     * Best effort, like GenerationUpdated::send(): a WebSocket outage must not fail the build.
+     */
+    public static function send(Version $version): void
+    {
+        rescue(fn () => self::dispatch($version->project_id, new VersionUpdateData($version->id, $version->number, $version->build_status)));
+    }
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel("projects.{$this->projectId}");
+        return ProjectChannel::of($this->projectId);
     }
 
     public function broadcastAs(): string
     {
-        return 'version.updated';
+        return self::NAME;
     }
 
     /**
@@ -39,10 +50,6 @@ final class VersionUpdated implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
-        return [
-            'version_id' => $this->versionId,
-            'number' => $this->number,
-            'build_status' => $this->buildStatus->value,
-        ];
+        return $this->update->toPayload();
     }
 }

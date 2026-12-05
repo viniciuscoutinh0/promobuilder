@@ -10,39 +10,27 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\AppData\AppPanelRows;
 use App\Services\AppData\AppTableStore;
-use Illuminate\Support\Facades\DB;
 
-/**
- * "Adicionar linha" in the Banco panel. The row belongs to the person adding it.
- */
 final readonly class AddAppRow
 {
     public function __construct(
         private AppPanelRows $rows,
         private AppTableStore $store,
-        private RecordAppDataAudit $audit,
+        private AuditProductionWrite $audited,
     ) {}
 
     /**
-     * @param  array<string, mixed>  $values  column => text from the form
+     * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
     public function handle(Project $project, AppEnvironment $environment, string $table, User $user, array $values): array
     {
-        $appTable = $this->rows->table($project, $environment, $table, $user);
+        $appTable = $this->store->panelTable($project, $environment, $table, $user);
         $values = $this->rows->values($appTable, $values);
 
-        if ($environment !== AppEnvironment::Production) {
-            return $this->store->insert($appTable, $values);
-        }
-
-        // Audit first, inside the transaction the app write finishes in (see UpdateAppRowCell).
-        return DB::transaction(function () use ($project, $user, $environment, $table, $appTable, $values): array {
-            $audit = $this->audit->handle($project, $user, $environment, AppDataAuditAction::Insert, $table);
-            $row = $this->store->insert($appTable, $values);
-            $audit->update(['row_id' => (int) $row['id'], 'after' => $row]);
-
-            return $row;
-        });
+        return $this->audited->handle($project, $user, $environment, AppDataAuditAction::Insert, $table, null, null,
+            fn (): array => $this->store->insert($appTable, $values),
+            fn (array $row): array => ['row_id' => (int) $row['id'], 'after' => $row],
+        );
     }
 }

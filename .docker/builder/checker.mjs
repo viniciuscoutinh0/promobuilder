@@ -8,11 +8,11 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { runChecks } from "./checks/run-checks.mjs";
+import { CHECKER, TIMEOUTS } from "./contract.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
-const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 90_000);
-const MAX_TAR_BYTES = 30 * 1024 * 1024;
+const CHECK_TIMEOUT_MS = TIMEOUTS.checkerMs;
 
 // One project at a time: tests are CPU-heavy and share the container.
 let busy = false;
@@ -31,7 +31,7 @@ function extract(request, target) {
     tar.stderr.on("data", (chunk) => (errors += chunk));
     request.on("data", (chunk) => {
       received += chunk.length;
-      if (received > MAX_TAR_BYTES) {
+      if (received > CHECKER.maxArchiveBytes) {
         tooLarge = true;
         request.destroy();
         tar.kill("SIGKILL");

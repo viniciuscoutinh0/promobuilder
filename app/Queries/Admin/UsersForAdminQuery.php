@@ -11,12 +11,14 @@ use Illuminate\Support\Str;
 
 final readonly class UsersForAdminQuery
 {
+    private const int PER_PAGE = 25;
+
     /**
      * Users with their groups and today's token usage (as tokens_today).
      *
      * @return LengthAwarePaginator<int, User>
      */
-    public function handle(string $search = '', int $perPage = 25): LengthAwarePaginator
+    public function handle(string $search = ''): LengthAwarePaginator
     {
         $term = '%'.Str::lower(trim($search)).'%';
 
@@ -26,7 +28,7 @@ final readonly class UsersForAdminQuery
                 'tokens_today' => TokenUsage::query()
                     ->selectRaw('input_tokens + output_tokens')
                     ->whereColumn('token_usages.user_id', 'users.id')
-                    ->whereDate('date', now()->toDateString())
+                    ->today()
                     ->limit(1),
             ])
             ->when(trim($search) !== '', fn ($query) => $query->where(fn ($inner) => $inner
@@ -34,6 +36,6 @@ final readonly class UsersForAdminQuery
                 ->orWhereRaw('lower(email) like ?', [$term])))
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate($perPage);
+            ->paginate(self::PER_PAGE);
     }
 }

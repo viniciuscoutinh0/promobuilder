@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Data\Apps;
 
+use App\Data\AppData\AppTableSchemaData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
 use App\Models\Project;
 
 /**
- * One table of the app's database as the gateway serves it to the signed-in user.
+ * A table of an app's database as one user reaches it. Built by AppTableStore, which checks that
+ * the table exists.
  */
 final readonly class AppTableData
 {
@@ -19,5 +21,6 @@ final readonly class AppTableData
         public string $name,
         public TableAccess $access,
         public int $userId,
+        public AppTableSchemaData $schema,
     ) {}
 }

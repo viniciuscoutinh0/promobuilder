@@ -9,9 +9,6 @@ use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Models\User;
 
-/**
- * Size cap of the project's production database, in MB; null goes back to the platform default.
- */
 final readonly class SetAppDatabaseLimit
 {
     public function __construct(private RecordAppDataAudit $audit) {}

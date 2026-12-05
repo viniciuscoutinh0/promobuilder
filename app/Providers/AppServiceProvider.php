@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Http\Controllers\Preview\PreviewController;
-use App\Http\Controllers\Publishing\PublishedAppController;
-use App\Models\Dataset;
-use App\Models\NamedQuery;
+use App\Enums\GrantableKind;
+use App\Enums\HostKind;
 use App\Models\User;
 use App\Services\AppData\AppTableStore;
 use App\Services\Auth\HostCookie;
@@ -34,13 +32,12 @@ final class AppServiceProvider extends ServiceProvider
         Event::listen(SocialiteWasCalled::class, [AzureExtendSocialite::class, 'handle']);
 
         // Stable names in project_data_grants.grantable_type, independent of class names.
-        Relation::morphMap(['dataset' => Dataset::class, 'named_query' => NamedQuery::class]);
+        Relation::morphMap(GrantableKind::morphMap());
 
         Gate::define('admin', fn (User $user): bool => $user->is_admin);
 
-        // Per app session (or IP without one), checked before any database work.
         RateLimiter::for('app-api', function (Request $request): Limit {
-            $session = (string) ($request->cookie(HostCookie::name(PreviewController::COOKIE)) ?? $request->cookie(HostCookie::name(PublishedAppController::COOKIE)));
+            $session = (string) ($request->cookie(HostCookie::name(HostKind::Preview)) ?? $request->cookie(HostCookie::name(HostKind::App)));
             $key = $request->getHost().':'.($session !== '' ? hash('sha256', $session) : $request->ip());
 
             return Limit::perMinute((int) config('promobuilder.apps.requests_per_minute'))->by($key);

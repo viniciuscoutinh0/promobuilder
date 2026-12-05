@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Queries\Evals;
 
-use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\Version;
+use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
 
 /**
  * Ways the agent may have made checks pass by weakening tests (docs/design.md, 8f): a test file
- * deleted, a test skipped or focused (.skip, .only, .todo, xit) and assertions removed, in each
+ * deleted, a test skipped or focused and assertions removed, in each
  * version the agent made compared to the version before it.
  *
  * A signal for people reading the eval report: a prompt asking for a different behavior may
@@ -19,8 +19,6 @@ use App\Services\Workspace\ProjectWorkspace;
  */
 final readonly class TestTamperingQuery
 {
-    private const array TEST_FILES = ['*.test.ts', '*.test.tsx'];
-
     private const string SKIP = '/\b(?:(?:test|it|describe)\.(?:skip|only|todo)|x(?:it|test|describe))\(/';
 
     public function __construct(private ProjectWorkspace $workspace) {}
@@ -35,7 +33,7 @@ final readonly class TestTamperingQuery
         $previous = null;
 
         foreach ($versions as $version) {
-            if ($previous !== null && in_array($version->source, [VersionSource::Chat, VersionSource::Autofix], true)) {
+            if ($previous !== null && $version->source->isByAgent()) {
                 array_push($findings, ...$this->compare($project, $previous, $version));
             }
             $previous = $version;
@@ -49,7 +47,7 @@ final readonly class TestTamperingQuery
      */
     private function compare(Project $project, Version $before, Version $after): array
     {
-        $diff = $this->workspace->diff($project, $before->commit_sha, $after->commit_sha, self::TEST_FILES);
+        $diff = $this->workspace->diff($project, $before->commit_sha, $after->commit_sha, AppCodePaths::TESTS);
         $findings = [];
         /** @var array<string, array{deleted: bool, skips: list<string>, expects: int}> $files */
         $files = [];

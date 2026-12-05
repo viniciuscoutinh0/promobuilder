@@ -6,11 +6,14 @@ namespace App\Models;
 
 use App\Enums\AppAccess;
 use Database\Factories\ProjectFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class Project extends Model
 {
@@ -31,6 +34,8 @@ final class Project extends Model
     }
 
     /**
+     * The people the owner shared the project with (Editor or Viewer); the owner is owner_id, never a member.
+     *
      * @return HasMany<ProjectMember, $this>
      */
     public function members(): HasMany
@@ -78,6 +83,16 @@ final class Project extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(Version::class);
+    }
+
+    /**
+     * The build the preview serves: the newest version that built successfully.
+     *
+     * @return HasOne<Version, $this>
+     */
+    public function latestBuiltVersion(): HasOne
+    {
+        return $this->hasOne(Version::class)->ofMany(['number' => 'max'], fn (Builder $query) => $query->built());
     }
 
     /**
@@ -130,6 +145,19 @@ final class Project extends Model
     public function appDataAudits(): HasMany
     {
         return $this->hasMany(AppDataAudit::class);
+    }
+
+    /**
+     * Projects the user owns or was made a member of.
+     *
+     * @param  Builder<Project>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where($query->qualifyColumn('owner_id'), $user->id)
+            ->orWhereHas('members', fn (Builder $members) => $members->where('user_id', $user->id)));
     }
 
     /**

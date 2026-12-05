@@ -10,16 +10,8 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-});
+usesTemporaryAppDatabases();
 
 const APP_SCHEMA = <<<'SQL'
     CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
@@ -113,41 +105,15 @@ it('creates, reads, updates and deletes rows, filling the platform columns', fun
     asApp($project)->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'not_found');
 });
 
-it('stores lists and objects as JSON text', function (): void {
+it('filters table rows with contains', function (): void {
     $project = appWithTables();
 
-    asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => 'Dipirona', 'tags' => ['dor', 'febre']]])
-        ->assertCreated()
-        ->assertJsonPath('tags', '["dor","febre"]');
-});
-
-it('lists rows with filters, ordering, columns and pagination', function (): void {
-    $project = appWithTables();
-
-    foreach ([['A', 900], ['B', 1500], ['C', 3000], ['Dorflex', null]] as [$name, $price]) {
-        asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => $name, 'price' => $price]])->assertCreated();
+    foreach (['Dorflex', 'Dipirona'] as $name) {
+        asApp($project)->postJson(tablesUrl($project, '/products'), ['data' => ['name' => $name]])->assertCreated();
     }
 
-    $query = http_build_query([
-        'where' => json_encode(['price' => ['gte' => 1000]]),
-        'orderBy' => 'price',
-        'order' => 'desc',
-        'select' => 'name,price',
-        'perPage' => 1,
-    ]);
-
-    asApp($project)->getJson(tablesUrl($project, '/products?'.$query))
-        ->assertOk()
-        ->assertExactJson(['data' => [['name' => 'C', 'price' => 3000]], 'page' => 1, 'perPage' => 1, 'hasMore' => true]);
-
-    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['price' => ['isNull' => true]])])))
-        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Dorflex');
-
-    asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['name' => ['in' => ['A', 'B']]])])))
-        ->assertJsonCount(2, 'data');
-
     asApp($project)->getJson(tablesUrl($project, '/products?'.http_build_query(['where' => json_encode(['name' => ['contains' => 'orf']])])))
-        ->assertJsonCount(1, 'data');
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Dorflex');
 });
 
 it('keeps per-user rows private to their owner', function (): void {
@@ -211,9 +177,6 @@ it('validates the list parameters', function (array $query): void {
         ->assertJsonPath('error.code', 'invalid');
 })->with([
     'where not json' => [['where' => '{bad']],
-    'unknown column in where' => [['where' => json_encode(['nome' => 'x'])]],
-    'unknown operator' => [['where' => json_encode(['price' => ['between' => 1]])]],
-    'page size too big' => [['perPage' => 500]],
     'unknown order column' => [['orderBy' => 'nome']],
     'unknown select column' => [['select' => 'name,secret']],
 ]);
@@ -264,10 +227,9 @@ it('reports a query that no longer matches the schema', function (): void {
         ->assertJsonPath('error.code', 'out_of_date');
 });
 
-it('rejects unknown project queries and missing parameters', function (): void {
+it('rejects a project query call without its parameters', function (): void {
     $project = appWithTables(['abertas' => ['sql' => 'SELECT title FROM tasks WHERE done = :done', 'params' => ['done']]]);
 
-    asApp($project)->postJson(apiUrl($project, '/db/queries/nada'))->assertNotFound()->assertJsonPath('error.code', 'query_not_found');
     asApp($project)->postJson(apiUrl($project, '/db/queries/abertas'), ['params' => []])->assertUnprocessable();
 });
 

@@ -8,9 +8,6 @@ use App\Enums\FeedbackReason;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
-/**
- * Why a person gave an answer a thumbs down: both fields optional.
- */
 final class AnswerFeedbackForm extends Form
 {
     public string $reason = '';

@@ -3,22 +3,19 @@
 declare(strict_types=1);
 
 use App\Ai\Tools\ImportSpreadsheet;
-use App\Enums\FileKind;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Tools\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    config()->set('promobuilder.workspaces_path', $this->workspaces = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
     Storage::fake('local');
 });
-
-afterEach(fn () => File::deleteDirectory($this->workspaces));
 
 /**
  * A project with a lojas table migration and an uploaded Metas.xlsx (sheets Lojas and Vazia).
@@ -37,7 +34,7 @@ function projectWithSheet(array $rows = [['Loja', 'Meta', 'Obs'], ["D'Ávila", 1
     Storage::disk('local')->makeDirectory('project-files/1');
     (new Xlsx($book))->save(Storage::disk('local')->path('project-files/1/metas.xlsx'));
     ProjectFile::factory()->for($project)->create([
-        'name' => 'Metas.xlsx', 'extension' => 'xlsx', 'kind' => FileKind::Spreadsheet, 'path' => 'project-files/1/metas.xlsx',
+        'name' => 'Metas.xlsx', 'extension' => 'xlsx', 'path' => 'project-files/1/metas.xlsx',
     ]);
 
     return $project;
@@ -88,6 +85,7 @@ it('explains what is wrong instead of writing a bad migration', function (array 
     'platform column' => [['name' => 'Metas.xlsx', 'table' => 'lojas', 'columns' => [['header' => 'Loja', 'column' => 'id']]], 'other than id'],
     'no mapping' => [['name' => 'Metas.xlsx', 'table' => 'lojas', 'columns' => []], 'at least one sheet header'],
     'bad table name' => [['name' => 'Metas.xlsx', 'table' => 'Lojas; DROP', 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'not a valid table name'],
+    'table name with a trailing newline' => [['name' => 'Metas.xlsx', 'table' => "lojas\n", 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'not a valid table name'],
     'empty sheet' => [['name' => 'Metas.xlsx', 'sheet' => 'Vazia', 'table' => 'lojas', 'columns' => [['header' => 'Loja', 'column' => 'nome']]], 'no column "Loja"'],
 ]);
 

@@ -6,14 +6,13 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
-use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\AppTableStore;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * db.table(name).create(data) and .update(id, data): only the table's own columns, never the
- * platform ones (id, owner_id, created_at, updated_at), which are silently ignored.
+ * Platform columns sent by the app are silently ignored.
  */
 final class SaveAppRowRequest extends FormRequest
 {
@@ -28,8 +27,8 @@ final class SaveAppRowRequest extends FormRequest
     {
         /** @var AppContextData $context */
         $context = $this->attributes->get(AppContextData::class);
-        $this->table = $context->table((string) $this->route('table'));
-        $this->columns = array_values(array_diff($store->schemaOf($this->table)->columnNames(), array_keys(AppSchema::SYSTEM_COLUMNS)));
+        $this->table = $store->appTable($context, (string) $this->route('table'));
+        $this->columns = AppSchemaRules::editableColumns($this->table->schema->columnNames());
 
         return true;
     }
@@ -91,6 +90,6 @@ final class SaveAppRowRequest extends FormRequest
             return [];
         }
 
-        return array_diff_key($data, AppSchema::SYSTEM_COLUMNS);
+        return array_diff_key($data, AppSchemaRules::SYSTEM_COLUMNS);
     }
 }

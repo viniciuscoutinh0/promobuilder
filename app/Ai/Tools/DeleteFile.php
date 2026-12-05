@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
-use App\Exceptions\Workspace\WorkspaceException;
+use App\Ai\Tools\Concerns\MapsToolErrors;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
-final readonly class DeleteFile implements Tool
+final readonly class DeleteFile implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'delete_file';
+
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
     public function name(): string
     {
-        return 'delete_file';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Removendo '.($arguments['path'] ?? '');
     }
 
     public function description(): string
@@ -25,15 +33,11 @@ final readonly class DeleteFile implements Tool
         return 'Delete a project file that is no longer used.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         $path = (string) $request['path'];
 
-        try {
-            $this->workspace->deleteFile($this->project, $path);
-        } catch (WorkspaceException $exception) {
-            return 'Error: '.$exception->getMessage();
-        }
+        $this->workspace->deleteFile($this->project, $path);
 
         return "Deleted {$path}.";
     }

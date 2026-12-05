@@ -5,11 +5,12 @@ declare(strict_types=1);
 use App\Enums\MessageStatus;
 use App\Models\Message;
 
-it('fails stale answers', function (): void {
-    config()->set('promobuilder.workspaces_path', sys_get_temp_dir().'/promobuilder-missing-'.uniqid());
-    $stale = Message::factory()->pending()->create(['updated_at' => now()->subHour()]);
+usesTemporaryWorkspaces();
 
-    $this->artisan('promobuilder:reap-stale-generations --minutes=20')->assertSuccessful();
+it('fails stale answers', function (): void {
+    $stale = Message::factory()->pending()->create(['status' => MessageStatus::Running, 'updated_at' => now()->subHour()]);
+
+    $this->artisan('promobuilder:reap-stale-generations')->assertSuccessful();
 
     expect($stale->refresh()->status)->toBe(MessageStatus::Failed);
 });

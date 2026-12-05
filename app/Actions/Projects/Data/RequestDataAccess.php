@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Projects\Data;
 
+use App\Actions\Projects\LockProject;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Models\Dataset;
@@ -13,20 +14,19 @@ use App\Models\ProjectDataGrant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/**
- * The project owner asks to use a dataset or named query; an admin decides (DecideDataGrant).
- */
 final readonly class RequestDataAccess
 {
+    public function __construct(private LockProject $lockProject) {}
+
     public function handle(Project $project, User $requester, Dataset|NamedQuery $source, string $reason): ProjectDataGrant
     {
-        if (! $source->is_active || ! $source->connection()->where('is_active', true)->exists()) {
+        if (! $source->isAvailable()) {
             throw DataSourceUnavailable::inactive($source);
         }
 
         return DB::transaction(function () use ($project, $requester, $source, $reason): ProjectDataGrant {
             // Serializes the first request too: there is no grant row to lock yet.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+            $this->lockProject->handle($project);
 
             $grant = ProjectDataGrant::query()
                 ->where('project_id', $project->id)

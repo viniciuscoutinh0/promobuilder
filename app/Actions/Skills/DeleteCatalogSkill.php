@@ -8,7 +8,7 @@ use App\Exceptions\Skills\CatalogSkillStillActive;
 use App\Models\AgentSkill;
 
 /**
- * Deletes a catalog skill. Only an inactive one, so nothing in use disappears by one click (ADR 0008).
+ * Only an inactive one, so nothing in use disappears by one click (ADR 0008).
  */
 final readonly class DeleteCatalogSkill
 {

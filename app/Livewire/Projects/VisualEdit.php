@@ -10,14 +10,15 @@ use App\Actions\Visual\InspectElement;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
 use App\Exceptions\Builder\BuilderException;
-use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Visual\PreviewOutdated;
 use App\Exceptions\Visual\VisualEditUnsupported;
 use App\Exceptions\Workspace\WorkspaceException;
+use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\ToastsChatRefusals;
+use App\Models\Message;
 use App\Models\Project;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -30,6 +31,9 @@ use Livewire\Component;
  */
 final class VisualEdit extends Component
 {
+    use AuthorizesProject;
+    use ToastsChatRefusals;
+
     #[Locked]
     public Project $project;
 
@@ -61,14 +65,6 @@ final class VisualEdit extends Component
 
     public string $instruction = '';
 
-    /**
-     * Livewire updates skip mount(): re-check access on every later request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
-    }
-
     public function mount(Project $project): void
     {
         $this->authorize('view', $project);
@@ -83,7 +79,7 @@ final class VisualEdit extends Component
     {
         $this->close();
 
-        if (! $this->allowed()) {
+        if (! $this->allowed('update')) {
             return;
         }
 
@@ -126,7 +122,7 @@ final class VisualEdit extends Component
     {
         $target = $this->target();
 
-        if ($target === null || ! $this->allowed()) {
+        if ($target === null || ! $this->allowed('update')) {
             return;
         }
 
@@ -149,8 +145,8 @@ final class VisualEdit extends Component
 
         try {
             $version = $applyEdit->handle($this->project, Auth::user(), $target, (int) $this->versionId, $text, $className);
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
+        } catch (GenerationInProgress $exception) {
+            $this->toastRefusal($exception);
 
             return;
         } catch (PreviewOutdated) {
@@ -180,7 +176,7 @@ final class VisualEdit extends Component
     {
         $target = $this->target();
 
-        if ($target === null || ! $this->allowed()) {
+        if ($target === null || ! $this->allowed('update')) {
             return;
         }
 
@@ -188,15 +184,9 @@ final class VisualEdit extends Component
 
         $element = new VisualElementData($target, $this->tag, $this->originalText, $this->classEditable, $this->originalClass, $this->snippet);
 
-        try {
-            $answer = $askAi->handle($this->project, Auth::user(), $element, trim($this->instruction));
-        } catch (GenerationInProgress) {
-            Flux::toast('Aguarde a resposta atual terminar.', variant: 'warning');
+        $answer = $this->orToastRefusal(fn (): Message => $askAi->handle($this->project, Auth::user(), $element, trim($this->instruction)));
 
-            return;
-        } catch (DailyQuotaExceeded) {
-            Flux::toast(DailyQuotaExceeded::NOTICE, variant: 'danger');
-
+        if ($answer === null) {
             return;
         }
 
@@ -218,18 +208,5 @@ final class VisualEdit extends Component
     private function target(): ?VisualTargetData
     {
         return $this->src === null ? null : VisualTargetData::fromSrc($this->src);
-    }
-
-    private function allowed(): bool
-    {
-        try {
-            $this->authorize('update', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você só pode visualizar este projeto.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 }

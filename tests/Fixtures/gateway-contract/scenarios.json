@@ -1,0 +1,166 @@
+{
+    "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id \"me\" is the signed-in user. Errors compare only the code.",
+    "seed": {
+        "tables": {
+            "products": [
+                { "id": 2, "name": "Vitamina C", "price": 2550, "active": 1, "tags": null, "note": null },
+                { "id": 3, "name": "Protetor", "price": 5990, "active": 0, "tags": "[\"sol\"]", "note": "x" },
+                { "id": 1, "name": "Dipirona", "price": 990, "active": 1, "tags": null, "note": "y" }
+            ]
+        },
+        "datasets": {
+            "produtos": [
+                { "id": 3, "nome": "Protetor", "preco": 59.9 },
+                { "id": 1, "nome": "Dipirona", "preco": 9.9 },
+                { "id": 4, "nome": "Dorflex", "preco": 14.5 },
+                { "id": 2, "nome": "Vitamina C", "preco": 25.5 }
+            ]
+        }
+    },
+    "scenarios": [
+        {
+            "name": "lists table rows ordered by id with the default page size",
+            "request": { "method": "GET", "path": "/db/tables/products" },
+            "status": 200,
+            "body": {
+                "data": [
+                    { "id": 1, "owner_id": "me", "name": "Dipirona", "price": 990, "active": 1, "tags": null, "note": "y" },
+                    { "id": 2, "owner_id": "me", "name": "Vitamina C", "price": 2550, "active": 1, "tags": null, "note": null },
+                    { "id": 3, "owner_id": "me", "name": "Protetor", "price": 5990, "active": 0, "tags": "[\"sol\"]", "note": "x" }
+                ],
+                "page": 1,
+                "perPage": 50,
+                "hasMore": false
+            }
+        },
+        {
+            "name": "keeps rows whose column is null when filtering with ne",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "where": { "note": { "ne": "x" } }, "select": "id" } },
+            "status": 200,
+            "body": { "data": [{ "id": 1 }, { "id": 2 }], "page": 1, "perPage": 50, "hasMore": false }
+        },
+        {
+            "name": "returns only the selected columns",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "select": "name,price", "orderBy": "name" } },
+            "status": 200,
+            "body": {
+                "data": [{ "name": "Dipirona", "price": 990 }, { "name": "Protetor", "price": 5990 }, { "name": "Vitamina C", "price": 2550 }],
+                "page": 1,
+                "perPage": 50,
+                "hasMore": false
+            }
+        },
+        {
+            "name": "pages through ordered rows",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "orderBy": "price", "order": "desc", "perPage": 1, "page": 2, "select": "id" } },
+            "status": 200,
+            "body": { "data": [{ "id": 2 }], "page": 2, "perPage": 1, "hasMore": true }
+        },
+        {
+            "name": "filters with in and isNull",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "where": { "id": { "in": [1, 3] }, "tags": { "isNull": true } }, "select": "id" } },
+            "status": 200,
+            "body": { "data": [{ "id": 1 }], "page": 1, "perPage": 50, "hasMore": false }
+        },
+        {
+            "name": "rejects an unknown operator",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "where": { "price": { "between": 1 } } } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "rejects a filter on a column the table does not have",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "where": { "nada": 1 } } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "rejects a page size above the limit",
+            "request": { "method": "GET", "path": "/db/tables/products", "query": { "perPage": 101 } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "creates a row, storing booleans as 0/1 and lists as JSON text and ignoring platform columns",
+            "request": { "method": "POST", "path": "/db/tables/products", "body": { "data": { "name": "Novo", "price": 100, "active": true, "tags": ["a", "b"], "id": 99, "owner_id": 5 } } },
+            "status": 201,
+            "body": { "id": 4, "owner_id": "me", "name": "Novo", "price": 100, "active": 1, "tags": "[\"a\",\"b\"]", "note": null }
+        },
+        {
+            "name": "updates only the given columns",
+            "request": { "method": "PATCH", "path": "/db/tables/products/2", "body": { "data": { "active": false, "note": "z" } } },
+            "status": 200,
+            "body": { "id": 2, "owner_id": "me", "name": "Vitamina C", "price": 2550, "active": 0, "tags": null, "note": "z" }
+        },
+        {
+            "name": "rejects writing a column the table does not have",
+            "request": { "method": "PATCH", "path": "/db/tables/products/2", "body": { "data": { "nada": 1 } } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "reads one row",
+            "request": { "method": "GET", "path": "/db/tables/products/3" },
+            "status": 200,
+            "body": { "id": 3, "owner_id": "me", "name": "Protetor", "price": 5990, "active": 0, "tags": "[\"sol\"]", "note": "x" }
+        },
+        {
+            "name": "does not find a missing row",
+            "request": { "method": "GET", "path": "/db/tables/products/9" },
+            "status": 404,
+            "code": "not_found"
+        },
+        {
+            "name": "deletes a row",
+            "request": { "method": "DELETE", "path": "/db/tables/products/1" },
+            "status": 204,
+            "body": null
+        },
+        {
+            "name": "does not find an app query the build does not have",
+            "request": { "method": "POST", "path": "/db/queries/nada", "body": { "params": {} } },
+            "status": 404,
+            "code": "query_not_found"
+        },
+        {
+            "name": "lists a dataset ordered by its first column",
+            "request": { "method": "GET", "path": "/datasets/produtos" },
+            "status": 200,
+            "body": {
+                "data": [
+                    { "id": 1, "nome": "Dipirona", "preco": 9.9 },
+                    { "id": 2, "nome": "Vitamina C", "preco": 25.5 },
+                    { "id": 3, "nome": "Protetor", "preco": 59.9 },
+                    { "id": 4, "nome": "Dorflex", "preco": 14.5 }
+                ],
+                "page": 1,
+                "perPage": 50,
+                "hasMore": false
+            }
+        },
+        {
+            "name": "filters a dataset with contains, ignoring case",
+            "request": { "method": "GET", "path": "/datasets/produtos", "query": { "where": { "nome": { "contains": "VITA" } } } },
+            "status": 200,
+            "body": { "data": [{ "id": 2, "nome": "Vitamina C", "preco": 25.5 }], "page": 1, "perPage": 50, "hasMore": false }
+        },
+        {
+            "name": "rejects isNull on a dataset",
+            "request": { "method": "GET", "path": "/datasets/produtos", "query": { "where": { "nome": { "isNull": true } } } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "refuses a dataset not granted to the project",
+            "request": { "method": "GET", "path": "/datasets/outro" },
+            "status": 403,
+            "code": "not_granted"
+        },
+        {
+            "name": "refuses a company query not granted to the project",
+            "request": { "method": "POST", "path": "/queries/nada", "body": { "params": {} } },
+            "status": 403,
+            "code": "not_granted"
+        }
+    ]
+}

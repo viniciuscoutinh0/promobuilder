@@ -7,7 +7,7 @@ import { run } from "./run.mjs";
 const TSCONFIG = "tsconfig.app.json";
 
 // Type checks an exported project with tsc. vite build only strips types, so without this step a
-// type error ships and breaks at runtime. Returns {ok, output}; output is meant for the build log.
+// type error ships and breaks at runtime. Returns {ok, output, timedOut}; output is meant for the build log.
 export async function typecheck(workdir, { tsc, deadline, budgetMs }) {
   let info;
   try {
@@ -28,5 +28,7 @@ export async function typecheck(workdir, { tsc, deadline, budgetMs }) {
     timeoutMs: deadline - Date.now(),
     budgetMs,
   });
-  return result.ok ? { ok: true, output: "" } : { ok: false, output: `Type check failed (tsc):\n${result.output}` };
+  return result.ok
+    ? { ok: true, output: "", timedOut: false }
+    : { ok: false, output: `Type check failed (tsc):\n${result.output}`, timedOut: result.timedOut };
 }

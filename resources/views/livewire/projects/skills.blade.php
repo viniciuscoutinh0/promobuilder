@@ -1,17 +1,12 @@
-{{-- The Habilidades tab (ADR 0008): catalog skills the agent loads when they match the task. --}}
 <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4">
     <section class="space-y-3">
         <div>
-            <flux:heading>Da Promofarma</flux:heading>
+            <flux:heading>{{ \App\Enums\SkillOrigin::Catalog->label() }}</flux:heading>
             <flux:text size="sm">{{ $this->active->count() }} de {{ $limit }} ativas. O agente carrega uma habilidade ativa quando ela combina com o pedido.</flux:text>
         </div>
 
         @if ($this->catalog->isEmpty())
-            <div class="rounded-lg border border-dashed border-zinc-200 py-8 text-center dark:border-white/10">
-                <flux:icon.sparkles variant="solid" class="mx-auto size-8 text-zinc-300 dark:text-zinc-600" />
-                <flux:heading class="mt-2">Nenhuma habilidade no catálogo</flux:heading>
-                <flux:text class="mt-1">Os admins cadastram habilidades em Admin → Habilidades.</flux:text>
-            </div>
+            <x-empty-state icon="sparkles" heading="Nenhuma habilidade no catálogo" text="Os admins cadastram habilidades em Admin → Habilidades." />
         @else
             <flux:item.group>
                 @foreach ($this->catalog as $skill)
@@ -45,7 +40,7 @@
 
     <section class="space-y-3">
         <div>
-            <flux:heading>Da plataforma</flux:heading>
+            <flux:heading>{{ \App\Enums\SkillOrigin::Platform->label() }}</flux:heading>
             <flux:text size="sm">Sempre disponíveis. O agente carrega sozinho quando o pedido precisa.</flux:text>
         </div>
 

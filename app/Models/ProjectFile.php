@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FileKind;
+use App\Enums\FileType;
 use App\Enums\ProjectFileStatus;
+use App\Services\Files\ProjectFileStorage;
 use Database\Factories\ProjectFileFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A file uploaded to a project (docs/design.md, "Arquivos do projeto"; ADR 0007).
@@ -29,22 +30,27 @@ final class ProjectFile extends Model
         return $this->belongsTo(Project::class);
     }
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function uploader(): BelongsTo
+    public function type(): FileType
     {
-        return $this->belongsTo(User::class, 'uploaded_by');
+        return FileType::from($this->extension);
     }
 
     /**
-     * Where the original is on the local files disk (`$file->local_path`).
+     * Derived from the extension, which is what the row stores.
      *
+     * @return Attribute<FileKind, never>
+     */
+    protected function kind(): Attribute
+    {
+        return Attribute::get(fn (): FileKind => $this->type()->kind());
+    }
+
+    /**
      * @return Attribute<string, never>
      */
     protected function localPath(): Attribute
     {
-        return Attribute::get(fn (): string => Storage::disk(config('promobuilder.files.disk'))->path($this->path));
+        return Attribute::get(fn (): string => app(ProjectFileStorage::class)->localPath($this->path));
     }
 
     /**
@@ -53,9 +59,10 @@ final class ProjectFile extends Model
     protected function casts(): array
     {
         return [
-            'kind' => FileKind::class,
             'status' => ProjectFileStatus::class,
             'size' => 'int',
+            // Not a column: present only when a query selects it (strict mode throws otherwise).
+            'has_text' => 'bool',
         ];
     }
 }

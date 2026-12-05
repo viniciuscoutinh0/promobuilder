@@ -1,6 +1,5 @@
-{{-- The request field of the new project screen and of the chat: "+" menu, Planejar pill
-     and a round send button, which turns into Parar (wire `stop`) while the agent works (`busy`).
-     The text stays editable meanwhile: disabling the Flux composer would disable Parar too.
+{{-- The send button turns into Parar (wire `stop`) while the agent works (`busy`). The text stays
+     editable meanwhile: disabling the Flux composer would disable Parar too.
      Binds the Livewire `prompt` and `planMode` properties. Extra attributes land on the composer.
      `skills` (the TagsSkills picker data) adds the skill picker: + menu item and "/" at the start. --}}
 @props([
@@ -23,7 +22,7 @@
 @endif
 @if ($attachable)
     <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
-        accept="{{ collect(\App\Enums\FileKind::extensions())->map(fn ($extension) => '.'.$extension)->implode(',') }}" />
+        accept="{{ \App\Enums\FileKind::acceptAttribute() }}" />
 @endif
 <flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
     <x-slot name="actionsLeading">

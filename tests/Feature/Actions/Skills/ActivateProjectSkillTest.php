@@ -3,14 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\Skills\ActivateProjectSkill;
-use App\Actions\Skills\DeactivateProjectSkill;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Models\AgentSkill;
 use App\Models\Group;
 use App\Models\Project;
 
-it('turns a skill on in a project, recording who did it, and off again', function (): void {
+it('turns a skill on in a project once, recording who did it', function (): void {
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create();
 
@@ -19,10 +18,6 @@ it('turns a skill on in a project, recording who did it, and off again', functio
 
     expect($project->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id])
         ->and($project->agentSkills()->sole()->pivot->activated_by)->toBe($project->owner->id);
-
-    app(DeactivateProjectSkill::class)->handle($project, $skill);
-
-    expect($project->agentSkills()->count())->toBe(0);
 });
 
 it('refuses a skill the person cannot see', function (): void {
@@ -41,9 +36,9 @@ it('refuses an inactive skill', function (): void {
         ->toThrow(SkillNotAvailable::class);
 });
 
-it('refuses the eleventh skill in a project', function (): void {
+it('refuses a skill over the limit of a project', function (): void {
     $project = Project::factory()->create();
-    $project->agentSkills()->attach(AgentSkill::factory()->count(10)->create());
+    $project->agentSkills()->attach(AgentSkill::factory()->count(ActivateProjectSkill::LIMIT)->create());
 
     expect(fn () => app(ActivateProjectSkill::class)->handle($project, AgentSkill::factory()->create(), $project->owner))
         ->toThrow(ProjectSkillLimitReached::class);
@@ -51,10 +46,10 @@ it('refuses the eleventh skill in a project', function (): void {
 
 it('does not count a skill turned off in the catalog toward the limit', function (): void {
     $project = Project::factory()->create();
-    $project->agentSkills()->attach(AgentSkill::factory()->count(9)->create());
+    $project->agentSkills()->attach(AgentSkill::factory()->count(ActivateProjectSkill::LIMIT - 1)->create());
     $project->agentSkills()->attach(AgentSkill::factory()->inactive()->create());
 
     app(ActivateProjectSkill::class)->handle($project, AgentSkill::factory()->create(), $project->owner);
 
-    expect($project->agentSkills()->count())->toBe(11);
+    expect($project->agentSkills()->count())->toBe(ActivateProjectSkill::LIMIT + 1);
 });

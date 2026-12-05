@@ -7,12 +7,7 @@ use App\Services\Evals\EvalCases;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
-    $this->casesPath = sys_get_temp_dir().'/promobuilder-evals-'.uniqid();
-    File::ensureDirectoryExists($this->casesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->casesPath);
+    $this->casesPath = temporaryDirectory('promobuilder-evals-');
 });
 
 it('reads every case of the directory in file name order', function (): void {

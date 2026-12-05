@@ -6,7 +6,6 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\HouseData\DecideDataGrant;
 use App\Enums\GrantStatus;
-use App\Exceptions\Admin\ActorIsNotAdmin;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\ProjectDataGrant;
 use App\Models\User;
@@ -20,9 +19,6 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/**
- * Projects asking to read datasets or run named queries.
- */
 #[Title('Acessos a dados')]
 final class DataGrants extends Component
 {
@@ -71,10 +67,6 @@ final class DataGrants extends Component
 
     private function decide(int $id, bool $approve, DecideDataGrant $decide): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         /** @var User $admin */
         $admin = auth()->user();
 
@@ -86,13 +78,7 @@ final class DataGrants extends Component
             return;
         }
 
-        try {
-            $decide->handle($grant, $admin, $approve);
-        } catch (ActorIsNotAdmin) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return;
-        }
+        $decide->handle($grant, $admin, $approve);
 
         unset($this->grants);
         Flux::toast($approve ? 'Acesso aprovado.' : 'Pedido recusado.');

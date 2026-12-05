@@ -29,18 +29,6 @@ it('keeps the files an editor uploads', function (): void {
         ->assertHasNoErrors()
         ->assertSee('briefing.docx')
         ->assertDispatched('project-files::changed');
-
-    expect($project->files()->sole()->name)->toBe('briefing.docx');
-});
-
-it('refuses a type the platform does not read', function (): void {
-    $project = Project::factory()->create();
-
-    Livewire::actingAs($project->owner)->test(Files::class, ['project' => $project])
-        ->set('uploads', [UploadedFile::fake()->create('antigo.doc', 20, 'application/msword')])
-        ->assertHasErrors('uploads.0');
-
-    expect($project->files()->count())->toBe(0);
 });
 
 it('lets viewers see and download, but not upload or delete', function (): void {
@@ -57,6 +45,15 @@ it('lets viewers see and download, but not upload or delete', function (): void 
     expect($project->files()->count())->toBe(1);
 });
 
+it('stops answering users removed from the project', function (): void {
+    $project = Project::factory()->create();
+    $member = ProjectMember::factory()->for($project)->create();
+    $component = Livewire::actingAs($member->user)->test(Files::class, ['project' => $project]);
+    $member->delete();
+
+    $component->call('refreshFiles')->assertForbidden();
+});
+
 it('deletes a file for editors', function (): void {
     $project = Project::factory()->create();
     $file = ProjectFile::factory()->for($project)->create();
@@ -68,11 +65,13 @@ it('deletes a file for editors', function (): void {
     expect($project->files()->count())->toBe(0);
 });
 
-it('tells the person to save old Office files in the new format', function (): void {
+it('keeps no old Office file and tells the person to save it in the new format', function (): void {
     $project = Project::factory()->create();
 
     Livewire::actingAs($project->owner)->test(Files::class, ['project' => $project])
         ->set('uploads', [UploadedFile::fake()->create('apresentacao.ppt', 20, 'application/vnd.ms-powerpoint')])
         ->assertHasErrors('uploads.0')
         ->assertSee('salve como .pptx');
+
+    expect($project->files()->count())->toBe(0);
 });

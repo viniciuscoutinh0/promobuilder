@@ -1,5 +1,3 @@
-{{-- What the agent did for an answer: a collapsible "N ações executadas" list of tool calls, and a
-     details modal with the whole sequence (thoughts, text and tools), opened from any line. --}}
 @props(['message'])
 
 @php
@@ -13,7 +11,7 @@
         <flux:button size="xs" variant="ghost" class="-ms-2 font-normal! text-zinc-500! dark:text-zinc-400!"
             x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'">
             <flux:icon.ellipsis-horizontal-circle variant="mini" class="size-4" />
-            {{ count($tools) }} {{ count($tools) === 1 ? 'ação executada' : 'ações executadas' }}
+            <x-count :n="count($tools)" one="ação executada" many="ações executadas" />
             <flux:icon.chevron-down variant="micro" class="size-4 motion-safe:transition-transform motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-smooth-out)" x-bind:class="open && 'rotate-180'" />
         </flux:button>
 

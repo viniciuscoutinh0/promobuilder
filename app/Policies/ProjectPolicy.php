@@ -12,11 +12,6 @@ use App\Models\User;
 
 final class ProjectPolicy
 {
-    public function viewAny(User $user): bool
-    {
-        return true;
-    }
-
     public function create(User $user): bool
     {
         if ($user->is_admin || $user->can_create_projects) {
@@ -39,17 +34,12 @@ final class ProjectPolicy
         return $this->roleOf($user, $project)?->canEdit() ?? false;
     }
 
-    public function delete(User $user, Project $project): bool
-    {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
-    }
-
     /**
      * Asking an admin for a dataset or named query: the owner answers for what the app reads.
      */
     public function requestData(User $user, Project $project): bool
     {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $this->isOwner($user, $project);
     }
 
     /**
@@ -61,11 +51,19 @@ final class ProjectPolicy
     }
 
     /**
+     * Choosing the people the project is shared with, and their roles.
+     */
+    public function manageMembers(User $user, Project $project): bool
+    {
+        return $this->isOwner($user, $project);
+    }
+
+    /**
      * Choosing who may open the published app.
      */
     public function manageAppAccess(User $user, Project $project): bool
     {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $this->isOwner($user, $project);
     }
 
     /**
@@ -96,7 +94,7 @@ final class ProjectPolicy
     public function viewAppData(User $user, Project $project, AppEnvironment $environment): bool
     {
         if ($environment === AppEnvironment::Production) {
-            return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+            return $user->is_admin || $this->isOwner($user, $project);
         }
 
         return $this->roleOf($user, $project)?->canEdit() ?? false;
@@ -107,7 +105,7 @@ final class ProjectPolicy
      */
     public function downloadAppData(User $user, Project $project): bool
     {
-        return $user->is_admin || $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $user->is_admin || $this->isOwner($user, $project);
     }
 
     /**
@@ -117,7 +115,7 @@ final class ProjectPolicy
     public function editAppData(User $user, Project $project, AppEnvironment $environment): bool
     {
         if ($environment === AppEnvironment::Production) {
-            return $this->roleOf($user, $project) === ProjectRole::Owner;
+            return $this->isOwner($user, $project);
         }
 
         return $this->roleOf($user, $project)?->canEdit() ?? false;
@@ -128,7 +126,7 @@ final class ProjectPolicy
      */
     public function restoreAppData(User $user, Project $project): bool
     {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $this->isOwner($user, $project);
     }
 
     /**
@@ -141,11 +139,20 @@ final class ProjectPolicy
 
     public function resetPreviewData(User $user, Project $project): bool
     {
-        return $this->roleOf($user, $project) === ProjectRole::Owner;
+        return $this->isOwner($user, $project);
+    }
+
+    private function isOwner(User $user, Project $project): bool
+    {
+        return $project->owner_id === $user->id;
     }
 
     private function roleOf(User $user, Project $project): ?ProjectRole
     {
+        if ($this->isOwner($user, $project)) {
+            return ProjectRole::Owner;
+        }
+
         return $project->members()->where('user_id', $user->id)->first(['role'])?->role;
     }
 }

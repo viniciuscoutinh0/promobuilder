@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Queries\Skills;
 
-use App\Ai\Skills\PlatformSkills;
-use App\Data\Agent\PlatformSkillData;
+use App\Data\Skills\SkillMarkdownData;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Skills\PlatformSkills;
 
 /**
  * What the composer's skill picker lists (ADR 0008): the catalog skills the person may tag, marked when
@@ -30,14 +30,14 @@ final readonly class SkillPickerQuery
         $active = $project === null ? [] : $this->projectSkills->handle($project)->modelKeys();
 
         return [
-            'catalog' => $this->visible->handle($user)->map(fn (AgentSkill $skill): array => [
+            'catalog' => $this->visible->handle($user)->load('creator:id,name')->map(fn (AgentSkill $skill): array => [
                 'id' => $skill->id,
                 'title' => $skill->title,
                 'description' => $skill->description,
                 'author' => $skill->creator?->name,
                 'active' => in_array($skill->id, $active, true),
             ])->values()->all(),
-            'platform' => array_map(fn (PlatformSkillData $skill): array => [
+            'platform' => array_map(fn (SkillMarkdownData $skill): array => [
                 'name' => $skill->name,
                 'description' => $skill->description,
             ], $this->platform->all()),

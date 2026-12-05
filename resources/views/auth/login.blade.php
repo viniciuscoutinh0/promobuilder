@@ -1,13 +1,10 @@
 <x-layouts.guest title="Entrar">
     <div class="relative isolate flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-900">
-        {{-- Backdrop grid: 2rem cells in the zinc ramp, faded out towards the edges. --}}
         <div class="pointer-events-none absolute inset-0 -z-10 bg-size-[2rem_2rem] bg-[linear-gradient(to_right,var(--color-zinc-200)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-zinc-200)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_center,black_35%,transparent_80%)] dark:bg-[linear-gradient(to_right,color-mix(in_oklab,var(--color-white)_6%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--color-white)_6%,transparent)_1px,transparent_1px)]" aria-hidden="true"></div>
 
         <header class="flex items-center justify-between gap-4 px-6 py-4">
             <span class="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-white">
-                <span class="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true">
-                    <img src="{{ asset('brand/cruz/cruz-64x64.png') }}" alt="" class="size-5">
-                </span>
+                <x-brand-mark size="lg" />
                 PromoBuilder
             </span>
             <flux:text size="sm">Problemas para entrar? <span class="font-medium text-zinc-800 dark:text-white">Fale com a TI</span></flux:text>
@@ -15,7 +12,6 @@
 
         <main class="flex flex-1 items-center justify-center px-4 py-8">
             <div class="grid w-full max-w-sm rounded-2xl border border-zinc-200 bg-zinc-100 p-1.5 lg:max-w-4xl lg:grid-cols-2 dark:border-zinc-700 dark:bg-[color-mix(in_oklab,var(--color-zinc-800)_60%,var(--color-zinc-900))]">
-                {{-- Sign in --}}
                 <section class="flex flex-col items-center justify-center gap-6 rounded-xl bg-white px-6 py-12 text-center shadow-xs ring-1 ring-zinc-900/5 sm:px-10 dark:bg-zinc-800 dark:ring-white/10">
                     <div class="space-y-2">
                         <flux:heading size="xl" level="1">Boas-vindas ao PromoBuilder</flux:heading>

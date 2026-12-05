@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Chat;
+
+use App\Data\Chat\ChatRequestData;
+use App\Enums\MessageKind;
+use App\Exceptions\Chat\ChatException;
+use App\Models\Message;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Workspace\ProjectSpec;
+
+/**
+ * Ends the interview and builds the app from SPEC.md (ADR 0006): the pending draft, if any, is
+ * approved first. With open questions left, the agent assumes the recommended options.
+ */
+final readonly class BuildFromSpec
+{
+    public const string REQUEST = 'Construa o app seguindo o SPEC.md.';
+
+    private const string SKIPPING_REQUEST = 'Pule as perguntas restantes. Para o que ainda não foi decidido, assuma as opções recomendadas e registre-as em '
+        .'"'.ProjectSpec::ASSUMED_DECISIONS.'" no SPEC.md. Depois construa o app seguindo o SPEC.md.';
+
+    public function __construct(
+        private EnsureDailyQuota $ensureDailyQuota,
+        private ApproveSpecDraft $approveSpecDraft,
+        private SendMessage $sendMessage,
+    ) {}
+
+    /**
+     * @param  Message|null  $draft  The pending spec draft to approve before building.
+     * @return Message The pending answer.
+     *
+     * @throws ChatException
+     */
+    public function handle(Project $project, User $user, ?Message $draft, bool $skippingQuestions = false): Message
+    {
+        // Checked before the approval: a spent quota must not leave an approved spec nobody builds.
+        $this->ensureDailyQuota->handle($user);
+
+        if ($draft !== null) {
+            $this->approveSpecDraft->handle($draft, $user);
+        }
+
+        return $this->sendMessage->handle($project, $user, ChatRequestData::followUp(
+            $skippingQuestions ? self::SKIPPING_REQUEST : self::REQUEST,
+            MessageKind::BuildSpec,
+        ));
+    }
+}

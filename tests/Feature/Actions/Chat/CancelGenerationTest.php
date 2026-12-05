@@ -6,7 +6,7 @@ use App\Actions\Chat\CancelGeneration;
 use App\Enums\MessageStatus;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
-use App\Queries\Chat\CancellationRequestedQuery;
+use App\Services\Chat\CancellationSignal;
 use Illuminate\Support\Facades\Event;
 
 beforeEach(fn () => Event::fake([GenerationUpdated::class]));
@@ -16,8 +16,8 @@ it('cancels a queued answer at once and tells the people watching', function ():
 
     expect(app(CancelGeneration::class)->handle($answer))->toBeTrue()
         ->and($answer->refresh()->status)->toBe(MessageStatus::Cancelled)
-        ->and(app(CancellationRequestedQuery::class)->handle($answer))->toBeTrue();
-    Event::assertDispatched(GenerationUpdated::class, fn (GenerationUpdated $event): bool => $event->status === MessageStatus::Cancelled);
+        ->and(app(CancellationSignal::class)->raised($answer))->toBeTrue();
+    Event::assertDispatched(GenerationUpdated::class, fn (GenerationUpdated $event): bool => $event->update->status === MessageStatus::Cancelled);
 });
 
 it('cancels a running answer, which the run notices at its next event', function (): void {
@@ -26,7 +26,7 @@ it('cancels a running answer, which the run notices at its next event', function
     app(CancelGeneration::class)->handle($answer);
 
     expect($answer->refresh()->status)->toBe(MessageStatus::Cancelled)
-        ->and(app(CancellationRequestedQuery::class)->handle($answer))->toBeTrue();
+        ->and(app(CancellationSignal::class)->raised($answer))->toBeTrue();
 });
 
 it('leaves a finished answer alone', function (): void {

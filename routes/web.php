@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\AppEnvironment;
 use App\Http\Controllers\Auth\DevLoginController;
 use App\Http\Controllers\Auth\EntraController;
 use App\Http\Controllers\Projects\AppDataDownloadController;
@@ -19,6 +20,7 @@ use App\Livewire\Admin\Users\Index as AdminUsersIndex;
 use App\Livewire\Projects\Create as ProjectsCreate;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
+use App\Services\AppData\AppSchemaRules;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -37,7 +39,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/projects', ProjectsIndex::class)->name('projects.index');
     Route::livewire('/projects/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::prefix('/projects/{project:slug}/database/{environment}')
-        ->where(['environment' => 'preview|production', 'table' => '[a-z][a-z0-9_]{0,62}'])
+        ->where(['environment' => implode('|', array_column(AppEnvironment::cases(), 'value')), 'table' => AppSchemaRules::NAME])
         ->name('projects.data.')
         ->group(function (): void {
             // Each download writes a full copy of the database first.

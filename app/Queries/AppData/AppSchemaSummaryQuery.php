@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace App\Queries\AppData;
 
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
-use App\Enums\BuildStatus;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
-use App\Services\Apps\AppManifest;
 
 /**
- * The app database as the agent sees it: the preview schema, access rules and row counts of the
- * newest successful build. Never row data.
+ * What the agent sees of the app database: never row data.
  */
 final readonly class AppSchemaSummaryQuery
 {
@@ -28,20 +26,16 @@ final readonly class AppSchemaSummaryQuery
     public function handle(Project $project): array
     {
         /** @var array<string, mixed>|null $config */
-        $config = $project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
-            ->orderByDesc('number')
-            ->first(['app_config'])
-            ?->app_config;
-        $manifest = AppManifest::fromArray($config);
-        $queries = array_map(fn (array $query): array => $query['params'], $manifest->toArray()['queries']);
+        $config = $project->latestBuiltVersion()->first(['versions.app_config'])?->app_config;
+        $manifest = AppManifestData::fromArray($config);
+        $queries = $manifest->queryParameters();
 
-        // Opening the file would create it: apps without data have none.
-        if (! $this->databases->exists($project, AppEnvironment::Preview)) {
+        $db = $this->databases->connectReadOnly($project, AppEnvironment::Preview);
+
+        if ($db === null) {
             return ['tables' => [], 'queries' => $queries];
         }
 
-        $db = $this->databases->connect($project, AppEnvironment::Preview, readOnly: true);
         $counts = $this->schema->rowCounts($db);
         $tables = [];
 

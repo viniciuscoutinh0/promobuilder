@@ -1,6 +1,3 @@
-{{-- Actions under an agent answer: copy, rate, retry. A vote shows through the filled variant,
-     its color (green or red) and aria-pressed. Every icon is a mini icon at size-4 so the
-     row reads as one set. Copy runs in the browser; rating and retry need edit rights. --}}
 @props(['message', 'canEdit' => false, 'vote' => null, 'canRetry' => false])
 
 @php($up = $vote === \App\Enums\FeedbackRating::Up)

@@ -1,14 +1,25 @@
 // Build gate of projects created from the vitest template (docs/design.md, 8f): their type check,
 // tests and lint errors run in the isolated checker before vite build, and any failure fails the
 // build. The builder never runs project code itself: it sees every project's files.
+import { spawn } from "node:child_process";
+import { CHECKER } from "../contract.mjs";
 
 const HEADINGS = {
-  // typecheck.mjs already starts its output with "Type check failed (tsc):", which the eval
-  // stats look for.
+  // typecheck.mjs already starts its output with "Type check failed (tsc):".
   typecheck: null,
   tests: "Tests failed (vitest):",
   lint: "Lint errors (oxlint):",
 };
+
+// Why a check failed, as a build failure kind: a timeout first (no code change repairs it), else
+// the first failed step in the order they run (typecheck, tests, lint).
+export function checksFailureKind(steps) {
+  const failed = steps.filter((step) => !step.ok);
+  if (failed.some((step) => step.timedOut)) {
+    return "timeout";
+  }
+  return ["typecheck", "tests", "lint"].find((name) => failed.some((step) => step.name === name)) ?? "code";
+}
 
 // The build log of a failed check, read by people and by the auto-fix: each failed step with its output.
 export function checksFailureLog(steps) {
@@ -19,6 +30,30 @@ export function checksFailureLog(steps) {
     return heading === null || output.startsWith(heading) ? output : `${heading}\n${output}`;
   });
   return [`Checks failed (${failed.map((step) => step.name).join(", ")}).`, ...sections].join("\n\n");
+}
+
+// The project in workdir as a tar for the checker, without the folders the checks never read.
+// Returns {archive} or, when it is still larger than the checker accepts, {tooLarge: message}.
+export function packForChecks(workdir) {
+  return new Promise((resolve, reject) => {
+    const excludes = CHECKER.skippedDirs.map((dir) => `--exclude=./${dir}`);
+    const tar = spawn("tar", ["-c", "-C", workdir, ...excludes, "."]);
+    const chunks = [];
+    tar.stdout.on("data", (chunk) => chunks.push(chunk));
+    tar.on("error", reject);
+    tar.on("close", (code) => {
+      if (code !== 0) {
+        return reject(new Error("Could not pack the project."));
+      }
+      const archive = Buffer.concat(chunks);
+      const megabytes = (bytes) => Math.ceil(bytes / 1024 / 1024);
+      resolve(
+        archive.length > CHECKER.maxArchiveBytes
+          ? { tooLarge: `The project's code (${megabytes(archive.length)} MB without ${CHECKER.skippedDirs.join(", ")}) is larger than the checks accept (${megabytes(CHECKER.maxArchiveBytes)} MB). Remove large files outside public/.` }
+          : { archive },
+      );
+    });
+  });
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

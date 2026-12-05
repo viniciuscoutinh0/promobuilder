@@ -6,15 +6,13 @@ namespace App\Actions\Versions;
 
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
+use App\Events\VersionUpdated;
 use App\Jobs\BuildVersionJob;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Turns a commit into the project's new current version and queues its build.
- */
 final readonly class RecordVersion
 {
     public function handle(
@@ -45,6 +43,7 @@ final readonly class RecordVersion
             return $version;
         });
 
+        DB::afterCommit(fn () => VersionUpdated::send($version));
         BuildVersionJob::dispatch($version->id)->afterCommit();
 
         return $version;

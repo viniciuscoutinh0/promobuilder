@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
+use App\Ai\Tools\Concerns\MapsToolErrors;
 use App\Data\Builder\CheckStepData;
+use App\Exceptions\Agent\ToolFailed;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Builder\ChecksBusy;
 use App\Exceptions\Workspace\WorkspaceException;
@@ -12,15 +14,18 @@ use App\Models\Project;
 use App\Services\Builder\BuilderClient;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
  * Runs the project's type check, tests and lint on the files as they are now, edits not
  * committed yet included, so the agent can work test first (docs/design.md, 8e).
  */
-final readonly class RunChecks implements Tool
+final readonly class RunChecks implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'run_checks';
+
     /**
      * What the agent reads back: enough for the failures, small enough for its context.
      */
@@ -34,7 +39,12 @@ final readonly class RunChecks implements Tool
 
     public function name(): string
     {
-        return 'run_checks';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Rodando os testes';
     }
 
     public function description(): string
@@ -42,14 +52,14 @@ final readonly class RunChecks implements Tool
         return 'Run the type check (tsc), the tests (vitest) and the lint (oxlint) on the current files. Use it to see a new test fail, then pass, and before you finish.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         try {
             $result = $this->builder->check($this->project->public_id, $this->workspace->snapshot($this->project));
         } catch (ChecksBusy) {
-            return 'Error: the checker is busy with another project. Try again in a moment.';
+            throw ToolFailed::because('the checker is busy with another project. Try again in a moment.');
         } catch (BuilderException|WorkspaceException $exception) {
-            return 'Error: the checks could not run ('.$exception->getMessage().').';
+            throw ToolFailed::because('the checks could not run ('.$exception->getMessage().').');
         }
 
         if ($result->passed) {

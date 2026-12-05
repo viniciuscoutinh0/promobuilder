@@ -6,6 +6,7 @@ namespace App\Actions\AppData;
 
 use App\Data\AppData\AppMigrationData;
 use App\Data\AppData\PreparedAppDataData;
+use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Models\Project;
@@ -13,12 +14,8 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\AppData\AppQueryCompiler;
 use App\Services\AppData\AppSchema;
-use App\Services\Apps\AppManifest;
+use App\Services\Builder\BuilderContract;
 
-/**
- * After a successful build: applies the commit's migrations to the preview database and checks the
- * manifest and the project queries against the resulting schema. Any problem fails the build.
- */
 final readonly class PreparePreviewDatabase
 {
     public function __construct(
@@ -34,7 +31,7 @@ final readonly class PreparePreviewDatabase
      *
      * @throws InvalidAppSql
      */
-    public function handle(Project $project, AppManifest $manifest, array $migrationFiles, array $queryFiles): PreparedAppDataData
+    public function handle(Project $project, AppManifestData $manifest, array $migrationFiles, array $queryFiles): PreparedAppDataData
     {
         $migrations = AppMigrationData::fromFiles($migrationFiles);
 
@@ -52,7 +49,7 @@ final readonly class PreparePreviewDatabase
             $missing = array_diff($manifest->tableNames(), array_keys($this->schema->tables($db)));
 
             if ($missing !== []) {
-                throw InvalidAppSql::because('Declared in '.AppManifest::FILE.' but created by no migration: '.implode(', ', $missing).'.');
+                throw InvalidAppSql::because('Declared in '.BuilderContract::appConfigFile().' but created by no migration: '.implode(', ', $missing).'.');
             }
 
             $queries = $this->compiler->compile($db, $queryFiles);

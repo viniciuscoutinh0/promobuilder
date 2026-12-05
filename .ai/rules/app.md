@@ -93,7 +93,7 @@ Failures are exceptions, never `false`, `null`, or an `['ok' => false]` array.
 - Query: throws nothing; an empty result is a result. Use `findOrFail()` only when absence really is a 404.
 
 **Rendering**
-- HTTP: implement `render()` on the exception, or map it in `bootstrap/app.php` via `$exceptions->render(...)`. JSON rendering is already enabled for `api/*` and `expectsJson()` requests.
+- HTTP: implement `render()` on the exception, or map it in `bootstrap/app.php` via `$exceptions->render(...)`. JSON rendering is already enabled for `expectsJson()` requests (the app SDK sends `Accept: application/json` to `_api/*`).
 - Status codes: 404 not found, 403 policy/authorization, 409 wrong state (`OrderAlreadyPaid`), 422 invalid input, 502/503 upstream failure. Never 500 for an expected domain failure.
 - Livewire: catch the domain exception in the action method and turn it into `Flux::toast()` / `addError()`. Do not let an expected failure become an error screen.
 - Not-worth-reporting exceptions (expected domain failures) go in `$exceptions->dontReport([...])`; upstream/integration failures stay reported.

@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace App\Services\HouseData;
 
+use App\Enums\SqlReadViolation;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 
-/**
- * Static checks on admin-written SQL. Defense in depth only: the read-only login (checked by
- * HouseDatabase::test()) and the rolled back transaction in HouseDatabase::runQuery() matter more.
- */
 final readonly class ReadOnlySql
 {
+    /**
+     * Name of a :placeholder, without anchors: what a named query's parameters may be called.
+     */
+    public const string PARAMETER = '[A-Za-z_]\w*';
+
     private const string FORBIDDEN = '/\b(insert|update|delete|merge|drop|alter|create|truncate|exec|execute|grant|revoke|deny|into|openrowset|opendatasource|openquery|openxml|bulk|backup|restore|shutdown|waitfor|dbcc|reconfigure|kill|use|set|declare|xp_\w+|sp_\w+)\b/i';
 
     /**
      * One pass, leftmost match first: a "--" inside a string stays inside the string, and a quote
      * inside a comment or a [bracketed] / "quoted" identifier never opens a string.
      */
-    private const string TOKENS = "/'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\\[(?:[^\\]]|\\]\\])*\\]|--[^\\n]*|\\/\\*.*?\\*\\/|(?<![:\\w]):([A-Za-z_]\\w*)/s";
+    private const string TOKENS = "/'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\\[(?:[^\\]]|\\]\\])*\\]|--[^\\n]*|\\/\\*.*?\\*\\/|(?<![:\\w]):(".self::PARAMETER.')/s';
 
     public function assertRead(string $sql): void
     {
@@ -26,25 +28,24 @@ final readonly class ReadOnlySql
         $statement = rtrim(trim($code), "; \t\n\r");
 
         if (preg_match('/^(select|with)\b/i', $statement) !== 1) {
-            throw InvalidNamedQuery::notARead('deve começar com SELECT ou WITH');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::NotASelect);
         }
 
         if (str_contains($statement, ';')) {
-            throw InvalidNamedQuery::notARead('apenas um comando é permitido');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::SeveralStatements);
         }
 
         if (preg_match(self::FORBIDDEN, $statement, $match) === 1) {
-            throw InvalidNamedQuery::notARead('"'.strtoupper($match[1]).'" não é permitido');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::ForbiddenKeyword, strtoupper($match[1]));
         }
 
-        // An unterminated quote or comment would hide whatever follows it.
         if (preg_match("/['\"\\[]|\\/\\*|--/", $statement) === 1) {
-            throw InvalidNamedQuery::notARead('aspas, colchetes ou comentário sem fechamento');
+            throw InvalidNamedQuery::notARead(SqlReadViolation::Unterminated);
         }
     }
 
     /**
-     * @return list<string> Placeholder names (:loja) in order of first use.
+     * @return list<string>
      */
     public function placeholders(string $sql): array
     {
@@ -54,7 +55,7 @@ final readonly class ReadOnlySql
     /**
      * Rewrites :name placeholders as "?" (PDO_SQLSRV rejects a repeated named parameter).
      *
-     * @return array{sql: string, names: list<string>} names in binding order, repeats included.
+     * @return array{sql: string, names: list<string>}
      */
     public function positional(string $sql): array
     {
@@ -85,9 +86,6 @@ final readonly class ReadOnlySql
         );
     }
 
-    /**
-     * The SQL with literals, quoted identifiers and comments blanked out; placeholders kept.
-     */
     private function code(string $sql): string
     {
         return (string) preg_replace_callback(

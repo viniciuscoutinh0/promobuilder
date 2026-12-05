@@ -9,19 +9,20 @@ use App\Actions\Publishing\RollbackPublication;
 use App\Actions\Publishing\UnpublishApp;
 use App\Actions\Publishing\UpdateAppAccess;
 use App\Enums\AppAccess;
-use App\Enums\BuildStatus;
+use App\Enums\HostKind;
+use App\Enums\PublicationChange;
+use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\NothingToRollBack;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
-use App\Exceptions\Publishing\VersionNotPublishable;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Livewire\Forms\AppAccessForm;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Queries\Publishing\RollbackTargetQuery;
-use App\Services\Publishing\AppUrl;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,10 @@ use Livewire\Component;
  */
 final class Publish extends Component
 {
+    use AuthorizesProject;
+
+    private const string DENIED = 'Você não tem permissão para isso.';
+
     #[Locked]
     public Project $project;
 
@@ -55,17 +60,8 @@ final class Publish extends Component
     #[Locked]
     public array $pendingDrops = [];
 
-    /** "publish" or "rollback": what the confirmation repeats. */
     #[Locked]
-    public ?string $confirming = null;
-
-    /**
-     * Livewire updates skip mount(): re-check access on every later request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
-    }
+    public ?PublicationChange $confirming = null;
 
     public function mount(Project $project): void
     {
@@ -86,7 +82,7 @@ final class Publish extends Component
     public function publishableVersions(): Collection
     {
         return $this->project->versions()
-            ->where('build_status', BuildStatus::Succeeded->value)
+            ->built()
             ->latest('number')
             ->limit(50)
             ->get(['id', 'number', 'summary', 'source']);
@@ -101,7 +97,7 @@ final class Publish extends Component
     #[Computed]
     public function appUrl(): string
     {
-        return app(AppUrl::class)->base($this->project);
+        return HostKind::App->origin($this->project);
     }
 
     #[Computed]
@@ -155,7 +151,7 @@ final class Publish extends Component
 
     public function publish(PublishVersion $publish, bool $confirmed = false): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
@@ -170,14 +166,16 @@ final class Publish extends Component
         try {
             $publish->handle($version, Auth::user(), $confirmed ? $this->pendingDrops : []);
         } catch (PublishNeedsConfirmation $exception) {
-            $this->askConfirmation('publish', $exception);
+            $this->askConfirmation(PublicationChange::Publish, $exception);
 
             return;
-        } catch (VersionNotPublishable $exception) {
+        } catch (BuildNotPublishable) {
             $this->closeConfirmation();
-            Flux::toast($version->build_status === BuildStatus::Succeeded
-                ? 'O banco de produção não aceitou as migrations desta versão: '.Str::limit($exception->getMessage(), 300)
-                : 'Só versões com build concluído podem ser publicadas.', variant: 'danger');
+            Flux::toast('Só versões com build concluído podem ser publicadas.', variant: 'danger');
+
+            return;
+        } catch (ProductionMigrationFailed $exception) {
+            $this->refuseMigration($exception);
 
             return;
         }
@@ -190,29 +188,35 @@ final class Publish extends Component
 
     public function rollback(RollbackPublication $rollback, bool $confirmed = false): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
         try {
-            $deployment = $rollback->handle($this->project, Auth::user(), $confirmed ? $this->pendingDrops : []);
+            $rollback->handle($this->project, Auth::user(), $confirmed ? $this->pendingDrops : []);
         } catch (PublishNeedsConfirmation $exception) {
-            $this->askConfirmation('rollback', $exception);
+            $this->askConfirmation(PublicationChange::Rollback, $exception);
 
             return;
         } catch (NothingToRollBack) {
             Flux::toast('Não há versão publicada anterior.', variant: 'warning');
 
             return;
+        } catch (ProductionMigrationFailed $exception) {
+            $this->refuseMigration($exception);
+
+            return;
         }
 
+        $this->closeConfirmation();
+
         $this->forgetPublication();
-        Flux::toast('Produção voltou para a versão '.$this->project->versions()->whereKey($deployment->version_id)->value('number').'.');
+        Flux::toast("Produção voltou para a versão {$this->publishedVersion?->number}.");
     }
 
     public function unpublish(UnpublishApp $unpublish): void
     {
-        if (! $this->allowed('publish')) {
+        if (! $this->allowed('publish', self::DENIED)) {
             return;
         }
 
@@ -224,7 +228,7 @@ final class Publish extends Component
 
     public function saveAccess(UpdateAppAccess $update): void
     {
-        if (! $this->allowed('manageAppAccess')) {
+        if (! $this->allowed('manageAppAccess', self::DENIED)) {
             return;
         }
 
@@ -245,23 +249,28 @@ final class Publish extends Component
         return view('livewire.projects.publish');
     }
 
-    private function allowed(string $ability): bool
+    /**
+     * Repeats the change waiting for confirmation, with the statements the publisher saw.
+     */
+    public function confirm(): void
     {
-        try {
-            $this->authorize($ability, $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Você não tem permissão para isso.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
+        match ($this->confirming) {
+            PublicationChange::Publish => $this->publish(app(PublishVersion::class), confirmed: true),
+            PublicationChange::Rollback => $this->rollback(app(RollbackPublication::class), confirmed: true),
+            null => null,
+        };
     }
 
-    private function askConfirmation(string $action, PublishNeedsConfirmation $exception): void
+    private function askConfirmation(PublicationChange $change, PublishNeedsConfirmation $exception): void
     {
-        $this->confirming = $action;
+        $this->confirming = $change;
         $this->pendingDrops = $exception->statements;
+    }
+
+    private function refuseMigration(ProductionMigrationFailed $exception): void
+    {
+        $this->closeConfirmation();
+        Flux::toast('O banco de produção não aceitou as migrations desta versão: '.Str::limit($exception->getMessage(), 300), variant: 'danger');
     }
 
     public function closeConfirmation(): void

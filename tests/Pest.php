@@ -1,54 +1,79 @@
 <?php
 
-use App\Actions\Preview\ExchangePreviewCode;
-use App\Actions\Preview\IssuePreviewCode;
+use App\Actions\Auth\ExchangeHostCode;
+use App\Actions\Auth\IssueHostCode;
+use App\Actions\Versions\RecordVersion;
+use App\Data\AppData\AppMigrationData;
+use App\Enums\AppEnvironment;
+use App\Enums\HostKind;
+use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\AppData\AppDatabase;
+use App\Services\AppData\AppMigrator;
+use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
-/*
- |--------------------------------------------------------------------------
- | Test Case
- |--------------------------------------------------------------------------
- |
- | The closure you provide to your test functions is always bound to a specific PHPUnit test
- | case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
- | need to change it using the "pest()" function to bind different classes or traits.
- |
+pest()->extend(TestCase::class)->use(RefreshDatabase::class)
+    ->afterEach(function (): void {
+        foreach ($GLOBALS['temporaryFiles'] ?? [] as $path) {
+            is_dir($path) ? File::deleteDirectory($path) : File::delete($path);
+        }
+
+        $GLOBALS['temporaryFiles'] = [];
+    })
+    ->in('Feature');
+
+/**
+ * A new empty file in the system temp folder, deleted after the test.
  */
-
-pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
-
-/*
- |--------------------------------------------------------------------------
- | Expectations
- |--------------------------------------------------------------------------
- |
- | When you're writing tests, you often need to check that values meet certain conditions. The
- | "expect()" function gives you access to a set of "expectations" methods that you can use
- | to assert different things. Of course, you may extend the Expectation API at any time.
- |
- */
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
- |--------------------------------------------------------------------------
- | Functions
- |--------------------------------------------------------------------------
- |
- | While Pest is very powerful out-of-the-box, you may have some testing code specific to your
- | project that you don't want to repeat in every file. Here you can also expose helpers as
- | global functions to help you to reduce the number of lines of code in your test files.
- |
- */
-
-function something()
+function temporaryFile(string $prefix): string
 {
-    // ..
+    $path = (string) tempnam(sys_get_temp_dir(), $prefix);
+    $GLOBALS['temporaryFiles'][] = $path;
+
+    return $path;
+}
+
+/**
+ * A new empty folder in the system temp folder, deleted with its contents after the test.
+ */
+function temporaryDirectory(string $prefix): string
+{
+    $path = sys_get_temp_dir().'/'.uniqid($prefix, true);
+    File::ensureDirectoryExists($path);
+    $GLOBALS['temporaryFiles'][] = $path;
+
+    return $path;
+}
+
+/**
+ * Gives every test of the calling file its own empty workspaces folder, deleted after the test.
+ */
+function usesTemporaryWorkspaces(): void
+{
+    beforeEach(function (): void {
+        $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid('', true);
+        config()->set('promobuilder.workspaces_path', $this->workspacesPath);
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->workspacesPath);
+    });
+}
+
+/**
+ * A project whose repository holds the template, recorded as its first version. Fake the build
+ * queue first: recording a version queues its build.
+ */
+function projectFromTemplate(): Project
+{
+    $project = Project::factory()->create();
+    app(RecordVersion::class)->handle($project, app(ProjectWorkspace::class)->initialize($project), VersionSource::Template);
+
+    return $project->refresh();
 }
 
 /**
@@ -56,7 +81,7 @@ function something()
  */
 function houseSqlite(): string
 {
-    $path = tempnam(sys_get_temp_dir(), 'house-').'.sqlite';
+    $path = temporaryFile('house-');
     $pdo = new PDO('sqlite:'.$path);
     $pdo->exec('create table produtos (id integer primary key, nome text, preco numeric, ativo integer, custo numeric)');
     $pdo->exec('create view produtos_ativos as select id, nome from produtos where ativo = 1');
@@ -68,13 +93,18 @@ function houseSqlite(): string
 }
 
 /**
- * Preview session for $user on $project, as the browser would hold it after /__pb/auth.
+ * Session for $user on a host of $project, as the browser would hold it after /__pb/auth.
  */
+function hostSession(HostKind $host, Project $project, ?User $user = null): string
+{
+    $code = app(IssueHostCode::class)->handle($host, $project, $user ?? $project->owner);
+
+    return app(ExchangeHostCode::class)->handle($host, $project, $code)->token;
+}
+
 function previewToken(Project $project, ?User $user = null): string
 {
-    $code = app(IssuePreviewCode::class)->handle($project, $user ?? $project->owner);
-
-    return app(ExchangePreviewCode::class)->handle($project, $code);
+    return hostSession(HostKind::Preview, $project, $user);
 }
 
 function apiUrl(Project $project, string $path): string
@@ -89,4 +119,48 @@ function asApp(Project $project, ?User $user = null): TestCase
 {
     return test()->withCredentials()->withUnencryptedCookie('pb_preview', previewToken($project, $user))
         ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
+}
+
+/**
+ * Gives every test of the calling file its own empty folders of app databases ($this->databasesPath)
+ * and of their snapshots ($this->backupsPath), deleted after the test.
+ */
+function usesTemporaryAppDatabases(): void
+{
+    beforeEach(function (): void {
+        $this->appDataRoot = sys_get_temp_dir().'/promobuilder-db-'.uniqid('', true);
+        $this->databasesPath = "{$this->appDataRoot}/databases";
+        $this->backupsPath = "{$this->appDataRoot}/backups";
+        config()->set('promobuilder.app_databases.path', $this->databasesPath);
+        config()->set('promobuilder.app_databases.backups_path', $this->backupsPath);
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->appDataRoot);
+    });
+}
+
+/**
+ * A project whose preview and production databases hold a tasks table, each with one row of
+ * another user (id 1). Call usesTemporaryAppDatabases() in the file.
+ */
+function projectWithTasks(): Project
+{
+    $project = Project::factory()->create();
+
+    foreach (AppEnvironment::cases() as $environment) {
+        $db = app(AppDatabase::class)->connect($project, $environment);
+        app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_t.sql', 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, points INTEGER, created_at TEXT, updated_at TEXT) STRICT;')]);
+        $db->exec("INSERT INTO tasks (owner_id, title, points) VALUES (99, 'De outro usuário', 1)");
+    }
+
+    return $project;
+}
+
+/**
+ * @return array<string, mixed>|false
+ */
+function tasksRow(Project $project, AppEnvironment $environment, int $id): array|false
+{
+    return app(AppDatabase::class)->connect($project, $environment)->query("SELECT * FROM tasks WHERE id = {$id}")->fetch();
 }

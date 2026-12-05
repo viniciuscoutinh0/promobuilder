@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Forms;
 
 use App\Data\HouseData\DatasetData;
+use App\Enums\GrantableKind;
 use App\Models\Dataset;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -68,7 +69,7 @@ final class DatasetForm extends Form
             'columns' => ['required', 'array', 'min:1', 'max:200'],
             'columns.*' => ['string', 'max:128'],
             // The SDK name: api.dataset("produtos").
-            'name' => ['required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9_]*\z/', Rule::unique('datasets', 'name')->ignore($this->datasetId)],
+            'name' => ['required', 'string', 'regex:/^'.GrantableKind::NAME.'\z/', Rule::unique('datasets', 'name')->ignore($this->datasetId)],
             'label' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['boolean'],

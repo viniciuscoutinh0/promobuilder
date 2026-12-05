@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Data\Builder;
 
+use App\Enums\BuildFailure;
+
 final readonly class BuildResultData
 {
     public function __construct(
         public bool $succeeded,
         public string $log,
+        /** Why the build failed; null when it succeeded. */
+        public ?BuildFailure $failure = null,
         /** Raw app.config.json of the commit, null when the project has none. */
         public ?string $appConfig = null,
         /** @var array<string, string> db/migrations: file name => SQL */
@@ -18,13 +22,17 @@ final readonly class BuildResultData
     ) {}
 
     /**
-     * @param  array{ok?: mixed, log?: mixed, appConfig?: mixed, db?: mixed}  $payload
+     * @param  array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed}  $payload
      */
     public static function fromResponse(array $payload): self
     {
+        $succeeded = ($payload['ok'] ?? false) === true;
+
         return new self(
-            succeeded: ($payload['ok'] ?? false) === true,
+            succeeded: $succeeded,
             log: is_string($payload['log'] ?? null) ? $payload['log'] : '',
+            // A failure the platform does not know is never handed to the agent to repair.
+            failure: $succeeded ? null : (BuildFailure::tryFrom(is_string($payload['failure'] ?? null) ? $payload['failure'] : '') ?? BuildFailure::Internal),
             appConfig: is_string($payload['appConfig'] ?? null) ? $payload['appConfig'] : null,
             migrations: self::files($payload['db']['migrations'] ?? null),
             queries: self::files($payload['db']['queries'] ?? null),

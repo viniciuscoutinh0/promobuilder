@@ -69,7 +69,7 @@
                         </ul>
                     </flux:callout.text>
                     <x-slot name="actions">
-                        <flux:button size="sm" variant="danger" wire:click="{{ $confirming }}(true)">Publicar mesmo assim</flux:button>
+                        <flux:button size="sm" variant="danger" wire:click="confirm">Publicar mesmo assim</flux:button>
                         <flux:button size="sm" variant="ghost" wire:click="closeConfirmation">Cancelar</flux:button>
                     </x-slot>
                 </flux:callout>

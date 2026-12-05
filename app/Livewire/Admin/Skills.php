@@ -7,15 +7,15 @@ namespace App\Livewire\Admin;
 use App\Actions\Skills\DeleteCatalogSkill;
 use App\Actions\Skills\SaveCatalogSkill;
 use App\Actions\Skills\SetCatalogSkillActive;
-use App\Ai\Skills\SkillPackageReader;
 use App\Exceptions\Skills\CatalogSkillStillActive;
 use App\Exceptions\Skills\InvalidSkillPackage;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Forms\CatalogSkillForm;
 use App\Models\AgentSkill;
 use App\Models\Group;
+use App\Services\Skills\SkillPackageLimits;
+use App\Services\Skills\SkillPackageReader;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -37,8 +37,7 @@ final class Skills extends Component
 
     public CatalogSkillForm $form;
 
-    /** A skill .zip; reading it fills the form, saving is a separate step. */
-    #[Validate(['file', 'max:1024', 'extensions:zip'])]
+    #[Validate(['file', 'max:'.SkillPackageLimits::MAX_PACKAGE_KB, 'extensions:zip'])]
     public ?TemporaryUploadedFile $package = null;
 
     /** @var list<string> Files the last .zip held that were left out. */
@@ -68,10 +67,6 @@ final class Skills extends Component
 
     public function create(): void
     {
-        if (! $this->may('create', AgentSkill::class)) {
-            return;
-        }
-
         $this->form->reset();
         $this->reset('package', 'ignoredFiles');
         $this->resetValidation();
@@ -82,10 +77,6 @@ final class Skills extends Component
     {
         $skill = AgentSkill::query()->findOrFail($id);
 
-        if (! $this->may('update', $skill)) {
-            return;
-        }
-
         $this->reset('package', 'ignoredFiles');
         $this->resetValidation();
         $this->form->fillFrom($skill);
@@ -94,10 +85,6 @@ final class Skills extends Component
 
     public function updatedPackage(SkillPackageReader $reader): void
     {
-        if (! $this->mayEditForm()) {
-            return;
-        }
-
         $this->validateOnly('package');
 
         try {
@@ -118,24 +105,16 @@ final class Skills extends Component
 
     public function addReference(): void
     {
-        if ($this->mayEditForm()) {
-            $this->form->addReference();
-        }
+        $this->form->addReference();
     }
 
     public function removeReference(int $index): void
     {
-        if ($this->mayEditForm()) {
-            $this->form->removeReference($index);
-        }
+        $this->form->removeReference($index);
     }
 
     public function save(SaveCatalogSkill $save): void
     {
-        if (! $this->mayEditForm()) {
-            return;
-        }
-
         $save->handle($this->form->skill, $this->form->toData(), Auth::user());
 
         $this->form->reset();
@@ -149,10 +128,6 @@ final class Skills extends Component
     {
         $skill = AgentSkill::query()->findOrFail($id);
 
-        if (! $this->may('update', $skill)) {
-            return;
-        }
-
         $setActive->handle($skill, ! $skill->is_active, Auth::user());
 
         unset($this->skills);
@@ -162,10 +137,6 @@ final class Skills extends Component
     public function delete(int $id, DeleteCatalogSkill $delete): void
     {
         $skill = AgentSkill::query()->findOrFail($id);
-
-        if (! $this->may('delete', $skill)) {
-            return;
-        }
 
         try {
             $delete->handle($skill);
@@ -182,26 +153,5 @@ final class Skills extends Component
     public function render(): View
     {
         return view('livewire.admin.skills');
-    }
-
-    /**
-     * The skill being edited, or a new one.
-     */
-    private function mayEditForm(): bool
-    {
-        return $this->form->skill === null ? $this->may('create', AgentSkill::class) : $this->may('update', $this->form->skill);
-    }
-
-    private function may(string $ability, AgentSkill|string $arguments): bool
-    {
-        try {
-            $this->authorize($ability, $arguments);
-        } catch (AuthorizationException) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 }

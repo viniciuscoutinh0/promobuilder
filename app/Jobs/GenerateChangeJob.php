@@ -20,7 +20,12 @@ final class GenerateChangeJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 900;
+    /**
+     * A run still unfinished this long after it started is dead.
+     */
+    public const int TIMEOUT_SECONDS = 900;
+
+    public int $timeout = self::TIMEOUT_SECONDS;
 
     public function __construct(
         public readonly int $promptId,
@@ -51,10 +56,8 @@ final class GenerateChangeJob implements ShouldQueue
     {
         $answer = Message::query()->find($this->answerId);
 
-        if ($answer === null || $answer->status->isFinal()) {
-            return;
+        if ($answer !== null) {
+            app(FailGeneration::class)->handle($answer, 'Job failed: '.$exception->getMessage());
         }
-
-        app(FailGeneration::class)->handle($answer, 'Job failed: '.$exception->getMessage());
     }
 }

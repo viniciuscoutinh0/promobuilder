@@ -6,15 +6,13 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Apps\AppContextData;
 use App\Enums\ColumnType;
+use App\Enums\GrantableKind;
 use App\Exceptions\Apps\AppDataNotGranted;
 use App\Models\NamedQuery;
 use App\Queries\HouseData\GrantedSourceQuery;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/**
- * api.query(name, params): parameters are validated and typed from the query's declaration.
- */
 final class RunNamedQueryRequest extends FormRequest
 {
     private ?NamedQuery $namedQuery = null;
@@ -25,8 +23,8 @@ final class RunNamedQueryRequest extends FormRequest
         $context = $this->attributes->get(AppContextData::class);
         $name = (string) $this->route('query');
 
-        $this->namedQuery = $granted->handle($context->project, NamedQuery::class, $name)
-            ?? throw AppDataNotGranted::for('query', $name);
+        $query = $granted->handle($context->project, GrantableKind::NamedQuery, $name);
+        $this->namedQuery = $query instanceof NamedQuery ? $query : throw AppDataNotGranted::for(GrantableKind::NamedQuery, $name);
 
         return true;
     }
@@ -41,14 +39,7 @@ final class RunNamedQueryRequest extends FormRequest
         foreach ($this->declared() as $parameter) {
             $rules['params.'.$parameter['name']] = [
                 $parameter['required'] ? 'required' : 'nullable',
-                ...match (ColumnType::from($parameter['type'])) {
-                    ColumnType::Integer => ['integer'],
-                    ColumnType::Decimal => ['numeric'],
-                    ColumnType::Boolean => ['boolean'],
-                    ColumnType::Date => ['date_format:Y-m-d'],
-                    ColumnType::DateTime => ['date'],
-                    ColumnType::String => ['string', 'max:4000'],
-                },
+                ...ColumnType::from($parameter['type'])->validationRules(),
             ];
         }
 
@@ -79,8 +70,6 @@ final class RunNamedQueryRequest extends FormRequest
     }
 
     /**
-     * Every declared parameter, typed; missing optional ones are null.
-     *
      * @return array<string, mixed>
      */
     public function parameters(): array
@@ -90,14 +79,7 @@ final class RunNamedQueryRequest extends FormRequest
         $values = [];
 
         foreach ($this->declared() as $parameter) {
-            $value = $given[$parameter['name']] ?? null;
-
-            $values[$parameter['name']] = $value === null ? null : match (ColumnType::from($parameter['type'])) {
-                ColumnType::Integer => (int) $value,
-                ColumnType::Decimal => (float) $value,
-                ColumnType::Boolean => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-                default => (string) $value,
-            };
+            $values[$parameter['name']] = ColumnType::from($parameter['type'])->fromInput($given[$parameter['name']] ?? null);
         }
 
         return $values;

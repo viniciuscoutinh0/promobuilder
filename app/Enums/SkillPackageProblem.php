@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-use App\Ai\Skills\SkillPackageReader;
+use App\Services\Skills\SkillPackageLimits;
 
 /**
  * Why a skill .zip cannot become a catalog skill. The label is what the admin reads.
@@ -28,9 +28,9 @@ enum SkillPackageProblem: string
             self::Unreadable => 'Não foi possível abrir o .zip.',
             self::MissingSkillFile => 'O .zip precisa ter um SKILL.md na raiz ou numa pasta.',
             self::MalformedSkillFile => 'O SKILL.md precisa começar com um bloco --- com name e description, e ter instruções depois dele.',
-            self::SkillFileTooLarge => 'O SKILL.md passa de '.(SkillPackageReader::MAX_BODY_BYTES / 1024).' KB.',
-            self::ReferenceTooLarge => "A referência {$detail} passa de ".(SkillPackageReader::MAX_REFERENCE_BYTES / 1024).' KB.',
-            self::TooManyReferences => 'O .zip tem mais de '.SkillPackageReader::MAX_REFERENCES.' referências.',
+            self::SkillFileTooLarge => 'O SKILL.md passa de '.(SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_BODY_BYTES)).' KB.',
+            self::ReferenceTooLarge => "A referência {$detail} passa de ".(SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_REFERENCE_BYTES)).' KB.',
+            self::TooManyReferences => 'O .zip tem mais de '.SkillPackageLimits::MAX_REFERENCES.' referências.',
             self::NotText => "O arquivo {$detail} não é texto UTF-8.",
         };
     }

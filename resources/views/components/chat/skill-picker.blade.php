@@ -67,11 +67,11 @@
             x-on:mouseover="syncPreview($event.target.closest('[data-flux-command-item]'))">
             <flux:command.input placeholder="Buscar habilidades…" />
             <flux:command.items class="max-h-72">
-                <div class="px-2 pt-2 pb-1 text-xs font-medium text-zinc-500">Da Promofarma</div>
+                <div class="px-2 pt-2 pb-1 text-xs font-medium text-zinc-500">{{ \App\Enums\SkillOrigin::Catalog->label() }}</div>
                 @foreach ($catalog as $skill)
                     <flux:command.item icon="sparkles" icon:variant="mini" wire:key="pick-{{ $skill['id'] }}" x-on:click="pick({{ $skill['id'] }})"
                         :data-title="$skill['title']" :data-description="$skill['description']"
-                        :data-meta="'Da Promofarma'.($skill['author'] ? ' · cadastrada por '.$skill['author'] : '')"
+                        :data-meta="\App\Enums\SkillOrigin::Catalog->label().($skill['author'] ? ' · cadastrada por '.$skill['author'] : '')"
                         :data-badge="$skill['active'] ? 'Ativa no projeto' : null">
                         <span class="truncate">{{ $skill['title'] }}</span>
                         @if ($skill['active'])
@@ -81,11 +81,11 @@
                 @endforeach
 
                 @if ($platform !== [])
-                    <div class="px-2 pt-3 pb-1 text-xs font-medium text-zinc-500">Da plataforma · automáticas</div>
+                    <div class="px-2 pt-3 pb-1 text-xs font-medium text-zinc-500">{{ \App\Enums\SkillOrigin::Platform->label() }} · automáticas</div>
                     @foreach ($platform as $skill)
                         <flux:command.item icon="cog-6-tooth" icon:variant="mini" disabled class="font-mono text-xs! text-zinc-500!" wire:key="platform-{{ $skill['name'] }}"
                             :data-title="$skill['name']" :data-description="$skill['description']"
-                            data-meta="Da plataforma · carregada automaticamente quando relevante">
+                            :data-meta="\App\Enums\SkillOrigin::Platform->label().' · carregada automaticamente quando relevante'">
                             {{ $skill['name'] }}
                         </flux:command.item>
                     @endforeach

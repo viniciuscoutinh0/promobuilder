@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AppEnvironment;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -27,19 +27,24 @@ final class User extends Authenticatable
     }
 
     /**
-     * @return HasMany<ProjectMember, $this>
+     * The AI tokens the person may spend per day: their own limit, or the platform's default.
      */
-    public function projectMemberships(): HasMany
+    public function effectiveDailyTokenLimit(): int
     {
-        return $this->hasMany(ProjectMember::class);
+        return $this->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
     }
 
     /**
-     * @return HasMany<TokenUsage, $this>
+     * The environments whose app data (the "Banco" panel) the person may see in this project.
+     *
+     * @return list<AppEnvironment>
      */
-    public function tokenUsages(): HasMany
+    public function appDataEnvironments(Project $project): array
     {
-        return $this->hasMany(TokenUsage::class);
+        return array_values(array_filter(
+            AppEnvironment::cases(),
+            fn (AppEnvironment $environment): bool => $this->can('viewAppData', [$project, $environment]),
+        ));
     }
 
     /**

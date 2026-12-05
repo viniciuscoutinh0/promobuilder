@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Actions\Files\ExtractProjectFile;
-use App\Enums\ProjectFileStatus;
 use App\Models\ProjectFile;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -43,7 +42,10 @@ final class ExtractProjectFileJob implements ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        ProjectFile::query()->whereKey($this->fileId)->where('status', ProjectFileStatus::Processing->value)
-            ->update(['status' => ProjectFileStatus::Failed->value, 'error' => 'A leitura do arquivo demorou demais ou falhou.']);
+        $file = ProjectFile::query()->find($this->fileId);
+
+        if ($file !== null) {
+            app(ExtractProjectFile::class)->fail($file, 'A leitura do arquivo demorou demais ou falhou.');
+        }
     }
 }

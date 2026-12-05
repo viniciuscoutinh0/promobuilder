@@ -8,36 +8,26 @@ use App\Data\AppData\AppTableSchemaData;
 use App\Exceptions\AppData\InvalidAppSql;
 use PDO;
 
-/**
- * Reads the structure of an app's SQLite database and checks the platform's rules on it.
- */
 final readonly class AppSchema
 {
-    public const string NAME_PATTERN = '/^[a-z][a-z0-9_]{0,62}\z/';
-
-    /**
-     * Columns the gateway fills: every table has them.
-     *
-     * @var array<string, string> name => required type
-     */
-    public const array SYSTEM_COLUMNS = ['id' => 'INTEGER', 'owner_id' => 'INTEGER', 'created_at' => 'TEXT', 'updated_at' => 'TEXT'];
-
     private const array ALLOWED_TYPES = ['INTEGER', 'INT', 'REAL', 'TEXT', 'ANY'];
 
     /**
-     * The app's tables (platform tables "_..." and SQLite's own left out), by name.
-     *
      * @return array<string, AppTableSchemaData>
      */
     public function tables(PDO $db): array
     {
-        $rows = $db->query("SELECT name, strict FROM pragma_table_list WHERE schema = 'main' AND type = 'table' "
-            ."AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_%' ESCAPE '\\' ORDER BY name")->fetchAll();
+        $rows = $db->query("SELECT name, strict FROM pragma_table_list WHERE schema = 'main' AND type = 'table' ORDER BY name")->fetchAll();
 
         $tables = [];
 
         foreach ($rows as $row) {
             $name = (string) $row['name'];
+
+            if (AppSchemaRules::isReserved($name)) {
+                continue;
+            }
+
             $tables[$name] = new AppTableSchemaData($name, (bool) $row['strict'], $this->columns($db, $name), $this->indexes($db, $name));
         }
 
@@ -70,7 +60,7 @@ final readonly class AppSchema
         $counts = [];
 
         foreach (array_keys($this->tables($db)) as $table) {
-            $counts[$table] = (int) $db->query("SELECT count(*) FROM \"{$table}\"")->fetchColumn();
+            $counts[$table] = (int) $db->query('SELECT count(*) FROM '.AppSchemaRules::quote($table))->fetchColumn();
         }
 
         return $counts;
@@ -83,7 +73,7 @@ final readonly class AppSchema
     {
         $problems = [];
 
-        if (preg_match(self::NAME_PATTERN, $table->name) !== 1) {
+        if (! AppSchemaRules::isValidName($table->name)) {
             $problems[] = 'use a lowercase snake_case name.';
         }
 
@@ -93,7 +83,7 @@ final readonly class AppSchema
 
         $columns = array_column($table->columns, null, 'name');
 
-        foreach (self::SYSTEM_COLUMNS as $name => $type) {
+        foreach (AppSchemaRules::SYSTEM_COLUMNS as $name => $type) {
             $column = $columns[$name] ?? null;
 
             if ($column === null || $column['type'] !== $type || ($name === 'id' && ! $column['primaryKey'])) {
@@ -104,7 +94,7 @@ final readonly class AppSchema
         }
 
         foreach ($table->columns as $column) {
-            if (preg_match(self::NAME_PATTERN, $column['name']) !== 1) {
+            if (! AppSchemaRules::isValidName($column['name'])) {
                 $problems[] = "column \"{$column['name']}\" needs a lowercase snake_case name.";
             }
 

@@ -6,7 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\AppData\AddAppRow;
 use App\Actions\AppData\DeleteAppRows;
-use App\Actions\AppData\RecordAppDataAudit;
+use App\Actions\AppData\RecordAdminRead;
 use App\Actions\AppData\ResetPreviewDatabase;
 use App\Actions\AppData\RestoreAppDatabaseSnapshot;
 use App\Actions\AppData\SetAppDatabaseLimit;
@@ -15,14 +15,22 @@ use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
+use App\Enums\FilterOperator;
 use App\Exceptions\AppData\SnapshotNotFound;
+use App\Exceptions\Apps\AppDatabaseBusy;
+use App\Exceptions\Apps\AppDatabaseFull;
 use App\Exceptions\Apps\AppException;
+use App\Exceptions\Apps\AppQueryOutOfDate;
+use App\Exceptions\Apps\AppRowNotFound;
+use App\Exceptions\Apps\AppRowRejected;
+use App\Exceptions\Apps\AppTableNotDeclared;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppDataAudit;
 use App\Models\Project;
 use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Queries\AppData\BrowseAppTableQuery;
 use App\Services\AppData\AppDatabase;
-use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -35,21 +43,11 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/**
- * "Banco" tab: the app's tables, schema and rows per environment, with editing (audited in
- * production), CSV export, download of the .sqlite file, preview reset, production snapshots and
- * the database size cap.
- */
 final class Database extends Component
 {
-    public const array PAGE_SIZES = [25, 50, 100];
+    use AuthorizesProject;
 
-    /** How each filter operator reads, in the picker and on the filter chips. */
-    public const array OPERATOR_LABELS = [
-        'eq' => 'igual a', 'ne' => 'diferente de', 'gt' => 'maior que', 'gte' => 'maior ou igual a',
-        'lt' => 'menor que', 'lte' => 'menor ou igual a', 'contains' => 'contém', 'startsWith' => 'começa com',
-        'in' => 'um destes (vírgula)', 'isNull' => 'está vazio (sim/não)',
-    ];
+    public const array PAGE_SIZES = [25, 50, 100];
 
     public const int MAX_FILTERS = 10;
 
@@ -57,7 +55,7 @@ final class Database extends Component
     public Project $project;
 
     #[Locked]
-    public string $environment = 'preview';
+    public AppEnvironment $environment = AppEnvironment::Preview;
 
     #[Locked]
     public ?string $table = null;
@@ -89,7 +87,7 @@ final class Database extends Component
 
     public bool $showSchema = false;
 
-    /** @var array<string, string> column => value typed in "Adicionar linha" */
+    /** @var array<string, string> */
     public array $newRow = [];
 
     /** @var list<int> */
@@ -108,10 +106,9 @@ final class Database extends Component
             throw new AuthorizationException;
         }
 
-        $this->environment = $allowed[0]->value;
+        $this->environment = $allowed[0];
         $this->table = array_key_first($this->tables);
         $this->limitMegabytes = (string) ($project->app_db_max_mb ?? '');
-        $this->auditAdminRead();
     }
 
     /**
@@ -119,7 +116,7 @@ final class Database extends Component
      */
     public function hydrate(): void
     {
-        $this->authorize('viewAppData', [$this->project, $this->environmentEnum()]);
+        $this->authorize('viewAppData', [$this->project, $this->environment]);
     }
 
     /**
@@ -128,10 +125,7 @@ final class Database extends Component
     #[Computed]
     public function allowedEnvironments(): array
     {
-        return array_values(array_filter(
-            AppEnvironment::cases(),
-            fn (AppEnvironment $environment): bool => Auth::user()->can('viewAppData', [$this->project, $environment]),
-        ));
+        return Auth::user()->appDataEnvironments($this->project);
     }
 
     /**
@@ -140,7 +134,7 @@ final class Database extends Component
     #[Computed]
     public function tables(): array
     {
-        return app(BrowseAppTableQuery::class)->tables($this->project, $this->environmentEnum());
+        return app(BrowseAppTableQuery::class)->tables($this->project, $this->environment);
     }
 
     #[Computed]
@@ -159,9 +153,7 @@ final class Database extends Component
             return ['rows' => [], 'total' => 0];
         }
 
-        $this->auditAdminRead();
-
-        return app(BrowseAppTableQuery::class)->handle($this->project, $this->environmentEnum(), $this->schema->name, $this->filter());
+        return app(BrowseAppTableQuery::class)->handle($this->project, $this->environment, $this->schema, $this->filter());
     }
 
     /**
@@ -182,7 +174,7 @@ final class Database extends Component
     #[Computed]
     public function canEditData(): bool
     {
-        return Auth::user()->can('editAppData', [$this->project, $this->environmentEnum()]);
+        return Auth::user()->can('editAppData', [$this->project, $this->environment]);
     }
 
     /**
@@ -191,13 +183,13 @@ final class Database extends Component
     #[Computed]
     public function editableColumns(): array
     {
-        return array_values(array_diff($this->schema?->columnNames() ?? [], array_keys(AppSchema::SYSTEM_COLUMNS)));
+        return AppSchemaRules::editableColumns($this->schema?->columnNames() ?? []);
     }
 
     #[Computed]
     public function isProduction(): bool
     {
-        return $this->environment === AppEnvironment::Production->value;
+        return $this->environment === AppEnvironment::Production;
     }
 
     #[Computed]
@@ -241,15 +233,15 @@ final class Database extends Component
         $databases = app(AppDatabase::class);
 
         return [
-            'used' => $databases->size($this->project, $this->environmentEnum()),
-            'max' => $databases->maxMegabytes($this->project, $this->environmentEnum()),
+            'used' => $databases->size($this->project, $this->environment),
+            'max' => $databases->maxMegabytes($this->project, $this->environment),
         ];
     }
 
     #[Computed]
     public function canReset(): bool
     {
-        return $this->environment === AppEnvironment::Preview->value && Auth::user()->can('resetPreviewData', $this->project);
+        return $this->environment === AppEnvironment::Preview && Auth::user()->can('resetPreviewData', $this->project);
     }
 
     public function selectEnvironment(string $environment): void
@@ -262,10 +254,9 @@ final class Database extends Component
             return;
         }
 
-        $this->environment = $chosen->value;
+        $this->environment = $chosen;
         $this->resetView();
         $this->table = array_key_exists((string) $this->table, $this->tables) ? $this->table : array_key_first($this->tables);
-        $this->auditAdminRead();
     }
 
     public function selectTable(string $table): void
@@ -276,7 +267,6 @@ final class Database extends Component
 
         $this->table = $table;
         $this->resetView();
-        $this->auditAdminRead();
     }
 
     public function addRow(AddAppRow $add): void
@@ -293,9 +283,9 @@ final class Database extends Component
         $values = array_intersect_key($this->newRow, array_flip($this->editableColumns));
 
         try {
-            $add->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $values);
+            $add->handle($this->project, $this->environment, $this->schema->name, Auth::user(), $values);
         } catch (AppException $exception) {
-            $this->addError('newRow', $exception->getMessage());
+            $this->addError('newRow', $this->problem($exception));
 
             return;
         }
@@ -319,9 +309,9 @@ final class Database extends Component
         }
 
         try {
-            $update->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $id, $column, $value);
+            $update->handle($this->project, $this->environment, $this->schema->name, Auth::user(), $id, $column, $value);
         } catch (AppException $exception) {
-            Flux::toast($exception->getMessage(), variant: 'danger');
+            Flux::toast($this->problem($exception), variant: 'danger');
 
             return;
         }
@@ -343,7 +333,7 @@ final class Database extends Component
             return;
         }
 
-        $deleted = $delete->handle($this->project, $this->environmentEnum(), $this->schema->name, Auth::user(), $ids);
+        $deleted = $delete->handle($this->project, $this->environment, $this->schema->name, Auth::user(), $ids);
 
         $this->selected = [];
         $this->afterWrite();
@@ -365,7 +355,6 @@ final class Database extends Component
 
             return;
         } catch (\Throwable $exception) {
-            // Restore runs in one transaction: production is as it was.
             report($exception);
             Flux::toast('Não foi possível restaurar o backup agora. Os dados de produção não mudaram.', variant: 'danger');
 
@@ -381,11 +370,7 @@ final class Database extends Component
 
     public function saveLimit(SetAppDatabaseLimit $setLimit): void
     {
-        try {
-            $this->authorize('limitAppData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só admins mudam o limite do banco.', variant: 'danger');
-
+        if (! $this->allowed('limitAppData', 'Só admins mudam o limite do banco.')) {
             return;
         }
 
@@ -402,13 +387,12 @@ final class Database extends Component
     {
         $this->validate([
             'newColumn' => ['required', Rule::in($this->schema?->columnNames() ?? [])],
-            'newOperator' => ['required', Rule::in(AppRowFilterData::OPERATORS)],
+            'newOperator' => ['required', Rule::enum(FilterOperator::class)],
             'newValue' => ['nullable', 'string', 'max:500'],
         ]);
 
         $filter = ['column' => $this->newColumn, 'operator' => $this->newOperator, 'value' => $this->newValue];
 
-        // One condition per column and operator: a second one replaces the first, as the badges show.
         $existing = array_search([$filter['column'], $filter['operator']], array_map(fn (array $f): array => [$f['column'], $f['operator']], $this->filters), true);
 
         if ($existing !== false) {
@@ -474,9 +458,6 @@ final class Database extends Component
         $this->selected = [];
     }
 
-    /**
-     * Downloads go through a route that streams the file; the browser stays on this page.
-     */
     public function exportCsv(): void
     {
         if ($this->schema === null) {
@@ -484,38 +465,28 @@ final class Database extends Component
         }
 
         $filter = $this->filter();
+        $export = new AppRowFilterData(where: $filter->where, select: $this->visibleColumns, orderBy: $filter->orderBy, direction: $filter->direction);
 
         $this->redirect(URL::temporarySignedRoute('projects.data.csv', now()->addMinutes(5), [
             'project' => $this->project->slug,
-            'environment' => $this->environment,
+            'environment' => $this->environment->value,
             'table' => $this->schema->name,
-            'where' => json_encode($filter->where),
-            'orderBy' => $filter->orderBy,
-            'order' => $filter->direction,
-            'columns' => implode(',', $this->visibleColumns),
+            ...$export->toQuery(),
         ]));
     }
 
     public function downloadDatabase(): void
     {
-        try {
-            $this->authorize('downloadAppData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só o dono do projeto baixa o banco inteiro.', variant: 'danger');
-
+        if (! $this->allowed('downloadAppData', 'Só o dono do projeto baixa o banco inteiro.')) {
             return;
         }
 
-        $this->redirect(route('projects.data.download', ['project' => $this->project->slug, 'environment' => $this->environment]));
+        $this->redirect(route('projects.data.download', ['project' => $this->project->slug, 'environment' => $this->environment->value]));
     }
 
     public function resetPreview(ResetPreviewDatabase $reset): void
     {
-        try {
-            $this->authorize('resetPreviewData', $this->project);
-        } catch (AuthorizationException) {
-            Flux::toast('Só o dono do projeto reseta os dados do preview.', variant: 'danger');
-
+        if (! $this->allowed('resetPreviewData', 'Só o dono do projeto reseta os dados do preview.')) {
             return;
         }
 
@@ -525,8 +496,12 @@ final class Database extends Component
         Flux::toast('Dados do preview resetados.');
     }
 
-    public function render(): View
+    public function render(RecordAdminRead $recordAdminRead): View
     {
+        if ($this->schema !== null) {
+            $recordAdminRead->handle($this->project, Auth::user(), $this->environment, AppDataAuditAction::View, $this->table);
+        }
+
         return view('livewire.projects.database');
     }
 
@@ -540,11 +515,7 @@ final class Database extends Component
         $where = [];
 
         foreach ($this->filters as $filter) {
-            $where[$filter['column']][$filter['operator']] = match ($filter['operator']) {
-                'in' => array_map('trim', explode(',', $filter['value'])),
-                'isNull' => ! in_array(strtolower(trim($filter['value'])), ['0', 'false', 'não', 'nao'], true),
-                default => $filter['value'],
-            };
+            $where[$filter['column']][$filter['operator']] = FilterOperator::from($filter['operator'])->fromPanelText($filter['value']);
         }
 
         $orderBy = in_array($this->orderBy, $this->schema?->columnNames() ?? [], true) ? $this->orderBy : 'id';
@@ -554,7 +525,7 @@ final class Database extends Component
 
     private function editAllowed(): bool
     {
-        if (Auth::user()->can('editAppData', [$this->project, $this->environmentEnum()])) {
+        if (Auth::user()->can('editAppData', [$this->project, $this->environment])) {
             return true;
         }
 
@@ -563,35 +534,25 @@ final class Database extends Component
         return false;
     }
 
+    /**
+     * The app exceptions carry English text for the SDK and the agent; the panel speaks pt-BR.
+     */
+    private function problem(AppException $exception): string
+    {
+        return match (true) {
+            $exception instanceof AppRowRejected => 'O banco recusou o valor: '.$exception->getMessage(),
+            $exception instanceof AppRowNotFound => 'Essa linha não existe mais.',
+            $exception instanceof AppDatabaseFull => 'O banco desse ambiente atingiu o limite de tamanho.',
+            $exception instanceof AppDatabaseBusy => 'O banco está ocupado. Tente de novo em instantes.',
+            $exception instanceof AppQueryOutOfDate, $exception instanceof AppTableNotDeclared => 'A estrutura da tabela mudou. Recarregue o painel.',
+            default => 'Não foi possível salvar a alteração.',
+        };
+    }
+
     private function afterWrite(): void
     {
         $this->resetValidation();
         unset($this->rows, $this->audits, $this->usage);
-    }
-
-    /**
-     * Admins see production data without answering for it: each look is recorded.
-     */
-    private function auditAdminRead(): void
-    {
-        $user = Auth::user();
-
-        if (! $this->isProduction || $this->table === null || ! $user->is_admin || $user->can('editAppData', [$this->project, AppEnvironment::Production])) {
-            return;
-        }
-
-        // Every page, filter and sort is a read; one record per admin and table every 10 minutes
-        // keeps the history readable.
-        $recent = $this->project->appDataAudits()
-            ->where('user_id', $user->id)
-            ->where('action', AppDataAuditAction::View->value)
-            ->where('table_name', $this->table)
-            ->where('created_at', '>=', now()->subMinutes(10))
-            ->exists();
-
-        if (! $recent) {
-            app(RecordAppDataAudit::class)->handle($this->project, $user, AppEnvironment::Production, AppDataAuditAction::View, $this->table);
-        }
     }
 
     private function resetView(): void
@@ -605,10 +566,5 @@ final class Database extends Component
         $this->page = 1;
         $this->resetValidation();
         unset($this->tables, $this->rows, $this->snapshots, $this->audits, $this->usage, $this->isProduction, $this->canEditData, $this->canRestore);
-    }
-
-    private function environmentEnum(): AppEnvironment
-    {
-        return AppEnvironment::from($this->environment);
     }
 }

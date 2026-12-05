@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\GenerateChangeJob;
+
 return [
 
     /*
@@ -68,8 +70,9 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            // Above the longest job timeout (GenerateChangeJob, 900 s): a running job must not be handed out again.
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 960),
+            // Above the longest job timeout and the worker's --timeout (compose.yaml): a running job
+            // must not be handed out again.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', GenerateChangeJob::TIMEOUT_SECONDS + 60),
             'block_for' => null,
             'after_commit' => false,
         ],

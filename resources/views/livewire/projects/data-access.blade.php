@@ -1,15 +1,15 @@
 <div>
-    {{-- Opened from the project menu (Show). --}}
     <flux:modal name="data-access" class="w-full max-w-2xl">
         <div class="space-y-6">
             <div>
-                <flux:heading size="lg">Dados da empresa</flux:heading>
+                <flux:heading size="lg">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:heading>
                 <flux:text>Tabelas e relatórios dos sistemas da casa que o app pode ler, depois da aprovação de um admin. A IA só usa os aprovados.</flux:text>
             </div>
 
-            @foreach (['dataset' => $this->datasets, 'named_query' => $this->queries] as $type => $sources)
+            @foreach ([[\App\Enums\GrantableKind::Dataset, $this->datasets], [\App\Enums\GrantableKind::NamedQuery, $this->queries]] as [$kind, $sources])
+                @php($type = $kind->value)
                 <div class="space-y-2">
-                    <flux:heading size="sm">{{ $type === 'dataset' ? 'Tabelas' : 'Relatórios' }}</flux:heading>
+                    <flux:heading size="sm">{{ $kind->pluralLabel() }}</flux:heading>
                     @forelse ($sources as $source)
                         @php($status = $this->statuses[$type.':'.$source->id] ?? null)
                         <div class="flex items-start justify-between gap-4 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" wire:key="{{ $type }}-{{ $source->id }}">
@@ -19,7 +19,7 @@
                                     <flux:text class="text-sm">{{ $source->description }}</flux:text>
                                 @endif
                                 <div class="mt-1 truncate font-mono text-xs text-zinc-500">
-                                    @if ($type === 'dataset')
+                                    @if ($kind === \App\Enums\GrantableKind::Dataset)
                                         {{ implode(', ', array_column($source->columns, 'name')) }}
                                     @else
                                         ({{ implode(', ', array_column($source->parameters, 'name')) }})
@@ -36,13 +36,13 @@
                             </div>
                         </div>
                     @empty
-                        <flux:text>Nenhum{{ $type === 'dataset' ? 'a tabela' : ' relatório' }} disponível.</flux:text>
+                        <flux:text>Nenhum{{ $kind === \App\Enums\GrantableKind::Dataset ? 'a' : '' }} {{ $kind->label() }} disponível.</flux:text>
                     @endforelse
                 </div>
             @endforeach
 
             @unless ($this->canRequest)
-                <flux:text class="text-sm">Só o dono do projeto pode pedir acesso.</flux:text>
+                <flux:text class="text-sm">{{ App\Livewire\Projects\DataAccess::ONLY_OWNER }}</flux:text>
             @endunless
         </div>
     </flux:modal>

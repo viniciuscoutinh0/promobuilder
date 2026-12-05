@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms;
 
-use App\Ai\Skills\SkillPackageReader;
 use App\Data\Skills\CatalogSkillData;
 use App\Data\Skills\SkillPackageData;
 use App\Data\Skills\SkillReferenceData;
 use App\Models\AgentSkill;
+use App\Rules\MaxBytes;
 use App\Rules\NotPlatformSkillName;
+use App\Rules\SkillReferencePath;
+use App\Services\Skills\SkillPackageLimits;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Form;
@@ -98,13 +100,13 @@ final class CatalogSkillForm extends Form
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:64', 'regex:/\A[a-z0-9]+(-[a-z0-9]+)*\z/', Rule::unique('agent_skills', 'name')->ignore($this->skill?->id), new NotPlatformSkillName],
+            'name' => ['required', 'string', 'max:64', 'regex:'.SkillPackageLimits::NAME, Rule::unique('agent_skills', 'name')->ignore($this->skill?->id), new NotPlatformSkillName],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:2000'],
-            'body' => ['required', 'string', 'max:'.SkillPackageReader::MAX_BODY_BYTES],
-            'references' => ['array', 'max:'.SkillPackageReader::MAX_REFERENCES],
-            'references.*.path' => ['required', 'string', 'max:255', 'distinct', 'not_regex:/\.\./', 'regex:'.SkillPackageReader::REFERENCE_PATH],
-            'references.*.content' => ['required', 'string', 'max:'.SkillPackageReader::MAX_REFERENCE_BYTES],
+            'body' => ['required', 'string', new MaxBytes(SkillPackageLimits::MAX_BODY_BYTES)],
+            'references' => ['array', 'max:'.SkillPackageLimits::MAX_REFERENCES],
+            'references.*.path' => ['required', 'string', 'max:255', 'distinct', new SkillReferencePath],
+            'references.*.content' => ['required', 'string', new MaxBytes(SkillPackageLimits::MAX_REFERENCE_BYTES)],
             'group_ids' => ['array'],
             'group_ids.*' => ['integer', 'exists:groups,id'],
             'is_active' => ['boolean'],
@@ -117,9 +119,7 @@ final class CatalogSkillForm extends Form
     protected function messages(): array
     {
         return [
-            'name.regex' => __('Use lowercase letters, numbers and hyphens (e.g. tone-of-voice).'),
-            'references.*.path.regex' => __('Use references/name.md or references/name.txt.'),
-            'references.*.path.not_regex' => __('Use references/name.md or references/name.txt.'),
+            'name.regex' => 'Use letras minúsculas, números e hífens (ex.: tom-de-voz).',
         ];
     }
 }

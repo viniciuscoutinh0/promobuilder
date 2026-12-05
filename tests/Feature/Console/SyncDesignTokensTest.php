@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
-    $this->root = sys_get_temp_dir().'/promobuilder-tokens-'.uniqid();
+    $this->root = temporaryDirectory('promobuilder-tokens-');
     File::ensureDirectoryExists($this->root.'/template/src');
     File::put($this->root.'/tokens.json', json_encode([
         'name' => 'Promofarma',
@@ -13,10 +13,6 @@ beforeEach(function (): void {
     ]));
     config()->set('promobuilder.template_path', $this->root.'/template');
     config()->set('promobuilder.design_tokens.snapshot_path', $this->root.'/tokens.json');
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->root);
 });
 
 it('writes the template CSS from the snapshot', function (): void {

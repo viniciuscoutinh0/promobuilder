@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace App\Exceptions\Visual;
 
+use App\Enums\VisualRefusal;
+
 /**
  * The builder could not read or change the element (not found, content built in code...).
  */
 final class VisualEditUnsupported extends VisualEditException
 {
-    public string $reason = 'failed';
-
-    public static function because(string $reason, string $message): self
+    public function __construct(public readonly VisualRefusal $reason, string $message)
     {
-        $exception = new self($message);
-        $exception->reason = $reason;
+        parent::__construct($message);
+    }
 
-        return $exception;
+    public static function because(VisualRefusal $reason, string $message): self
+    {
+        return new self($reason, $message);
     }
 }

@@ -2,12 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Actions\Skills\ActivateProjectSkill;
 use App\Livewire\Projects\Skills;
 use App\Models\AgentSkill;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use Livewire\Livewire;
+
+it('stops showing the skills when the user loses access', function (): void {
+    $member = ProjectMember::factory()->viewer()->create();
+    $component = Livewire::actingAs($member->user)->test(Skills::class, ['project' => $member->project]);
+    $member->delete();
+
+    $component->call('$refresh')->assertForbidden();
+});
 
 it('lists the catalog and platform skills and lets an editor turn one on and off', function (): void {
     $project = Project::factory()->create();
@@ -46,14 +55,14 @@ it('shows a skill turned on by someone else even when the viewer cannot pick it,
 
 it('tells the editor when the project is at the limit', function (): void {
     $project = Project::factory()->create();
-    $project->agentSkills()->attach(AgentSkill::factory()->count(10)->create());
-    $eleventh = AgentSkill::factory()->create();
+    $project->agentSkills()->attach(AgentSkill::factory()->count(ActivateProjectSkill::LIMIT)->create());
+    $extra = AgentSkill::factory()->create();
 
     Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])
-        ->assertSee('Limite de 10 ativas. Desative uma antes.')
-        ->call('toggle', $eleventh->id);
+        ->assertSee('Desative uma antes.')
+        ->call('toggle', $extra->id);
 
-    expect($project->agentSkills()->count())->toBe(10);
+    expect($project->agentSkills()->count())->toBe(ActivateProjectSkill::LIMIT);
 });
 
 it('lets a viewer see the skills but not turn them on', function (): void {

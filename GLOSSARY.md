@@ -4,7 +4,7 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 
 - **Agente (de código)**: o `CodeAgent` que lê e escreve arquivos do projeto a partir do chat. Não confundir com agentes de desenvolvimento (Claude Code) que trabalham neste repo.
 - **Projeto**: um app gerado. Tem repositório Git próprio, membros, versões e banco SQLite.
-- **Versão**: commit do projeto registrado na plataforma, com origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`) e status de build.
+- **Versão**: commit do projeto registrado na plataforma, com origem (`template`, `chat`, `autofix`, `manual`, `visual`, `spec`, `restore`) e status de build.
 - **Build**: execução no builder que transforma uma versão em `dist` de preview e publicado. Falha de build inclui checks falhos (fatia 8).
 - **Check**: verificação automática do código do projeto: `tsc`, `vitest` ou `oxlint`. O `tsc` também roda no build; os três rodam no checker.
 - **Checker**: container isolado (`builder_checker`) que roda os checks, porque os testes executam código do app.

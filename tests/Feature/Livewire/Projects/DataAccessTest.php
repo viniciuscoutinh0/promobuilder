@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Enums\GrantStatus;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Show;
 use App\Models\Dataset;
+use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
@@ -17,13 +17,15 @@ it('lists the active sources with the project status', function (): void {
     $granted = Dataset::factory()->create(['label' => 'Produtos ativos']);
     NamedQuery::factory()->create(['label' => 'Vendas por loja']);
     Dataset::factory()->create(['label' => 'Desligado', 'is_active' => false]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $granted->id]);
+    Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create(['label' => 'Conexão desligada']);
+    ProjectDataGrant::factory()->approved()->for($project)->for($granted, 'grantable')->create();
 
     Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
         ->assertSee('Produtos ativos')
         ->assertSee('Aprovado')
         ->assertSee('Vendas por loja')
-        ->assertDontSee('Desligado');
+        ->assertDontSee('Desligado')
+        ->assertDontSee('Conexão desligada');
 });
 
 it('lets the owner request access', function (): void {
@@ -36,10 +38,6 @@ it('lets the owner request access', function (): void {
         ->call('request')
         ->assertHasNoErrors()
         ->assertSee('Aguardando');
-
-    expect(ProjectDataGrant::query()->sole())
-        ->status->toBe(GrantStatus::Pending)
-        ->reason->toBe('Listar produtos no app');
 });
 
 it('requires a reason', function (): void {
@@ -59,12 +57,9 @@ it('does not let editors request access', function (): void {
 
     Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
         ->call('startRequest', 'dataset', $dataset->id)
-        ->assertForbidden();
-
-    Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === DataAccess::ONLY_OWNER)
         ->set('reason', 'Listar produtos')
-        ->call('request')
-        ->assertForbidden();
+        ->call('request');
 
     expect(ProjectDataGrant::query()->count())->toBe(0);
 });

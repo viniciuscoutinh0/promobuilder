@@ -12,18 +12,18 @@ it('shows admins how many data access requests wait for them', function (): void
     ProjectDataGrant::factory()->count(2)->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
-        ->assertSeeHtml('data-pending-grants="2"');
+        ->assertSeeHtml('Acessos, 2 pedidos aguardando');
 });
 
 it('shows no request count when nothing waits or to people who are not admins', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
-        ->assertDontSeeHtml('data-pending-grants');
+        ->assertDontSeeHtml('pedidos aguardando');
 
     ProjectDataGrant::factory()->create();
 
     Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
-        ->assertDontSeeHtml('data-pending-grants')
-        ->assertDontSeeHtml('data-admin-navigation');
+        ->assertDontSeeHtml('pedidos aguardando')
+        ->assertDontSeeHtml(route('admin.grants'));
 });
 
 it('lists the five most recent projects and searches all of them', function (): void {
@@ -33,20 +33,5 @@ it('lists the five most recent projects and searches all of them', function (): 
     }
 
     Livewire::actingAs($user)->test(Sidebar::class)
-        ->assertSeeHtml('data-recent-projects')
-        ->assertSeeHtmlInOrder(['data-recent-projects', 'Projeto 1', 'Projeto 5', 'Buscar projetos', 'Projeto 6'])
-        ->assertSee('Pesquisar');
-});
-
-it('is part of every page of the app', function (): void {
-    $this->actingAs(User::factory()->create())->get(route('projects.index'))
-        ->assertSeeLivewire(Sidebar::class);
-});
-
-it('starts collapsed on the project page only', function (): void {
-    Livewire::actingAs(User::factory()->create())->test(Sidebar::class, ['compact' => true])
-        ->assertSeeHtml("notify('desktopCollapsed')");
-
-    Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
-        ->assertDontSeeHtml("notify('desktopCollapsed')");
+        ->assertSeeInOrder(['Recentes', 'Projeto 1', 'Projeto 5', 'Buscar projetos', 'Projeto 6']);
 });

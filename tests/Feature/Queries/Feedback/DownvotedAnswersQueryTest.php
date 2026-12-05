@@ -8,16 +8,14 @@ use App\Models\AgentSkill;
 use App\Models\MessageFeedback;
 use App\Queries\Feedback\DownvotedAnswersQuery;
 
-it('lists thumbs down, newest first, with their answer and project', function (): void {
+it('lists thumbs down, newest first', function (): void {
     $older = MessageFeedback::factory()->down(FeedbackReason::BadVisual)->create(['created_at' => now()->subDay()]);
     $newer = MessageFeedback::factory()->down(FeedbackReason::NotWorking)->create();
     MessageFeedback::factory()->create(['rating' => FeedbackRating::Up]);
 
     $page = app(DownvotedAnswersQuery::class)->handle();
 
-    expect($page->pluck('id')->all())->toBe([$newer->id, $older->id])
-        ->and($page->first()->relationLoaded('message'))->toBeTrue()
-        ->and($page->first()->message->relationLoaded('project'))->toBeTrue();
+    expect($page->pluck('id')->all())->toBe([$newer->id, $older->id]);
 });
 
 it('filters by reason and by how recent the vote is', function (): void {

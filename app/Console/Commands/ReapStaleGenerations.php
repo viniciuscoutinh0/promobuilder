@@ -10,14 +10,14 @@ use Illuminate\Console\Command;
 final class ReapStaleGenerations extends Command
 {
     /** @var string */
-    protected $signature = 'promobuilder:reap-stale-generations {--minutes=20 : Age after which a run is considered dead}';
+    protected $signature = 'promobuilder:reap-stale-generations {--minutes= : Age after which a running answer is considered dead (default: past the timeout of the job)}';
 
     /** @var string */
     protected $description = 'Fail chat answers whose generation job died';
 
     public function handle(FailStaleGenerations $failStaleGenerations): int
     {
-        $minutes = (int) $this->option('minutes');
+        $minutes = (int) ($this->option('minutes') ?? FailStaleGenerations::DEAD_AFTER_MINUTES);
 
         if ($minutes < 1) {
             $this->components->error('--minutes must be at least 1.');

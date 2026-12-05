@@ -25,10 +25,10 @@ final readonly class ExtractProjectFile
         }
 
         try {
-            $data = $this->extractor->extract($file->local_path, $file->kind, $file->extension);
+            $data = $this->extractor->extract($file->local_path, $file->type());
         } catch (Throwable $exception) {
             report($exception);
-            $file->update(['status' => ProjectFileStatus::Failed, 'error' => Str::limit($exception->getMessage(), 500)]);
+            $this->fail($file, $exception->getMessage());
 
             return;
         }
@@ -38,5 +38,18 @@ final readonly class ExtractProjectFile
             'summary' => Str::limit($data->summary, 250),
             'content' => $data->content,
         ]);
+    }
+
+    /**
+     * Gives up on a file still being read. One already read keeps its result.
+     */
+    public function fail(ProjectFile $file, string $reason): void
+    {
+        ProjectFile::query()
+            ->whereKey($file->id)
+            ->where('status', ProjectFileStatus::Processing->value)
+            ->update(['status' => ProjectFileStatus::Failed->value, 'error' => Str::limit($reason, 500)]);
+
+        $file->refresh();
     }
 }

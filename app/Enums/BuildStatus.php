@@ -34,4 +34,15 @@ enum BuildStatus: string
     {
         return in_array($this, [self::Succeeded, self::Failed], true);
     }
+
+    /**
+     * @return list<string>
+     */
+    public static function unfinishedValues(): array
+    {
+        return array_values(array_map(
+            fn (self $status): string => $status->value,
+            array_filter(self::cases(), fn (self $status): bool => ! $status->isFinal()),
+        ));
+    }
 }

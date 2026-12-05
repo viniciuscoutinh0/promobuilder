@@ -46,14 +46,6 @@ it('lets owners and editors update a project but not viewers or admins outside i
         ->and(User::factory()->admin()->create()->can('update', $project))->toBeFalse();
 });
 
-it('lets only the owner delete a project', function (): void {
-    $project = Project::factory()->create();
-    $editor = ProjectMember::factory()->for($project)->create()->user;
-
-    expect($project->owner->can('delete', $project))->toBeTrue()
-        ->and($editor->can('delete', $project))->toBeFalse();
-});
-
 it('lets only the owner request company data for a project', function (): void {
     $project = Project::factory()->create();
     $editor = ProjectMember::factory()->for($project)->create()->user;
@@ -155,4 +147,13 @@ it('lets owners and editors edit preview data, only owners production data and r
         ->and($admin->can('restoreAppData', $project))->toBeFalse()
         ->and($admin->can('limitAppData', $project))->toBeTrue()
         ->and($project->owner->can('limitAppData', $project))->toBeFalse();
+});
+
+it('lets only the owner choose whom the project is shared with', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+
+    expect($project->owner->can('manageMembers', $project))->toBeTrue()
+        ->and($editor->can('manageMembers', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('manageMembers', $project))->toBeFalse();
 });

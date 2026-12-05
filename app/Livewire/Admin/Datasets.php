@@ -21,9 +21,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Tables and views exposed to apps, with the chosen columns.
- */
 #[Title('Datasets')]
 final class Datasets extends Component
 {
@@ -91,10 +88,6 @@ final class Datasets extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         Flux::modal('dataset-form')->show();
@@ -102,10 +95,6 @@ final class Datasets extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(Dataset::query()->findOrFail($id));
         Flux::modal('dataset-form')->show();
@@ -113,17 +102,15 @@ final class Datasets extends Component
 
     public function save(SaveDataset $save): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $data = $this->form->toData();
         $dataset = $this->form->datasetId === null ? null : Dataset::query()->findOrFail($this->form->datasetId);
 
         try {
             $save->handle($dataset, $data);
         } catch (InvalidDataset $exception) {
-            $this->addError('form.columns', $exception->getMessage());
+            $this->addError('form.columns', $exception->source !== null
+                ? "A tabela ou view \"{$exception->source}\" não existe nessa conexão."
+                : 'Colunas inexistentes: '.implode(', ', $exception->columns).'.');
 
             return;
         } catch (HouseDatabaseUnavailable|HouseDatabaseBusy $exception) {

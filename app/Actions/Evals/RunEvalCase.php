@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Actions\Evals;
 
 use App\Actions\Chat\AnswerQuestions;
-use App\Actions\Chat\ApproveSpecDraft;
+use App\Actions\Chat\BuildFromSpec;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\StoreProjectFile;
 use App\Actions\Projects\CreateProject;
-use App\Ai\Interview\Interview;
+use App\Data\Chat\ChatRequestData;
+use App\Data\Chat\InterviewData;
+use App\Data\Chat\QuestionData;
 use App\Data\Evals\EvalCaseData;
 use App\Data\Evals\EvalResultData;
 use App\Enums\GrantStatus;
-use App\Enums\MessageKind;
 use App\Exceptions\Builder\BuilderException;
 use App\Exceptions\Evals\EvalProviderUnavailable;
 use App\Exceptions\Evals\EvalRequiresSyncQueue;
@@ -31,6 +32,8 @@ use App\Queries\Evals\StyleViolationsQuery;
 use App\Queries\Evals\TestTamperingQuery;
 use App\Queries\Evals\UnmetEvalExpectationsQuery;
 use App\Services\Builder\BuilderClient;
+use App\Services\Evals\AppCodePaths;
+use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -49,11 +52,6 @@ final readonly class RunEvalCase
     /**
      * Streamed responses report an empty balance as a plain error, not InsufficientCreditsException.
      */
-    /**
-     * Sections the planning skill asks for (resources/agent-skills/planning/SKILL.md).
-     */
-    private const array SPEC_SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', 'Decisões assumidas'];
-
     private const string OUT_OF_CREDITS = '/no credits remaining|insufficient_quota|exceeded your current quota/i';
 
     public function __construct(
@@ -68,8 +66,9 @@ final readonly class RunEvalCase
         private AnswerQuestions $answerQuestions,
         private OpenQuestionRoundQuery $openRound,
         private PendingSpecDraftQuery $pendingDraft,
-        private ApproveSpecDraft $approveSpecDraft,
+        private BuildFromSpec $buildFromSpec,
         private StoreProjectFile $storeProjectFile,
+        private ProjectSpec $spec,
     ) {}
 
     public function handle(EvalCaseData $case, User $user): EvalResultData
@@ -87,7 +86,7 @@ final readonly class RunEvalCase
 
         $skills = [];
         foreach ($case->skills as $name) {
-            $skills[] = AgentSkill::query()->where('name', $name)->where('is_active', true)->value('id')
+            $skills[] = AgentSkill::query()->where('name', $name)->usable()->value('id')
                 ?? throw UnknownEvalSkill::named($case->slug, $name);
         }
 
@@ -96,7 +95,7 @@ final readonly class RunEvalCase
 
         foreach ($datasets as $dataset) {
             $project->dataGrants()->create([
-                'grantable_type' => 'dataset',
+                'grantable_type' => $dataset->getMorphClass(),
                 'grantable_id' => $dataset->id,
                 'status' => GrantStatus::Approved,
                 'reason' => "Eval {$case->slug}",
@@ -113,7 +112,7 @@ final readonly class RunEvalCase
             $attachments = $this->uploadFiles($case, $project, $user);
 
             foreach ($case->prompts as $index => $prompt) {
-                $this->sendMessage->handle($project, $user, $prompt, planMode: $case->plan && $index === 0, attachments: $index === 0 ? $attachments : []);
+                $this->sendMessage->handle($project, $user, ChatRequestData::typed($prompt, $case->plan && $index === 0, $index === 0 ? $attachments : []));
                 $this->settleInterview($project, $user);
             }
         } catch (FailoverableException $exception) {
@@ -127,18 +126,22 @@ final readonly class RunEvalCase
             $error = Str::limit($exception->getMessage(), 500);
         }
 
+        $interview = $this->interviewStats($project, $case);
+
         return EvalResultData::fromRun(
-            $case,
-            $project->public_id,
-            $this->stats->handle($project),
-            $this->unmetExpectations->handle($project, $case),
-            round(microtime(true) - $started, 1),
-            $error,
-            count($this->styleViolations->handle($project)),
-            count(preg_grep('#^src/.+\.test\.tsx?$#', $this->workspace->listFiles($project)) ?: []),
-            $this->finalChecks($project->public_id, $this->workspace->head($project)),
-            $this->testTampering->handle($project),
-            ...$this->interviewStats($project, $case),
+            case: $case,
+            projectPublicId: $project->public_id,
+            stats: $this->stats->handle($project),
+            failedExpectations: $this->unmetExpectations->handle($project, $case),
+            seconds: round(microtime(true) - $started, 1),
+            error: $error,
+            styleViolations: count($this->styleViolations->handle($project)),
+            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project)),
+            finalChecksOk: $this->finalChecks($project->public_id, $this->workspace->head($project)),
+            testTampering: $this->testTampering->handle($project),
+            rounds: $interview['rounds'],
+            questions: $interview['questions'],
+            specOk: $interview['specOk'],
         );
     }
 
@@ -157,17 +160,13 @@ final readonly class RunEvalCase
         );
     }
 
-    /**
-     * Answers every round the agent asks with its recommended options, as a person who agrees with
-     * all of them would, then approves the spec draft and builds from it when a planning interview ends.
-     */
     private function settleInterview(Project $project, User $user): void
     {
-        for ($turn = 0; $turn < Interview::MAX_ROUNDS + 2; $turn++) {
+        for ($turn = 0; $turn < InterviewData::MAX_ROUNDS + 2; $turn++) {
             $round = $this->openRound->handle($project);
 
             if ($round !== null) {
-                $this->answerQuestions->handle($round, $user, $this->recommended((array) $round->questions));
+                $this->answerQuestions->handle($round, $user, $this->recommended($round->questions ?? []));
 
                 continue;
             }
@@ -176,8 +175,7 @@ final readonly class RunEvalCase
             $draft = $this->pendingDraft->handle($project);
 
             if ($draft !== null) {
-                $this->approveSpecDraft->handle($draft, $user);
-                $this->sendMessage->handle($project, $user, 'Construa o app seguindo o SPEC.md.', MessageKind::BuildSpec);
+                $this->buildFromSpec->handle($project, $user, $draft);
             }
 
             return;
@@ -185,15 +183,14 @@ final readonly class RunEvalCase
     }
 
     /**
-     * @param  list<array{id: string, type: string, options: list<array{id: string, recommended: bool}>}>  $questions
-     * @return array<string, array{options: list<string>, other: null}>
+     * @param  list<QuestionData>  $questions
+     * @return array<string, array{options: list<string>, other: string|null}>
      */
     private function recommended(array $questions): array
     {
         $answers = [];
         foreach ($questions as $question) {
-            $ids = array_values(array_map(fn (array $option): string => $option['id'], array_filter($question['options'], fn (array $option): bool => $option['recommended'])));
-            $answers[$question['id']] = ['options' => $question['type'] === 'single' ? array_slice($ids, 0, 1) : $ids, 'other' => null];
+            $answers[$question->id] = $question->recommendedAnswer()->toArray();
         }
 
         return $answers;
@@ -208,13 +205,12 @@ final readonly class RunEvalCase
         $specOk = null;
 
         if ($case->plan) {
-            $spec = in_array('SPEC.md', $this->workspace->listFiles($project), true) ? $this->workspace->readFile($project, 'SPEC.md') : '';
-            $specOk = collect(self::SPEC_SECTIONS)->every(fn (string $section): bool => preg_match('/^## '.preg_quote($section, '/').'\s*$/mu', $spec) === 1);
+            $specOk = $this->spec->hasEverySection($this->spec->read($project) ?? '');
         }
 
         return [
             'rounds' => $rounds->count(),
-            'questions' => $rounds->sum(fn (Message $message): int => count((array) $message->questions)),
+            'questions' => $rounds->sum(fn (Message $message): int => count($message->questions ?? [])),
             'specOk' => $specOk,
         ];
     }

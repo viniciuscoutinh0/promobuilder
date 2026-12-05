@@ -37,11 +37,14 @@ export type ListOptions<T> = {
   orderBy?: keyof Row<T> & string;
   order?: "asc" | "desc";
   page?: number;
-  /** 1 to 100, default 50. */
+  /** Capped by the platform. */
   perPage?: number;
 };
 
-export type Page<T> = { data: Row<T>[]; page: number; perPage: number; hasMore: boolean };
+/** One page of list(); hasMore tells whether another page exists. */
+export type ListPage<R> = { data: R[]; page: number; perPage: number; hasMore: boolean };
+
+export type Page<T> = ListPage<Row<T>>;
 
 /** Values the app writes: booleans are stored as 0/1, arrays and objects as JSON text. */
 export type Writable<T> = { [K in keyof T]?: T[K] | boolean | unknown[] | Record<string, unknown> };
@@ -56,11 +59,11 @@ export type DatasetListOptions<T> = {
   orderBy?: keyof T & string;
   order?: "asc" | "desc";
   page?: number;
-  /** 1 to 100, default 50. */
+  /** Capped by the platform. */
   perPage?: number;
 };
 
-export type DatasetPage<T> = { data: T[]; page: number; perPage: number; hasMore: boolean };
+export type DatasetPage<T> = ListPage<T>;
 
 export class PromoBuilderError extends Error {
   readonly status: number;

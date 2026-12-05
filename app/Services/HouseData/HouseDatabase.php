@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\HouseData;
 
+use App\Data\Apps\RowsPageData;
 use App\Data\HouseData\DatasetFilterData;
 use App\Enums\ColumnType;
 use App\Enums\DbDriver;
+use App\Enums\FilterOperator;
 use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
 use App\Exceptions\HouseData\HouseDatabaseWritable;
@@ -32,9 +34,6 @@ use PDOException;
  */
 final class HouseDatabase
 {
-    /**
-     * SQL Server permissions that mean the login can change data or run code.
-     */
     private const array WRITE_PERMISSIONS = ['INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CONTROL', 'EXECUTE', 'TAKE OWNERSHIP', 'CREATE TABLE', 'CREATE PROCEDURE', 'ALTER ANY SCHEMA'];
 
     /**
@@ -42,9 +41,8 @@ final class HouseDatabase
      */
     private static array $opened = [];
 
-    /**
-     * Checks that the connection answers and, on SQL Server, that its login cannot write.
-     */
+    public function __construct(private readonly ReadOnlySql $readOnlySql) {}
+
     public function test(DbConnection $connection): void
     {
         $granted = $this->attempt($connection, function (ConnectionInterface $db) use ($connection): array {
@@ -67,8 +65,6 @@ final class HouseDatabase
     }
 
     /**
-     * Tables and views an admin may expose, schema-qualified on SQL Server (dbo.Produtos).
-     *
      * @return list<string>
      */
     public function sources(DbConnection $connection): array
@@ -91,8 +87,6 @@ final class HouseDatabase
     }
 
     /**
-     * Columns an app can use; binary and other non-JSON types are left out.
-     *
      * @return array<string, ColumnType>
      */
     public function columns(DbConnection $connection, string $source): array
@@ -115,16 +109,12 @@ final class HouseDatabase
         return array_map(fn (string $type): ColumnType => ColumnType::from($type), $types);
     }
 
-    /**
-     * @return array{rows: list<array<string, mixed>>, hasMore: bool}
-     */
-    public function selectDataset(Dataset $dataset, DatasetFilterData $filter): array
+    public function selectDataset(Dataset $dataset, DatasetFilterData $filter): RowsPageData
     {
         $types = $dataset->columnTypes();
         $first = (string) array_key_first($types);
         $orderBy = $filter->orderBy ?? $first;
 
-        // The gateway validates too; the service never reaches a column the admin did not expose.
         $hidden = array_diff([...array_keys($filter->where), $orderBy], array_keys($types));
 
         if ($hidden !== []) {
@@ -134,7 +124,7 @@ final class HouseDatabase
         $perPage = max(1, min($filter->perPage, (int) config('promobuilder.house_data.max_page_size')));
         $page = max(1, $filter->page);
 
-        return $this->attempt($dataset->connection, function (ConnectionInterface $db) use ($dataset, $filter, $types, $orderBy, $first, $page, $perPage): array {
+        return $this->attempt($dataset->connection, function (ConnectionInterface $db) use ($dataset, $filter, $types, $orderBy, $first, $page, $perPage): RowsPageData {
             $query = $db->table($dataset->source)->select(array_keys($types));
 
             foreach ($filter->where as $column => $condition) {
@@ -149,30 +139,22 @@ final class HouseDatabase
                 $query->orderBy($first, $direction);
             }
 
-            // One extra row tells whether another page exists, without a COUNT over a large table.
             $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
 
-            return [
-                'rows' => $rows->take($perPage)->map(fn (object $row): array => $this->typed((array) $row, $types))->values()->all(),
-                'hasMore' => $rows->count() > $perPage,
-            ];
+            return RowsPageData::fromOneExtraRow($rows->map(fn (object $row): array => $this->typed((array) $row, $types))->values()->all(), $page, $perPage);
         });
     }
 
     /**
-     * @param  array<string, mixed>  $parameters  Already validated against the query's parameters.
+     * @param  array<string, mixed>  $parameters
      * @return list<array<string, mixed>>
      */
     public function runQuery(NamedQuery $query, array $parameters): array
     {
         $limit = (int) config('promobuilder.house_data.max_query_rows');
-        $statement = app(ReadOnlySql::class)->positional($query->sql);
+        $statement = $this->readOnlySql->positional($query->sql);
         $bindings = array_map(fn (string $name): mixed => $parameters[$name] ?? null, $statement['names']);
-        // Described queries return typed values like datasets (SQL Server sends decimals as strings).
-        $types = [];
-        foreach ($query->columns ?? [] as $column) {
-            $types[$column['name']] = ColumnType::from($column['type']);
-        }
+        $types = $query->columnTypes();
 
         return $this->attempt($query->connection, function (ConnectionInterface $db) use ($statement, $bindings, $limit, $types): array {
             $rows = [];
@@ -195,12 +177,8 @@ final class HouseDatabase
     }
 
     /**
-     * Columns a named query returns, asked to the database without reading any row: SQL Server
-     * describes the statement (sp_describe_first_result_set); SQLite (dev and tests only) runs it
-     * with null parameters in a rolled back transaction and reads the column metadata.
-     *
      * @param  list<array{name: string, type: string, required?: bool}>  $parameters
-     * @return list<array{name: string, type: string}> Columns an app cannot use as JSON are left out.
+     * @return list<array{name: string, type: string}>
      */
     public function describeQuery(DbConnection $connection, string $sql, array $parameters): array
     {
@@ -228,17 +206,10 @@ final class HouseDatabase
      */
     private function describeOnSqlServer(ConnectionInterface $db, string $sql, array $parameters): array
     {
-        $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.match (ColumnType::from($parameter['type'])) {
-            ColumnType::Integer => 'bigint',
-            ColumnType::Decimal => 'decimal(38, 10)',
-            ColumnType::Boolean => 'bit',
-            ColumnType::Date => 'date',
-            ColumnType::DateTime => 'datetime2',
-            ColumnType::String => 'nvarchar(4000)',
-        }, $parameters));
+        $declarations = implode(', ', array_map(fn (array $parameter): string => '@'.$parameter['name'].' '.ColumnType::from($parameter['type'])->sqlServerDeclaration(), $parameters));
 
         $columns = [];
-        foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [app(ReadOnlySql::class)->atNamed($sql), $declarations]) as $row) {
+        foreach ($db->select('exec sp_describe_first_result_set @tsql = ?, @params = ?', [$this->readOnlySql->atNamed($sql), $declarations]) as $row) {
             if (! (bool) $row->is_hidden && $row->name !== null) {
                 $columns[(string) $row->name] = (string) $row->system_type_name;
             }
@@ -252,7 +223,7 @@ final class HouseDatabase
      */
     private function describeOnSqlite(ConnectionInterface $db, string $sql): array
     {
-        $statement = app(ReadOnlySql::class)->positional($sql);
+        $statement = $this->readOnlySql->positional($sql);
         /** @var Connection $db */
         $pdo = $db->getPdo();
         $pdo->beginTransaction();
@@ -284,34 +255,14 @@ final class HouseDatabase
     private function applyCondition(Builder $query, string $column, mixed $condition): void
     {
         if (! is_array($condition)) {
-            $condition === null ? $query->whereNull($column) : $query->where($column, '=', $condition);
+            FilterOperator::Eq->applyToDataset($query, $column, $condition);
 
             return;
         }
 
         foreach ($condition as $operator => $value) {
-            $like = 'lower('.$query->getGrammar()->wrap($column).") like ? escape '!'";
-
-            match ($operator) {
-                'eq' => $value === null ? $query->whereNull($column) : $query->where($column, '=', $value),
-                'ne' => $value === null ? $query->whereNotNull($column) : $query->where($column, '<>', $value),
-                'gt' => $query->where($column, '>', $value),
-                'gte' => $query->where($column, '>=', $value),
-                'lt' => $query->where($column, '<', $value),
-                'lte' => $query->where($column, '<=', $value),
-                // Same case rule on both engines: lower() on both sides (.ai/rules/database.md).
-                'contains' => $query->whereRaw($like, ['%'.$this->escapeLike(mb_strtolower((string) $value)).'%']),
-                'startsWith' => $query->whereRaw($like, [$this->escapeLike(mb_strtolower((string) $value)).'%']),
-                'in' => $query->whereIn($column, (array) $value),
-                default => throw InvalidDataset::unknownOperator((string) $operator),
-            };
+            FilterOperator::from((string) $operator)->applyToDataset($query, $column, $value);
         }
-    }
-
-    private function escapeLike(string $value): string
-    {
-        // "[" is a wildcard on SQL Server only; an explicit ESCAPE character works on both engines.
-        return str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $value);
     }
 
     /**
@@ -322,14 +273,7 @@ final class HouseDatabase
     private function typed(array $row, array $types): array
     {
         foreach ($types as $column => $type) {
-            $value = $row[$column] ?? null;
-
-            $row[$column] = $value === null ? null : match ($type) {
-                ColumnType::Integer => (int) $value,
-                ColumnType::Decimal => (float) $value,
-                ColumnType::Boolean => (bool) $value,
-                default => mb_convert_encoding((string) $value, 'UTF-8', 'UTF-8'),
-            };
+            $row[$column] = $type->fromDatabase($row[$column] ?? null);
         }
 
         return $row;
@@ -358,9 +302,6 @@ final class HouseDatabase
         }
     }
 
-    /**
-     * At most max_concurrent_queries open queries per house database, across all workers.
-     */
     private function acquireSlot(DbConnection $connection): Lock
     {
         $slots = (int) config('promobuilder.house_data.max_concurrent_queries');
@@ -380,7 +321,6 @@ final class HouseDatabase
     private function connect(DbConnection $connection): ConnectionInterface
     {
         $config = $this->config($connection);
-        // Keyed by the settings: an edited connection opens a new one; the old one is closed.
         $name = 'house_'.$connection->id.'_'.substr(hash('sha256', (string) json_encode($config)), 0, 16);
         $previous = self::$opened[$connection->id] ?? null;
 

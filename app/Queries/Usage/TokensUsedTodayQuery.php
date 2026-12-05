@@ -13,7 +13,7 @@ final readonly class TokensUsedTodayQuery
     {
         $usage = TokenUsage::query()
             ->where('user_id', $user->id)
-            ->whereDate('date', now()->toDateString())
+            ->today()
             ->first(['input_tokens', 'output_tokens']);
 
         return $usage === null ? 0 : $usage->input_tokens + $usage->output_tokens;

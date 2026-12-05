@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace App\Ai\Tools;
 
-use App\Exceptions\Workspace\WorkspaceException;
+use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Exceptions\Agent\ToolFailed;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
-final readonly class ReadFile implements Tool
+final readonly class ReadFile implements AgentTool
 {
+    use MapsToolErrors;
+
+    public const string NAME = 'read_file';
+
     public function __construct(private Project $project, private ProjectWorkspace $workspace) {}
 
     public function name(): string
     {
-        return 'read_file';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Lendo '.($arguments['path'] ?? '');
     }
 
     public function description(): string
@@ -25,18 +34,14 @@ final readonly class ReadFile implements Tool
         return 'Read the full contents of a project file. Always read a file before changing it.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
-        try {
-            $contents = $this->workspace->readExcerpt($this->project, (string) $request['path']);
-        } catch (WorkspaceException $exception) {
-            return 'Error: '.$exception->getMessage();
-        }
+        $contents = $this->workspace->readExcerpt($this->project, (string) $request['path']);
 
         // Images and other binary files are not text: sent to the model, they break the request.
         return mb_check_encoding($contents, 'UTF-8')
             ? $contents
-            : 'Error: '.$request['path'].' is a binary file (image or other) and cannot be read as text.';
+            : throw ToolFailed::because($request['path'].' is a binary file (image or other) and cannot be read as text.');
     }
 
     public function schema(JsonSchema $schema): array

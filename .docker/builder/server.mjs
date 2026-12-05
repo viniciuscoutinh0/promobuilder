@@ -1,12 +1,4 @@
-// Build agent for generated React projects.
-// Receives POST /build {project, sha, version, checks}, exports the commit from the project's Git
-// repository, type checks it with tsc (with checks: type check, tests and lint errors in the
-// isolated checker container), runs "vite build" against the shared template node_modules
-// and writes two outputs: the preview to /builds/{project}/{version} (Visual Edits marks, error
-// reporter, element picker) and the published app to /builds/{project}/live/{version} (none of those).
-// POST /check runs the type check, tests and lint of a commit in the isolated checker container.
-// POST /visual/inspect and /visual/apply read and change one JSX element of a file sent in the
-// body (Visual Edits); they touch no file. Holds no secrets and has no database access.
+// Build agent for generated React projects. Has no database access.
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -14,25 +6,19 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { askChecker, checksFailureLog } from "./checks/gate.mjs";
+import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { apply as applyVisualEdit, inspect as inspectElement, VisualEditError } from "./visual/edit.mjs";
+import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { readDbFiles } from "./db-files.mjs";
+import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const WORKSPACES = process.env.WORKSPACES_PATH ?? "/workspaces";
 const BUILDS = process.env.BUILDS_PATH ?? "/builds";
 const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
-const BUILD_TIMEOUT_MS = Number(process.env.BUILD_TIMEOUT_MS ?? 120_000);
+const BUILD_TIMEOUT_MS = TIMEOUTS.buildMs;
 const MAX_LOG_CHARS = 20_000;
-// Data access rules of the app, validated by the platform after the build.
-const APP_CONFIG = "app.config.json";
-const MAX_APP_CONFIG_BYTES = 64_000;
-const PLATFORM_FILES = ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"];
-// Database files of the app (migrations and queries), validated and applied by the platform.
-const DB_DIRS = { migrations: "db/migrations", queries: "db/queries" };
-const MAX_DB_FILES = 200;
-const MAX_DB_FILE_BYTES = 64_000;
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
 // Where preview errors are posted: the PromoBuilder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
@@ -42,8 +28,6 @@ const PLATFORM_ORIGIN = (() => {
     return "*";
   }
 })();
-// Root-level files a build tool would load and execute; removed from every export.
-const BUILD_CONFIG_PATTERN = /^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\.config\.[a-z]+|\.babelrc(?:\.[a-z]+)?|\.postcssrc(?:\.[a-z]+)?)$/i;
 
 const MAX_BUILD_BODY = 10_000;
 // Only the platform may call the builder: the checker container shares a network with it and
@@ -61,16 +45,15 @@ function authorized(request) {
 }
 // The checker container (checker.mjs) and the time a check may take, upload included.
 const CHECKER_URL = process.env.CHECKER_URL ?? "http://builder_checker:8080";
-const CHECK_TIMEOUT_MS = Number(process.env.CHECK_TIMEOUT_MS ?? 100_000);
-// A source file (the platform caps them at 200 KB) plus the edit, JSON-escaped.
-const MAX_VISUAL_BODY = 600_000;
+const CHECK_TIMEOUT_MS = TIMEOUTS.checkMs;
+// A source file plus the edit, JSON-escaped.
+const MAX_VISUAL_BODY = 3 * MAX_SOURCE_BYTES;
 // Parsing and printing run on this process's event loop: few at a time, so builds keep going.
 const MAX_VISUAL_CONCURRENCY = 2;
 let visualRunning = 0;
 const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "visual/selector.js"), "utf8"))
   .replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
 
-const ID_PATTERN = /^[0-9a-z]{26}$/;
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 const templatePackage = JSON.parse(await readFile(path.join(TEMPLATE, "package.json"), "utf8"));
@@ -148,56 +131,21 @@ async function disallowedPackages(directory) {
 }
 
 async function readAppConfig(directory) {
-  const file = path.join(directory, APP_CONFIG);
+  const file = path.join(directory, APP_CONFIG.file);
   let info;
   try {
     // lstat: a committed symlink (to /dev/zero, another project...) must never be followed.
     info = await lstat(file);
   } catch (error) {
-    return error?.code === "ENOENT" ? { contents: null } : { error: `Could not read ${APP_CONFIG}: ${error?.message ?? error}` };
+    return error?.code === "ENOENT" ? { contents: null } : { error: `Could not read ${APP_CONFIG.file}: ${error?.message ?? error}` };
   }
   if (!info.isFile()) {
-    return { error: `${APP_CONFIG} must be a regular file.` };
+    return { error: `${APP_CONFIG.file} must be a regular file.` };
   }
-  if (info.size > MAX_APP_CONFIG_BYTES) {
-    return { error: `${APP_CONFIG} is larger than ${MAX_APP_CONFIG_BYTES} bytes.` };
+  if (info.size > APP_CONFIG.maxBytes) {
+    return { error: `${APP_CONFIG.file} is larger than ${APP_CONFIG.maxBytes} bytes.` };
   }
   return { contents: await readFile(file, "utf8") };
-}
-
-// The .sql files of db/migrations and db/queries, as {migrations: {name: sql}, queries: {name: sql}}.
-async function readDbFiles(directory) {
-  const files = {};
-  for (const [kind, relative] of Object.entries(DB_DIRS)) {
-    files[kind] = {};
-    const dir = path.join(directory, relative);
-    let info;
-    try {
-      info = await lstat(dir);
-    } catch (error) {
-      if (error?.code === "ENOENT") continue;
-      return { error: `Could not read ${relative}: ${error?.message ?? error}` };
-    }
-    if (!info.isDirectory()) {
-      return { error: `${relative} must be a directory.` };
-    }
-    const names = (await readdir(dir)).filter((name) => name.endsWith(".sql")).sort();
-    if (names.length > MAX_DB_FILES) {
-      return { error: `${relative} has more than ${MAX_DB_FILES} files.` };
-    }
-    for (const name of names) {
-      // lstat: a committed symlink must never be followed.
-      const file = await lstat(path.join(dir, name));
-      if (!file.isFile()) {
-        return { error: `${relative}/${name} must be a regular file.` };
-      }
-      if (file.size > MAX_DB_FILE_BYTES) {
-        return { error: `${relative}/${name} is larger than ${MAX_DB_FILE_BYTES} bytes.` };
-      }
-      files[kind][name] = await readFile(path.join(dir, name), "utf8");
-    }
-  }
-  return { files };
 }
 
 // Exports a commit into workdir and applies the platform's rules: allowed packages only, no
@@ -217,8 +165,7 @@ async function prepare(project, sha, workdir) {
     }
   }
 
-  // Platform files (SDK, its test fake, test types) always come from the platform: older
-  // projects lack them, edited copies are replaced.
+  // Older projects lack the platform files, and edited copies are replaced.
   for (const file of PLATFORM_FILES) {
     await mkdir(path.join(workdir, file, ".."), { recursive: true });
     await rm(path.join(workdir, file), { force: true });
@@ -228,68 +175,61 @@ async function prepare(project, sha, workdir) {
   return null;
 }
 
-// The project in workdir as a tar for the checker, without the linked node_modules.
-function pack(workdir) {
-  return new Promise((resolve, reject) => {
-    const tar = spawn("tar", ["-c", "-C", workdir, "--exclude=./node_modules", "."]);
-    const chunks = [];
-    tar.stdout.on("data", (chunk) => chunks.push(chunk));
-    tar.on("error", reject);
-    tar.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("Could not pack the project."))));
-  });
-}
-
-// Prefixes of failures no code change can repair: the platform skips the auto-fix for them.
-const CHECKER_BUSY = "Checks could not run: the checker stayed busy.";
-const CHECKER_FAILED = "Checks could not run:";
-
 // Type check, tests and lint errors of a prepared workdir, for the build gate.
-// Returns {ok, log}, the log being empty when every step passed.
+// Returns null when every step passed, else {kind, log}.
 async function gate(workdir) {
   let result;
   try {
-    result = await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
+    const { archive, tooLarge } = await packForChecks(workdir);
+    if (tooLarge) {
+      return { kind: "code", log: tooLarge };
+    }
+    result = await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
   } catch (error) {
-    return { ok: false, log: `${CHECKER_FAILED} ${error?.message ?? error}` };
+    return { kind: "checker_unavailable", log: `Checks could not run: ${error?.message ?? error}` };
   }
   if (result.busy) {
-    return { ok: false, log: `${CHECKER_BUSY} Try the build again.` };
+    return { kind: "checker_unavailable", log: "Checks could not run: the checker stayed busy. Try the build again." };
   }
-  return result.ok ? { ok: true, log: "" } : { ok: false, log: checksFailureLog(result.steps) };
+  return result.ok ? null : { kind: checksFailureKind(result.steps), log: checksFailureLog(result.steps) };
 }
+
+// Why a tool run failed: its own timeout, or the code it ran on.
+const runFailure = (result, kind) => (result.timedOut ? "timeout" : kind);
 
 async function build({ project, sha, version, checks }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
     const refused = await prepare(project, sha, workdir);
     if (refused) {
-      return { ok: false, log: refused };
+      return buildFailure("packages", refused);
     }
 
     const appConfig = await readAppConfig(workdir);
     if (appConfig.error) {
-      return { ok: false, log: appConfig.error };
+      return buildFailure("code", appConfig.error);
     }
 
     const db = await readDbFiles(workdir);
     if (db.error) {
-      return { ok: false, log: db.error };
+      return buildFailure("code", db.error);
     }
+
+    const files = { appConfig: appConfig.contents, db: db.files };
 
     // Projects from the vitest template: type check, tests and lint errors in the checker, on
     // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.
-    let checked = { ok: true, log: "" };
     if (checks) {
-      checked = await gate(workdir);
-      if (!checked.ok) {
-        return { ok: false, log: checked.log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      const failed = await gate(workdir);
+      if (failed) {
+        return buildFailure(failed.kind, failed.log.slice(-MAX_LOG_CHARS), files);
       }
     }
 
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
-    const previewDir = path.join(BUILDS, project, String(version));
-    const liveDir = path.join(BUILDS, project, "live", String(version));
+    const previewDir = path.join(BUILDS, buildDir("preview", project, version));
+    const liveDir = path.join(BUILDS, buildDir("live", project, version));
     await mkdir(path.dirname(liveDir), { recursive: true });
 
     // Type check, preview build and published build share one BUILD_TIMEOUT_MS budget.
@@ -298,20 +238,23 @@ async function build({ project, sha, version, checks }) {
       ? { ok: true, output: "" }
       : await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
     if (!types.ok) {
-      return { ok: false, log: types.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      return buildFailure(runFailure(types, "typecheck"), types.output.slice(-MAX_LOG_CHARS), files);
     }
 
     const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
     if (!preview.ok) {
-      return { ok: false, log: preview.output.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+      return buildFailure(runFailure(preview, "code"), preview.output.slice(-MAX_LOG_CHARS), files);
     }
     await injectPreviewScripts(previewDir, version);
 
     // Same code without the preview-only marks and scripts: what a publish of this version serves.
     const live = await viteBuild(workdir, liveDir, {}, deadline);
-    const log = types.output + (live.ok ? preview.output : `${preview.output}\nPublished build failed:\n${live.output}`);
+    if (!live.ok) {
+      const log = `${types.output}${preview.output}\nPublished build failed:\n${live.output}`;
+      return buildFailure(runFailure(live, "code"), log.slice(-MAX_LOG_CHARS), files);
+    }
 
-    return { ok: live.ok, log: log.slice(-MAX_LOG_CHARS), appConfig: appConfig.contents, db: db.files };
+    return { ok: true, failure: null, log: (types.output + preview.output).slice(-MAX_LOG_CHARS), ...files };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }
@@ -327,8 +270,13 @@ async function check({ project, sha }) {
       return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
     }
 
+    const { archive, tooLarge } = await packForChecks(workdir);
+    if (tooLarge) {
+      return { ok: false, steps: [{ name: "size", ok: false, output: tooLarge }] };
+    }
+
     // The agent waits for its answer, so a busy checker is reported at once (no retries).
-    return await askChecker(await pack(workdir), { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, waitWhenBusy: false });
+    return await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, waitWhenBusy: false });
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }
@@ -347,10 +295,10 @@ function visualEdit(url, payload) {
       ? [200, { ok: true, element: inspectElement(source, line, column) }]
       : [200, { ok: true, source: applyVisualEdit(source, line, column, { text, className }) }];
   } catch (error) {
-    if (error instanceof VisualEditError) {
-      return [200, { ok: false, reason: error.reason, message: error.message }];
-    }
-    return [200, { ok: false, reason: "failed", message: String(error?.message ?? error) }];
+    const refusal = visualRefusal(error);
+    // Anything else is a bug of the builder, not an element it cannot edit: the platform reports
+    // it as unavailable.
+    return refusal ? [200, refusal] : [500, { ok: false, error: String(error?.message ?? error) }];
   }
 }
 
@@ -426,7 +374,8 @@ createServer(async (request, response) => {
   try {
     respond(response, 200, await build({ project, sha, version, checks }));
   } catch (error) {
-    respond(response, 200, { ok: false, log: String(error?.message ?? error) });
+    // Export, disk or permission failures: nothing in the project's code to repair.
+    respond(response, 200, buildFailure("internal", String(error?.message ?? error)));
   } finally {
     running.delete(project);
   }

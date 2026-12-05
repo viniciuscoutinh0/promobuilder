@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Services\Builder\BuilderContract;
+
 return [
 
     /*
@@ -20,11 +22,6 @@ return [
     'workspaces_path' => env('PROMOBUILDER_WORKSPACES_PATH', storage_path('app/workspaces')),
 
     /*
-    | Build output (dist) per project and version, served as the preview.
-    */
-    'builds_path' => env('PROMOBUILDER_BUILDS_PATH', storage_path('app/builds')),
-
-    /*
     | Host suffix for previews: {public_id}.{preview_domain}. Must share the platform's registrable
     | domain (same site), otherwise browsers block the preview cookie inside the iframe.
     */
@@ -38,7 +35,7 @@ return [
     /*
     | Largest file the agent or the editor may write, in bytes.
     */
-    'max_file_bytes' => (int) env('PROMOBUILDER_MAX_FILE_BYTES', 200_000),
+    'max_file_bytes' => BuilderContract::maxSourceBytes(),
 
     /*
     | OpenAI models per task (see docs/design.md, Q12).
@@ -46,7 +43,6 @@ return [
     'models' => [
         'code' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
         'smart' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
-        'cheap' => env('PROMOBUILDER_MODEL_CHEAP', 'gpt-6-luna'),
     ],
 
     /*
@@ -82,8 +78,6 @@ return [
         // Nightly consistent copies of every production database, kept for backup_days.
         'backups_path' => env('PROMOBUILDER_APP_DATABASE_BACKUPS_PATH', storage_path('app/database-backups')),
         'backup_days' => 7,
-        'max_files' => 200,
-        'max_file_bytes' => 64_000,
     ],
 
     /*
@@ -123,17 +117,18 @@ return [
 
     /*
     | Files people upload to a project (docs/design.md, "Arquivos do projeto"). Originals are kept on
-    | the local disk outside the project's git; the PHP and nginx upload limits match max_file_kb.
+    | the local disk outside the project's git. max_file_kb is not read from the environment: the PHP
+    | (.docker/php/uploads.ini) and nginx (.docker/nginx/default.conf) request limits are written
+    | above it, and tests/Feature/Http/UploadLimitsTest.php fails when one is raised without them.
     */
     'files' => [
         'disk' => 'local',
         'directory' => 'project-files',
-        'max_file_kb' => (int) env('PROMOBUILDER_FILES_MAX_FILE_KB', 50 * 1024),
+        'max_file_kb' => 50 * 1024,
         'max_project_mb' => (int) env('PROMOBUILDER_FILES_MAX_PROJECT_MB', 200),
         // Rows import_spreadsheet seeds at most; above that the data belongs in the company databases.
+        // The seed file is also capped by the builder's limit of a database file.
         'max_seed_rows' => (int) env('PROMOBUILDER_FILES_MAX_SEED_ROWS', 10_000),
-        // A seed migration is data, not code: it may be larger than max_file_bytes.
-        'max_seed_bytes' => 5 * 1024 * 1024,
         // Guards against files built to exhaust the reader (zip bombs, sheets that claim a million rows).
         'max_entry_bytes' => 25 * 1024 * 1024,
         'max_sheet_cells' => 2_000_000,

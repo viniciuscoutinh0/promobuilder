@@ -26,3 +26,13 @@ it('finds the last request of a kind, skipping the others', function (): void {
     expect(app(PreviousRequestQuery::class)->handle($answers, MessageKind::Prompt)?->is($typed))->toBeTrue()
         ->and(app(PreviousRequestQuery::class)->handle($typed))->toBeNull();
 });
+
+it('finds the last typed request of the conversation, skipping fixes and answers', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['kind' => MessageKind::Prompt]);
+    $typed = Message::factory()->for($project)->create(['kind' => MessageKind::Prompt]);
+    Message::factory()->for($project)->create(['kind' => MessageKind::Autofix]);
+
+    expect(app(PreviousRequestQuery::class)->latestIn($project, MessageKind::Prompt)?->is($typed))->toBeTrue()
+        ->and(app(PreviousRequestQuery::class)->latestIn(Project::factory()->create()))->toBeNull();
+});

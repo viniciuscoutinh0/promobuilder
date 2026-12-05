@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Versions\BuildVersion;
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Exceptions\Builder\BuilderUnavailable;
 use App\Jobs\BuildVersionJob;
@@ -34,6 +35,8 @@ it('marks an unfinished build as failed after the last attempt', function (): vo
     $version = Version::factory()->pendingBuild()->create();
 
     (new BuildVersionJob($version->id))->failed(BuilderUnavailable::because('down'));
+    (new BuildVersionJob(999))->failed(BuilderUnavailable::because('down'));
 
-    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed);
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_failure)->toBe(BuildFailure::Internal);
 });

@@ -4,78 +4,95 @@ declare(strict_types=1);
 
 namespace App\Services\Auth;
 
+use App\Data\Auth\HostGrantData;
+use App\Enums\HostKind;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
  * Carries the platform login to another host (preview or published app): a one-time code issued
- * by the platform becomes a session token in a cookie of that host. Only hashes reach the cache.
- *
- * The scope ("preview", "app") keeps codes and sessions of one kind of host from opening the other.
+ * by the platform becomes a session token in a cookie of that host. Only hashes reach the cache,
+ * and codes and sessions of one kind of host never open the other.
  */
 final readonly class HostSessionStore
 {
+    public const int CODE_TTL_SECONDS = 60;
+
+    public const int SESSION_MINUTES = 720;
+
     /**
-     * @param  array<string, mixed>  $grant
+     * nginx asks on every file of a page: a check is remembered this long per session, so losing
+     * access, a new build or a new publish takes effect within it.
      */
-    public function issueCode(string $scope, array $grant, int $ttlSeconds): string
+    public const int CHECK_CACHE_SECONDS = 5;
+
+    public function issueCode(HostKind $host, HostGrantData $grant): string
     {
         $code = Str::random(48);
 
-        Cache::put($this->codeKey($scope, $code), $grant, $ttlSeconds);
+        Cache::put($this->codeKey($host, $code), $grant->toArray(), self::CODE_TTL_SECONDS);
 
         return $code;
     }
 
     /**
-     * @return array<string, mixed>|null The grant, once: a used, expired or unknown code gives null.
+     * @return HostGrantData|null The grant, once: a used, expired or unknown code gives null.
      */
-    public function consumeCode(string $scope, string $code): ?array
+    public function consumeCode(HostKind $host, string $code): ?HostGrantData
     {
-        $key = $this->codeKey($scope, $code);
+        $key = $this->codeKey($host, $code);
 
-        // Cache::pull is get + forget: the lock makes consuming the one-time code atomic.
-        $grant = Cache::lock($key.':lock', 10)->get(fn (): mixed => Cache::pull($key));
+        // add() only succeeds for the first caller: of two concurrent requests, one gets the grant.
+        if (! Cache::add("{$key}:used", true, self::CODE_TTL_SECONDS)) {
+            return null;
+        }
 
-        return is_array($grant) ? $grant : null;
+        return HostGrantData::fromStored(Cache::pull($key));
     }
 
-    /**
-     * @param  array<string, mixed>  $grant
-     */
-    public function start(string $scope, array $grant, int $minutes): string
+    public function start(HostKind $host, HostGrantData $grant): string
     {
         $token = Str::random(64);
 
-        Cache::put($this->sessionKey($scope, $token), $grant, now()->addMinutes($minutes));
+        Cache::put($this->sessionKey($host, $token), $grant->toArray(), now()->addMinutes(self::SESSION_MINUTES));
 
         return $token;
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    public function find(string $scope, string $token): ?array
+    public function find(HostKind $host, string $token): ?HostGrantData
     {
-        if ($token === '') {
-            return null;
+        return HostGrantData::fromStored(Cache::get($this->sessionKey($host, $token)));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $check  Throws when the check fails: a failure is never remembered.
+     * @return T The result of $check, remembered for CHECK_CACHE_SECONDS for this session and project.
+     */
+    public function rememberCheck(HostKind $host, string $token, int $projectId, Closure $check): mixed
+    {
+        $key = $this->sessionKey($host, $token).":check:{$projectId}";
+        $cached = Cache::get($key);
+
+        if (is_array($cached) && array_key_exists('result', $cached)) {
+            return $cached['result'];
         }
 
-        $grant = Cache::get($this->sessionKey($scope, $token));
+        $result = $check();
+        Cache::put($key, ['result' => $result], self::CHECK_CACHE_SECONDS);
 
-        return is_array($grant) ? $grant : null;
+        return $result;
     }
 
-    /**
-     * Cache key derived from a session, for short-lived results tied to it.
-     */
-    public function sessionKey(string $scope, string $token): string
+    private function sessionKey(HostKind $host, string $token): string
     {
-        return "{$scope}:session:".hash('sha256', $token);
+        return "{$host->value}:session:".hash('sha256', $token);
     }
 
-    public function codeKey(string $scope, string $code): string
+    private function codeKey(HostKind $host, string $code): string
     {
-        return "{$scope}:code:".hash('sha256', $code);
+        return "{$host->value}:code:".hash('sha256', $code);
     }
 }

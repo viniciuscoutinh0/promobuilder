@@ -10,14 +10,12 @@ use App\Enums\AppEnvironment;
 use App\Models\Project;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\AppData\RowConditions;
 use Generator;
-use InvalidArgumentException;
-use PDO;
 
 /**
- * The "Banco" panel's view of an app table: every user's rows (no access rules: the caller is
- * authorized for the whole environment), with the total for pagination. Read-only connection.
+ * Every user's rows, with no access rules: the caller is authorized for the whole environment.
  */
 final readonly class BrowseAppTableQuery
 {
@@ -27,44 +25,51 @@ final readonly class BrowseAppTableQuery
     ) {}
 
     /**
-     * @return array<string, AppTableSchemaData> Empty when the environment has no database yet.
+     * @return array<string, AppTableSchemaData>
      */
     public function tables(Project $project, AppEnvironment $environment): array
     {
-        // Opening the file would create it.
-        if (! $this->databases->exists($project, $environment)) {
-            return [];
-        }
+        $db = $this->databases->connectReadOnly($project, $environment);
 
-        return $this->schema->tables($this->databases->connect($project, $environment, readOnly: true));
+        return $db === null ? [] : $this->schema->tables($db);
     }
 
     /**
+     * $filter must name columns of $table only (checked by the caller against its schema).
+     *
      * @return array{rows: list<array<string, mixed>>, total: int}
      */
-    public function handle(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): array
+    public function handle(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): array
     {
-        [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
+        $db = $this->databases->connectReadOnly($project, $environment);
 
+        if ($db === null) {
+            return ['rows' => [], 'total' => 0];
+        }
+
+        [$from, $bindings] = $this->from($table, $filter);
         $count = $db->prepare("SELECT count(*) {$from}");
         $count->execute($bindings);
 
-        $rows = $db->prepare("SELECT * {$from}{$this->order($filter)} LIMIT ? OFFSET ?");
-        $rows->execute([...$bindings, $filter->perPage, ($filter->page - 1) * $filter->perPage]);
+        $rows = $db->prepare("SELECT * {$from}".RowConditions::orderBy($filter).' LIMIT ? OFFSET ?');
+        $rows->execute([...$bindings, $filter->perPage, $filter->offset()]);
 
         return ['rows' => $rows->fetchAll(), 'total' => (int) $count->fetchColumn()];
     }
 
     /**
-     * Every row matching the filter, one at a time (CSV export).
-     *
      * @return Generator<int, array<string, mixed>>
      */
-    public function cursor(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): Generator
+    public function cursor(Project $project, AppEnvironment $environment, AppTableSchemaData $table, AppRowFilterData $filter): Generator
     {
-        [$db, $from, $bindings] = $this->prepare($project, $environment, $table, $filter);
+        $db = $this->databases->connectReadOnly($project, $environment);
 
-        $statement = $db->prepare("SELECT * {$from}{$this->order($filter)}");
+        if ($db === null) {
+            return;
+        }
+
+        [$from, $bindings] = $this->from($table, $filter);
+        $statement = $db->prepare("SELECT * {$from}".RowConditions::orderBy($filter));
         $statement->execute($bindings);
 
         while (($row = $statement->fetch()) !== false) {
@@ -73,27 +78,12 @@ final readonly class BrowseAppTableQuery
     }
 
     /**
-     * @return array{0: PDO, 1: string, 2: list<mixed>}
+     * @return array{0: string, 1: list<mixed>}
      */
-    private function prepare(Project $project, AppEnvironment $environment, string $table, AppRowFilterData $filter): array
+    private function from(AppTableSchemaData $table, AppRowFilterData $filter): array
     {
-        $schema = $this->tables($project, $environment)[$table] ?? throw new InvalidArgumentException("Unknown table \"{$table}\".");
-        $unknown = array_diff([...array_keys($filter->where), $filter->orderBy], $schema->columnNames());
-
-        if ($unknown !== []) {
-            throw new InvalidArgumentException('Unknown columns: '.implode(', ', $unknown).'.');
-        }
-
         [$conditions, $bindings] = RowConditions::build($filter->where);
-        $db = $this->databases->connect($project, $environment, readOnly: true);
 
-        return [$db, 'FROM '.RowConditions::quote($table).RowConditions::where($conditions), $bindings];
-    }
-
-    private function order(AppRowFilterData $filter): string
-    {
-        $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
-
-        return ' ORDER BY '.RowConditions::quote($filter->orderBy)." {$direction}, \"id\" {$direction}";
+        return ['FROM '.AppSchemaRules::quote($table->name).RowConditions::where($conditions), $bindings];
     }
 }

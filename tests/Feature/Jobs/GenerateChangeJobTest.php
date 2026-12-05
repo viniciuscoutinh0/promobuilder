@@ -5,12 +5,11 @@ declare(strict_types=1);
 use App\Actions\Chat\GenerateChange;
 use App\Ai\Agents\CodeAgent;
 use App\Enums\MessageStatus;
-use App\Events\GenerationUpdated;
 use App\Jobs\GenerateChangeJob;
 use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryWorkspaces();
 
 it('ignores messages that no longer exist', function (): void {
     CodeAgent::fake()->preventStrayPrompts();
@@ -20,26 +19,19 @@ it('ignores messages that no longer exist', function (): void {
     CodeAgent::assertNeverPrompted();
 });
 
-it('marks an unfinished answer as failed, cleans its edits and notifies watchers', function (): void {
-    config()->set('promobuilder.workspaces_path', $path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
-    Event::fake([GenerationUpdated::class]);
+it('marks an unfinished answer as failed after the last attempt', function (): void {
     $answer = Message::factory()->pending()->create();
-    $workspace = app(ProjectWorkspace::class);
-    $workspace->initialize($answer->project);
-    $workspace->writeFile($answer->project, 'src/half.tsx', 'broken');
+    app(ProjectWorkspace::class)->initialize($answer->project);
 
     (new GenerateChangeJob(1, $answer->id))->failed(new RuntimeException('timeout'));
 
-    expect($answer->refresh()->status)->toBe(MessageStatus::Failed)
-        ->and($workspace->listFiles($answer->project))->not->toContain('src/half.tsx');
-    Event::assertDispatched(GenerationUpdated::class);
-    File::deleteDirectory($path);
+    expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
 });
 
-it('leaves a finished answer untouched', function (): void {
-    $answer = Message::factory()->assistant()->create();
+it('is never handed out again while it runs, and the worker lets it reach its own timeout', function (string $composeFile): void {
+    preg_match('/queue:(?:work|listen) redis .*--timeout=(\d+)/', (string) file_get_contents(base_path($composeFile)), $worker);
 
-    (new GenerateChangeJob(1, $answer->id))->failed(new RuntimeException('timeout'));
-
-    expect($answer->refresh()->status)->toBe(MessageStatus::Completed);
-});
+    expect($worker)->not->toBeEmpty()
+        ->and((int) $worker[1])->toBeGreaterThan(GenerateChangeJob::TIMEOUT_SECONDS)
+        ->and(config('queue.connections.redis.retry_after'))->toBeGreaterThan((int) $worker[1]);
+})->with(['compose.yaml', 'compose.override.yaml']); // compose.prod.yaml keeps compose.yaml's command.

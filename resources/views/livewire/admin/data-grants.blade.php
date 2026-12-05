@@ -1,22 +1,16 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Acessos a dados</flux:heading>
-            <flux:text>Pedidos dos donos de projeto para usar datasets e queries nos apps.</flux:text>
-        </div>
-        <div class="w-48 shrink-0">
-            <flux:select variant="listbox" wire:model.live="filters.status">
-                @foreach ($statuses as $status)
-                    <flux:select.option :value="$status->value">{{ $status->label() }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
-    </div>
+<x-admin.page title="Acessos a dados" subtitle="Pedidos dos donos de projeto para usar datasets e queries nos apps.">
+    <x-slot:actions class="w-48 shrink-0">
+        <flux:select variant="listbox" wire:model.live="filters.status">
+            @foreach ($statuses as $status)
+                <flux:select.option :value="$status->value">{{ $status->label() }}</flux:select.option>
+            @endforeach
+        </flux:select>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Pedidos</flux:card.heading>
-            <flux:card.subheading>{{ $this->grants->total() }} {{ $this->grants->total() === 1 ? 'pedido' : 'pedidos' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->grants->total()" one="pedido" many="pedidos" /></flux:card.subheading>
             <flux:card.actions>
                 <flux:badge size="sm" :color="$status->color()">{{ $status->label() }}</flux:badge>
             </flux:card.actions>
@@ -38,7 +32,7 @@
                             <flux:table.cell>
                                 @if ($grant->grantable)
                                     <div>{{ $grant->grantable->label }}</div>
-                                    <div class="font-mono text-xs text-zinc-500">{{ $grant->grantable_type === 'dataset' ? 'tabela' : 'relatório' }} · {{ $grant->grantable->name }}</div>
+                                    <div class="font-mono text-xs text-zinc-500">{{ \App\Enums\GrantableKind::from($grant->grantable_type)->label() }} · {{ $grant->grantable->name }}</div>
                                 @else
                                     <span class="text-zinc-500">Removido</span>
                                 @endif
@@ -46,7 +40,7 @@
                             <flux:table.cell class="max-w-xs whitespace-normal">{{ $grant->reason }}</flux:table.cell>
                             <flux:table.cell>
                                 <div>{{ $grant->requester?->name ?? '—' }}</div>
-                                <div class="text-xs text-zinc-500">{{ $grant->created_at->format('d/m/Y H:i') }}</div>
+                                <div class="text-xs text-zinc-500"><x-datetime :value="$grant->created_at" /></div>
                             </flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:dropdown position="bottom" align="end">
@@ -69,12 +63,10 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="5" class="text-center text-zinc-500">Nenhum pedido.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="5">Nenhum pedido.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
         </flux:card.body>
     </flux:card>
-</div>
+</x-admin.page>

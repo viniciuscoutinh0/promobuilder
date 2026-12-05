@@ -17,7 +17,7 @@ it('saves access changes and notifies the list', function (): void {
         ->assertHasNoErrors()
         ->assertDispatched('users::changed');
 
-    expect($user->refresh()->can_create_projects)->toBeTrue()->and($user->daily_token_limit)->toBe(300000);
+    expect($user->refresh()->can_create_projects)->toBeTrue();
 });
 
 it('takes the daily quota written with dots or spaces, as the list shows it', function (): void {

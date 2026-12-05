@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Type of an exposed dataset column or a named query parameter, as the SDK and the agent see it.
- */
 enum ColumnType: string
 {
     case String = 'string';
@@ -28,6 +25,56 @@ enum ColumnType: string
         };
     }
 
+    /**
+     * @return list<string>
+     */
+    public function validationRules(): array
+    {
+        return match ($this) {
+            self::Integer => ['integer'],
+            self::Decimal => ['numeric'],
+            self::Boolean => ['boolean'],
+            self::Date => ['date_format:Y-m-d'],
+            self::DateTime => ['date'],
+            self::String => ['string', 'max:4000'],
+        };
+    }
+
+    public function fromInput(mixed $value): mixed
+    {
+        return $value === null ? null : match ($this) {
+            self::Integer => (int) $value,
+            self::Decimal => (float) $value,
+            self::Boolean => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            default => (string) $value,
+        };
+    }
+
+    /**
+     * SQL Server sends decimals as strings.
+     */
+    public function fromDatabase(mixed $value): mixed
+    {
+        return $value === null ? null : match ($this) {
+            self::Integer => (int) $value,
+            self::Decimal => (float) $value,
+            self::Boolean => (bool) $value,
+            default => mb_convert_encoding((string) $value, 'UTF-8', 'UTF-8'),
+        };
+    }
+
+    public function sqlServerDeclaration(): string
+    {
+        return match ($this) {
+            self::Integer => 'bigint',
+            self::Decimal => 'decimal(38, 10)',
+            self::Boolean => 'bit',
+            self::Date => 'date',
+            self::DateTime => 'datetime2',
+            self::String => 'nvarchar(4000)',
+        };
+    }
+
     public function typescript(): string
     {
         return match ($this) {
@@ -37,10 +84,6 @@ enum ColumnType: string
         };
     }
 
-    /**
-     * Maps a SQL Server / SQLite column type name to the closest exposed type. Null for types an app
-     * cannot use as JSON (binary, spatial, rowversion...).
-     */
     public static function fromSqlType(string $sqlType): ?self
     {
         $type = strtolower(preg_replace('/\(.*$/', '', trim($sqlType)) ?? '');

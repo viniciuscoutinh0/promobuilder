@@ -114,7 +114,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Falha de build: `tsc`, `vitest`, erros do `oxlint` (warnings não) ou `vite build`. O log da etapa que falhou vai para o auto-fix. `MAX_ATTEMPTS` continua 2.
   - Proibido apagar teste, usar `.skip` ou enfraquecer asserção para passar, salvo pedido de mudança de comportamento. Evals medem violações.
   - Auto-fix de runtime continua manual, mas ganha contador e limite de 2 tentativas. O repórter também captura erros de error boundary do React.
-  - Implementação: `projects.template_version` (2 = template com `vitest`, `Project::CHECKED_TEMPLATE_VERSION`). O `/build` recebe `checks: true` para esses projetos e manda o projeto ao checker antes do `vite build`, com orçamento próprio (`CHECK_TIMEOUT_MS`), esperando se o checker estiver ocupado. O log começa com `Checks failed (etapas).`. Checker ocupado ou fora do ar gera `Checks could not run:`, que não dispara auto-fix. `BUILDER_TIMEOUT` subiu para 260 s.
+  - Implementação: `projects.template_version` (2 = template com `vitest`, `Project::CHECKED_TEMPLATE_VERSION`). O `/build` recebe `checks: true` para esses projetos e manda o projeto ao checker antes do `vite build`, com orçamento próprio (`timeouts.checkMs` em `.docker/builder/contract.json`), esperando se o checker estiver ocupado. O log começa com `Checks failed (etapas).`. Checker ocupado ou fora do ar gera `Checks could not run:`, que não dispara auto-fix. O timeout HTTP do build (260 s) deriva de `timeouts.buildMs` no mesmo contrato.
   - O "Corrigir" de erro do preview grava a mensagem com `kind = runtime_fix` e a tentativa. Duas seguidas sem outro pedido no meio bloqueiam a terceira, com aviso para descrever o problema no chat.
   - Erros pegos por error boundary chegam ao repórter porque o React 19 os loga com `console.error(error)`: o repórter intercepta `console.error` com um `Error`. Um `console.error(err)` do próprio app também aparece no aviso, que tem "Ignorar".
   - Evals ganham `test_tampering`: arquivo de teste apagado, `.skip`/`.only`/`.todo`/`xit` adicionados e `expect(` removidos, por versão do agente comparada à anterior (`TestTamperingQuery`).
@@ -213,6 +213,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - **Criar projetos:** só usuários ou grupos liberados pelo admin.
 - **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
 - **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
+- **Compartilhar:** botão no cabeçalho do projeto. Todos com acesso veem o dono e os membros; só o dono adiciona pessoas, troca o papel (editor ou visualizador) e remove. Quem abre o app publicado continua sendo escolhido em Publicar.
 - **Apps publicados e preview:** o app redireciona para a plataforma, que autentica no Entra e devolve um código curto. O código vira sessão em cookie restrito ao subdomínio do app. Um único app registration no Entra.
 - **Acesso a app publicado:** o dono escolhe "toda a empresa" ou usuários e grupos específicos. Padrão: só o dono e os editores.
 
@@ -279,7 +280,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 
 - `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, `app_access` (`company` ou `restricted`).
 - `project_app_users` e `project_app_groups`: quem abre o app publicado no modo `restricted`, além do dono e dos editores.
-- `project_members`: project, user, role (`owner`, `editor`, `viewer`).
+- `project_members`: project, user, role (`editor`, `viewer`): as pessoas com quem o dono compartilhou o projeto. O dono é só `projects.owner_id`.
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
 - `deployments`: project, version (nula quando o app sai do ar), publicado por, data.

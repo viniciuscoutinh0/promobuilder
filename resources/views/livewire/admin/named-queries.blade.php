@@ -1,16 +1,13 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Queries</flux:heading>
-            <flux:text>SQL de leitura escrito pelo admin, com parâmetros. No app: <code>api.query("nome", { ... })</code>.</flux:text>
-        </div>
+<x-admin.page title="Queries">
+    <x-slot:subtitle>SQL de leitura escrito pelo admin, com parâmetros. No app: <code>api.query("nome", { ... })</code>.</x-slot:subtitle>
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova query</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Queries cadastradas</flux:card.heading>
-            <flux:card.subheading>{{ $this->queries->count() }} {{ $this->queries->count() === 1 ? 'query' : 'queries' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->queries->count()" one="query" many="queries" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -45,9 +42,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhuma query ainda.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="4">Nenhuma query ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -103,4 +98,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

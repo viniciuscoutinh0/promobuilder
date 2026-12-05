@@ -2,25 +2,17 @@
 
 declare(strict_types=1);
 
-use App\Actions\Publishing\ExchangeAppCode;
-use App\Actions\Publishing\IssueAppCode;
+use App\Actions\Auth\IssueHostCode;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
+use App\Enums\HostKind;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
-use Illuminate\Support\Facades\File;
 
 // Routes bind the apps domain at boot: phpunit.xml sets PROMOBUILDER_APPS_DOMAIN=apps.test.
-beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-});
+usesTemporaryAppDatabases();
 
 function liveApp(): Project
 {
@@ -40,13 +32,6 @@ function liveApp(): Project
 function appHost(Project $project, string $path): string
 {
     return "http://{$project->slug}.apps.test{$path}";
-}
-
-function liveAppToken(Project $project, ?User $user = null): string
-{
-    $code = app(IssueAppCode::class)->handle($project, $user ?? $project->owner, '/');
-
-    return app(ExchangeAppCode::class)->handle($project, $code)->token;
 }
 
 it('sends a signed in user from the platform to the app with a one-time code', function (): void {
@@ -80,7 +65,7 @@ it('explains when the app is not published or the user has no access', function 
 
 it('turns the code into an app cookie and returns to the page the user asked for', function (): void {
     $project = liveApp();
-    $code = app(IssueAppCode::class)->handle($project, $project->owner, '/pedidos?loja=3');
+    $code = app(IssueHostCode::class)->handle(HostKind::App, $project, $project->owner, '/pedidos?loja=3');
 
     $this->get(appHost($project, '/__pb/auth?code='.$code))
         ->assertRedirect('/pedidos?loja=3')
@@ -94,7 +79,7 @@ it('rejects a bad code', function (): void {
 it('answers the nginx check with the published build', function (): void {
     $project = liveApp();
 
-    $this->withUnencryptedCookie('pb_app', liveAppToken($project))
+    $this->withUnencryptedCookie('pb_app', hostSession(HostKind::App, $project))
         ->get(appHost($project, '/__pb/check'))
         ->assertNoContent()
         ->assertHeader('X-App-Project', $project->public_id)
@@ -131,7 +116,7 @@ it('does not start a platform session on the app host', function (): void {
 
 it('serves the gateway with production data and the published manifest', function (): void {
     $project = liveApp();
-    $request = fn () => $this->withCredentials()->withUnencryptedCookie('pb_app', liveAppToken($project))
+    $request = fn () => $this->withCredentials()->withUnencryptedCookie('pb_app', hostSession(HostKind::App, $project))
         ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
 
     $request()->postJson(appHost($project, '/_api/db/tables/products'), ['data' => ['name' => 'x']])->assertCreated();
@@ -147,7 +132,7 @@ it('rejects the gateway without an app session or from a user without access', f
     $project = liveApp();
     $outsider = User::factory()->create();
     $project->appUsers()->attach($outsider);
-    $token = liveAppToken($project, $outsider);
+    $token = hostSession(HostKind::App, $project, $outsider);
     $project->appUsers()->detach($outsider);
 
     $this->withHeaders(['X-PromoBuilder' => '1'])->getJson(appHost($project, '/_api/me'))->assertUnauthorized();
@@ -165,21 +150,13 @@ it('treats array query values as missing instead of failing', function (): void 
         ->assertRedirect();
 });
 
-it('rejects a session of another app', function (): void {
+it('closes the gateway once the app is unpublished', function (): void {
     $project = liveApp();
-    $other = Project::factory()->create(['slug' => 'outro']);
-    app(PublishVersion::class)->handle(Version::factory()->for($other)->create(), $other->owner);
+    $token = hostSession(HostKind::App, $project);
+    $project->update(['published_version_id' => null]);
 
-    $this->withUnencryptedCookie('pb_app', liveAppToken($other->refresh()))
-        ->get(appHost($project, '/__pb/check'))
-        ->assertUnauthorized();
-});
-
-it('rejects gateway calls from sibling apps', function (): void {
-    $project = liveApp();
-
-    $this->withCredentials()->withUnencryptedCookie('pb_app', liveAppToken($project))
-        ->withHeaders(['X-PromoBuilder' => '1', 'Sec-Fetch-Site' => 'same-site', 'Accept' => 'application/json'])
+    $this->withCredentials()->withUnencryptedCookie('pb_app', $token)
+        ->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json'])
         ->getJson(appHost($project, '/_api/me'))
         ->assertForbidden();
 });
@@ -187,7 +164,7 @@ it('rejects gateway calls from sibling apps', function (): void {
 it('uses a host-only cookie name on https so sibling apps cannot plant a session', function (): void {
     config()->set('app.url', 'https://builder.example.com');
     $project = liveApp();
-    $code = app(IssueAppCode::class)->handle($project, $project->owner, '/');
+    $code = app(IssueHostCode::class)->handle(HostKind::App, $project, $project->owner, '/');
 
     $cookie = $this->get(appHost($project, '/__pb/auth?code='.$code))->getCookie('__Host-pb_app', decrypt: false);
 

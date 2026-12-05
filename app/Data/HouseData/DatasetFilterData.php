@@ -6,11 +6,9 @@ namespace App\Data\HouseData;
 
 final readonly class DatasetFilterData
 {
-    public const array OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'contains', 'startsWith', 'in'];
-
     /**
      * @param  array<string, scalar|null|array<string, scalar|null|list<scalar>>>  $where  Column => value
-     *                                                                                     (equality) or {operator: value}.
+     *                                                                                     (equality) or {operator: value}, operators of FilterOperator::forDatasets().
      * @param  'asc'|'desc'  $direction
      */
     public function __construct(

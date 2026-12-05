@@ -6,37 +6,28 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\DeleteGroup;
 use App\Actions\Admin\SaveGroup;
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Forms\GroupForm;
 use App\Models\Group;
 use App\Models\User;
 use Flux\Flux;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * Single component: the group list has no pagination or filters (see the Livewire rule).
- */
 #[Title('Grupos')]
 final class Groups extends Component
 {
+    use AuthorizesAdmin;
+
     public GroupForm $form;
 
     /**
      * The member picker (every user) is loaded only after the form was opened once.
      */
     public bool $formOpened = false;
-
-    /**
-     * Livewire updates skip the route middleware: check on every request, not only in mount().
-     */
-    public function boot(): void
-    {
-        $this->authorize('admin');
-    }
 
     /**
      * @return Collection<int, Group>
@@ -62,10 +53,6 @@ final class Groups extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         $this->formOpened = true;
@@ -74,10 +61,6 @@ final class Groups extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(Group::query()->findOrFail($id));
         $this->formOpened = true;
@@ -86,10 +69,6 @@ final class Groups extends Component
 
     public function save(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $data = $this->form->validate();
 
         app(SaveGroup::class)->handle(
@@ -107,10 +86,6 @@ final class Groups extends Component
 
     public function delete(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         app(DeleteGroup::class)->handle(Group::query()->findOrFail($id));
 
         unset($this->groups);
@@ -120,18 +95,5 @@ final class Groups extends Component
     public function render(): View
     {
         return view('livewire.admin.groups');
-    }
-
-    private function allowed(): bool
-    {
-        try {
-            $this->authorize('admin');
-        } catch (AuthorizationException) {
-            Flux::toast('Sem permissão.', variant: 'danger');
-
-            return false;
-        }
-
-        return true;
     }
 }

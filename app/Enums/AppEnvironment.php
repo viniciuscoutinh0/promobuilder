@@ -11,4 +11,12 @@ enum AppEnvironment: string
 {
     case Preview = 'preview';
     case Production = 'production';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Preview => 'Preview',
+            self::Production => 'Produção',
+        };
+    }
 }

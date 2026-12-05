@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-/**
- * Why a person gave an answer a thumbs down.
- */
 enum FeedbackReason: string
 {
     case NotWorking = 'not_working';

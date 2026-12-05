@@ -13,7 +13,6 @@ use App\Jobs\ExtractProjectFileJob;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -53,7 +52,7 @@ it('refuses a file that does not fit in the project storage', function (): void 
 
 it('refuses a file whose contents are not what its extension says', function (): void {
     // A real upload: its MIME type comes from the bytes (fake uploads report it from the name).
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto, não uma imagem');
+    file_put_contents($path = temporaryFile('upload-'), 'só texto, não uma imagem');
     $text = new UploadedFile($path, 'tela.png', null, null, true);
 
     expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, $text))
@@ -66,7 +65,7 @@ it('gives up with a domain error when another upload to the project holds the lo
     $this->freezeTime();
     Sleep::fake();
     Sleep::syncWithCarbon();
-    $lock = Cache::lock("project-files:{$this->project->id}", 30);
+    $lock = StoreProjectFile::lock($this->project);
     $lock->get();
 
     try {

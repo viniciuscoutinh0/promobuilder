@@ -8,11 +8,16 @@
 //   expect(await screen.findByText("Dipirona")).toBeInTheDocument();
 //   expect(backend.rows("products")).toHaveLength(1);
 //
+// It answers like the platform's gateway (the platform checks it against the real one): the same
+// page sizes and order, booleans stored as 0/1 and lists or objects as JSON text, id/owner_id/dates filled
+// by the platform, the same filter operators and the same error codes. The columns of a table or
+// dataset are those of its seeded rows; tables seeded with no rows accept any column.
+//
 // The test setup restores fetch after each test.
-import type { Scalar, User } from "./promobuilder";
+import type { DatasetOperator, ListPage, Operator, RowMeta, Scalar, User } from "./promobuilder";
 
 type Data = Record<string, unknown>;
-type StoredRow = Data & { id: number; owner_id: number | null; created_at: string; updated_at: string };
+type StoredRow = Data & RowMeta;
 type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 
 export type FakeSeed = {
@@ -39,6 +44,25 @@ export type FakeBackend = {
 };
 
 const DEFAULT_USER: User = { id: 1, name: "Pessoa de Teste", email: "teste@promofarma.com.br" };
+const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 100;
+const MAX_PAGE = 1000;
+const MAX_IN_VALUES = 500;
+const TABLE_OPERATORS: readonly Operator[] = ["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "startsWith", "isNull"];
+const DATASET_OPERATORS: readonly DatasetOperator[] = ["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "startsWith"];
+
+type Source = {
+  operators: readonly string[];
+  /** Known columns; null when any column is accepted. */
+  columns: string[] | null;
+  /** Default order, also the tie-break. */
+  key: string;
+  /** App tables keep NULL rows for ne and compare text case-insensitively only for ASCII letters. */
+  table: boolean;
+};
+
+class Invalid extends Error {}
 
 let active: FakeBackend | null = null;
 
@@ -47,7 +71,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
   const user = seed.user ?? DEFAULT_USER;
   const tables = new Map<string, StoredRow[]>();
-  const nextId = new Map<string, number>();
+  const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
@@ -58,17 +82,26 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     return tables.get(name) as StoredRow[];
   };
 
-  const insert = (name: string, data: Data): StoredRow => {
-    const id = (data.id as number | undefined) ?? (nextId.get(name) ?? 1);
-    nextId.set(name, Math.max(nextId.get(name) ?? 1, id + 1));
-    const row: StoredRow = { owner_id: user.id, created_at: now(), updated_at: now(), ...data, id };
+  const tableSource = (name: string): Source => ({
+    operators: TABLE_OPERATORS,
+    columns: columns.get(name) ?? null,
+    key: "id",
+    table: true,
+  });
+
+  const insert = (name: string, data: Data, id: number): StoredRow => {
+    const known = Object.fromEntries((columns.get(name) ?? []).map((column) => [column, null]));
+    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...storable(data), id };
     tableRows(name).push(row);
     return row;
   };
 
+  const nextId = (name: string): number => Math.max(0, ...tableRows(name).map((row) => row.id)) + 1;
+
   for (const [name, rows] of Object.entries(seed.tables ?? {})) {
+    if (rows.length > 0) columns.set(name, [...new Set([...SYSTEM_COLUMNS, ...rows.flatMap((row) => Object.keys(row))])]);
     tableRows(name);
-    rows.forEach((row) => insert(name, row));
+    rows.forEach((row) => insert(name, row, typeof row.id === "number" ? row.id : nextId(name)));
   }
 
   const json = (status: number, body: unknown): Response =>
@@ -77,6 +110,17 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
       headers: { "Content-Type": "application/json" },
     });
   const error = (status: number, code: string, message: string): Response => json(status, { error: { code, message } });
+
+  // Writable data: an object of the table's own columns; the platform's are ignored, as the gateway does.
+  const writable = (name: string, body: Data | null): Data => {
+    const data = body?.data;
+    if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Invalid("data must be an object of column: value.");
+    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !SYSTEM_COLUMNS.includes(column)));
+    const known = columns.get(name);
+    const unknown = known ? Object.keys(own).filter((column) => !known.includes(column)) : [];
+    if (unknown.length > 0) throw new Invalid(`Unknown columns: ${unknown.join(", ")}.`);
+    return own;
+  };
 
   const handle = async (method: string, url: URL, body: Data | null): Promise<Response> => {
     const path = url.pathname.replace(/^\/_api/, "");
@@ -90,48 +134,59 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
       return error(failure.status, "error", failure.message);
     }
 
-    if (method === "GET" && path === "/me") return json(200, user);
+    try {
+      if (method === "GET" && path === "/me") return json(200, user);
 
-    let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
-    if (match) {
-      const name = decodeURIComponent(match[1]);
-      const id = match[2] ? Number(match[2]) : null;
-      const rows = tableRows(name);
-      const index = id === null ? -1 : rows.findIndex((row) => row.id === id);
+      let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
+      if (match) {
+        const name = decodeURIComponent(match[1]);
+        const id = match[2] ? Number(match[2]) : null;
+        const rows = tableRows(name);
+        const index = id === null ? -1 : rows.findIndex((row) => row.id === id);
 
-      if (method === "GET" && id === null) return json(200, paginate(filter(rows, url), url));
-      if (method === "POST" && id === null) return json(201, insert(name, (body?.data ?? {}) as Data));
-      if (index === -1) return error(404, "not_found", "Registro não encontrado.");
-      if (method === "GET") return json(200, rows[index]);
-      if (method === "PATCH") {
-        rows[index] = { ...rows[index], ...((body?.data ?? {}) as Data), id: rows[index].id, updated_at: now() };
-        return json(200, rows[index]);
+        if (method === "GET" && id === null) return json(200, list(rows, url, tableSource(name)));
+        if (method === "POST" && id === null) return json(201, insert(name, writable(name, body), nextId(name)));
+        if (index === -1) return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
+        if (method === "GET") return json(200, rows[index]);
+        if (method === "PATCH") {
+          const changes = writable(name, body);
+          if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now() };
+          return json(200, rows[index]);
+        }
+        if (method === "DELETE") {
+          rows.splice(index, 1);
+          return new Response(null, { status: 204 });
+        }
       }
-      if (method === "DELETE") {
-        rows.splice(index, 1);
-        return json(204, undefined);
+
+      match = path.match(/^\/db\/queries\/([^/]+)$/);
+      if (match && method === "POST") {
+        return runQuery(seed.queries, decodeURIComponent(match[1]), body) ?? error(404, "query_not_found", `Query ${match[1]} não existe no fake.`);
       }
+
+      match = path.match(/^\/datasets\/([^/]+)$/);
+      if (match && method === "GET") {
+        const rows = seed.datasets?.[decodeURIComponent(match[1])];
+        if (!rows) return error(403, "not_granted", `Dataset ${match[1]} não aprovado para este projeto.`);
+        const known = rows.length > 0 ? Object.keys(rows[0]) : null;
+        return json(200, list(rows, url, { operators: DATASET_OPERATORS, columns: known, key: known?.[0] ?? "id", table: false }));
+      }
+
+      match = path.match(/^\/queries\/([^/]+)$/);
+      if (match && method === "POST") {
+        return runQuery(seed.companyQueries, decodeURIComponent(match[1]), body) ?? error(403, "not_granted", `Query ${match[1]} não aprovada para este projeto.`);
+      }
+    } catch (exception) {
+      if (exception instanceof Invalid) return error(422, "invalid", exception.message);
+      throw exception;
     }
-
-    match = path.match(/^\/db\/queries\/([^/]+)$/) ?? null;
-    if (match && method === "POST") return runQuery(seed.queries, decodeURIComponent(match[1]), body);
-
-    match = path.match(/^\/datasets\/([^/]+)$/);
-    if (match && method === "GET") {
-      const rows = seed.datasets?.[decodeURIComponent(match[1])];
-      if (!rows) return error(403, "not_approved", `Dataset ${match[1]} não aprovado para este projeto.`);
-      return json(200, paginate(filter(rows, url), url));
-    }
-
-    match = path.match(/^\/queries\/([^/]+)$/);
-    if (match && method === "POST") return runQuery(seed.companyQueries, decodeURIComponent(match[1]), body);
 
     return error(404, "not_found", `Sem fake para ${key}.`);
   };
 
-  const runQuery = (handlers: Record<string, QueryHandler> | undefined, name: string, body: Data | null): Response => {
+  const runQuery = (handlers: Record<string, QueryHandler> | undefined, name: string, body: Data | null): Response | null => {
     const handler = handlers?.[name];
-    if (!handler) return error(404, "not_found", `Query ${name} não existe no fake.`);
+    if (!handler) return null;
     const params = (body?.params ?? {}) as Record<string, Scalar>;
     return json(200, { data: typeof handler === "function" ? handler(params) : handler });
   };
@@ -161,64 +216,148 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   return backend;
 }
 
-/** Restores fetch if a test installed the fake (called by the platform's test setup). */
+/** Restores fetch if a test installed the fake. */
 export function restoreFakePb(): void {
   active?.restore();
 }
 
-function filter<T extends Data>(rows: T[], url: URL): T[] {
-  const where = url.searchParams.get("where");
-  const conditions = where ? (JSON.parse(where) as Record<string, unknown>) : {};
-  let result = rows.filter((row) => Object.entries(conditions).every(([column, condition]) => matches(row[column], condition)));
+function storable(data: Data): Data {
+  return Object.fromEntries(
+    Object.entries(data).map(([column, value]) => [
+      column,
+      typeof value === "boolean" ? Number(value) : value !== null && typeof value === "object" ? JSON.stringify(value) : value,
+    ]),
+  );
+}
 
-  const orderBy = url.searchParams.get("orderBy");
-  if (orderBy) {
-    const direction = url.searchParams.get("order") === "desc" ? -1 : 1;
-    result = [...result].sort((a, b) => compare(a[orderBy], b[orderBy]) * direction);
+function integer(url: URL, name: string, fallback: number, max: number): number {
+  const raw = url.searchParams.get(name);
+  if (raw === null) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > max) throw new Invalid(`${name} must be an integer from 1 to ${max}.`);
+  return value;
+}
+
+function list<T extends Data>(rows: T[], url: URL, source: Source): ListPage<Data> {
+  const page = integer(url, "page", 1, MAX_PAGE);
+  const perPage = integer(url, "perPage", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+  const known = (column: string) => source.columns === null || source.columns.includes(column);
+
+  const order = url.searchParams.get("order") ?? "asc";
+  if (order !== "asc" && order !== "desc") throw new Invalid("order must be asc or desc.");
+  const orderBy = url.searchParams.get("orderBy") ?? source.key;
+  if (!known(orderBy)) throw new Invalid(`orderBy must be one of the columns.`);
+
+  const select = source.table ? (url.searchParams.get("select") ?? "").split(",").map((column) => column.trim()).filter(Boolean) : [];
+  const unknownSelect = select.filter((column) => !known(column));
+  if (unknownSelect.length > 0) throw new Invalid(`Unknown columns in select: ${unknownSelect.join(", ")}.`);
+
+  const raw = url.searchParams.get("where");
+  let where: unknown = {};
+  try {
+    where = raw === null ? {} : JSON.parse(raw);
+  } catch {
+    throw new Invalid("where must be valid JSON.");
+  }
+  const conditions = validWhere(where, source, known);
+
+  const direction = order === "desc" ? -1 : 1;
+  const sorted = rows
+    .filter((row) => conditions.every(([column, operator, operand]) => matches(row[column] ?? null, operator, operand, source.table)))
+    .sort((a, b) => (compare(a[orderBy], b[orderBy]) || compare(a[source.key], b[source.key])) * direction);
+
+  const start = (page - 1) * perPage;
+  const data = sorted
+    .slice(start, start + perPage)
+    .map((row) => (select.length > 0 ? Object.fromEntries(select.map((column) => [column, row[column] ?? null])) : row));
+
+  return { data, page, perPage, hasMore: sorted.length > start + perPage };
+}
+
+function validWhere(where: unknown, source: Source, known: (column: string) => boolean): [string, string, unknown][] {
+  if (where === null || typeof where !== "object" || Array.isArray(where)) {
+    throw new Invalid("where must be a JSON object of column: value or column: {operator: value}.");
   }
 
-  return result;
-}
+  const conditions: [string, string, unknown][] = [];
 
-function paginate<T>(rows: T[], url: URL): { data: T[]; page: number; perPage: number; hasMore: boolean } {
-  const page = Number(url.searchParams.get("page") ?? 1);
-  const perPage = Number(url.searchParams.get("perPage") ?? 25);
-  const start = (page - 1) * perPage;
-  return { data: rows.slice(start, start + perPage), page, perPage, hasMore: rows.length > start + perPage };
-}
+  for (const [column, condition] of Object.entries(where)) {
+    if (!known(column)) throw new Invalid(`Column "${column}" is not a column of this source.`);
 
-function matches(value: unknown, condition: unknown): boolean {
-  if (condition === null || typeof condition !== "object") return value === condition;
-
-  return Object.entries(condition as Record<string, unknown>).every(([operator, expected]) => {
-    switch (operator) {
-      case "eq":
-        return value === expected;
-      case "ne":
-        return value !== expected;
-      case "gt":
-        return compare(value, expected) > 0;
-      case "gte":
-        return compare(value, expected) >= 0;
-      case "lt":
-        return compare(value, expected) < 0;
-      case "lte":
-        return compare(value, expected) <= 0;
-      case "contains":
-        return String(value ?? "").toLowerCase().includes(String(expected).toLowerCase());
-      case "startsWith":
-        return String(value ?? "").toLowerCase().startsWith(String(expected).toLowerCase());
-      case "in":
-        return Array.isArray(expected) && expected.includes(value);
-      case "isNull":
-        return (value === null || value === undefined) === Boolean(expected);
-      default:
-        return false;
+    if (condition === null || typeof condition !== "object") {
+      conditions.push([column, "eq", condition]);
+      continue;
     }
-  });
+
+    if (Array.isArray(condition) || Object.keys(condition).length === 0) {
+      throw new Invalid(`Filter of "${column}" must be a value or {operator: value}.`);
+    }
+
+    for (const [operator, operand] of Object.entries(condition)) {
+      if (!source.operators.includes(operator)) throw new Invalid(`Unknown operator "${operator}". Use: ${source.operators.join(", ")}.`);
+      if (!accepts(operator, operand)) throw new Invalid(`Invalid value for "${column}" ${operator}.`);
+      conditions.push([column, operator, operand]);
+    }
+  }
+
+  return conditions;
 }
 
+function isScalar(value: unknown): boolean {
+  return ["string", "number", "boolean"].includes(typeof value);
+}
+
+function accepts(operator: string, operand: unknown): boolean {
+  switch (operator) {
+    case "in":
+      return Array.isArray(operand) && operand.length > 0 && operand.length <= MAX_IN_VALUES && operand.every(isScalar);
+    case "isNull":
+      return typeof operand === "boolean";
+    case "eq":
+    case "ne":
+      return operand === null || isScalar(operand);
+    default:
+      return isScalar(operand);
+  }
+}
+
+function matches(value: unknown, operator: string, operand: unknown, table: boolean): boolean {
+  // App tables store booleans as 0/1, so a boolean operand compares as one.
+  const expected = table && typeof operand === "boolean" ? Number(operand) : operand;
+  const lower = (text: unknown) => (table ? String(text).replace(/[A-Z]/g, (c) => c.toLowerCase()) : String(text).toLowerCase());
+
+  switch (operator) {
+    case "eq":
+      return expected === null ? value === null : value === expected;
+    case "ne":
+      // App tables keep rows whose column is NULL; datasets (plain SQL "<>") drop them.
+      return expected === null ? value !== null : table ? value !== expected : value !== null && value !== expected;
+    case "gt":
+      return value !== null && compare(value, expected) > 0;
+    case "gte":
+      return value !== null && compare(value, expected) >= 0;
+    case "lt":
+      return value !== null && compare(value, expected) < 0;
+    case "lte":
+      return value !== null && compare(value, expected) <= 0;
+    case "contains":
+      return value !== null && lower(value).includes(lower(expected));
+    case "startsWith":
+      return value !== null && lower(value).startsWith(lower(expected));
+    case "in":
+      return (expected as unknown[]).some((item) => (table && typeof item === "boolean" ? Number(item) : item) === value);
+    case "isNull":
+      return (value === null) === Boolean(expected);
+    default:
+      return false;
+  }
+}
+
+/** SQL order: NULL first, numbers before text, text by code point. */
 function compare(a: unknown, b: unknown): number {
+  const rank = (value: unknown) => (value === null || value === undefined ? 0 : typeof value === "number" ? 1 : 2);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a ?? "").localeCompare(String(b ?? ""), "pt-BR");
+  const [x, y] = [String(a ?? ""), String(b ?? "")];
+  return x < y ? -1 : x > y ? 1 : 0;
 }

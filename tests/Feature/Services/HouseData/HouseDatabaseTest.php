@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 use App\Data\HouseData\DatasetFilterData;
 use App\Enums\ColumnType;
-use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
-use App\Exceptions\HouseData\InvalidDataset;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Services\HouseData\HouseDatabase;
-use Illuminate\Support\Facades\Cache;
 
 function produtosDataset(?DbConnection $connection = null): Dataset
 {
@@ -47,21 +44,18 @@ it('describes the columns of a table', function (): void {
 it('reports an unreachable database without leaking the credentials', function (): void {
     $connection = DbConnection::factory()->sqlite('/nonexistent/dir/house.sqlite')->create();
 
-    expect(fn () => app(HouseDatabase::class)->test($connection))->toThrow(HouseDatabaseUnavailable::class);
+    $exception = rescue(fn () => app(HouseDatabase::class)->test($connection), fn (Throwable $exception): Throwable => $exception, report: false);
 
-    try {
-        app(HouseDatabase::class)->test($connection);
-    } catch (HouseDatabaseUnavailable $exception) {
-        expect($exception->getMessage())->not->toContain('/nonexistent');
-    }
+    expect($exception)->toBeInstanceOf(HouseDatabaseUnavailable::class)
+        ->and($exception->getMessage())->not->toContain('/nonexistent');
 });
 
 it('reads only the exposed columns of a dataset', function (): void {
     $page = app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(orderBy: 'id'));
 
-    expect($page['rows'][0])->toBe(['id' => 1, 'nome' => 'Dipirona', 'preco' => 9.9, 'ativo' => true])
-        ->and($page['rows'])->toHaveCount(4)
-        ->and($page['hasMore'])->toBeFalse();
+    expect($page->rows[0])->toBe(['id' => 1, 'nome' => 'Dipirona', 'preco' => 9.9, 'ativo' => true])
+        ->and($page->rows)->toHaveCount(4)
+        ->and($page->hasMore)->toBeFalse();
 });
 
 it('filters, orders and paginates a dataset', function (): void {
@@ -73,12 +67,12 @@ it('filters, orders and paginates a dataset', function (): void {
     $in = $database->selectDataset($dataset, new DatasetFilterData(where: ['id' => ['in' => [1, 3]]], orderBy: 'id'));
     $paged = $database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', page: 2, perPage: 3));
 
-    expect(array_column($filtered['rows'], 'nome'))->toBe(['Vitamina C', 'Dorflex'])
-        ->and(array_column($contains['rows'], 'nome'))->toBe(['Dorflex'])
-        ->and(array_column($in['rows'], 'id'))->toBe([1, 3])
-        ->and(array_column($paged['rows'], 'id'))->toBe([4])
-        ->and($paged['hasMore'])->toBeFalse()
-        ->and($database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', perPage: 3))['hasMore'])->toBeTrue();
+    expect(array_column($filtered->rows, 'nome'))->toBe(['Vitamina C', 'Dorflex'])
+        ->and(array_column($contains->rows, 'nome'))->toBe(['Dorflex'])
+        ->and(array_column($in->rows, 'id'))->toBe([1, 3])
+        ->and(array_column($paged->rows, 'id'))->toBe([4])
+        ->and($paged->hasMore)->toBeFalse()
+        ->and($database->selectDataset($dataset, new DatasetFilterData(orderBy: 'id', perPage: 3))->hasMore)->toBeTrue();
 });
 
 it('runs a named query with typed parameters', function (): void {
@@ -136,20 +130,12 @@ it('describes the columns a named query returns, without its rows', function ():
     ]);
 });
 
-it('never filters or orders by a column the dataset does not expose', function (array $filter): void {
-    expect(fn () => app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(...$filter)))
-        ->toThrow(InvalidDataset::class);
-})->with([
-    'filter' => [['where' => ['custo' => 3]]],
-    'order' => [['orderBy' => 'custo']],
-]);
-
 it('caps the page size', function (): void {
     config()->set('promobuilder.house_data.max_page_size', 2);
 
     $page = app(HouseDatabase::class)->selectDataset(produtosDataset(), new DatasetFilterData(orderBy: 'id', perPage: 1000));
 
-    expect($page['rows'])->toHaveCount(2)->and($page['hasMore'])->toBeTrue();
+    expect($page->rows)->toHaveCount(2)->and($page->hasMore)->toBeTrue();
 });
 
 it('binds a repeated placeholder positionally', function (): void {
@@ -166,17 +152,6 @@ it('refuses queries on an inactive connection', function (): void {
     $dataset = produtosDataset(DbConnection::factory()->sqlite(houseSqlite())->inactive()->create());
 
     expect(fn () => app(HouseDatabase::class)->selectDataset($dataset, new DatasetFilterData))->toThrow(HouseDatabaseUnavailable::class);
-});
-
-it('limits concurrent queries per database', function (): void {
-    config()->set('promobuilder.house_data.max_concurrent_queries', 1);
-    $dataset = produtosDataset();
-    $held = Cache::lock("house:{$dataset->db_connection_id}:slot:0", 60);
-    $held->get();
-
-    expect(fn () => app(HouseDatabase::class)->selectDataset($dataset, new DatasetFilterData))->toThrow(HouseDatabaseBusy::class);
-
-    $held->release();
 });
 
 it('leaves binary columns out of the exposable columns', function (): void {

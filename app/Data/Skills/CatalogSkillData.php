@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Data\Skills;
 
-/**
- * A catalog skill as the admin saves it.
- */
 final readonly class CatalogSkillData
 {
     /**

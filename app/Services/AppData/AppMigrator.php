@@ -10,74 +10,50 @@ use PDO;
 use PDOException;
 
 /**
- * Applies db/migrations to an app's database, forward only. Applied files are recorded in
- * _migrations with their hash; changing one afterwards is refused. Files applied earlier but missing
- * now (a restored or rolled back version) are fine: the schema only moves forward.
+ * Forward only: files applied earlier but missing now (a restored or rolled back version) are fine.
  */
 final readonly class AppMigrator
 {
     public function __construct(private AppSchema $schema) {}
 
     /**
-     * Applies the pending files in one transaction: all of them, or none. $beforeCommit runs inside
-     * it, on the migrated schema: whatever it throws undoes the migrations too.
-     *
-     * $beforeApply runs first inside the transaction (a reset empties the database there).
-     *
      * @param  list<AppMigrationData>  $migrations
      * @param  (callable(PDO): void)|null  $beforeCommit
-     * @param  (callable(PDO): void)|null  $beforeApply
-     * @return list<string> Names applied now.
+     * @return list<string>
      */
-    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null, ?callable $beforeApply = null): array
+    public function migrate(PDO $db, array $migrations, ?callable $beforeCommit = null): array
     {
-        $this->ensureLedger($db);
-        // IMMEDIATE takes the write lock first, so two publishes never apply the same files.
-        $db->exec('BEGIN IMMEDIATE');
-
-        try {
-            if ($beforeApply !== null) {
-                $beforeApply($db);
-            }
-
-            $pending = $this->pending($db, $migrations);
-
-            $record = $db->prepare('INSERT INTO _migrations (name, hash, applied_at) VALUES (?, ?, ?)');
-
-            foreach ($pending as $migration) {
-                foreach ($migration->statements as $statement) {
-                    try {
-                        $db->exec($statement->sql);
-                    } catch (PDOException $exception) {
-                        throw InvalidAppSql::because("db/migrations/{$migration->name} failed: {$this->message($exception)}");
-                    }
-                }
-
-                $record->execute([$migration->name, $migration->hash, now()->toIso8601ZuluString()]);
-            }
-
-            $this->schema->validate($db);
+        return $this->inTransaction($db, function () use ($db, $migrations, $beforeCommit): array {
+            $applied = $this->apply($db, $migrations);
 
             if ($beforeCommit !== null) {
                 $beforeCommit($db);
             }
 
-            $db->exec('COMMIT');
-        } catch (\Throwable $exception) {
-            // SQLite may already have rolled back (SQLITE_FULL, SQLITE_BUSY): keep the real error.
-            if ($db->inTransaction()) {
-                $db->exec('ROLLBACK');
-            }
-
-            throw $exception;
-        }
-
-        return array_map(fn (AppMigrationData $migration): string => $migration->name, $pending);
+            return $applied;
+        });
     }
 
     /**
-     * Statements of pending files that remove tables or columns: publishing asks before applying.
+     * Foreign keys between app tables must be off, or dropping them one by one fails.
      *
+     * @param  list<AppMigrationData>  $migrations
+     * @return list<string>
+     */
+    public function rebuild(PDO $db, array $migrations): array
+    {
+        return $this->inTransaction($db, function () use ($db, $migrations): array {
+            foreach (array_keys($this->schema->tables($db)) as $table) {
+                $db->exec('DROP TABLE '.AppSchemaRules::quote($table));
+            }
+
+            $db->exec('DELETE FROM '.AppSchemaRules::MIGRATIONS_TABLE);
+
+            return $this->apply($db, $migrations);
+        });
+    }
+
+    /**
      * @param  list<AppMigrationData>  $migrations
      * @return list<string>
      */
@@ -98,18 +74,71 @@ final readonly class AppMigrator
     }
 
     /**
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private function inTransaction(PDO $db, callable $work): mixed
+    {
+        $this->ensureLedger($db);
+        // IMMEDIATE takes the write lock first, so two publishes never apply the same files.
+        $db->exec('BEGIN IMMEDIATE');
+
+        try {
+            $result = $work();
+            $db->exec('COMMIT');
+
+            return $result;
+        } catch (\Throwable $exception) {
+            // SQLite may already have rolled back (SQLITE_FULL, SQLITE_BUSY): keep the real error.
+            if ($db->inTransaction()) {
+                $db->exec('ROLLBACK');
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  list<AppMigrationData>  $migrations
+     * @return list<string>
+     */
+    private function apply(PDO $db, array $migrations): array
+    {
+        $pending = $this->pending($db, $migrations);
+        $record = $db->prepare('INSERT INTO '.AppSchemaRules::MIGRATIONS_TABLE.' (name, hash, applied_at) VALUES (?, ?, ?)');
+
+        foreach ($pending as $migration) {
+            foreach ($migration->statements as $statement) {
+                try {
+                    $db->exec($statement->sql);
+                } catch (PDOException $exception) {
+                    throw InvalidAppSql::because(AppMigrationData::path($migration->name).' failed: '.SqliteErrors::message($exception));
+                }
+            }
+
+            $record->execute([$migration->name, $migration->hash, now()->toIso8601ZuluString()]);
+        }
+
+        $this->schema->validate($db);
+
+        return array_map(fn (AppMigrationData $migration): string => $migration->name, $pending);
+    }
+
+    private function ensureLedger(PDO $db): void
+    {
+        $db->exec('CREATE TABLE IF NOT EXISTS '.AppSchemaRules::MIGRATIONS_TABLE.' (name TEXT PRIMARY KEY, hash TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT');
+    }
+
+    /**
      * @param  list<AppMigrationData>  $migrations
      * @return list<AppMigrationData>
      */
-    private function ensureLedger(PDO $db): void
-    {
-        $db->exec('CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, hash TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT');
-    }
-
     private function pending(PDO $db, array $migrations): array
     {
         /** @var array<string, string> $applied */
-        $applied = $db->query('SELECT name, hash FROM _migrations')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $applied = $db->query('SELECT name, hash FROM '.AppSchemaRules::MIGRATIONS_TABLE)->fetchAll(PDO::FETCH_KEY_PAIR);
         $pending = [];
 
         foreach ($migrations as $migration) {
@@ -118,16 +147,11 @@ final readonly class AppMigrator
             if ($hash === null) {
                 $pending[] = $migration;
             } elseif (! hash_equals($hash, $migration->hash)) {
-                throw InvalidAppSql::because("db/migrations/{$migration->name} was changed after it was applied. "
+                throw InvalidAppSql::because(AppMigrationData::path($migration->name).' was changed after it was applied. '
                     .'Restore its original contents and put the change in a new migration file.');
             }
         }
 
         return $pending;
-    }
-
-    private function message(PDOException $exception): string
-    {
-        return (string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage());
     }
 }

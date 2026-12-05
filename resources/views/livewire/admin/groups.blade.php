@@ -1,16 +1,12 @@
-<div class="mx-auto max-w-6xl space-y-6 p-6">
-    <div class="flex items-end justify-between gap-4">
-        <div>
-            <flux:heading size="xl">Grupos</flux:heading>
-            <flux:text>Libere a criação de projetos para equipes inteiras.</flux:text>
-        </div>
+<x-admin.page title="Grupos" subtitle="Libere a criação de projetos para equipes inteiras.">
+    <x-slot:actions>
         <flux:button variant="primary" icon="plus" wire:click="create">Novo grupo</flux:button>
-    </div>
+    </x-slot:actions>
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
             <flux:card.heading>Grupos cadastrados</flux:card.heading>
-            <flux:card.subheading>{{ $this->groups->count() }} {{ $this->groups->count() === 1 ? 'grupo' : 'grupos' }}</flux:card.subheading>
+            <flux:card.subheading><x-count :n="$this->groups->count()" one="grupo" many="grupos" /></flux:card.subheading>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed>
@@ -42,9 +38,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <flux:table.row>
-                            <flux:table.cell colspan="4" class="text-center text-zinc-500">Nenhum grupo ainda.</flux:table.cell>
-                        </flux:table.row>
+                        <x-table-empty colspan="4">Nenhum grupo ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -72,4 +66,4 @@
             </div>
         </form>
     </flux:modal>
-</div>
+</x-admin.page>

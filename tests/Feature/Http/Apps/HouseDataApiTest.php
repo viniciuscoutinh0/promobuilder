@@ -7,7 +7,6 @@ use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
-use Illuminate\Support\Facades\Cache;
 
 function grantedDataset(Project $project, array $attributes = []): Dataset
 {
@@ -17,7 +16,7 @@ function grantedDataset(Project $project, array $attributes = []): Dataset
         'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string'], ['name' => 'preco', 'type' => 'decimal']],
         ...$attributes,
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $dataset->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
 
     return $dataset;
 }
@@ -29,7 +28,7 @@ function grantedQuery(Project $project): NamedQuery
         'sql' => 'select loja, sum(total) as total from vendas where loja = :loja and (:desde is null or dia >= :desde) group by loja',
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true], ['name' => 'desde', 'type' => 'date', 'required' => false]],
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
+    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
 
     return $query;
 }
@@ -57,7 +56,7 @@ it('refuses datasets without an approved grant', function (string $state): void 
     $project = Project::factory()->create();
     $dataset = Dataset::factory()->create(['name' => 'produtos']);
     if ($state !== 'none') {
-        ProjectDataGrant::factory()->{$state}()->for($project)->create(['grantable_type' => 'dataset', 'grantable_id' => $dataset->id]);
+        ProjectDataGrant::factory()->{$state}()->for($project)->for($dataset, 'grantable')->create();
     }
 
     asApp($project)->getJson(apiUrl($project, '/datasets/produtos'))
@@ -138,15 +137,11 @@ it('answers 502 when the house database fails, without details', function (): vo
 });
 
 it('answers 503 when the house database is at its query limit', function (): void {
-    config()->set('promobuilder.house_data.max_concurrent_queries', 1);
+    config()->set('promobuilder.house_data.max_concurrent_queries', 0);
     $project = Project::factory()->create();
-    $dataset = grantedDataset($project);
-    $held = Cache::lock("house:{$dataset->db_connection_id}:slot:0", 60);
-    $held->get();
+    grantedDataset($project);
 
     asApp($project)->getJson(apiUrl($project, '/datasets/produtos'))
         ->assertStatus(503)
         ->assertJsonPath('error.code', 'source_busy');
-
-    $held->release();
 });

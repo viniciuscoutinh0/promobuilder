@@ -7,7 +7,7 @@ namespace App\Actions\Chat;
 use App\Enums\MessageStatus;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
-use Illuminate\Support\Facades\Cache;
+use App\Services\Chat\CancellationSignal;
 
 /**
  * Stops an answer (docs/design.md, "Cancelar respostas e aprovar a spec"). A queued answer is
@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Cache;
  */
 final readonly class CancelGeneration
 {
+    public function __construct(private CancellationSignal $signal) {}
+
     public function handle(Message $answer): bool
     {
         $cancelled = Message::query()
@@ -27,10 +29,9 @@ final readonly class CancelGeneration
             return false;
         }
 
-        // The run polls this on every stream event: a cache read, not a database query.
-        Cache::put($answer->cancellationKey(), true, now()->addHour());
+        $this->signal->raise($answer);
         $answer->refresh();
-        rescue(fn () => GenerationUpdated::dispatch($answer->project_id, $answer->id, MessageStatus::Cancelled, $answer->content));
+        GenerationUpdated::send($answer);
 
         return true;
     }

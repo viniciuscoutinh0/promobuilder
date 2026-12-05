@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Projects\Data\RequestDataAccess;
+use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
+use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
@@ -19,11 +21,15 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
-/**
- * "Dados" of a project: company sources the app may use, and access requests by the owner.
- */
 final class DataAccess extends Component
 {
+    use AuthorizesProject;
+
+    public const string ONLY_OWNER = 'Só o dono do projeto pode pedir acesso.';
+
+    /** Name of this modal and of the menu items that open it; the agent sends people to it by this name. */
+    public const string TITLE = 'Dados da empresa';
+
     #[Locked]
     public Project $project;
 
@@ -35,14 +41,6 @@ final class DataAccess extends Component
 
     #[Validate('required|string|min:5|max:1000')]
     public string $reason = '';
-
-    /**
-     * Livewire updates skip mount(): re-check access on every later request.
-     */
-    public function hydrate(): void
-    {
-        $this->authorize('view', $this->project);
-    }
 
     public function mount(Project $project): void
     {
@@ -65,7 +63,7 @@ final class DataAccess extends Component
     #[Computed]
     public function datasets(): Collection
     {
-        return Dataset::query()->where('is_active', true)->orderBy('label')->get(['id', 'name', 'label', 'description', 'columns']);
+        return Dataset::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'columns']);
     }
 
     /**
@@ -74,7 +72,7 @@ final class DataAccess extends Component
     #[Computed]
     public function queries(): Collection
     {
-        return NamedQuery::query()->where('is_active', true)->orderBy('label')->get(['id', 'name', 'label', 'description', 'parameters']);
+        return NamedQuery::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'parameters']);
     }
 
     /**
@@ -94,9 +92,11 @@ final class DataAccess extends Component
 
     public function startRequest(string $type, int $id): void
     {
-        $this->authorize('requestData', $this->project);
+        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
+            return;
+        }
 
-        $this->requestType = in_array($type, ['dataset', 'named_query'], true) ? $type : null;
+        $this->requestType = GrantableKind::tryFrom($type)?->value;
         $this->requestId = $id;
         $this->reason = '';
         $this->resetValidation();
@@ -105,14 +105,14 @@ final class DataAccess extends Component
 
     public function request(RequestDataAccess $requestAccess): void
     {
-        $this->authorize('requestData', $this->project);
+        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
+            return;
+        }
+
         $this->validate();
 
-        $source = match ($this->requestType) {
-            'dataset' => Dataset::query()->find($this->requestId),
-            'named_query' => NamedQuery::query()->find($this->requestId),
-            default => null,
-        };
+        $kind = GrantableKind::tryFrom((string) $this->requestType);
+        $source = $kind === null ? null : $kind->modelClass()::query()->find($this->requestId);
 
         if ($source === null) {
             Flux::toast('Esse dado não existe mais.', variant: 'danger');

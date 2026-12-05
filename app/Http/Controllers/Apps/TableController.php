@@ -9,7 +9,6 @@ use App\Actions\Apps\DeleteAppRow;
 use App\Actions\Apps\UpdateAppRow;
 use App\Data\Apps\AppContextData;
 use App\Exceptions\Apps\AppRowNotFound;
-use App\Http\Controllers\Controller;
 use App\Http\Requests\Apps\ListAppRowsRequest;
 use App\Http\Requests\Apps\RunAppQueryRequest;
 use App\Http\Requests\Apps\SaveAppRowRequest;
@@ -18,24 +17,16 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/**
- * db.table(...) and db.query(...) of the SDK: the app's own SQLite database, under the access rules
- * of app.config.json. Input is validated by the form requests.
- */
-final class TableController extends Controller
+final class TableController
 {
     public function index(ListAppRowsRequest $request, AppTableStore $store): JsonResponse
     {
-        $filter = $request->filter();
-        $page = $store->list($request->table(), $filter);
-
-        return response()->json(['data' => $page['rows'], 'page' => $filter->page, 'perPage' => $filter->perPage, 'hasMore' => $page['hasMore']]);
+        return response()->json($store->list($request->table(), $request->filter())->toArray());
     }
 
     public function show(Request $request, AppTableStore $store): JsonResponse
     {
-        $appTable = $this->context($request)->table((string) $request->route('table'));
-        $store->schemaOf($appTable);
+        $appTable = $store->appTable($this->context($request), (string) $request->route('table'));
         $id = $this->id($request);
 
         return response()->json($store->find($appTable, $id) ?? throw AppRowNotFound::in($appTable->name, $id));
@@ -53,8 +44,7 @@ final class TableController extends Controller
 
     public function destroy(Request $request, DeleteAppRow $delete, AppTableStore $store): Response
     {
-        $appTable = $this->context($request)->table((string) $request->route('table'));
-        $store->schemaOf($appTable);
+        $appTable = $store->appTable($this->context($request), (string) $request->route('table'));
         $delete->handle($appTable, $this->id($request));
 
         return response()->noContent();
@@ -62,16 +52,7 @@ final class TableController extends Controller
 
     public function query(RunAppQueryRequest $request, AppTableStore $store): JsonResponse
     {
-        $context = $this->context($request);
-
-        return response()->json(['data' => $store->query(
-            $context->project,
-            $context->environment,
-            $request->appQuery(),
-            $request->parameters(),
-            $context->user->id,
-            $context->manifest->perUserTables(),
-        )]);
+        return response()->json(['data' => $store->query($this->context($request), $request->appQuery(), $request->parameters())]);
     }
 
     /**

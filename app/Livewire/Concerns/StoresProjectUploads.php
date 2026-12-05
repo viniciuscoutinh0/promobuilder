@@ -10,10 +10,6 @@ use Flux\Flux;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * Keeps the files picked in a Livewire component as project files and toasts each refusal
- * (shared by the Arquivos panel and the chat attachments).
- */
 trait StoresProjectUploads
 {
     /**

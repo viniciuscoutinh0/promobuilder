@@ -24,8 +24,6 @@ enum MessageStatus: string
     }
 
     /**
-     * The values of an answer still being worked on: queued or running.
-     *
      * @return list<string>
      */
     public static function activeValues(): array

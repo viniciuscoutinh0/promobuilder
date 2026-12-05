@@ -6,21 +6,20 @@ namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\SyncEntraUser;
 use App\Data\Auth\EntraUserData;
-use App\Http\Controllers\Controller;
+use App\Exceptions\Auth\EntraNotConfigured;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirectResponse;
 use Throwable;
 
-final class EntraController extends Controller
+final class EntraController
 {
     public function redirect(): SymfonyRedirectResponse
     {
         if (blank(config('services.azure.tenant'))) {
-            throw new RuntimeException('AZURE_TENANT_ID is not configured; refusing to log in through the "common" tenant.');
+            throw EntraNotConfigured::missingTenant();
         }
 
         return Socialite::driver('azure')->redirect();

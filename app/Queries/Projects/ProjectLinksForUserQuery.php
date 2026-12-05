@@ -8,10 +8,6 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
-/**
- * Just enough of the person's projects to link to them (sidebar and search): id, name and slug,
- * most recently changed first, without relations.
- */
 final readonly class ProjectLinksForUserQuery
 {
     /**
@@ -20,7 +16,7 @@ final readonly class ProjectLinksForUserQuery
     public function handle(User $user): Collection
     {
         return Project::query()
-            ->whereHas('members', fn ($members) => $members->where('user_id', $user->id))
+            ->visibleTo($user)
             ->latest('updated_at')
             ->latest('id')
             ->get(['id', 'name', 'slug', 'updated_at']);

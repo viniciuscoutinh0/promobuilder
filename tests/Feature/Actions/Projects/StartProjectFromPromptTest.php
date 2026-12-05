@@ -14,17 +14,13 @@ use App\Models\Project;
 use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
-beforeEach(function (): void {
-    config()->set('promobuilder.workspaces_path', $this->path = sys_get_temp_dir().'/promobuilder-tests-'.uniqid());
-    Queue::fake([BuildVersionJob::class, GenerateChangeJob::class]);
-});
+usesTemporaryWorkspaces();
 
-afterEach(function (): void {
-    File::deleteDirectory($this->path);
+beforeEach(function (): void {
+    Queue::fake([BuildVersionJob::class, GenerateChangeJob::class]);
 });
 
 it('creates the project named after the request and queues the request', function (): void {
@@ -39,6 +35,7 @@ it('creates the project named after the request and queues the request', functio
 });
 
 it('creates nothing when the daily quota is spent', function (): void {
+    $this->freezeTime();
     $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
     TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
@@ -81,10 +78,11 @@ it('keeps the attached files in the new project, reads them and attaches them to
 
 it('creates the project and reports a file it could not keep', function (): void {
     Storage::fake('local');
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto');
+    file_put_contents($path = temporaryFile('upload-'), 'só texto');
 
     $started = app(StartProjectFromPrompt::class)->handle(User::factory()->creator()->create(), 'Um app', planMode: false, uploads: [new UploadedFile($path, 'tela.png', null, null, true)]);
 
-    expect($started->refusals)->toBe(['tela.png: o conteúdo não corresponde à extensão do arquivo.'])
+    expect($started->refusals)->toHaveCount(1)
+        ->and($started->refusals[0])->toStartWith('tela.png')
         ->and($started->project->files()->count())->toBe(0);
 });

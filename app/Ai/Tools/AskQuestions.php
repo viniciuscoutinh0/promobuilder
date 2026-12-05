@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Ai\Tools;
 
 use App\Ai\Interview\Interview;
+use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Data\Chat\InterviewData;
+use App\Data\Chat\QuestionData;
+use App\Enums\QuestionType;
+use App\Exceptions\Agent\ToolFailed;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
@@ -14,48 +18,51 @@ use Laravel\Ai\Tools\Request;
  * The round is shown as a questionnaire in the chat and the run ends: the answers come back as
  * the next request (ADR 0005).
  */
-final readonly class AskQuestions implements Tool
+final readonly class AskQuestions implements AgentTool
 {
-    private const int MAX_QUESTIONS = 4;
+    use MapsToolErrors;
 
-    private const int MIN_OPTIONS = 2;
-
-    private const int MAX_OPTIONS = 4;
+    public const string NAME = 'ask_questions';
 
     public function __construct(private Interview $interview) {}
 
     public function name(): string
     {
-        return 'ask_questions';
+        return self::NAME;
+    }
+
+    public function activityLabel(array $arguments): string
+    {
+        return 'Preparando perguntas';
     }
 
     public function description(): string
     {
-        return 'Ask the person a round of 1 to 4 multiple choice questions before building, and stop. '
-            .'Each question has 2 to 4 options with a short label and a one-line description; mark the option you recommend. '
+        return 'Ask the person a round of '.$this->questionRange().' multiple choice questions before building, and stop. '
+            .'Each question has '.$this->optionRange().' options with a short label and a one-line description; mark the option you recommend. '
             .'The person can always answer with free text too ("Outro"). Write questions and options in Brazilian Portuguese. '
             .'After calling it, end your turn: the answers arrive as the next message.';
     }
 
-    public function handle(Request $request): string
+    private function run(Request $request): string
     {
         if ($this->interview->asked()) {
-            return 'Error: you already asked a round in this turn. End your turn now.';
+            throw ToolFailed::because('you already asked a round in this turn. End your turn now.');
         }
 
         $questions = $request['questions'] ?? null;
 
-        if (! is_array($questions) || ! array_is_list($questions) || count($questions) < 1 || count($questions) > self::MAX_QUESTIONS) {
-            return 'Error: send between 1 and '.self::MAX_QUESTIONS.' questions.';
+        if (! is_array($questions) || ! array_is_list($questions) || count($questions) < 1 || count($questions) > InterviewData::MAX_QUESTIONS) {
+            throw ToolFailed::because('send between 1 and '.InterviewData::MAX_QUESTIONS.' questions.');
         }
 
         $round = [];
         foreach ($questions as $index => $question) {
             $number = $index + 1;
-            $parsed = is_array($question) ? $this->question($question, "q{$number}") : "question {$number} must be an object";
+            $parsed = is_array($question) ? $this->question($question, $number) : "question {$number} must be an object";
 
             if (is_string($parsed)) {
-                return "Error: question {$number}: {$parsed}.";
+                throw ToolFailed::because("question {$number}: {$parsed}.");
             }
 
             $round[] = $parsed;
@@ -68,39 +75,50 @@ final readonly class AskQuestions implements Tool
 
     public function schema(JsonSchema $schema): array
     {
+        $types = array_map(fn (QuestionType $type): string => $type->value, QuestionType::cases());
+
         return [
             'questions' => $schema->array()->items($schema->object([
                 'title' => $schema->string()->description('The question, in Brazilian Portuguese.')->required(),
-                'type' => $schema->string()->enum(['single', 'multiple'])->description('single: one answer; multiple: any number of answers.')->required(),
+                'type' => $schema->string()->enum($types)->description(QuestionType::Single->value.': one answer; '.QuestionType::Multiple->value.': any number of answers.')->required(),
                 'options' => $schema->array()->items($schema->object([
                     'label' => $schema->string()->description('Short option title.')->required(),
                     'description' => $schema->string()->description('One line explaining the option and its consequence.')->required(),
                     'recommended' => $schema->boolean()->description('True for the option you recommend: exactly one in a single choice question, at least one in a multiple choice question.')->required(),
                 ]))->required(),
-            ]))->description('1 to 4 questions whose answers do not depend on each other.')->required(),
+            ]))->description(ucfirst($this->questionRange()).' questions whose answers do not depend on each other.')->required(),
         ];
+    }
+
+    private function questionRange(): string
+    {
+        return '1 to '.InterviewData::MAX_QUESTIONS;
+    }
+
+    private function optionRange(): string
+    {
+        return InterviewData::MIN_OPTIONS.' to '.InterviewData::MAX_OPTIONS;
     }
 
     /**
      * @param  array<mixed>  $question
-     * @return array{id: string, title: string, type: string, options: list<array{id: string, label: string, description: string, recommended: bool}>}|string
      */
-    private function question(array $question, string $id): array|string
+    private function question(array $question, int $number): QuestionData|string
     {
         $title = trim((string) ($question['title'] ?? ''));
-        $type = $question['type'] ?? null;
+        $type = QuestionType::tryFrom((string) ($question['type'] ?? ''));
         $options = $question['options'] ?? null;
 
         if ($title === '') {
             return 'the title is empty';
         }
 
-        if (! in_array($type, ['single', 'multiple'], true)) {
-            return 'the type must be single or multiple';
+        if ($type === null) {
+            return 'the type must be '.QuestionType::Single->value.' or '.QuestionType::Multiple->value;
         }
 
-        if (! is_array($options) || ! array_is_list($options) || count($options) < self::MIN_OPTIONS || count($options) > self::MAX_OPTIONS) {
-            return 'send between '.self::MIN_OPTIONS.' and '.self::MAX_OPTIONS.' options ("Outro" is added by the platform)';
+        if (! is_array($options) || ! array_is_list($options) || count($options) < InterviewData::MIN_OPTIONS || count($options) > InterviewData::MAX_OPTIONS) {
+            return 'send between '.InterviewData::MIN_OPTIONS.' and '.InterviewData::MAX_OPTIONS.' options ("Outro" is added by the platform)';
         }
 
         $parsed = [];
@@ -112,7 +130,6 @@ final readonly class AskQuestions implements Tool
             }
 
             $parsed[] = [
-                'id' => $id.'o'.($index + 1),
                 'label' => $label,
                 'description' => trim((string) ($option['description'] ?? '')),
                 'recommended' => (bool) ($option['recommended'] ?? false),
@@ -125,10 +142,10 @@ final readonly class AskQuestions implements Tool
             return 'recommend at least one option';
         }
 
-        if ($type === 'single' && $recommended > 1) {
+        if ($type === QuestionType::Single && $recommended > 1) {
             return 'a single choice question recommends exactly one option';
         }
 
-        return ['id' => $id, 'title' => $title, 'type' => $type, 'options' => $parsed];
+        return QuestionData::numbered($number, $title, $type, $parsed);
     }
 }

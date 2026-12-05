@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Projects;
 
-use App\Actions\AppData\RecordAppDataAudit;
-use App\Data\AppData\AppRowFilterData;
+use App\Actions\AppData\RecordAdminRead;
 use App\Enums\AppDataAuditAction;
 use App\Enums\AppEnvironment;
-use App\Http\Controllers\Controller;
+use App\Http\Requests\Projects\ExportAppTableRequest;
 use App\Models\Project;
 use App\Queries\AppData\BrowseAppTableQuery;
 use App\Services\AppData\AppDatabase;
@@ -21,9 +20,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Files of the "Banco" panel, streamed straight to the browser: a Livewire download would buffer
  * them in memory and inside the JSON response (the .sqlite can reach hundreds of MB).
  */
-final class AppDataDownloadController extends Controller
+final class AppDataDownloadController
 {
-    public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAppDataAudit $audit): BinaryFileResponse
+    public function database(Request $request, Project $project, string $environment, AppDatabase $databases, RecordAdminRead $recordAdminRead): BinaryFileResponse
     {
         $env = AppEnvironment::tryFrom($environment) ?? abort(404);
         Gate::authorize('viewAppData', [$project, $env]);
@@ -36,45 +35,25 @@ final class AppDataDownloadController extends Controller
         try {
             $databases->copyTo($project, $env, $copy);
         } catch (\Throwable $exception) {
-            // Sent files are deleted after sending; a failed copy must not stay behind either.
             @unlink($copy);
 
             throw $exception;
         }
 
-        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Download, null, $audit);
+        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Download);
 
         return response()->download($copy, "{$project->slug}-{$env->value}.sqlite")->deleteFileAfterSend();
     }
 
-    /**
-     * Signed URL from the panel: the filter and columns were validated there against the schema.
-     */
-    public function csv(Request $request, Project $project, string $environment, string $table, BrowseAppTableQuery $query, RecordAppDataAudit $audit): StreamedResponse
+    public function csv(ExportAppTableRequest $request, Project $project, BrowseAppTableQuery $query, RecordAdminRead $recordAdminRead): StreamedResponse
     {
-        $env = AppEnvironment::tryFrom($environment) ?? abort(404);
-        Gate::authorize('viewAppData', [$project, $env]);
+        $env = $request->environment();
+        $filter = $request->filter();
+        $columns = $filter->select;
+        $table = $request->schema();
+        $rows = $query->cursor($project, $env, $table, $filter);
 
-        $where = json_decode((string) $request->query('where', '{}'), true);
-
-        // The link is signed, so this only guards against links built by older code.
-        abort_unless(is_array($where) && $this->validWhere($where), 404);
-
-        $columns = array_values(array_filter(explode(',', (string) $request->query('columns', ''))));
-        $filter = new AppRowFilterData(
-            where: $where,
-            orderBy: (string) $request->query('orderBy', 'id'),
-            direction: $request->query('order') === 'desc' ? 'desc' : 'asc',
-        );
-
-        try {
-            $rows = $query->cursor($project, $env, $table, $filter);
-            $rows->current();
-        } catch (\InvalidArgumentException) {
-            abort(404);
-        }
-
-        $this->auditAdminRead($request, $project, $env, AppDataAuditAction::Export, $table, $audit);
+        $recordAdminRead->handle($project, $request->user(), $env, AppDataAuditAction::Export, $table->name);
 
         return response()->streamDownload(function () use ($rows, $columns): void {
             $output = fopen('php://output', 'w');
@@ -85,33 +64,7 @@ final class AppDataDownloadController extends Controller
             }
 
             fclose($output);
-        }, "{$table}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /**
-     * Admins read production data without answering for it: each copy is recorded.
-     */
-    private function auditAdminRead(Request $request, Project $project, AppEnvironment $environment, AppDataAuditAction $action, ?string $table, RecordAppDataAudit $audit): void
-    {
-        $user = $request->user();
-
-        if ($environment === AppEnvironment::Production && $user->is_admin && $user->cannot('editAppData', [$project, AppEnvironment::Production])) {
-            $audit->handle($project, $user, $environment, $action, $table);
-        }
-    }
-
-    /**
-     * @param  array<mixed>  $where
-     */
-    private function validWhere(array $where): bool
-    {
-        foreach ($where as $column => $condition) {
-            if (! is_string($column) || (is_array($condition) && array_diff(array_keys($condition), AppRowFilterData::OPERATORS) !== [])) {
-                return false;
-            }
-        }
-
-        return true;
+        }, "{$table->name}-{$env->value}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

@@ -5,17 +5,12 @@ declare(strict_types=1);
 use App\Models\Project;
 use App\Queries\Evals\StyleViolationsQuery;
 use App\Services\Workspace\ProjectWorkspace;
-use Illuminate\Support\Facades\File;
+
+usesTemporaryWorkspaces();
 
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     $this->project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($this->project);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 it('finds colors written outside the design tokens in the app code', function (): void {

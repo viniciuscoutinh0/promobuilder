@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Data\AppData\AppMigrationData;
+use App\Data\AppData\AppRowFilterData;
 use App\Enums\AppEnvironment;
 use App\Models\AppDataAudit;
 use App\Models\Project;
@@ -10,12 +11,13 @@ use App\Models\ProjectMember;
 use App\Models\User;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
 
+usesTemporaryAppDatabases();
+
 beforeEach(function (): void {
-    $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-    config()->set('promobuilder.app_databases.path', $this->databasesPath);
+    // Downloads are copied under storage/ first; sent files delete themselves, test responses are never sent.
+    $this->app->useStoragePath(temporaryDirectory('storage-'));
     $this->project = Project::factory()->create();
 
     foreach (AppEnvironment::cases() as $environment) {
@@ -25,16 +27,10 @@ beforeEach(function (): void {
     }
 });
 
-afterEach(function (): void {
-    File::deleteDirectory($this->databasesPath);
-    // Sent files delete themselves after sending; test responses are never sent.
-    File::cleanDirectory(storage_path('app/private/database-downloads'));
-});
-
 function csvUrl(Project $project, string $environment, array $query = []): string
 {
     return URL::temporarySignedRoute('projects.data.csv', now()->addMinutes(5), [
-        'project' => $project->slug, 'environment' => $environment, 'table' => 'tasks', 'columns' => 'id,title', ...$query,
+        'project' => $project->slug, 'environment' => $environment, 'table' => 'tasks', ...(new AppRowFilterData(select: ['id', 'title']))->toQuery(), ...$query,
     ]);
 }
 
@@ -71,7 +67,19 @@ it('keeps cells that look like formulas as text', function (): void {
 
 it('refuses CSV links with a malformed filter', function (string $where): void {
     $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', ['where' => $where]))->assertNotFound();
-})->with(['not an object' => ['5'], 'unknown operator' => [json_encode(['title' => ['between' => 1]])]]);
+})->with([
+    'not JSON' => ['{title'],
+    'not an object' => ['5'],
+    'unknown operator' => [json_encode(['title' => ['between' => 1]])],
+    'column the table no longer has' => [json_encode(['nada' => 1])],
+]);
+
+it('refuses CSV links with columns the table no longer has', function (array $query): void {
+    $this->actingAs($this->project->owner)->get(csvUrl($this->project, 'preview', $query))->assertNotFound();
+})->with([
+    'in select' => [['select' => 'id,nada']],
+    'in orderBy' => [['orderBy' => 'nada']],
+]);
 
 it('lets admins download and export production data, recording each copy', function (): void {
     $admin = User::factory()->admin()->create();

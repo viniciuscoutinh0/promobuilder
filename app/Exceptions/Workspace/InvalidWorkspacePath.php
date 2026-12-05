@@ -20,4 +20,14 @@ final class InvalidWorkspacePath extends WorkspaceException
     {
         return new self("File [{$path}] has {$bytes} bytes; the limit is {$limit}.");
     }
+
+    public static function tooManyFiles(string $folder, int $limit): self
+    {
+        return new self("Folder [{$folder}] would have more than {$limit} .sql files.");
+    }
+
+    public static function foldersTooLarge(int $bytes, int $limit): self
+    {
+        return new self("The database folders would have {$bytes} bytes; the limit is {$limit}. Merge or remove old seed migrations.");
+    }
 }

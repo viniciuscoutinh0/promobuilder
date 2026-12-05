@@ -8,15 +8,9 @@ use App\Data\AppData\MigrationStatementData;
 use App\Enums\MigrationStatementKind;
 use App\Exceptions\AppData\InvalidAppSql;
 
-/**
- * Reads SQL written by the agent for an app's SQLite database: splits it into statements and
- * accepts only the allowlisted shapes. Structure (STRICT, required columns) is checked afterwards
- * on the real database by AppSchema.
- */
 final class SqlStatements
 {
-    /** Identifier, optionally double-quoted; no schema prefix ("main."), no reserved names. */
-    private const string NAME = '"?([a-z][a-z0-9_]{0,62})"?';
+    private const string NAME = '"?('.AppSchemaRules::NAME.')"?';
 
     /**
      * @var array<string, MigrationStatementKind>
@@ -32,9 +26,6 @@ final class SqlStatements
     ];
 
     /**
-     * Statements without comments, in order. Quotes and comments are honored, so ";" inside them
-     * does not split.
-     *
      * @return list<string>
      */
     public static function split(string $sql): array
@@ -104,23 +95,19 @@ final class SqlStatements
                 throw InvalidAppSql::because('Seed rows must use INSERT ... VALUES, not INSERT ... SELECT: '.self::preview($statement));
             }
 
-            // CREATE INDEX names the index first and the table second.
-            $table = $kind === MigrationStatementKind::CreateIndex ? $matches[2] : $matches[1];
-
-            if (str_starts_with($table, 'sqlite_') || ($kind === MigrationStatementKind::CreateIndex && str_starts_with($matches[1], 'sqlite_'))) {
-                throw InvalidAppSql::because("Names starting with \"sqlite_\" are reserved: {$table}.");
+            foreach (array_slice($matches, 1) as $name) {
+                if (AppSchemaRules::isReserved($name)) {
+                    throw InvalidAppSql::because("Names starting with \"sqlite_\" are reserved: {$name}.");
+                }
             }
 
-            return new MigrationStatementData($kind, $table, $statement);
+            return new MigrationStatementData($kind, $statement);
         }
 
         throw InvalidAppSql::because('Statement not allowed in a migration (use CREATE TABLE ... STRICT, ALTER TABLE ADD/DROP COLUMN, '
             .'DROP TABLE, CREATE/DROP INDEX or INSERT, with lowercase snake_case names): '.self::preview($statement));
     }
 
-    /**
-     * The single SELECT (or WITH ... SELECT) of a project query.
-     */
     public static function readQuery(string $sql): string
     {
         $statements = self::split($sql);
@@ -153,8 +140,6 @@ final class SqlStatements
     }
 
     /**
-     * Named parameters (":name") outside strings and quoted identifiers, in order of appearance.
-     *
      * @return list<string>
      */
     public static function parameters(string $statement): array
@@ -165,9 +150,6 @@ final class SqlStatements
         return array_values(array_unique(array_map('strtolower', $matches[1])));
     }
 
-    /**
-     * The statement with single-quoted string literals emptied, identifiers kept.
-     */
     private static function withoutStrings(string $statement): string
     {
         return (string) preg_replace('/\'(?:[^\']|\'\')*\'/', "''", $statement);
@@ -200,7 +182,6 @@ final class SqlStatements
      */
     private static function push(array &$statements, string $statement): void
     {
-        // Only trimmed: collapsing whitespace would also change the text inside string literals.
         $trimmed = trim($statement);
 
         if ($trimmed !== '') {

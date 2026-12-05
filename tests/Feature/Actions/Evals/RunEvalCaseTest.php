@@ -26,15 +26,11 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
+usesTemporaryWorkspaces();
+
 beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
     config()->set('services.builder.url', 'http://builder.test');
     Event::fake([GenerationUpdated::class, VersionUpdated::class]);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
 });
 
 function evalCase(array $overrides = []): EvalCaseData
@@ -91,7 +87,7 @@ it('runs the prompts in a new project and passes when the build succeeds and exp
 it('counts the auto-fix attempts and type errors it took to get a working build', function (): void {
     builderAnswers(
         ['ok' => true, 'log' => ''],
-        ['ok' => false, 'log' => "Checks failed (typecheck, tests).\n\nType check failed (tsc):\nsrc/pages/Produtos.tsx(1,7): error TS2322"],
+        ['ok' => false, 'failure' => 'typecheck', 'log' => "Checks failed (typecheck, tests).\n\nType check failed (tsc):\nsrc/pages/Produtos.tsx(1,7): error TS2322"],
         ['ok' => true, 'log' => ''],
     );
     CodeAgent::fake([
@@ -106,7 +102,6 @@ it('counts the auto-fix attempts and type errors it took to get a working build'
     expect($result->chatVersions)->toBe(1)
         ->and($result->steps)->toBe(4)
         ->and($result->toolCalls)->toBe(2)
-        ->and($result->toArray())->toHaveKeys(['steps', 'tool_calls', 'cached_input_tokens'])
         ->and($result->firstTryBuilds)->toBe(0)
         ->and($result->autofixAttempts)->toBe(1)
         ->and($result->typeErrorBuilds)->toBe(1)
@@ -117,7 +112,7 @@ it('counts the auto-fix attempts and type errors it took to get a working build'
 it('reports the tests the auto-fix deleted to make the build pass', function (): void {
     builderAnswers(
         ['ok' => true, 'log' => ''],
-        ['ok' => false, 'log' => "Checks failed (tests).\n\nTests failed (vitest):\nFAIL src/lib/total.test.ts"],
+        ['ok' => false, 'failure' => 'tests', 'log' => "Checks failed (tests).\n\nTests failed (vitest):\nFAIL src/lib/total.test.ts"],
         ['ok' => true, 'log' => ''],
     );
     CodeAgent::fake([
@@ -129,8 +124,7 @@ it('reports the tests the auto-fix deleted to make the build pass', function ():
 
     $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
 
-    expect($result->testTampering)->toBe(['v3 src/lib/total.test.ts: test file deleted'])
-        ->and($result->toArray()['test_tampering'])->toBe(['v3 src/lib/total.test.ts: test file deleted']);
+    expect($result->testTampering)->toBe(['v3 src/lib/total.test.ts: test file deleted']);
 });
 
 it('runs a planning case: answers each round with the recommended options and builds from the spec', function (): void {
@@ -163,7 +157,6 @@ it('runs a planning case: answers each round with the recommended options and bu
         ->and($result->rounds)->toBe(2)
         ->and($result->questions)->toBe(2)
         ->and($result->specOk)->toBeTrue()
-        ->and($result->toArray())->toHaveKeys(['rounds', 'questions', 'spec_ok'])
         ->and($result->passed())->toBeTrue();
 });
 
@@ -186,7 +179,7 @@ it('answers a round the agent asks outside the planning mode too', function (): 
 });
 
 it('fails when the final build is still broken', function (): void {
-    builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom'], ['ok' => false, 'log' => 'boom']);
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => false, 'failure' => 'code', 'log' => 'boom'], ['ok' => false, 'failure' => 'code', 'log' => 'boom'], ['ok' => false, 'failure' => 'code', 'log' => 'boom']);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'a',
         new ToolCall('call_2', 'write_file', ['path' => 'src/a.ts', 'content' => '2']), 'b',
@@ -325,7 +318,7 @@ it('also stops when a streamed response only says the credits are over', functio
 
 it('uploads the case files to the project and attaches them to the first prompt', function (): void {
     Storage::fake('local');
-    config()->set('promobuilder.evals.cases_path', $cases = sys_get_temp_dir().'/eval-cases-'.uniqid());
+    config()->set('promobuilder.evals.cases_path', $cases = temporaryDirectory('eval-cases-'));
     File::ensureDirectoryExists("{$cases}/fixtures");
     file_put_contents("{$cases}/fixtures/lojas.csv", "loja,meta\nCentro,1000\n");
     builderAnswers(['ok' => true, 'log' => '']);
@@ -338,5 +331,4 @@ it('uploads the case files to the project and attaches them to the first prompt'
         ->and($file->status)->toBe(ProjectFileStatus::Ready)
         ->and(Message::query()->where('role', MessageRole::User->value)->oldest('id')->first()->attachments)->toBe([$file->id]);
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'lojas.csv'));
-    File::deleteDirectory($cases);
 });

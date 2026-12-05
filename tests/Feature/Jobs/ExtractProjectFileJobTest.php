@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 it('extracts the file it was given, and does nothing for a deleted one', function (): void {
     Storage::fake('local');
     Storage::disk('local')->put('project-files/1/a.csv', "a\n1\n");
-    $file = ProjectFile::factory()->processing()->create(['extension' => 'csv', 'kind' => 'spreadsheet', 'path' => 'project-files/1/a.csv']);
+    $file = ProjectFile::factory()->processing()->create(['extension' => 'csv', 'path' => 'project-files/1/a.csv']);
 
     (new ExtractProjectFileJob($file->id))->handle(app(ExtractProjectFile::class));
     (new ExtractProjectFileJob(999))->handle(app(ExtractProjectFile::class));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Publishing;
 
+use App\Actions\Projects\LockProject;
 use App\Exceptions\Publishing\NothingToRollBack;
 use App\Models\Deployment;
 use App\Models\Project;
@@ -17,15 +18,19 @@ use Illuminate\Support\Facades\DB;
 final readonly class RollbackPublication
 {
     public function __construct(
+        private LockProject $lockProject,
         private RollbackTargetQuery $target,
         private PublishVersion $publish,
     ) {}
 
+    /**
+     * @param  list<string>  $confirmedDrops
+     */
     public function handle(Project $project, User $user, array $confirmedDrops = []): Deployment
     {
-        // Lock the project row: a publish between reading the target and writing it would be lost.
+        // A publish between reading the target and writing it would be lost: hold the lock across both.
         return DB::transaction(function () use ($project, $user, $confirmedDrops): Deployment {
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+            $this->lockProject->handle($project);
 
             $version = $this->target->handle($project) ?? throw NothingToRollBack::noEarlierVersion();
 

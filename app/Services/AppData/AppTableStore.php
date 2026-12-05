@@ -6,7 +6,10 @@ namespace App\Services\AppData;
 
 use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
+use App\Data\AppData\CompiledQueryData;
+use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
+use App\Data\Apps\RowsPageData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
 use App\Exceptions\Apps\AppDatabaseBusy;
@@ -16,6 +19,7 @@ use App\Exceptions\Apps\AppResultTooLarge;
 use App\Exceptions\Apps\AppRowRejected;
 use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
+use App\Models\User;
 use PDO;
 use PDOException;
 
@@ -36,35 +40,39 @@ final class AppTableStore
         private readonly AppSchema $schema,
     ) {}
 
-    public function schemaOf(AppTableData $table): AppTableSchemaData
+    /**
+     * A table the app declared, as the calling user reaches it.
+     */
+    public function appTable(AppContextData $context, string $name): AppTableData
     {
-        $key = $this->key($table->project, $table->environment);
-        $this->schemas[$key] ??= $this->schema->tables($this->db($table->project, $table->environment));
+        $access = $context->manifest->access($name) ?? throw AppTableNotDeclared::named($name);
 
-        // Declared in the manifest but gone from the database (dropped by a later migration).
-        return $this->schemas[$key][$table->name] ?? throw AppTableNotDeclared::named($table->name);
+        return $this->table($context->project, $context->environment, $name, $access, $context->user->id);
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, hasMore: bool}
+     * A table as the "Banco" panel reaches it: every user's rows, so it works as shared.
      */
-    public function list(AppTableData $table, AppRowFilterData $filter): array
+    public function panelTable(Project $project, AppEnvironment $environment, string $name, User $user): AppTableData
+    {
+        return $this->table($project, $environment, $name, TableAccess::Shared, $user->id);
+    }
+
+    public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
     {
         [$conditions, $bindings] = $this->conditions($table, $filter->where);
         $columns = $filter->select === [] ? '*' : implode(', ', array_map($this->quote(...), $filter->select));
-        $direction = $filter->direction === 'desc' ? 'DESC' : 'ASC';
 
-        $sql = "SELECT {$columns} FROM {$this->quote($table->name)}".$this->whereClause($conditions)
-            ." ORDER BY {$this->quote($filter->orderBy)} {$direction}, \"id\" {$direction} LIMIT ? OFFSET ?";
+        $sql = "SELECT {$columns} FROM {$this->quote($table->name)}".$this->whereClause($conditions).RowConditions::orderBy($filter).' LIMIT ? OFFSET ?';
 
         $rows = $this->run($table, function (PDO $db) use ($sql, $bindings, $filter): array {
             $statement = $db->prepare($sql);
-            $statement->execute([...$bindings, $filter->perPage + 1, ($filter->page - 1) * $filter->perPage]);
+            $statement->execute([...$bindings, $filter->perPage + 1, $filter->offset()]);
 
             return $statement->fetchAll();
         });
 
-        return ['rows' => array_slice($rows, 0, $filter->perPage), 'hasMore' => count($rows) > $filter->perPage];
+        return RowsPageData::fromOneExtraRow($rows, $filter->page, $filter->perPage);
     }
 
     /**
@@ -86,7 +94,7 @@ final class AppTableStore
     }
 
     /**
-     * @param  array<string, mixed>  $data  Validated column => value, platform columns excluded.
+     * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
     public function insert(AppTableData $table, array $data): array
@@ -106,8 +114,8 @@ final class AppTableStore
     }
 
     /**
-     * @param  array<string, mixed>  $data  Validated column => value, platform columns excluded.
-     * @return array<string, mixed>|null Null when the row does not exist for this user.
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>|null
      */
     public function update(AppTableData $table, int $id, array $data): ?array
     {
@@ -144,30 +152,29 @@ final class AppTableStore
      * there by a TEMP view holding only the caller's rows (TEMP names resolve before main, and the
      * compiler refuses "main." prefixes), so no shape of query can read other users' rows.
      *
-     * @param  array{sql: string, params: list<string>}  $query
-     * @param  array<string, mixed>  $parameters  Declared parameters, validated.
-     * @param  list<string>  $perUserTables
+     * @param  array<string, mixed>  $parameters
      * @return list<array<string, mixed>>
      */
-    public function query(Project $project, AppEnvironment $environment, array $query, array $parameters, int $userId, array $perUserTables): array
+    public function query(AppContextData $context, CompiledQueryData $query, array $parameters): array
     {
         $limit = (int) config('promobuilder.app_databases.max_query_rows');
         $maxBytes = (int) config('promobuilder.app_databases.max_query_bytes');
-        $db = $this->databases->connect($project, $environment);
+        $userId = $context->user->id;
+        $db = $this->databases->connect($context->project, $context->environment);
 
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            foreach (array_intersect($perUserTables, $existing) as $table) {
+            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
                 $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE \"owner_id\" = ".(int) $userId);
             }
 
             $db->exec('PRAGMA query_only = ON');
 
-            $statement = $db->prepare("SELECT * FROM ({$query['sql']}) LIMIT {$limit}");
+            $statement = $db->prepare("SELECT * FROM ({$query->sql}) LIMIT {$limit}");
             $bindings = [...$this->storable($parameters), AppQueryCompiler::CURRENT_USER => $userId];
 
-            foreach (SqlStatements::parameters($query['sql']) as $name) {
+            foreach (SqlStatements::parameters($query->sql) as $name) {
                 $statement->bindValue(':'.$name, $bindings[$name] ?? null);
             }
 
@@ -175,7 +182,6 @@ final class AppTableStore
             $rows = [];
             $bytes = 0;
 
-            // Row by row, so one huge result stops at the cap instead of filling the memory.
             while (($row = $statement->fetch()) !== false) {
                 $bytes += strlen((string) json_encode($row));
 
@@ -193,8 +199,19 @@ final class AppTableStore
     }
 
     /**
-     * Per-user tables only show the caller's rows; the where filter adds validated conditions.
-     *
+     * Declared in the manifest but gone from the database (dropped by a later migration) is not
+     * declared either.
+     */
+    private function table(Project $project, AppEnvironment $environment, string $name, TableAccess $access, int $userId): AppTableData
+    {
+        $key = $this->key($project, $environment);
+        $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
+        $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
+
+        return new AppTableData($project, $environment, $name, $access, $userId, $schema);
+    }
+
+    /**
      * @param  array<string, mixed>  $where
      * @return array{0: list<string>, 1: list<mixed>}
      */
@@ -219,8 +236,6 @@ final class AppTableStore
     }
 
     /**
-     * Booleans as 0/1 and lists or objects as JSON text: the conventions of the app schema.
-     *
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
@@ -251,7 +266,7 @@ final class AppTableStore
     private function translate(PDOException $exception): \Throwable
     {
         $code = (int) ($exception->errorInfo[1] ?? 0) & 0xFF;
-        $message = (string) preg_replace('/^SQLSTATE\[\w+\]: [^:]+: \d+ /', '', $exception->getMessage());
+        $message = SqliteErrors::message($exception);
 
         return match ($code) {
             1 => AppQueryOutOfDate::because($message, $exception),  // SQLITE_ERROR: no such table/column
@@ -274,7 +289,7 @@ final class AppTableStore
 
     private function quote(string $name): string
     {
-        return RowConditions::quote($name);
+        return AppSchemaRules::quote($name);
     }
 
     private function now(): string

@@ -19,9 +19,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/**
- * House databases. Single component: a short list without filters (see the Livewire rule).
- */
 #[Title('Conexões')]
 final class Connections extends Component
 {
@@ -40,10 +37,6 @@ final class Connections extends Component
 
     public function create(): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->form->reset();
         $this->resetValidation();
         Flux::modal('connection-form')->show();
@@ -51,10 +44,6 @@ final class Connections extends Component
 
     public function edit(int $id): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $this->resetValidation();
         $this->form->fillFrom(DbConnection::query()->findOrFail($id));
         Flux::modal('connection-form')->show();
@@ -62,10 +51,6 @@ final class Connections extends Component
 
     public function save(SaveDbConnection $save): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $connection = $this->form->connectionId === null ? null : DbConnection::query()->findOrFail($this->form->connectionId);
 
         try {
@@ -85,10 +70,6 @@ final class Connections extends Component
 
     public function test(int $id, HouseDatabase $database): void
     {
-        if (! $this->allowed()) {
-            return;
-        }
-
         $connection = DbConnection::query()->findOrFail($id);
 
         try {
@@ -99,7 +80,7 @@ final class Connections extends Component
 
             return;
         } catch (HouseDatabaseWritable $exception) {
-            Flux::toast($exception->getMessage(), heading: $connection->name, variant: 'warning', duration: 15000);
+            Flux::toast('O login dessa conexão tem permissões de escrita: '.implode(', ', $exception->permissions).'. Use um login somente leitura.', heading: $connection->name, variant: 'warning', duration: 15000);
 
             return;
         }

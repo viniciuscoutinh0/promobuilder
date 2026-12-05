@@ -6,6 +6,7 @@ use App\Actions\Projects\Data\RequestDataAccess;
 use App\Enums\GrantStatus;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Models\Dataset;
+use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
@@ -27,7 +28,7 @@ it('opens a pending request for a dataset', function (): void {
 it('reopens a rejected request instead of duplicating it', function (): void {
     $project = Project::factory()->create();
     $query = NamedQuery::factory()->create();
-    $rejected = ProjectDataGrant::factory()->rejected()->for($project)->create(['grantable_type' => 'named_query', 'grantable_id' => $query->id]);
+    $rejected = ProjectDataGrant::factory()->rejected()->for($project)->for($query, 'grantable')->create();
 
     $grant = app(RequestDataAccess::class)->handle($project, $project->owner, $query, 'De novo');
 
@@ -46,9 +47,12 @@ it('keeps an approved grant as it is', function (): void {
     expect($grant->refresh()->status)->toBe(GrantStatus::Approved);
 });
 
-it('refuses inactive sources', function (): void {
+it('refuses inactive sources and sources on an inactive connection', function (Closure $source): void {
     $project = Project::factory()->create();
 
-    expect(fn () => app(RequestDataAccess::class)->handle($project, $project->owner, Dataset::factory()->create(['is_active' => false]), 'x'))
+    expect(fn () => app(RequestDataAccess::class)->handle($project, $project->owner, $source(), 'x'))
         ->toThrow(DataSourceUnavailable::class);
-});
+})->with([
+    'inactive source' => [fn (): Dataset => Dataset::factory()->create(['is_active' => false])],
+    'inactive connection' => [fn (): Dataset => Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create()],
+]);

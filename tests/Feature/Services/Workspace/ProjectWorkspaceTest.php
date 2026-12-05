@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Models\Project;
+use App\Services\Builder\BuilderContract;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\File;
 
-beforeEach(function (): void {
-    $this->workspacesPath = sys_get_temp_dir().'/promobuilder-tests-'.uniqid();
-    config()->set('promobuilder.workspaces_path', $this->workspacesPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->workspacesPath);
-});
+usesTemporaryWorkspaces();
 
 it('initializes a repository from the template with one commit', function (): void {
     $project = Project::factory()->create();
@@ -85,7 +79,51 @@ it('rejects files above the size limit', function (): void {
         ->toThrow(InvalidWorkspacePath::class);
 });
 
-it('protects build and dependency manifests from writes and deletes', function (string $path): void {
+it('rejects an app config larger than the builder reads', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $json = '{"tables":{}}'.str_repeat(' ', BuilderContract::appConfigMaxBytes());
+
+    expect(BuilderContract::appConfigMaxBytes())->toBeLessThan(config('promobuilder.max_file_bytes'))
+        ->and(fn () => $workspace->writeFile($project, '/'.BuilderContract::appConfigFile(), $json))->toThrow(InvalidWorkspacePath::class);
+});
+
+it('refuses a database file that would take the folders past what the builder reads', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $seed = str_repeat('-', BuilderContract::maxDbFileBytes());
+    $seeds = intdiv(BuilderContract::maxDbTotalBytes(), BuilderContract::maxDbFileBytes());
+
+    foreach (range(1, $seeds) as $number) {
+        $workspace->writeFile($project, BuilderContract::migrationsDirectory()."/{$number}_seed.sql", $seed, BuilderContract::maxDbFileBytes());
+    }
+
+    expect(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/one_more.sql', 'SELECT 1'))
+        ->toThrow(InvalidWorkspacePath::class, 'database folders')
+        ->and(fn () => $workspace->writeFile($project, BuilderContract::migrationsDirectory().'/1_seed.sql', 'SELECT 1'))->not->toThrow(InvalidWorkspacePath::class)
+        ->and(fn () => $workspace->writeFile($project, 'src/data.sql', 'SELECT 1'))->not->toThrow(InvalidWorkspacePath::class);
+});
+
+it('refuses a database file past the number of files the builder reads per folder', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    $folder = $workspace->path($project).'/'.BuilderContract::queriesDirectory();
+    File::ensureDirectoryExists($folder);
+
+    foreach (range(1, BuilderContract::maxDbFiles()) as $number) {
+        File::put("{$folder}/q{$number}.sql", 'SELECT 1');
+    }
+
+    expect(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/extra.sql', 'SELECT 1'))
+        ->toThrow(InvalidWorkspacePath::class, 'more than')
+        ->and(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/q1.sql', 'SELECT 2'))->not->toThrow(InvalidWorkspacePath::class);
+});
+
+it('protects build manifests and files the platform generates from writes and deletes', function (string $path): void {
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);
     $workspace->initialize($project);
@@ -93,7 +131,7 @@ it('protects build and dependency manifests from writes and deletes', function (
     expect(fn () => $workspace->writeFile($project, $path, '{}'))->toThrow(InvalidWorkspacePath::class)
         ->and(fn () => $workspace->deleteFile($project, $path))->toThrow(InvalidWorkspacePath::class)
         ->and($workspace->readFile($project, $path))->not->toBe('');
-})->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore']);
+})->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src/design-tokens.css']);
 
 it('truncates long files read for the model', function (): void {
     $project = Project::factory()->create();
@@ -118,23 +156,13 @@ it('lists the files changed between two commits', function (): void {
     expect($workspace->changedFiles($project, $from, $to))->toBe(['src/pages/About.tsx', 'src/pages/NotFound.tsx']);
 });
 
-it('tells whether a path is protected', function (): void {
-    $workspace = app(ProjectWorkspace::class);
-
-    expect($workspace->isProtected('package.json'))->toBeTrue()
-        ->and($workspace->isProtected('src/lib/promobuilder.ts'))->toBeTrue()
-        ->and($workspace->isProtected('src/design-tokens.css'))->toBeTrue()
-        ->and($workspace->isProtected('app.config.json'))->toBeFalse()
-        ->and($workspace->isProtected('src/App.tsx'))->toBeFalse();
-});
-
 it('protects every build tool config file name, not only the template ones', function (string $path): void {
     expect(app(ProjectWorkspace::class)->isProtected($path))->toBeTrue();
 })->with(['vite.config.js', 'vite.config.mjs', 'vite.config.cts', 'postcss.config.js', 'postcss.config.cjs', 'tailwind.config.ts', 'babel.config.js', '.babelrc', '.postcssrc.json']);
 
 it('keeps ordinary source files writable', function (string $path): void {
     expect(app(ProjectWorkspace::class)->isProtected($path))->toBeFalse();
-})->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html']);
+})->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html', 'app.config.json', 'src/App.tsx']);
 
 it('snapshots the working tree, new files included, without committing it', function (): void {
     $project = Project::factory()->create();
@@ -170,11 +198,10 @@ it('copies a file from outside into the project, byte for byte, refusing paths o
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);
     $workspace->initialize($project);
-    file_put_contents($source = sys_get_temp_dir().'/logo-'.uniqid().'.png', "\x89PNG\x00binario");
+    file_put_contents($source = temporaryFile('logo-'), "\x89PNG\x00binario");
 
     $workspace->copyInto($project, 'public/images/logo.png', $source);
 
     expect(file_get_contents($workspace->path($project).'/public/images/logo.png'))->toBe("\x89PNG\x00binario");
     expect(fn () => $workspace->copyInto($project, '../fora.png', $source))->toThrow(InvalidWorkspacePath::class);
-    unlink($source);
 });

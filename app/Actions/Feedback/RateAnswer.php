@@ -13,9 +13,6 @@ use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\User;
 
-/**
- * Stores a person's thumbs up or down on an agent answer, replacing their previous vote.
- */
 final readonly class RateAnswer
 {
     public function handle(
@@ -36,7 +33,6 @@ final readonly class RateAnswer
             ['message_id' => $answer->id, 'user_id' => $user->id],
             [
                 'rating' => $rating,
-                // A reason only explains a thumbs down.
                 'reason' => $isDown ? $reason : null,
                 'comment' => $isDown && $comment !== '' ? $comment : null,
             ],

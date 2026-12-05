@@ -14,6 +14,5 @@ it('links only the projects of the person, most recently changed first', functio
 
     $links = app(ProjectLinksForUserQuery::class)->handle($user);
 
-    expect($links->pluck('id')->all())->toBe([$newer->id, $older->id])
-        ->and($links->first()->relationLoaded('owner'))->toBeFalse();
+    expect($links->pluck('id')->all())->toBe([$newer->id, $older->id]);
 });

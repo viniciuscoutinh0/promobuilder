@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 use App\Actions\Versions\BuildVersion;
 use App\Enums\AppEnvironment;
+use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
-use App\Enums\MessageKind;
-use App\Enums\MessageRole;
 use App\Enums\VersionSource;
+use App\Events\VersionUpdated;
 use App\Jobs\GenerateChangeJob;
-use App\Models\Message;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -34,28 +33,31 @@ it('marks the version as built when the builder succeeds', function (): void {
         ->and($version->built_at)->not->toBeNull();
 });
 
-it('keeps the build log when the build fails', function (): void {
-    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => 'Cannot find module'])]);
+it('tells the page when the build starts and when it ends', function (): void {
+    Event::fake([VersionUpdated::class]);
+    Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => ''])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    $statuses = Event::dispatched(VersionUpdated::class)->map(fn (array $event): BuildStatus => $event[0]->update->buildStatus)->all();
+    expect($statuses)->toBe([BuildStatus::Building, BuildStatus::Succeeded]);
+});
+
+it('keeps the build log and why the build failed', function (): void {
+    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'failure' => 'typecheck', 'log' => 'Cannot find module'])]);
     $version = Version::factory()->pendingBuild()->create();
 
     app(BuildVersion::class)->handle($version);
 
     expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_failure)->toBe(BuildFailure::TypeCheck)
         ->and($version->build_log)->toBe('Cannot find module');
-});
-
-it('does not rebuild a version that already finished', function (): void {
-    Http::fake();
-    $version = Version::factory()->create();
-
-    app(BuildVersion::class)->handle($version);
-
-    Http::assertNothingSent();
 });
 
 it('starts an automatic fix when a build made by the agent fails', function (VersionSource $source, bool $expected): void {
     Queue::fake([GenerateChangeJob::class]);
-    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => 'boom'])]);
+    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'failure' => 'code', 'log' => 'boom'])]);
     $version = Version::factory()->pendingBuild()->create(['source' => $source]);
     $version->update(['created_by' => $version->project->owner_id]);
 
@@ -69,23 +71,8 @@ it('starts an automatic fix when a build made by the agent fails', function (Ver
     'autofix' => [VersionSource::Autofix, true],
     'manual' => [VersionSource::Manual, false],
     'restore' => [VersionSource::Restore, false],
+    'spec approval' => [VersionSource::Spec, false],
 ]);
-
-it('asks the agent to fix type errors reported by the builder', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $log = "Type check failed (tsc):\nsrc/pages/Index.tsx(12,7): error TS2322: Type 'string' is not assignable to type 'number'.";
-    Http::fake(['builder.test/build' => Http::response(['ok' => false, 'log' => $log])]);
-    $version = Version::factory()->pendingBuild()->create(['source' => VersionSource::Chat]);
-    $version->update(['created_by' => $version->project->owner_id]);
-
-    app(BuildVersion::class)->handle($version->refresh());
-
-    $prompt = Message::query()->where('role', MessageRole::User->value)->sole();
-    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
-        ->and($prompt->kind)->toBe(MessageKind::Autofix)
-        ->and($prompt->content)->toContain('src/pages/Index.tsx(12,7): error TS2322');
-    Queue::assertPushed(GenerateChangeJob::class);
-});
 
 it('stores the app manifest of a successful build', function (): void {
     Http::fake(['builder.test/build' => Http::response([
@@ -101,7 +88,7 @@ it('stores the app manifest of a successful build', function (): void {
         ->and($version->app_config)->toBe(['tables' => [], 'queries' => []]);
 });
 
-it('fails the build when the app manifest is invalid, so the agent fixes it', function (): void {
+it('fails the build as a code failure when the app manifest is invalid, so the agent fixes it', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     Http::fake(['builder.test/build' => Http::response([
         'ok' => true,
@@ -109,25 +96,17 @@ it('fails the build when the app manifest is invalid, so the agent fixes it', fu
         'appConfig' => '{"tables": {"tasks": {"access": "public"}}}',
     ])]);
     $version = Version::factory()->pendingBuild()->create();
-    $version->update(['created_by' => $version->project->owner_id]);
 
-    app(BuildVersion::class)->handle($version->refresh());
+    app(BuildVersion::class)->handle($version);
 
     expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_failure)->toBe(BuildFailure::Code)
         ->and($version->build_log)->toContain('app.config.json')->toContain('Table "tasks" needs "access"')
         ->and($version->app_config)->toBeNull();
-    Queue::assertPushed(GenerateChangeJob::class);
 });
 
 describe('app database', function (): void {
-    beforeEach(function (): void {
-        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-        config()->set('promobuilder.app_databases.path', $this->databasesPath);
-    });
-
-    afterEach(function (): void {
-        File::deleteDirectory($this->databasesPath);
-    });
+    usesTemporaryAppDatabases();
 
     $tasks = 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;';
 

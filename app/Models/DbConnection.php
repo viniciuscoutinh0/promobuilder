@@ -11,9 +11,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * A house database the gateway reads from, with a read-only login.
- */
 #[Hidden(['password'])]
 final class DbConnection extends Model
 {

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
+use App\Exceptions\Publishing\BuildNotPublishable;
+use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
-use App\Exceptions\Publishing\VersionNotPublishable;
 use App\Models\Project;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
-use Illuminate\Support\Facades\File;
 
 it('points the published app at the version and records the deployment', function (): void {
     $project = Project::factory()->create();
@@ -29,21 +29,17 @@ it('refuses a version whose build did not succeed', function (string $state): vo
     $version = Version::factory()->for($project)->{$state}()->create();
 
     expect(fn () => app(PublishVersion::class)->handle($version, $project->owner))
-        ->toThrow(VersionNotPublishable::class);
+        ->toThrow(BuildNotPublishable::class);
 
     expect($project->refresh()->published_version_id)->toBeNull()
         ->and($project->deployments()->count())->toBe(0);
 })->with(['pendingBuild', 'failedBuild']);
 
 describe('production database', function (): void {
-    beforeEach(function (): void {
-        $this->databasesPath = sys_get_temp_dir().'/promobuilder-db-'.uniqid();
-        config()->set('promobuilder.app_databases.path', $this->databasesPath);
-        $this->tasks = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;'];
-    });
+    usesTemporaryAppDatabases();
 
-    afterEach(function (): void {
-        File::deleteDirectory($this->databasesPath);
+    beforeEach(function (): void {
+        $this->tasks = ['name' => '001_tasks.sql', 'sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;'];
     });
 
     function productionTables(Project $project): array
@@ -93,7 +89,7 @@ describe('production database', function (): void {
         $broken = Version::factory()->for($project)->create(['number' => 2, 'app_migrations' => [['name' => '001_x.sql', 'sql' => 'ALTER TABLE nada ADD COLUMN x TEXT;']]]);
 
         expect(fn () => app(PublishVersion::class)->handle($broken, $project->owner))
-            ->toThrow(VersionNotPublishable::class, '001_x.sql');
+            ->toThrow(ProductionMigrationFailed::class, '001_x.sql');
         expect($project->refresh()->published_version_id)->toBe($live->id);
     });
 });

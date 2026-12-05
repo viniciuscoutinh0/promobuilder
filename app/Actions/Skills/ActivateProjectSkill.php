@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Skills;
 
+use App\Actions\Projects\LockProject;
 use App\Exceptions\Skills\ProjectSkillLimitReached;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Models\AgentSkill;
@@ -24,6 +25,7 @@ final readonly class ActivateProjectSkill
     public function __construct(
         private VisibleCatalogSkillsQuery $visible,
         private ProjectSkillsQuery $active,
+        private LockProject $lockProject,
     ) {}
 
     public function handle(Project $project, AgentSkill $skill, User $actor): void
@@ -33,8 +35,8 @@ final readonly class ActivateProjectSkill
         }
 
         DB::transaction(function () use ($project, $skill, $actor): void {
-            // Lock the project row so two editors cannot both pass the limit.
-            Project::query()->whereKey($project->id)->lockForUpdate()->first(['id']);
+            // Two editors cannot both pass the limit.
+            $this->lockProject->handle($project);
             $active = $this->active->handle($project);
 
             if ($active->contains($skill)) {

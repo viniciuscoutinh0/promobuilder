@@ -7,7 +7,7 @@ namespace App\Actions\Projects;
 use App\Models\Project;
 
 /**
- * Renames a project. The slug, and so the project's address, stays.
+ * The slug, and so the project's address, stays.
  */
 final readonly class RenameProject
 {

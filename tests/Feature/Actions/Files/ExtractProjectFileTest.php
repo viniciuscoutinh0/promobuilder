@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Actions\Files\ExtractProjectFile;
-use App\Enums\FileKind;
 use App\Enums\ProjectFileStatus;
 use App\Models\ProjectFile;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +12,7 @@ beforeEach(fn () => Storage::fake('local'));
 it('keeps the summary and the text of the file and marks it ready', function (): void {
     Storage::disk('local')->put('project-files/1/itens.csv', "item,preço\nCaneta,2.5\n");
     $file = ProjectFile::factory()->processing()->create([
-        'name' => 'itens.csv', 'extension' => 'csv', 'kind' => FileKind::Spreadsheet, 'path' => 'project-files/1/itens.csv',
+        'name' => 'itens.csv', 'extension' => 'csv', 'path' => 'project-files/1/itens.csv',
     ]);
 
     app(ExtractProjectFile::class)->handle($file);

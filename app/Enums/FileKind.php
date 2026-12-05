@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * The kinds of project file a person can upload (docs/design.md, "Arquivos do projeto").
+ * The kinds of project file a person can upload (docs/design.md, "Arquivos do projeto"). The accepted
+ * extensions are the cases of FileType.
  */
 enum FileKind: string
 {
@@ -16,43 +17,24 @@ enum FileKind: string
     case Image = 'image';
 
     /**
-     * Extensions accepted per kind. `.doc` and `.ppt` stay out: the person saves them in the new format.
-     */
-    private const array EXTENSIONS = [
-        'spreadsheet' => ['xlsx', 'xls', 'csv'],
-        'document' => ['docx'],
-        'presentation' => ['pptx'],
-        'pdf' => ['pdf'],
-        'image' => ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'],
-    ];
-
-    public static function fromExtension(string $extension): ?self
-    {
-        $extension = strtolower($extension);
-
-        foreach (self::cases() as $kind) {
-            if (in_array($extension, self::EXTENSIONS[$kind->value], true)) {
-                return $kind;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * @return list<string>
      */
     public static function extensions(): array
     {
-        return array_merge(...array_values(self::EXTENSIONS));
+        return array_map(fn (FileType $type): string => $type->value, FileType::cases());
     }
 
-    /**
-     * SVG is markup: it can carry scripts, so it never goes to the model nor into the app's public folder.
-     */
-    public static function isVectorImage(string $extension): bool
+    public static function acceptedFormats(): string
     {
-        return strtolower($extension) === 'svg';
+        $names = array_map(fn (self $kind): string => $kind->formatName(), self::cases());
+        $last = array_pop($names);
+
+        return implode(', ', $names).' ou '.$last;
+    }
+
+    public static function acceptAttribute(): string
+    {
+        return implode(',', array_map(fn (string $extension): string => '.'.$extension, self::extensions()));
     }
 
     public function label(): string
@@ -63,6 +45,20 @@ enum FileKind: string
             self::Presentation => 'Apresentação',
             self::Pdf => 'PDF',
             self::Image => 'Imagem',
+        };
+    }
+
+    /**
+     * The format's name in "what you may upload" texts.
+     */
+    public function formatName(): string
+    {
+        return match ($this) {
+            self::Spreadsheet => 'Excel',
+            self::Document => 'Word',
+            self::Presentation => 'PowerPoint',
+            self::Pdf => 'PDF',
+            self::Image => 'imagens',
         };
     }
 

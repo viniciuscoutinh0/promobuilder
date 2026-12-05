@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 final readonly class SearchProjectFilesQuery
 {
     /**
-     * The ready files of the project whose text contains the term, ignoring case (ADR 0007: by word, not by meaning).
+     * By word, not by meaning (ADR 0007).
      *
      * @return Collection<int, ProjectFile>
      */

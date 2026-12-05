@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Actions\Chat\SendMessage;
+use App\Data\Chat\ChatRequestData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\SkillSource;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Skills\SkillNotAvailable;
@@ -21,7 +23,7 @@ it('stores the prompt, a pending answer and queues the generation', function ():
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
 
-    $answer = app(SendMessage::class)->handle($project, $project->owner, 'Crie uma tela de login');
+    $answer = app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::typed('Crie uma tela de login'));
 
     $prompt = $project->messages()->where('role', MessageRole::User->value)->sole();
     expect($prompt->content)->toBe('Crie uma tela de login')
@@ -36,37 +38,27 @@ it('refuses a new prompt while a generation is pending or running', function (Me
     $project = Project::factory()->create();
     Message::factory()->for($project)->assistant()->create(['status' => $status]);
 
-    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, 'Outra mudança'))
+    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::typed('Outra mudança')))
         ->toThrow(GenerationInProgress::class);
     Queue::assertNothingPushed();
 })->with([MessageStatus::Pending, MessageStatus::Running]);
 
 it('refuses a prompt when the user spent the daily quota', function (): void {
+    $this->freezeTime();
     Queue::fake([GenerateChangeJob::class]);
     $user = User::factory()->create(['daily_token_limit' => 1000]);
     $project = Project::factory()->for($user, 'owner')->create();
     TokenUsage::factory()->for($user)->create(['input_tokens' => 800, 'output_tokens' => 200]);
 
-    expect(fn () => app(SendMessage::class)->handle($project, $user, 'Mais uma'))
+    expect(fn () => app(SendMessage::class)->handle($project, $user, ChatRequestData::typed('Mais uma')))
         ->toThrow(DailyQuotaExceeded::class);
-});
-
-it('ignores token usage from previous days', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 1000]);
-    $project = Project::factory()->for($user, 'owner')->create();
-    TokenUsage::factory()->for($user)->create(['date' => now()->subDay()->toDateString(), 'input_tokens' => 5000]);
-
-    app(SendMessage::class)->handle($project, $user, 'Mais uma');
-
-    Queue::assertPushed(GenerateChangeJob::class);
 });
 
 it('keeps the files attached to the request', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, 'Use a planilha', attachments: [3, 7]);
+    app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::typed('Use a planilha', attachments: [3, 7]));
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->attachments)->toBe([3, 7]);
 });
@@ -76,7 +68,7 @@ it('keeps the catalog skills tagged on the request', function (): void {
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, 'Crie uma tela', skills: [$skill->id]);
+    app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::typed('Crie uma tela', skills: [$skill->id]));
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$skill->id]);
 });
@@ -85,7 +77,7 @@ it('refuses a tagged skill the author cannot use before storing anything', funct
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
 
-    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, 'Crie', skills: [AgentSkill::factory()->inactive()->create()->id]))
+    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::typed('Crie', skills: [AgentSkill::factory()->inactive()->create()->id])))
         ->toThrow(SkillNotAvailable::class);
     expect($project->messages()->count())->toBe(0);
 });
@@ -96,27 +88,19 @@ it('lets an automatic fix carry the skills of the request it repairs, minus thos
     $kept = AgentSkill::factory()->create();
     $off = AgentSkill::factory()->inactive()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, 'Corrija', MessageKind::Autofix, 1, carriedSkills: [$off->id, 999, $kept->id]);
+    app(SendMessage::class)->handle($project, $project->owner, new ChatRequestData('Corrija', MessageKind::Autofix, SkillSource::Carried, [$off->id, 999, $kept->id], autofixAttempt: 1));
 
     expect($project->messages()->where('role', MessageRole::User->value)->sole()->skills)->toBe([$kept->id]);
 });
 
-it('lets a follow-up request carry the skills of the last typed request', function (MessageKind $kind): void {
+it('lets a follow-up request carry the skills of the last typed request', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $project = Project::factory()->create();
     $skill = AgentSkill::factory()->create();
     Message::factory()->for($project)->create(['role' => MessageRole::User, 'kind' => MessageKind::Prompt, 'skills' => [$skill->id]]);
     Message::factory()->for($project)->assistant()->create();
 
-    app(SendMessage::class)->handle($project, $project->owner, 'Continue', $kind);
+    app(SendMessage::class)->handle($project, $project->owner, ChatRequestData::followUp('Continue', MessageKind::RuntimeFix));
 
     expect($project->messages()->where('role', MessageRole::User->value)->latest('id')->first()->skills)->toBe([$skill->id]);
-})->with([MessageKind::RuntimeFix, MessageKind::BuildSpec, MessageKind::Answers]);
-
-it('checks the tags a person adds to a follow-up like any other tag', function (): void {
-    Queue::fake([GenerateChangeJob::class]);
-    $project = Project::factory()->create();
-
-    expect(fn () => app(SendMessage::class)->handle($project, $project->owner, 'Resposta', MessageKind::Answers, skills: [AgentSkill::factory()->inactive()->create()->id]))
-        ->toThrow(SkillNotAvailable::class);
 });

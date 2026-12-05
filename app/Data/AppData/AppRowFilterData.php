@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace App\Data\AppData;
 
-/**
- * list() of the SDK's table API, already validated against the table's columns.
- */
 final readonly class AppRowFilterData
 {
-    public const array OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'contains', 'startsWith', 'isNull'];
-
     /**
-     * @param  array<string, mixed>  $where  column => value (equality) or {operator: value}
+     * @param  array<string, mixed>  $where
      * @param  list<string>  $select  Columns to return; empty for all.
      * @param  'asc'|'desc'  $direction
      */
@@ -24,4 +19,28 @@ final readonly class AppRowFilterData
         public int $page = 1,
         public int $perPage = 50,
     ) {}
+
+    /**
+     * The filter in a link's query string (the CSV export of the "Banco" panel, read back by
+     * ExportAppTableRequest); the page is left out.
+     *
+     * @return array{where: string, select: string, orderBy: string, order: 'asc'|'desc'}
+     */
+    public function toQuery(): array
+    {
+        return [
+            'where' => (string) json_encode((object) $this->where, JSON_UNESCAPED_UNICODE),
+            'select' => implode(',', $this->select),
+            'orderBy' => $this->orderBy,
+            'order' => $this->direction,
+        ];
+    }
+
+    /**
+     * Rows before the page.
+     */
+    public function offset(): int
+    {
+        return ($this->page - 1) * $this->perPage;
+    }
 }

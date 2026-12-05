@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Actions\Versions\BuildVersion;
-use App\Enums\BuildStatus;
+use App\Actions\Versions\FailBuild;
+use App\Enums\BuildFailure;
 use App\Models\Version;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -17,7 +18,7 @@ final class BuildVersionJob implements ShouldQueue
 
     public int $tries = 4;
 
-    // Above services.builder.timeout (260 s): the HTTP call gives up first.
+    // Above services.builder.timeout: the HTTP call gives up first.
     public int $timeout = 300;
 
     public function __construct(public readonly int $versionId) {}
@@ -43,13 +44,10 @@ final class BuildVersionJob implements ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        Version::query()
-            ->whereKey($this->versionId)
-            ->whereIn('build_status', [BuildStatus::Pending->value, BuildStatus::Building->value])
-            ->update([
-                'build_status' => BuildStatus::Failed->value,
-                'build_log' => 'O serviço de build não respondeu. Tente novamente.',
-                'built_at' => now(),
-            ]);
+        $version = Version::query()->find($this->versionId);
+
+        if ($version !== null) {
+            app(FailBuild::class)->handle($version, BuildFailure::Internal, 'O serviço de build não respondeu. Tente novamente.');
+        }
     }
 }
