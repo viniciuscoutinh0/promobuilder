@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Chat\CancelGeneration;
 use App\Actions\Chat\GenerateChange;
+use App\Actions\Versions\RecordVersion;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Tools\LoadSkill;
 use App\Enums\MessageKind;
@@ -194,6 +195,21 @@ it('marks the answer as failed and discards half-made edits when the agent fails
     expect($this->answer->refresh()->status)->toBe(MessageStatus::Failed)
         ->and($this->project->versions()->count())->toBe(0)
         ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/half.tsx');
+});
+
+it('undoes the commit and fails the answer when recording its version fails', function (): void {
+    $headBefore = app(ProjectWorkspace::class)->head($this->project);
+    $this->mock(RecordVersion::class)->shouldReceive('handle')->andThrow(new RuntimeException('lock wait timeout'));
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/pages/About.tsx', 'content' => 'export default () => null;']),
+        'Criei a página Sobre.',
+    ]);
+
+    expect(fn () => app(GenerateChange::class)->handle($this->prompt, $this->answer))->toThrow(RuntimeException::class, 'lock wait timeout');
+
+    expect($this->answer->refresh()->status)->toBe(MessageStatus::Failed)
+        ->and(app(ProjectWorkspace::class)->head($this->project))->toBe($headBefore)
+        ->and(app(ProjectWorkspace::class)->listFiles($this->project))->not->toContain('src/pages/About.tsx');
 });
 
 it('discards edits left behind by a crashed run before starting', function (): void {

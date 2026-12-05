@@ -44,7 +44,7 @@ final readonly class RecordAnswerOutcome
             $answer = $outcome->answer;
 
             if (Message::query()->whereKey($answer->id)->lockForUpdate()->value('status') !== MessageStatus::Running) {
-                if ($outcome->commitSha !== null) {
+                if ($outcome->commitSha !== null && $outcome->headBefore !== null) {
                     $this->workspace->resetTo($project, $outcome->headBefore);
                 }
 

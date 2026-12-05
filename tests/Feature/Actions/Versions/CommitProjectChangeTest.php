@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Versions\CommitProjectChange;
+use App\Actions\Versions\RecordVersion;
 use App\Enums\MessageStatus;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
@@ -59,6 +60,17 @@ it('discards what the change wrote when it fails', function (): void {
 
     expect($this->workspace->listFiles($this->project))->not->toContain('src/a.ts')
         ->and($this->project->versions()->count())->toBe(1);
+});
+
+it('undoes the commit when recording its version fails', function (): void {
+    $headBefore = $this->workspace->head($this->project);
+    $this->mock(RecordVersion::class)->shouldReceive('handle')->andThrow(new RuntimeException('lock wait timeout'));
+
+    expect(fn () => ($this->commitChange)(fn () => $this->workspace->writeFile($this->project, 'src/a.ts', 'x')))
+        ->toThrow(RuntimeException::class, 'lock wait timeout');
+
+    expect($this->workspace->head($this->project))->toBe($headBefore)
+        ->and($this->workspace->listFiles($this->project))->not->toContain('src/a.ts');
 });
 
 it('refuses while the agent is working on the project', function (): void {

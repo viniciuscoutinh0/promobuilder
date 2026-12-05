@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Chat;
 
 use App\Actions\Autofix\StartAutofix;
+use App\Actions\Versions\CommitAndRecord;
 use App\Ai\AgentRun;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
@@ -32,6 +33,7 @@ final readonly class GenerateChange
         private ProjectSpec $spec,
         private RequestPrompt $requestPrompt,
         private RecordAnswerOutcome $recordOutcome,
+        private CommitAndRecord $commitAndRecord,
         private FailGeneration $failGeneration,
         private RecordTokenUsage $recordTokenUsage,
         private CancellationSignal $cancellation,
@@ -113,10 +115,14 @@ final readonly class GenerateChange
                 return;
             }
 
-            $headBefore = $this->workspace->head($project);
-            $outcome = $interview->policy->planning
-                ? new AnswerOutcomeData($prompt, $answer, $run->result($interview), $headBefore, specDraft: $this->spec->takeDraft($project, $specBefore))
-                : new AnswerOutcomeData($prompt, $answer, $run->result($interview), $headBefore, commitSha: $this->workspace->commit($project, Str::limit($prompt->content, 72)));
+            // The commit and its version go together: a failure recording it undoes the commit too.
+            $recorded = $interview->policy->planning
+                ? $this->recordOutcome->handle($project, new AnswerOutcomeData($prompt, $answer, $run->result($interview), specDraft: $this->spec->takeDraft($project, $specBefore)))
+                : $this->commitAndRecord->handle(
+                    $project,
+                    Str::limit($prompt->content, 72),
+                    fn (?string $sha, string $headBefore): bool => $this->recordOutcome->handle($project, new AnswerOutcomeData($prompt, $answer, $run->result($interview), $sha, $headBefore)),
+                );
         } catch (Throwable $exception) {
             // Stopped by the person while the call was failing: a cancellation, not a failure.
             if ($stopIfRequested()) {
@@ -131,8 +137,7 @@ final readonly class GenerateChange
             throw $exception;
         }
 
-        // From here on the edits are committed: the run counts as completed whatever happens next.
-        if (! $this->recordOutcome->handle($project, $outcome)) {
+        if (! $recorded) {
             $this->stop($project, $prompt, $answer, $run, $run->usage);
 
             return;

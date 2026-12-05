@@ -16,9 +16,9 @@ final readonly class AnswerOutcomeData
         public Message $request,
         public Message $answer,
         public AgentRunResultData $run,
-        /** The HEAD before the run committed, to undo the commit of a run stopped meanwhile. */
-        public string $headBefore,
         public ?string $commitSha = null,
+        /** The HEAD before the commit, to undo the commit of a run stopped meanwhile; set with commitSha. */
+        public ?string $headBefore = null,
         public ?string $specDraft = null,
     ) {}
 }

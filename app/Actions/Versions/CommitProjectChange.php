@@ -25,6 +25,7 @@ final readonly class CommitProjectChange
         private EnsureProjectIdle $ensureIdle,
         private ProjectWorkspace $workspace,
         private RecordVersion $recordVersion,
+        private CommitAndRecord $commitAndRecord,
     ) {}
 
     /**
@@ -50,7 +51,6 @@ final readonly class CommitProjectChange
 
             try {
                 $change();
-                $sha = $this->workspace->commit($project, $commitMessage);
             } catch (Throwable $exception) {
                 // Never leave bytes behind for the next commit to sweep up under another label.
                 $this->workspace->discardChanges($project);
@@ -58,11 +58,13 @@ final readonly class CommitProjectChange
                 throw $exception;
             }
 
-            if ($sha === null && ! $recordUnchanged) {
-                return null;
-            }
+            return $this->commitAndRecord->handle($project, $commitMessage, function (?string $sha, string $headBefore) use ($project, $user, $source, $summary, $recordUnchanged, $messageId): ?Version {
+                if ($sha === null && ! $recordUnchanged) {
+                    return null;
+                }
 
-            return $this->recordVersion->handle($project, $sha ?? $this->workspace->head($project), $source, $summary, $user, $messageId);
+                return $this->recordVersion->handle($project, $sha ?? $headBefore, $source, $summary, $user, $messageId);
+            });
         });
     }
 }
