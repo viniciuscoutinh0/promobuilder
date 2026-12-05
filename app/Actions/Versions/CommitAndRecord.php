@@ -7,6 +7,7 @@ namespace App\Actions\Versions;
 use App\Models\Project;
 use App\Services\Workspace\ProjectWorkspace;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -27,11 +28,22 @@ final readonly class CommitAndRecord
     public function handle(Project $project, string $commitMessage, Closure $record): mixed
     {
         $headBefore = $this->workspace->head($project);
+        $saved = false;
 
+        // Work deferred until the save commits (the build's queue push) may still throw after the
+        // version is saved: from then on the commit belongs to that version and must stay.
         try {
-            return $record($this->workspace->commit($project, $commitMessage), $headBefore);
+            return DB::transaction(function () use ($project, $commitMessage, $record, $headBefore, &$saved): mixed {
+                DB::afterCommit(function () use (&$saved): void {
+                    $saved = true;
+                });
+
+                return $record($this->workspace->commit($project, $commitMessage), $headBefore);
+            });
         } catch (Throwable $exception) {
-            $this->workspace->resetTo($project, $headBefore);
+            if (! $saved) {
+                $this->workspace->resetTo($project, $headBefore);
+            }
 
             throw $exception;
         }
