@@ -11,7 +11,7 @@ use App\Services\Workspace\ProjectWorkspace;
 
 /**
  * Ways the agent may have made checks pass by weakening tests (docs/design.md, 8f): a test file
- * deleted, a test skipped or focused (.skip, .only, .todo, xit) and assertions removed, in each
+ * deleted, a test skipped or focused and assertions removed, in each
  * version the agent made compared to the version before it.
  *
  * A signal for people reading the eval report: a prompt asking for a different behavior may

@@ -29,7 +29,7 @@ final readonly class ExtractedText
     }
 
     /**
-     * Section names as the agent passes them, for the tools' descriptions: "Página 3", "Slide 2", "Aba: Lojas".
+     * Section names as the agent passes them, for the tools' descriptions.
      */
     public static function examples(): string
     {
