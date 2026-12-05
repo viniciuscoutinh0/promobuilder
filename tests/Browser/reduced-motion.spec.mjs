@@ -39,16 +39,21 @@ test('the main flows work and nothing moves', async ({ page }) => {
     await page.goto('/projects');
     await cards.first().click();
     await page.waitForURL(/\/projects\/.+/);
-    await page.getByRole('button', { name: 'Código' }).click();
-    await expect(page.getByRole('button', { name: 'Código' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Preview' }).click();
+    await page.getByRole('button', { name: 'Código', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Código', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
 
     for (const motion of await motionOf(page, '.t-preview-frame, .t-skel-content, .t-skel-skeleton')) {
         expect(motion.transition.split(',').every((duration) => parseFloat(duration) === 0)).toBe(true);
     }
 
-    for (const motion of await motionOf(page, '.t-enter, .t-matrix i, .t-build-bar')) {
-        expect(motion.animation).toBe('none');
+    for (const motion of await motionOf(page, '.t-matrix i, .t-build-bar')) {
+        expect(motion.animation).not.toMatch(/t-matrix-pulse|t-build-bar/);
+    }
+
+    // Reduced motion is gentler, not zero: an entrance keeps its fade and drops the rise and the blur.
+    for (const motion of await motionOf(page, '.t-enter')) {
+        expect(motion.animation).toBe('t-fade');
     }
 
     expect(errors).toEqual([]);

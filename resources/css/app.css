@@ -54,6 +54,13 @@
     }
 }
 
+/* Press feedback (review-animations): a Flux button gives under the finger or the click, so the press
+   reads before the release. Transform only, not when disabled, none with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-flux-button] { transition: scale 160ms var(--ease-out); }
+    [data-flux-button]:not([disabled]):active { scale: var(--scale-medium); }
+}
+
 /* iOS zooms into any field under 16px and never zooms back. Small fields (size="sm", text-xs code fields)
    stay small on desktop and read at 16px under a finger. Unlayered, so it wins over the text utilities. */
 @media (pointer: coarse) {

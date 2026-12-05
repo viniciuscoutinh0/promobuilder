@@ -113,8 +113,8 @@
         <div class="px-3 pt-3" wire:ignore x-data="{ error: null }"
             x-on:message.window="if ($event.origin === @js(\App\Enums\HostKind::Preview->origin($project)) && $event.data?.type === 'promobuilder:runtime-error') error = $event.data"
             x-show="error" x-cloak
-            x-transition:enter="motion-safe:transition-[opacity,translate,filter] motion-safe:duration-(--duration-slow) motion-safe:ease-(--ease-smooth-out)" x-transition:enter-start="opacity-0 motion-safe:translate-y-(--distance-base) motion-safe:blur-(--blur-small)" x-transition:enter-end="opacity-100 translate-y-0 blur-none"
-            x-transition:leave="motion-safe:transition-opacity motion-safe:duration-(--duration-medium) motion-safe:ease-(--ease-smooth-out)" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
+            x-transition:enter="motion-safe:transition-[opacity,translate,filter] motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-smooth-out)" x-transition:enter-start="opacity-0 motion-safe:translate-y-(--distance-base) motion-safe:blur-(--blur-small)" x-transition:enter-end="opacity-100 translate-y-0 blur-none"
+            x-transition:leave="motion-safe:transition-opacity motion-safe:duration-(--duration-quick) motion-safe:ease-(--ease-smooth-out)" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
             <flux:callout variant="danger" icon="bug-ant">
                 <flux:callout.heading>O preview encontrou um erro</flux:callout.heading>
                 <flux:callout.text><span class="line-clamp-2 font-mono text-xs" x-text="error?.message"></span></flux:callout.text>
