@@ -153,7 +153,7 @@
                 <x-chat.composer attachable :skills="$this->skillPicker" class="t-beam" :data-beam-active="$busy" placeholder="Peça uma mudança…"
                     :busy="$busy" :send-disabled="$this->attachmentsPending" :plan-disabled="$openRoundId !== null">
                     <x-slot name="menu">
-                        <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
+                        <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
                         @if ($pendingDraftId !== null)
                             <flux:menu.item icon="document-text" wire:click="editSpec">Editar spec</flux:menu.item>
                         @endif

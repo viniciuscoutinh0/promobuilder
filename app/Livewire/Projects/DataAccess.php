@@ -27,6 +27,9 @@ final class DataAccess extends Component
 
     public const string ONLY_OWNER = 'Só o dono do projeto pode pedir acesso.';
 
+    /** Name of this modal and of the menu items that open it; the agent sends people to it by this name. */
+    public const string TITLE = 'Dados da empresa';
+
     #[Locked]
     public Project $project;
 

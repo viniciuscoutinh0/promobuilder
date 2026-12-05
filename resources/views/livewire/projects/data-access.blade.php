@@ -2,7 +2,7 @@
     <flux:modal name="data-access" class="w-full max-w-2xl">
         <div class="space-y-6">
             <div>
-                <flux:heading size="lg">Dados da empresa</flux:heading>
+                <flux:heading size="lg">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:heading>
                 <flux:text>Tabelas e relatórios dos sistemas da casa que o app pode ler, depois da aprovação de um admin. A IA só usa os aprovados.</flux:text>
             </div>
 

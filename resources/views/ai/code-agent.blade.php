@@ -45,7 +45,7 @@ The platform signs users in and stores data for the app. Never build a login scr
 @endforeach
 
 ## Company data (read-only, approved for this project)
-Load `{{ $datasetsSkill }}` before using them. Never invent other names; if the person needs data that is not listed, tell them to request it in the project's "Dados" tab.
+Load `{{ $datasetsSkill }}` before using them. Never invent other names; if the person needs data that is not listed, tell them to request it in "{{ App\Livewire\Projects\DataAccess::TITLE }}", in the project menu or the chat's "+" menu.
 @if ($datasets->isEmpty() && $queries->isEmpty())
 - No company data is approved for this project yet.
 @endif

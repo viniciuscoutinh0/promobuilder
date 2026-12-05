@@ -12,4 +12,4 @@ Data from Promofarma's systems is available only through the sources an admin ap
 - Every column may be null: type rows with `| null` and render a dash for empty values.
 - Page with `page`/`perPage` and `hasMore`; never load a whole dataset to filter it in the browser.
 - Call them through @tanstack/react-query and show loading, empty and error states.
-- If the person needs data that is not listed, tell them to request it in the project's "Dados" tab, then build the screen with mock data in src/data until it is approved.
+- If the person needs data that is not listed, tell them where to request it (see "Company data" in your instructions), then build the screen with mock data in src/data until it is approved.

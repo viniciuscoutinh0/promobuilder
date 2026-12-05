@@ -12,6 +12,8 @@ use App\Data\Chat\InterviewData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\PlatformSkill;
+use App\Livewire\Projects\DataAccess;
+use App\Livewire\Projects\Header;
 use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Message;
@@ -26,6 +28,7 @@ use App\Services\AppData\AppMigrator;
 use App\Services\Skills\PlatformSkills;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Database\Eloquent\Collection;
+use Livewire\Livewire;
 
 usesTemporaryWorkspaces();
 usesTemporaryAppDatabases();
@@ -70,6 +73,15 @@ it('tells the agent which company data the project may use', function (): void {
         ->toContain('Row: { loja: number | null; total_vendido: number | null }')
         ->not->toContain('salarios')
         ->not->toContain('clientes');
+});
+
+it('sends people who need other company data to the menu item the project shows', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect((codeAgent($project))->instructions())->toContain('request it in "'.DataAccess::TITLE.'"');
+    Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
+        ->assertSeeHtml('>'.DataAccess::TITLE.'</');
 });
 
 it('tells the agent to read the columns of a query that could not be described', function (): void {

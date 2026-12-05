@@ -12,7 +12,7 @@
                         <flux:menu.item icon="pencil">Renomear</flux:menu.item>
                     </flux:modal.trigger>
                 @endif
-                <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">Dados da empresa</flux:menu.item>
+                <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
             </flux:menu>
         </flux:dropdown>
 
