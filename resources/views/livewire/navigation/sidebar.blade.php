@@ -29,7 +29,7 @@
         @if ($this->projects->isNotEmpty())
             <flux:sidebar.group heading="Recentes" class="in-data-flux-sidebar-collapsed-desktop:hidden">
                 @foreach ($this->projects->take(5) as $recent)
-                    <flux:sidebar.item :href="route('projects.show', $recent)" :current="request()->route('project')?->is($recent)" wire:navigate>
+                    <flux:sidebar.item :href="route('projects.show', $recent)" :title="$recent->name" :current="request()->route('project')?->is($recent)" wire:navigate>
                         {{ $recent->name }}
                     </flux:sidebar.item>
                 @endforeach
@@ -56,7 +56,7 @@
         <flux:sidebar.spacer />
 
         <flux:dropdown position="top" align="start">
-            <flux:sidebar.profile :name="auth()->user()->name" :initials="str(auth()->user()->name)->explode(' ')->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('')" />
+            <flux:sidebar.profile :name="auth()->user()->name" :initials="auth()->user()->initials" />
 
             <flux:menu>
                 <flux:menu.item disabled>{{ auth()->user()->email }}</flux:menu.item>

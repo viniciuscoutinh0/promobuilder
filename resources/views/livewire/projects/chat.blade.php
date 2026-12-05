@@ -16,8 +16,8 @@
                 @elseif ($presentation === \App\Enums\MessagePresentation::SentAnswers)
                     <x-chat.answers :questions="$conversation->roundOf($message)->questions" :answers="$message->answers" />
                 @elseif ($presentation === \App\Enums\MessagePresentation::Request)
-                    <div class="flex max-w-[85%] flex-col items-end gap-1.5">
-                        <div class="rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
+                    <div class="flex max-w-[85%] min-w-0 flex-col items-end gap-1.5">
+                        <div class="max-w-full rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line wrap-anywhere text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
                         @if ($message->attachments)
                             <div class="flex flex-wrap justify-end gap-1.5">
                                 @foreach ($message->attachments as $fileId)

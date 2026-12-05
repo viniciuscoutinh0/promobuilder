@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\AppEnvironment;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -45,6 +46,33 @@ final class User extends Authenticatable
             AppEnvironment::cases(),
             fn (AppEnvironment $environment): bool => $this->can('viewAppData', [$project, $environment]),
         ));
+    }
+
+    /**
+     * What an avatar shows: the first letters of the first and last name ("João Pedro Santos Jr." is "JS").
+     * Words that do not start with a letter (an emoji) and name suffixes are skipped; letters are whole
+     * graphemes, so "É" written with a combining accent stays one letter.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function initials(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $words = array_values(array_filter(
+                preg_split('/\s+/u', trim((string) $this->name)) ?: [],
+                fn (string $word): bool => preg_match('/^\p{L}/u', $word) === 1
+                    && ! in_array(mb_strtolower(rtrim($word, '.,')), ['jr', 'sr', 'filho', 'neto', 'ii', 'iii', 'iv'], true),
+            ));
+
+            if ($words === []) {
+                return '';
+            }
+
+            $first = $words[0];
+            $last = count($words) > 1 ? $words[count($words) - 1] : null;
+
+            return mb_strtoupper(grapheme_substr($first, 0, 1).($last !== null ? grapheme_substr($last, 0, 1) : ''));
+        });
     }
 
     /**

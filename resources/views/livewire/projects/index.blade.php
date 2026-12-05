@@ -9,7 +9,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
         <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="max-w-xs" aria-label="Buscar projetos" />
-        <flux:radio.group wire:model.live="filters.scope" variant="segmented" size="sm" aria-label="Quais projetos">
+        <flux:radio.group wire:model.live="filters.scope" variant="segmented" size="sm" aria-label="Quais projetos" class="max-w-full overflow-x-auto">
             @foreach ($scopes as $scope)
                 <flux:radio :value="$scope->value" :label="$scope->label()" />
             @endforeach

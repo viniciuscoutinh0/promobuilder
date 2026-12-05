@@ -14,7 +14,6 @@
         'bg-lime-100 text-lime-700 dark:bg-lime-500/20 dark:text-lime-300',
     ];
     $tone = $tones[$project->id % count($tones)];
-    $initials = fn (string $name): string => (string) str($name)->explode(' ')->filter()->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode('');
 @endphp
 
 <a href="{{ route('projects.show', $project) }}" wire:navigate {{ $attributes->class('group block space-y-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent') }}>
@@ -25,9 +24,9 @@
         @endif
     </div>
     <div class="flex items-start gap-3">
-        <flux:avatar size="sm" circle :name="$project->owner->name" :initials="$initials($project->owner->name)" />
+        <flux:avatar size="sm" circle :name="$project->owner->name" :initials="$project->owner->initials" />
         <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $project->name }}</p>
+            <p class="truncate text-sm font-medium text-zinc-900 dark:text-white" title="{{ $project->name }}">{{ $project->name }}</p>
             <p class="text-sm text-zinc-500 dark:text-zinc-400">Editado {{ $project->updated_at->diffForHumans() }}</p>
         </div>
     </div>

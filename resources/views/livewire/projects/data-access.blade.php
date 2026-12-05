@@ -14,7 +14,7 @@
                         @php($status = $this->statuses[$type.':'.$source->id] ?? null)
                         <div class="flex items-start justify-between gap-4 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" wire:key="{{ $type }}-{{ $source->id }}">
                             <div class="min-w-0">
-                                <div class="font-medium">{{ $source->label }}</div>
+                                <div class="font-medium wrap-anywhere">{{ $source->label }}</div>
                                 @if ($source->description)
                                     <flux:text class="text-sm">{{ $source->description }}</flux:text>
                                 @endif
