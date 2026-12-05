@@ -213,6 +213,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - **Criar projetos:** só usuários ou grupos liberados pelo admin.
 - **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
 - **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
+- **Compartilhar:** botão no cabeçalho do projeto. Todos com acesso veem o dono e os membros; só o dono adiciona pessoas, troca o papel (editor ou visualizador) e remove. Quem abre o app publicado continua sendo escolhido em Publicar.
 - **Apps publicados e preview:** o app redireciona para a plataforma, que autentica no Entra e devolve um código curto. O código vira sessão em cookie restrito ao subdomínio do app. Um único app registration no Entra.
 - **Acesso a app publicado:** o dono escolhe "toda a empresa" ou usuários e grupos específicos. Padrão: só o dono e os editores.
 

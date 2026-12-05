@@ -148,3 +148,12 @@ it('lets owners and editors edit preview data, only owners production data and r
         ->and($admin->can('limitAppData', $project))->toBeTrue()
         ->and($project->owner->can('limitAppData', $project))->toBeFalse();
 });
+
+it('lets only the owner choose whom the project is shared with', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+
+    expect($project->owner->can('manageMembers', $project))->toBeTrue()
+        ->and($editor->can('manageMembers', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('manageMembers', $project))->toBeFalse();
+});

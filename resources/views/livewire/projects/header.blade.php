@@ -18,6 +18,7 @@
 
         <div class="flex shrink-0 items-center gap-1">
         <livewire:projects.data-access :project="$project" />
+        <livewire:projects.members :project="$project" />
         <flux:dropdown position="bottom" align="end">
             <flux:tooltip content="Versões">
                 <flux:button size="sm" variant="ghost" icon="clock" aria-label="Versões" />

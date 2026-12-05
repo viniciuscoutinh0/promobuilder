@@ -1,0 +1,85 @@
+<div>
+    <flux:tooltip content="Compartilhar">
+        <flux:button size="sm" variant="ghost" icon="user-plus" aria-label="Compartilhar" wire:click="open" />
+    </flux:tooltip>
+
+    <flux:modal name="project-members" class="w-full max-w-lg">
+        <div class="space-y-6">
+            <div>
+                <flux:heading size="lg">Compartilhar projeto</flux:heading>
+                <flux:text class="mt-1">Quem abre o app publicado é escolhido em Publicar.</flux:text>
+            </div>
+
+            @if ($this->canManage)
+                <form wire:submit="share" class="flex items-end gap-2">
+                    <div class="min-w-0 flex-1">
+                        <flux:select variant="combobox" wire:model="userId" label="Pessoa" placeholder="Buscar pelo nome">
+                            @foreach ($this->candidates as $candidate)
+                                <flux:select.option :value="$candidate->id" wire:key="candidate-{{ $candidate->id }}">{{ $candidate->name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                    </div>
+                    <flux:select variant="listbox" wire:model="role" label="Papel" class="w-40!">
+                        @foreach ($roles as $option)
+                            <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:button type="submit" variant="primary">Adicionar</flux:button>
+                </form>
+                <flux:error name="userId" />
+                <flux:error name="role" />
+            @endif
+
+            <ul class="divide-y divide-zinc-200 dark:divide-zinc-700">
+                <li class="flex items-center gap-3 py-2">
+                    <flux:avatar size="sm" circle :name="$project->owner->name" />
+                    <div class="min-w-0 flex-1">
+                        <flux:text class="truncate font-medium text-zinc-800! dark:text-white!">{{ $project->owner->name }}</flux:text>
+                        <flux:text class="truncate text-xs">{{ $project->owner->email }}</flux:text>
+                    </div>
+                    <flux:badge size="sm" color="zinc">{{ App\Enums\ProjectRole::Owner->label() }}</flux:badge>
+                </li>
+
+                @foreach ($this->members as $member)
+                    <li class="flex items-center gap-3 py-2" wire:key="member-{{ $member->id }}">
+                        <flux:avatar size="sm" circle :name="$member->user->name" />
+                        <div class="min-w-0 flex-1">
+                            <flux:text class="truncate font-medium text-zinc-800! dark:text-white!">{{ $member->user->name }}</flux:text>
+                            <flux:text class="truncate text-xs">{{ $member->user->email }}</flux:text>
+                        </div>
+
+                        @if ($this->canManage)
+                            <flux:dropdown position="bottom" align="end">
+                                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down">{{ $member->role->label() }}</flux:button>
+                                <flux:menu>
+                                    @foreach ($roles as $option)
+                                        <flux:menu.item wire:click="changeRole({{ $member->id }}, '{{ $option->value }}')" :disabled="$option === $member->role">
+                                            <div>
+                                                <div>{{ $option->label() }}</div>
+                                                <div class="text-xs text-zinc-500">{{ $option->description() }}</div>
+                                            </div>
+                                        </flux:menu.item>
+                                    @endforeach
+                                    <flux:menu.separator />
+                                    <flux:menu.item variant="danger" icon="trash"
+                                        wire:click="remove({{ $member->id }})"
+                                        wire:confirm="Remover {{ $member->user->name }} do projeto?">Remover</flux:menu.item>
+                                </flux:menu>
+                            </flux:dropdown>
+                        @else
+                            <flux:badge size="sm" color="zinc">{{ $member->role->label() }}</flux:badge>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+
+            @if ($this->members->isEmpty())
+                <flux:text class="text-sm">Ainda não compartilhado com ninguém.</flux:text>
+            @endif
+
+            @unless ($this->canManage)
+                <flux:text class="text-sm">{{ App\Livewire\Projects\Members::ONLY_OWNER }}</flux:text>
+            @endunless
+        </div>
+    </flux:modal>
+</div>

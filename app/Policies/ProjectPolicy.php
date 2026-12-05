@@ -51,6 +51,14 @@ final class ProjectPolicy
     }
 
     /**
+     * Choosing the people the project is shared with, and their roles.
+     */
+    public function manageMembers(User $user, Project $project): bool
+    {
+        return $this->isOwner($user, $project);
+    }
+
+    /**
      * Choosing who may open the published app.
      */
     public function manageAppAccess(User $user, Project $project): bool
