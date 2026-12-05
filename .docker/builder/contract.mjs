@@ -12,8 +12,9 @@ export const PLATFORM_FILES = contract.platformFiles;
 // Largest source file the platform writes or edits (agent, code editor, Visual Edits).
 export const MAX_SOURCE_BYTES = contract.maxSourceBytes;
 // Database files of the app (migrations and queries), applied by the platform after the build. The
-// platform writes no file into them above maxFileBytes, the seed migrations of import_spreadsheet
-// included, so every file it accepted builds.
+// platform writes no file into them above maxFileBytes, nor more than maxFiles per folder or
+// maxTotalBytes in all, the seed migrations of import_spreadsheet included, so every file it
+// accepted builds. maxTotalBytes also caps the build's answer, which carries these files.
 export const DB = contract.db;
 // The app's data access rules, returned with every build for the platform to validate. The
 // platform writes none above maxBytes, so a size refusal here never fails a build.

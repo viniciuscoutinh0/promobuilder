@@ -6,6 +6,7 @@ use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Models\Project;
 use App\Services\Builder\BuilderContract;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\File;
 
 usesTemporaryWorkspaces();
 
@@ -86,6 +87,40 @@ it('rejects an app config larger than the builder reads', function (): void {
 
     expect(BuilderContract::appConfigMaxBytes())->toBeLessThan(config('promobuilder.max_file_bytes'))
         ->and(fn () => $workspace->writeFile($project, '/'.BuilderContract::appConfigFile(), $json))->toThrow(InvalidWorkspacePath::class);
+});
+
+it('refuses a database file that would take the folders past what the builder reads', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $seed = str_repeat('-', BuilderContract::maxDbFileBytes());
+    $seeds = intdiv(BuilderContract::maxDbTotalBytes(), BuilderContract::maxDbFileBytes());
+
+    foreach (range(1, $seeds) as $number) {
+        $workspace->writeFile($project, BuilderContract::migrationsDirectory()."/{$number}_seed.sql", $seed, BuilderContract::maxDbFileBytes());
+    }
+
+    expect(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/one_more.sql', 'SELECT 1'))
+        ->toThrow(InvalidWorkspacePath::class, 'database folders')
+        ->and(fn () => $workspace->writeFile($project, BuilderContract::migrationsDirectory().'/1_seed.sql', 'SELECT 1'))->not->toThrow(InvalidWorkspacePath::class)
+        ->and(fn () => $workspace->writeFile($project, 'src/data.sql', 'SELECT 1'))->not->toThrow(InvalidWorkspacePath::class);
+});
+
+it('refuses a database file past the number of files the builder reads per folder', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    $folder = $workspace->path($project).'/'.BuilderContract::queriesDirectory();
+    File::ensureDirectoryExists($folder);
+
+    foreach (range(1, BuilderContract::maxDbFiles()) as $number) {
+        File::put("{$folder}/q{$number}.sql", 'SELECT 1');
+    }
+
+    expect(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/extra.sql', 'SELECT 1'))
+        ->toThrow(InvalidWorkspacePath::class, 'more than')
+        ->and(fn () => $workspace->writeFile($project, BuilderContract::queriesDirectory().'/q1.sql', 'SELECT 2'))->not->toThrow(InvalidWorkspacePath::class);
 });
 
 it('protects build manifests and files the platform generates from writes and deletes', function (string $path): void {

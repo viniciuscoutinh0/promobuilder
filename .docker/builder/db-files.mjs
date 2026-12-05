@@ -6,8 +6,9 @@ import { DB } from "./contract.mjs";
 // {files: {migrations: {name: sql}, queries: {name: sql}}}, or {error} for a folder the platform
 // would not have written.
 export async function readDbFiles(directory) {
-  const { maxFiles, maxFileBytes } = DB;
+  const { maxFiles, maxFileBytes, maxTotalBytes } = DB;
   const files = {};
+  let total = 0;
   for (const kind of ["migrations", "queries"]) {
     const relative = DB[kind];
     files[kind] = {};
@@ -34,6 +35,10 @@ export async function readDbFiles(directory) {
       }
       if (file.size > maxFileBytes) {
         return { error: `${relative}/${name} is larger than ${maxFileBytes} bytes.` };
+      }
+      total += file.size;
+      if (total > maxTotalBytes) {
+        return { error: `${DB.migrations} and ${DB.queries} together are larger than ${maxTotalBytes} bytes.` };
       }
       files[kind][name] = await readFile(path.join(dir, name), "utf8");
     }

@@ -46,6 +46,21 @@ test("accepts a seed migration as large as the platform writes, and refuses a la
   }
 });
 
+test("refuses database folders larger in all than the platform writes", async () => {
+  const files = {};
+  const count = Math.floor(DB.maxTotalBytes / DB.maxFileBytes);
+  for (let i = 0; i < count; i++) {
+    files[`${DB.migrations}/${String(i).padStart(3, "0")}_seed.sql`] = "-".repeat(DB.maxFileBytes);
+  }
+  files[`${DB.queries}/one_more.sql`] = "-".repeat(DB.maxTotalBytes - count * DB.maxFileBytes + 1);
+  const directory = await project(files);
+  try {
+    assert.match((await readDbFiles(directory)).error, /together are larger than/);
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
 test("never follows a committed symlink", async () => {
   const directory = await project({ "secret.sql": "x" });
   try {

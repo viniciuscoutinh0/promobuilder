@@ -7,7 +7,7 @@
   "checker": { "maxArchiveBytes": 31457280, "skippedDirs": ["node_modules", "public", "db"] },
   "timeouts": { "buildMs": 120000, "checkMs": 100000, "checkerMs": 90000 },
   "buildDirs": { "preview": "{project}/{version}", "live": "{project}/live/{version}" },
-  "db": { "migrations": "db/migrations", "queries": "db/queries", "maxFiles": 200, "maxFileBytes": 5242880 },
+  "db": { "migrations": "db/migrations", "queries": "db/queries", "maxFiles": 200, "maxFileBytes": 5242880, "maxTotalBytes": 52428800 },
   "buildFailures": ["code", "typecheck", "tests", "lint", "packages", "timeout", "checker_unavailable", "internal"],
   "visualRefusals": ["not_found", "unparsable", "unsupported"]
 }

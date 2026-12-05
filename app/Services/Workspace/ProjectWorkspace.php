@@ -141,9 +141,40 @@ final readonly class ProjectWorkspace
         }
 
         $absolute = $this->resolve($project, $relativePath);
+        $this->ensureDatabaseFoldersFit($project, $absolute, strlen($contents));
 
         File::ensureDirectoryExists(dirname($absolute));
         File::put($absolute, $contents);
+    }
+
+    /**
+     * The builder refuses database folders with too many .sql files or too many bytes in all: the
+     * write fails now, not the next build.
+     */
+    private function ensureDatabaseFoldersFit(Project $project, string $absolute, int $bytes): void
+    {
+        $root = $this->path($project).'/';
+        $folders = [$root.BuilderContract::migrationsDirectory(), $root.BuilderContract::queriesDirectory()];
+
+        if (! str_ends_with($absolute, '.sql') || ! in_array(dirname($absolute), $folders, true)) {
+            return;
+        }
+
+        $others = array_filter(
+            array_merge(...array_map(fn (string $folder): array => File::glob($folder.'/*.sql'), $folders)),
+            fn (string $path): bool => $path !== $absolute,
+        );
+        $inFolder = array_filter($others, fn (string $path): bool => dirname($path) === dirname($absolute));
+
+        if (count($inFolder) + 1 > BuilderContract::maxDbFiles()) {
+            throw InvalidWorkspacePath::tooManyFiles(Str::after(dirname($absolute), $root), BuilderContract::maxDbFiles());
+        }
+
+        $total = $bytes + array_sum(array_map(fn (string $path): int => (int) File::size($path), $others));
+
+        if ($total > BuilderContract::maxDbTotalBytes()) {
+            throw InvalidWorkspacePath::foldersTooLarge($total, BuilderContract::maxDbTotalBytes());
+        }
     }
 
     public function deleteFile(Project $project, string $relativePath): void
