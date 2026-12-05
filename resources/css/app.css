@@ -35,6 +35,33 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Phones (mobile-native). The app shell scrolls inside its own panels, so the page must not rubber-band
+   or pull-to-refresh (a reload drops the chat state). Taps fire at once (no double-tap-zoom wait), without
+   the browser's gray flash, and holding a control does not select its label. */
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        overscroll-behavior: none;
+    }
+    :where(button, a, label, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+        touch-action: manipulation;
+    }
+    :where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+
+/* iOS zooms into any field under 16px and never zooms back. Small fields (size="sm", text-xs code fields)
+   stay small on desktop and read at 16px under a finger. Unlayered, so it wins over the text utilities. */
+@media (pointer: coarse) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select) {
+        font-size: max(16px, 1em);
+    }
+}
+
 /* Flux sizes the composer's textarea from its `rows` in JS, after the page shows: a textarea without
    `rows` paints at the browser's 2 lines first and grows when the script boots. Reserve the final
    height from the first paint (lines + the textarea's py-1.5). The default of 2 rows needs nothing. */

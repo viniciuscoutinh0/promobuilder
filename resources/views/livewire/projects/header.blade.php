@@ -24,7 +24,7 @@
                 <flux:button size="sm" variant="ghost" icon="clock" aria-label="Versões" />
             </flux:tooltip>
 
-            <flux:menu class="max-h-96 w-md max-w-[calc(100vw-1rem)] overflow-y-auto">
+            <flux:menu class="max-h-96 w-md max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain">
                 @foreach ($this->versions as $version)
                     <flux:menu.item wire:key="version-{{ $version->id }}"
                         :disabled="! $this->canEdit || $version->id === $project->current_version_id"

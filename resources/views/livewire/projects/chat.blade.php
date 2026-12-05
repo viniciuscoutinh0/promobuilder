@@ -1,5 +1,5 @@
 <div class="flex min-h-0 flex-1 flex-col">
-    <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" id="chat-messages"
+    <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4" id="chat-messages"
         x-data="{ ready: false }" x-init="$el.scrollTop = $el.scrollHeight; $nextTick(() => ready = true)"
         x-effect="$wire.liveContent; $nextTick(() => $el.scrollTop = $el.scrollHeight)">
         @forelse ($conversation->messages as $message)
@@ -126,7 +126,8 @@
         </div>
     @endif
 
-    <div class="p-3">
+    {{-- The composer is the bottom edge on phones: keep it above the home indicator. --}}
+    <div class="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
         @if ($this->canEdit)
             <form wire:submit="send">
                 @if ($this->attachedFiles->isNotEmpty())

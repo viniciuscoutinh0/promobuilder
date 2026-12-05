@@ -29,7 +29,7 @@
 
         <flux:modal :name="$modal" class="w-full max-w-lg">
             <flux:heading size="lg">Detalhes</flux:heading>
-            <div class="mt-4 max-h-[70vh] space-y-3 overflow-y-auto pe-1">
+            <div class="mt-4 max-h-[70dvh] space-y-3 overflow-y-auto overscroll-contain pe-1">
                 @foreach ($entries as $entry)
                     @if ($entry['type'] === \App\Enums\ActivityEntryType::Tool->value)
                         <div class="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-300">

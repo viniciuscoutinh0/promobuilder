@@ -1,6 +1,9 @@
  <head>
      <meta charset="utf-8">
-     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+     {{-- The phone's status bar takes the color of the mobile header (white / zinc-900); Flux follows the OS theme. --}}
+     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18181b">
 
      <title>
          {{ $title ?? config('app.name') }}

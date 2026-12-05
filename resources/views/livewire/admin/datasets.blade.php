@@ -69,7 +69,7 @@
 
             @if ($this->sourceColumns !== [])
                 <flux:checkbox.group wire:model="form.columns" label="Colunas expostas">
-                    <div class="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto">
+                    <div class="grid max-h-60 grid-cols-2 gap-2 overflow-y-auto overscroll-contain">
                         @foreach ($this->sourceColumns as $column => $type)
                             <flux:checkbox :value="$column" :label="$column" :description="$type->label()" />
                         @endforeach

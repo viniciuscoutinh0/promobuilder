@@ -9,7 +9,7 @@
             @endif
         </div>
         @isset($actions)
-            <div {{ $actions->attributes->class('flex gap-2') }}>{{ $actions }}</div>
+            <div {{ $actions->attributes->class('flex max-w-full flex-wrap gap-2') }}>{{ $actions }}</div>
         @endisset
     </div>
 

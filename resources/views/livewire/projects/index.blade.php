@@ -34,7 +34,7 @@
             @endif
         </div>
     @else
-        <div class="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($this->projects as $project)
                 <x-projects.card :project="$project" wire:key="project-{{ $project->id }}" />
             @endforeach

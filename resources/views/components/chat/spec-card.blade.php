@@ -23,7 +23,7 @@
                     <flux:icon.chevron-down variant="micro" class="size-4 motion-safe:transition-transform motion-safe:duration-(--duration-fast) motion-safe:ease-(--ease-smooth-out)" x-bind:class="open && 'rotate-180'" />
                     <span x-text="open ? 'Esconder a spec' : 'Ver a spec'"></span>
                 </flux:button>
-                <div x-show="open" x-collapse.duration.250ms class="mt-2 max-h-96 overflow-y-auto">
+                <div x-show="open" x-collapse.duration.250ms class="mt-2 max-h-96 overflow-y-auto overscroll-contain">
                     <x-chat.markdown :text="$message->spec_draft" />
                 </div>
             </div>
