@@ -16,7 +16,7 @@ use Laravel\Ai\Responses\Data\ToolCall;
 usesTemporaryWorkspaces();
 
 beforeEach(function (): void {
-    $this->root = sys_get_temp_dir().'/promobuilder-evals-'.uniqid();
+    $this->root = temporaryDirectory('promobuilder-evals-');
     config()->set('promobuilder.evals.cases_path', $this->root.'/cases');
     config()->set('promobuilder.evals.reports_path', $this->root.'/reports');
     config()->set('promobuilder.evals.user_email', 'evals@promobuilder.test');
@@ -29,10 +29,6 @@ beforeEach(function (): void {
     File::ensureDirectoryExists($this->root.'/cases');
     File::put($this->root.'/cases/01-produtos.yaml', "name: Produtos\nprompts: [Crie um cadastro de produtos]\nexpect:\n  contains: [Produtos]\n");
     File::put($this->root.'/cases/02-estoque.yaml', "name: Estoque\nprompts: [Crie um controle de estoque]\n");
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->root);
 });
 
 it('does nothing unless the person confirms the token spend', function (): void {

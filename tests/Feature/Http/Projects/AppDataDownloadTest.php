@@ -11,12 +11,13 @@ use App\Models\ProjectMember;
 use App\Models\User;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
 
 usesTemporaryAppDatabases();
 
 beforeEach(function (): void {
+    // Downloads are copied under storage/ first; sent files delete themselves, test responses are never sent.
+    $this->app->useStoragePath(temporaryDirectory('storage-'));
     $this->project = Project::factory()->create();
 
     foreach (AppEnvironment::cases() as $environment) {
@@ -24,11 +25,6 @@ beforeEach(function (): void {
         app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_t.sql', 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, created_at TEXT, updated_at TEXT) STRICT;')]);
         $db->exec("INSERT INTO tasks (title) VALUES ('{$environment->value} A'), ('{$environment->value} B')");
     }
-});
-
-afterEach(function (): void {
-    // Sent files delete themselves after sending; test responses are never sent.
-    File::cleanDirectory(storage_path('app/private/database-downloads'));
 });
 
 function csvUrl(Project $project, string $environment, array $query = []): string

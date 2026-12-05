@@ -7,12 +7,8 @@ use App\Services\Skills\PlatformSkills;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
-    $this->skillsPath = sys_get_temp_dir().'/promobuilder-skills-'.uniqid();
+    $this->skillsPath = temporaryDirectory('promobuilder-skills-');
     config()->set('promobuilder.agent_skills_path', $this->skillsPath);
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->skillsPath);
 });
 
 function skill(string $directory, string $contents): void

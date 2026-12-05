@@ -52,7 +52,7 @@ it('refuses a file that does not fit in the project storage', function (): void 
 
 it('refuses a file whose contents are not what its extension says', function (): void {
     // A real upload: its MIME type comes from the bytes (fake uploads report it from the name).
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto, não uma imagem');
+    file_put_contents($path = temporaryFile('upload-'), 'só texto, não uma imagem');
     $text = new UploadedFile($path, 'tela.png', null, null, true);
 
     expect(fn () => app(StoreProjectFile::class)->handle($this->project, $this->project->owner, $text))

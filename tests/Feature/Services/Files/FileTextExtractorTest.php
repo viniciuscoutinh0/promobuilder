@@ -9,9 +9,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-beforeEach(fn () => $this->dir = sys_get_temp_dir().'/extract-'.uniqid().'-');
-
-afterEach(fn () => array_map('unlink', glob($this->dir.'*') ?: []));
+beforeEach(fn () => $this->dir = temporaryDirectory('extract-').'/');
 
 /**
  * @param  array<string, string>  $entries

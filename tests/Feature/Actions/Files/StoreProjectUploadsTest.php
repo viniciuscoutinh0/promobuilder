@@ -16,7 +16,7 @@ beforeEach(function (): void {
 
 it('keeps every file it can and tells why each of the others was refused', function (): void {
     $project = Project::factory()->create();
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto');
+    file_put_contents($path = temporaryFile('upload-'), 'só texto');
 
     $stored = app(StoreProjectUploads::class)->handle($project, $project->owner, [
         UploadedFile::fake()->createWithContent('lojas.csv', "loja\nCentro\n"),

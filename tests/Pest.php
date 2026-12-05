@@ -19,7 +19,7 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)
     ->afterEach(function (): void {
         foreach ($GLOBALS['temporaryFiles'] ?? [] as $path) {
-            File::delete($path);
+            is_dir($path) ? File::deleteDirectory($path) : File::delete($path);
         }
 
         $GLOBALS['temporaryFiles'] = [];
@@ -32,6 +32,18 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)
 function temporaryFile(string $prefix): string
 {
     $path = (string) tempnam(sys_get_temp_dir(), $prefix);
+    $GLOBALS['temporaryFiles'][] = $path;
+
+    return $path;
+}
+
+/**
+ * A new empty folder in the system temp folder, deleted with its contents after the test.
+ */
+function temporaryDirectory(string $prefix): string
+{
+    $path = sys_get_temp_dir().'/'.uniqid($prefix, true);
+    File::ensureDirectoryExists($path);
     $GLOBALS['temporaryFiles'][] = $path;
 
     return $path;

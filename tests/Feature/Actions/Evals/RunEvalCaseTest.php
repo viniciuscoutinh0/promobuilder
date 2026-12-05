@@ -318,7 +318,7 @@ it('also stops when a streamed response only says the credits are over', functio
 
 it('uploads the case files to the project and attaches them to the first prompt', function (): void {
     Storage::fake('local');
-    config()->set('promobuilder.evals.cases_path', $cases = sys_get_temp_dir().'/eval-cases-'.uniqid());
+    config()->set('promobuilder.evals.cases_path', $cases = temporaryDirectory('eval-cases-'));
     File::ensureDirectoryExists("{$cases}/fixtures");
     file_put_contents("{$cases}/fixtures/lojas.csv", "loja,meta\nCentro,1000\n");
     builderAnswers(['ok' => true, 'log' => '']);
@@ -331,5 +331,4 @@ it('uploads the case files to the project and attaches them to the first prompt'
         ->and($file->status)->toBe(ProjectFileStatus::Ready)
         ->and(Message::query()->where('role', MessageRole::User->value)->oldest('id')->first()->attachments)->toBe([$file->id]);
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'lojas.csv'));
-    File::deleteDirectory($cases);
 });

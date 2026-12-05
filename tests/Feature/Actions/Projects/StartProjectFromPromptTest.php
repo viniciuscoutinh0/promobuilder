@@ -78,7 +78,7 @@ it('keeps the attached files in the new project, reads them and attaches them to
 
 it('creates the project and reports a file it could not keep', function (): void {
     Storage::fake('local');
-    file_put_contents($path = sys_get_temp_dir().'/'.uniqid().'.png', 'só texto');
+    file_put_contents($path = temporaryFile('upload-'), 'só texto');
 
     $started = app(StartProjectFromPrompt::class)->handle(User::factory()->creator()->create(), 'Um app', planMode: false, uploads: [new UploadedFile($path, 'tela.png', null, null, true)]);
 

@@ -163,11 +163,10 @@ it('copies a file from outside into the project, byte for byte, refusing paths o
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);
     $workspace->initialize($project);
-    file_put_contents($source = sys_get_temp_dir().'/logo-'.uniqid().'.png', "\x89PNG\x00binario");
+    file_put_contents($source = temporaryFile('logo-'), "\x89PNG\x00binario");
 
     $workspace->copyInto($project, 'public/images/logo.png', $source);
 
     expect(file_get_contents($workspace->path($project).'/public/images/logo.png'))->toBe("\x89PNG\x00binario");
     expect(fn () => $workspace->copyInto($project, '../fora.png', $source))->toThrow(InvalidWorkspacePath::class);
-    unlink($source);
 });

@@ -11,14 +11,10 @@ use Illuminate\Support\Facades\File;
 use Laravel\Ai\Tools\Request;
 
 beforeEach(function (): void {
-    $this->skillsPath = sys_get_temp_dir().'/promobuilder-skills-'.uniqid();
+    $this->skillsPath = temporaryDirectory('promobuilder-skills-');
     config()->set('promobuilder.agent_skills_path', $this->skillsPath);
     File::ensureDirectoryExists($this->skillsPath.'/forms');
     File::put($this->skillsPath.'/forms/SKILL.md', "---\nname: forms\ndescription: Build forms.\n---\n# Forms\nUse zod.\n");
-});
-
-afterEach(function (): void {
-    File::deleteDirectory($this->skillsPath);
 });
 
 it('gives the agent the instructions of a skill', function (): void {
