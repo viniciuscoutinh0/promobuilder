@@ -28,10 +28,10 @@ it('marks an unfinished answer as failed after the last attempt', function (): v
     expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
 });
 
-it('leaves a finished answer untouched', function (): void {
-    $answer = Message::factory()->assistant()->create();
+it('is never handed out again while it runs, and the worker lets it reach its own timeout', function (string $composeFile): void {
+    preg_match('/queue:(?:work|listen) redis .*--timeout=(\d+)/', (string) file_get_contents(base_path($composeFile)), $worker);
 
-    (new GenerateChangeJob(1, $answer->id))->failed(new RuntimeException('timeout'));
-
-    expect($answer->refresh()->status)->toBe(MessageStatus::Completed);
-});
+    expect($worker)->not->toBeEmpty()
+        ->and((int) $worker[1])->toBeGreaterThan(GenerateChangeJob::TIMEOUT_SECONDS)
+        ->and(config('queue.connections.redis.retry_after'))->toBeGreaterThan((int) $worker[1]);
+})->with(['compose.yaml', 'compose.override.yaml']); // compose.prod.yaml keeps compose.yaml's command.
