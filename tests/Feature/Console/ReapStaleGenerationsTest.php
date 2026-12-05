@@ -8,7 +8,7 @@ use App\Models\Message;
 usesTemporaryWorkspaces();
 
 it('fails stale answers', function (): void {
-    $stale = Message::factory()->pending()->create(['updated_at' => now()->subHour()]);
+    $stale = Message::factory()->pending()->create(['status' => MessageStatus::Running, 'updated_at' => now()->subHour()]);
 
     $this->artisan('promobuilder:reap-stale-generations')->assertSuccessful();
 

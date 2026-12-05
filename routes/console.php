@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schedule;
 
-// Runs past GenerateChangeJob's timeout are dead (FailStaleGenerations::DEAD_AFTER_MINUTES).
+// Fails answers whose run died or whose job was lost (ages in FailStaleGenerations).
 Schedule::command('promobuilder:reap-stale-generations')
     ->everyFiveMinutes()
     ->withoutOverlapping()
