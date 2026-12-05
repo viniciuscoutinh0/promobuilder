@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Chat\AnswerQuestions;
 use App\Data\Chat\AnswerData;
+use App\Data\Chat\ChatRequestData;
 use App\Enums\MessageKind;
 use App\Exceptions\Chat\InvalidAnswers;
 use App\Jobs\GenerateChangeJob;
@@ -51,6 +52,7 @@ it('refuses answers the questionnaire would not send', function (array $answers)
     'an option of another question' => [['q1' => ['options' => ['q2o1'], 'other' => null], 'q2' => ['options' => ['q2o1'], 'other' => null]]],
     'two answers to a single choice' => [['q1' => ['options' => ['q1o1', 'q1o2'], 'other' => null], 'q2' => ['options' => ['q2o1'], 'other' => null]]],
     'an option and free text in a single choice' => [['q1' => ['options' => ['q1o1'], 'other' => 'x'], 'q2' => ['options' => ['q2o1'], 'other' => null]]],
+    'free text longer than a typed request' => [['q1' => ['options' => [], 'other' => str_repeat('a', ChatRequestData::MAX_TEXT + 1)], 'q2' => ['options' => ['q2o1'], 'other' => null]]],
 ]);
 
 it('refuses a round that was already answered', function (): void {

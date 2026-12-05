@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
+use App\Data\Chat\ChatRequestData;
 use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
@@ -28,7 +29,7 @@ final class Create extends Component
     use TagsSkills;
     use WithFileUploads;
 
-    #[Validate('required|string|max:4000')]
+    #[Validate('required|string|max:'.ChatRequestData::MAX_TEXT)]
     public string $prompt = '';
 
     /**

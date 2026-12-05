@@ -10,6 +10,12 @@ use App\Enums\SkillSource;
 final readonly class ChatRequestData
 {
     /**
+     * Longest text a person sends the agent in one go (a typed request, an answer in their own
+     * words): it is stored and sent again with every later prompt.
+     */
+    public const int MAX_TEXT = 4000;
+
+    /**
      * @param  list<int>  $skills  Catalog skills for SkillSource::Tagged or Carried; ignored otherwise.
      * @param  list<int>  $attachments  Ids of the project files attached to the request.
      * @param  array<string, AnswerData>|null  $answers  By question id, for MessageKind::Answers.

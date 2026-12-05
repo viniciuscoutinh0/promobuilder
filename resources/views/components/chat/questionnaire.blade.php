@@ -125,7 +125,7 @@
                         </span>
                     </button>
                     <div x-show="answers[q.id].otherOn" x-collapse.duration.250ms>
-                        <flux:textarea x-model="answers[q.id].other" ::data-other="q.id" rows="2" maxlength="1000" class="mt-2" placeholder="Sua resposta" aria-label="Sua resposta" />
+                        <flux:textarea x-model="answers[q.id].other" ::data-other="q.id" rows="2" maxlength="{{ App\Data\Chat\ChatRequestData::MAX_TEXT }}" class="mt-2" placeholder="Sua resposta" aria-label="Sua resposta" />
                     </div>
                 </div>
             </div>

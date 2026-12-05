@@ -16,6 +16,7 @@ use App\Actions\Chat\SendTypedRequest;
 use App\Actions\Chat\UpdateSpecDraft;
 use App\Actions\Feedback\RateAnswer;
 use App\Actions\Feedback\RemoveAnswerRating;
+use App\Data\Chat\ChatRequestData;
 use App\Data\Chat\ConversationData;
 use App\Data\Chat\GenerationUpdateData;
 use App\Enums\FeedbackRating;
@@ -75,7 +76,7 @@ final class Chat extends Component
      */
     public string $specDraft = '';
 
-    #[Validate('required|string|max:4000')]
+    #[Validate('required|string|max:'.ChatRequestData::MAX_TEXT)]
     public string $prompt = '';
 
     /**

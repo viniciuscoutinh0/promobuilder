@@ -63,6 +63,10 @@ final readonly class AnswerQuestions
         $options = array_values(array_unique(array_map('strval', (array) ($answer['options'] ?? []))));
         $other = is_string($answer['other'] ?? null) && trim($answer['other']) !== '' ? trim($answer['other']) : null;
 
+        if ($other !== null && mb_strlen($other) > ChatRequestData::MAX_TEXT) {
+            throw InvalidAnswers::because("question {$question->id} has an answer longer than ".ChatRequestData::MAX_TEXT.' characters');
+        }
+
         if (array_diff($options, $question->optionIds()) !== []) {
             throw InvalidAnswers::because("question {$question->id} has an unknown option");
         }
