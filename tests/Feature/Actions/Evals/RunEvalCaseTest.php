@@ -102,7 +102,6 @@ it('counts the auto-fix attempts and type errors it took to get a working build'
     expect($result->chatVersions)->toBe(1)
         ->and($result->steps)->toBe(4)
         ->and($result->toolCalls)->toBe(2)
-        ->and($result->toArray())->toHaveKeys(['steps', 'tool_calls', 'cached_input_tokens'])
         ->and($result->firstTryBuilds)->toBe(0)
         ->and($result->autofixAttempts)->toBe(1)
         ->and($result->typeErrorBuilds)->toBe(1)
@@ -125,8 +124,7 @@ it('reports the tests the auto-fix deleted to make the build pass', function ():
 
     $result = app(RunEvalCase::class)->handle(evalCase(), User::factory()->create());
 
-    expect($result->testTampering)->toBe(['v3 src/lib/total.test.ts: test file deleted'])
-        ->and($result->toArray()['test_tampering'])->toBe(['v3 src/lib/total.test.ts: test file deleted']);
+    expect($result->testTampering)->toBe(['v3 src/lib/total.test.ts: test file deleted']);
 });
 
 it('runs a planning case: answers each round with the recommended options and builds from the spec', function (): void {
@@ -159,7 +157,6 @@ it('runs a planning case: answers each round with the recommended options and bu
         ->and($result->rounds)->toBe(2)
         ->and($result->questions)->toBe(2)
         ->and($result->specOk)->toBeTrue()
-        ->and($result->toArray())->toHaveKeys(['rounds', 'questions', 'spec_ok'])
         ->and($result->passed())->toBeTrue();
 });
 

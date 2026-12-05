@@ -39,12 +39,21 @@ it('offers the SDK exactly the operators the gateway accepts on app tables and d
         ->and($datasets)->toBe(operatorValues(FilterOperator::forDatasets()));
 });
 
-it('documents every operator in the agent skills', function (string $skill, array $operators): void {
+it('documents exactly the operators of each path in the agent skills', function (string $skill, array $operators): void {
     $text = (string) file_get_contents(dirname(__DIR__, 3)."/resources/agent-skills/{$skill}/SKILL.md");
 
-    foreach ($operators as $operator) {
-        expect($text)->toContain($operator->value);
+    // The `where` syntax: `column: { eq | ne | …: value }`, `column: { in: [values] }`.
+    preg_match_all('/column: \{ ([^}]+) \}/', $text, $blocks);
+    $documented = [];
+    foreach ($blocks[1] as $block) {
+        foreach (explode('|', (string) preg_replace('/:.*$/', '', $block)) as $name) {
+            $documented[] = trim($name);
+        }
     }
+    $documented = array_values(array_unique($documented));
+    sort($documented);
+
+    expect($documented)->toBe(operatorValues($operators));
 })->with([
     'app tables' => ['sqlite-data', FilterOperator::forAppTables()],
     'datasets' => ['company-datasets', FilterOperator::forDatasets()],

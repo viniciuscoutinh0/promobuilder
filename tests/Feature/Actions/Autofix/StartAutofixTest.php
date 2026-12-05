@@ -120,7 +120,7 @@ it('skips failures the agent cannot fix', function (BuildFailure $failure): void
     $version->update(['created_by' => $version->project->owner_id]);
 
     expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
-})->with(array_filter(BuildFailure::cases(), fn (BuildFailure $failure): bool => ! $failure->agentCanFix()));
+})->with([BuildFailure::Packages, BuildFailure::Timeout, BuildFailure::CheckerUnavailable, BuildFailure::Internal]);
 
 it('still fixes any failure when a person asks for it', function (): void {
     Queue::fake([GenerateChangeJob::class]);

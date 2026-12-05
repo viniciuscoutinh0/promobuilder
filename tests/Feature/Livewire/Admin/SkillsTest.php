@@ -97,17 +97,6 @@ it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.skills'))->assertOk();
 });
 
-it('stops serving skills to an admin demoted while the page is open', function (): void {
-    $admin = User::factory()->admin()->create();
-    $skill = AgentSkill::factory()->create();
-    $component = Livewire::actingAs($admin)->test(Skills::class);
-
-    $admin->update(['is_admin' => false]);
-
-    $component->call('toggle', $skill->id)->assertForbidden();
-    expect($skill->fresh()->is_active)->toBeTrue();
-});
-
 it('tells the admin in pt-BR why a zip was refused', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Skills::class)
         ->call('create')

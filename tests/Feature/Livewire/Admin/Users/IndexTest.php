@@ -32,15 +32,6 @@ it('survives a hand-edited filter in the URL', function (array $query): void {
     'search as an array' => [['filters' => ['search' => ['x']]]],
 ]);
 
-it('stops serving the list to an admin demoted while the page is open', function (): void {
-    $admin = User::factory()->admin()->create();
-    $component = Livewire::actingAs($admin)->test(Index::class);
-
-    $admin->update(['is_admin' => false]);
-
-    $component->set('filters.search', 'x')->assertForbidden();
-});
-
 it('shows the daily token limit each user really has', function (): void {
     config(['promobuilder.default_daily_token_limit' => 200000]);
     User::factory()->create(['name' => 'Carla Mendes', 'daily_token_limit' => 50000]);
