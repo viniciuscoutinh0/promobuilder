@@ -59,6 +59,15 @@
 @media (prefers-reduced-motion: no-preference) {
     [data-flux-button] { transition: scale 160ms var(--ease-out); }
     [data-flux-button]:not([disabled]):active { scale: var(--scale-medium); }
+    /* Hand-built pressables (a project card, a questionnaire option): the same press, a little subtler for a
+       large surface. The color swap of a hover or a pick eases plainly; the press eases out. */
+    .t-press {
+        transition:
+            scale 160ms var(--ease-out),
+            border-color var(--duration-quick) ease,
+            background-color var(--duration-quick) ease;
+    }
+    .t-press:active { scale: var(--scale-small); }
 }
 
 /* iOS zooms into any field under 16px and never zooms back. Small fields (size="sm", text-xs code fields)
