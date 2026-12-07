@@ -35,3 +35,8 @@ it('lists the five most recent projects and searches all of them', function (): 
     Livewire::actingAs($user)->test(Sidebar::class)
         ->assertSeeInOrder(['Recentes', 'Projeto 1', 'Projeto 5', 'Buscar projetos', 'Projeto 6']);
 });
+
+it('groups the admin pages into people, data and the AI agent', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
+        ->assertSeeInOrder(['Admin', 'Pessoas', 'Usuários', 'Grupos', 'Dados', 'Conexões', 'Datasets', 'Queries', 'Acessos', 'Agente de IA', 'Modelos de IA', 'Habilidades', 'Análise dos chats', 'Feedback']);
+});

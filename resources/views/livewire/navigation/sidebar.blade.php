@@ -40,22 +40,36 @@
         @endif
 
         @can('admin')
-            <flux:sidebar.group heading="Admin" class="in-data-flux-sidebar-collapsed-desktop:mt-0">
-                <flux:sidebar.item icon:variant="mini" icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>Usuários</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>Grupos</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="chart-bar" :href="route('admin.chats.index')" :current="request()->routeIs('admin.chats.*')" wire:navigate>Análise dos chats</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>Feedback</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="sparkles" :href="route('admin.skills')" :current="request()->routeIs('admin.skills')" wire:navigate>Habilidades</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="cpu-chip" :href="route('admin.models')" :current="request()->routeIs('admin.models')" wire:navigate>Modelos de IA</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="server-stack" :href="route('admin.connections')" :current="request()->routeIs('admin.connections')" wire:navigate>Conexões</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="table-cells" :href="route('admin.datasets')" :current="request()->routeIs('admin.datasets')" wire:navigate>Datasets</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="code-bracket" :href="route('admin.queries')" :current="request()->routeIs('admin.queries')" wire:navigate>Queries</flux:sidebar.item>
-                <flux:sidebar.item icon:variant="mini" icon="key" :href="route('admin.grants')" :current="request()->routeIs('admin.grants')" wire:navigate
-                    :badge="$this->pendingGrants > 0 ? $this->pendingGrants : null"
-                    :aria-label="$this->pendingGrants > 0 ? 'Acessos, '.$this->pendingGrants.' pedidos aguardando' : null">
-                    Acessos
-                </flux:sidebar.item>
-            </flux:sidebar.group>
+            {{-- Each group opens on its own pages; Dados also while data access requests wait, so their
+                 count shows. Collapsed, each group is a menu on hover: a heading group would hide them. --}}
+            <flux:sidebar.nav>
+                <div class="px-3 py-2 text-sm leading-none font-medium text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden">Admin</div>
+                <flux:sidebar.group expandable heading="Pessoas" icon="users" icon:variant="mini"
+                    :expanded="request()->routeIs('admin.users.*', 'admin.groups')">
+                    <flux:sidebar.item :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>Usuários</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>Grupos</flux:sidebar.item>
+                </flux:sidebar.group>
+
+                <flux:sidebar.group expandable heading="Dados" icon="circle-stack" icon:variant="mini"
+                    :expanded="request()->routeIs('admin.connections', 'admin.datasets', 'admin.queries', 'admin.grants') || $this->pendingGrants > 0">
+                    <flux:sidebar.item :href="route('admin.connections')" :current="request()->routeIs('admin.connections')" wire:navigate>Conexões</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.datasets')" :current="request()->routeIs('admin.datasets')" wire:navigate>Datasets</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.queries')" :current="request()->routeIs('admin.queries')" wire:navigate>Queries</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.grants')" :current="request()->routeIs('admin.grants')" wire:navigate
+                        :badge="$this->pendingGrants > 0 ? $this->pendingGrants : null"
+                        :aria-label="$this->pendingGrants > 0 ? 'Acessos, '.$this->pendingGrants.' pedidos aguardando' : null">
+                        Acessos
+                    </flux:sidebar.item>
+                </flux:sidebar.group>
+
+                <flux:sidebar.group expandable heading="Agente de IA" icon="sparkles" icon:variant="mini"
+                    :expanded="request()->routeIs('admin.models', 'admin.skills', 'admin.chats.*', 'admin.feedback')">
+                    <flux:sidebar.item :href="route('admin.models')" :current="request()->routeIs('admin.models')" wire:navigate>Modelos de IA</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.skills')" :current="request()->routeIs('admin.skills')" wire:navigate>Habilidades</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.chats.index')" :current="request()->routeIs('admin.chats.*')" wire:navigate>Análise dos chats</flux:sidebar.item>
+                    <flux:sidebar.item :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>Feedback</flux:sidebar.item>
+                </flux:sidebar.group>
+            </flux:sidebar.nav>
         @endcan
 
         <flux:sidebar.spacer />
