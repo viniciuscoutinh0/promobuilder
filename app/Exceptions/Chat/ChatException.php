@@ -17,7 +17,7 @@ abstract class ChatException extends RuntimeException
     abstract public function notice(): string;
 
     /**
-     * Whether the person can do nothing about it now (a spent quota), rather than wait or retry.
+     * Whether the person can do nothing about it now (no nakanos left), rather than wait or retry.
      */
     public function isBlocking(): bool
     {

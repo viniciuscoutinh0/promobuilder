@@ -74,6 +74,7 @@ final class Sidebar extends Component
                 $item('Modelos de IA', 'admin.models'),
                 $item('Habilidades', 'admin.skills'),
                 $item('Análise dos chats', 'admin.chats.index', 'admin.chats.*'),
+                $item('Nakanos', 'admin.nakanos'),
                 $item('Feedback', 'admin.feedback'),
             ]],
         ];

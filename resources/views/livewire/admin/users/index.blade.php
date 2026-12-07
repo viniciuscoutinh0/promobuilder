@@ -1,4 +1,4 @@
-<x-admin.page title="Usuários" subtitle="Quem entrou pelo Entra ID. Defina quem cria projetos, a cota diária de IA e os grupos.">
+<x-admin.page title="Usuários" subtitle="Quem entrou pelo Entra ID. Defina quem cria projetos e os grupos, e veja os nakanos de cada um.">
     <x-slot:actions class="w-full sm:w-72">
         <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar por nome ou e-mail" clearable aria-label="Buscar usuários" />
     </x-slot:actions>
@@ -14,7 +14,7 @@
                     <flux:table.column>Nome</flux:table.column>
                     <flux:table.column>Acesso</flux:table.column>
                     <flux:table.column>Grupos</flux:table.column>
-                    <flux:table.column align="end">Tokens hoje</flux:table.column>
+                    <flux:table.column align="end">Nakanos</flux:table.column>
                     <flux:table.column />
                 </flux:table.columns>
 
@@ -34,15 +34,15 @@
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>{{ $user->groups->pluck('name')->join(', ') ?: '—' }}</flux:table.cell>
-                            <flux:table.cell align="end" class="tabular-nums">
-                                {{ number_format((int) $user->tokens_today, 0, ',', '.') }}
-                                <span class="text-zinc-400">/ {{ number_format($user->effectiveDailyTokenLimit(), 0, ',', '.') }}{{ $user->daily_token_limit === null ? ' (padrão)' : '' }}</span>
+                            <flux:table.cell align="end" @class(['tabular-nums', 'text-red-600 dark:text-red-400' => $user->nakanos <= 0])>
+                                {{ \Illuminate\Support\Number::format($user->nakanos, locale: app()->getLocale()) }}
                             </flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:dropdown position="bottom" align="end">
                                     <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $user->name }}" />
                                     <flux:menu>
                                         <flux:menu.item icon="pencil-square" x-on:click="$dispatch('users::edit', { id: {{ $user->id }} })">Editar</flux:menu.item>
+                                        <flux:menu.item icon="plus-circle" x-on:click="$dispatch('users::adjust-nakanos', { id: {{ $user->id }} })">Ajustar nakanos</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>
@@ -56,4 +56,5 @@
     </flux:card>
 
     <livewire:admin.users.edit />
+    <livewire:admin.users.adjust-nakanos />
 </x-admin.page>

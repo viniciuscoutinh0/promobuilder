@@ -40,14 +40,6 @@ final readonly class ChatTurnFiltersData
     }
 
     /**
-     * @param  array<string, mixed>  $filters
-     */
-    public static function narrows(array $filters): bool
-    {
-        return Arr::except($filters, self::FRAMING) != Arr::except(self::DEFAULTS, self::FRAMING);
-    }
-
-    /**
      * @param  array<string, mixed>  $filters  The URL filters, as strings (see DEFAULTS).
      */
     public static function fromFilters(array $filters): self

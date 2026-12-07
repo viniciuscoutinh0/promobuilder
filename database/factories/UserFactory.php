@@ -30,7 +30,7 @@ final class UserFactory extends Factory
             'entra_object_id' => fake()->unique()->uuid(),
             'is_admin' => false,
             'can_create_projects' => false,
-            'daily_token_limit' => null,
+            'nakanos' => 2000,
         ];
     }
 

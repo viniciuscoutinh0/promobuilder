@@ -85,6 +85,11 @@
     ui-composer[rows="3"] textarea { min-height: calc(3lh + 0.75rem); }
 }
 
+/* Flux puts the pagination of a bleed table flush with the card's bottom edge; give it the same room as its top. */
+@layer components {
+    [data-flux-table-bleed] > [data-flux-pagination] { padding-bottom: 0.75rem; }
+}
+
 /* Markdown of the agent answers in the chat (components/chat/markdown). */
 @layer components {
     .chat-markdown { overflow-wrap: anywhere; }

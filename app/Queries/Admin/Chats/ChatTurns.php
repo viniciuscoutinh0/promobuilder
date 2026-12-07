@@ -12,6 +12,7 @@ use App\Enums\MessageStatus;
 use App\Enums\TurnKind;
 use App\Enums\TurnSort;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -21,8 +22,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The turns of the chats, for the admin's analysis: each answer of the agent with the request it
- * answers (the last one the person sent before it), who sent it, and its cost at the current price
- * of its model (ADR 0009).
+ * answers (the last one the person sent before it), who sent it, its cost at the current price
+ * of its model (ADR 0009), and the nakanos it charged (ADR 0010).
  */
 final readonly class ChatTurns
 {
@@ -37,6 +38,11 @@ final readonly class ChatTurns
         .' + COALESCE(answers.cached_input_tokens, 0) * COALESCE(prices.cache_read_price, prices.input_price)'
         .' + COALESCE(answers.cache_write_tokens, 0) * COALESCE(prices.cache_write_price, prices.input_price)'
         .' + answers.output_tokens * prices.output_price) / 1000000.0 END';
+
+    /**
+     * Nakanos an answer charged to the person who asked (ADR 0010); null when it charged none.
+     */
+    public const string NAKANOS_SQL = 'charges.nakanos';
 
     /**
      * An answer that spent tokens: one without them failed before calling the model.
@@ -69,6 +75,7 @@ final readonly class ChatTurns
             ->leftJoin('messages as requests', 'requests.id', '=', 'answers.request_id')
             ->leftJoin('users', 'users.id', '=', 'requests.user_id')
             ->leftJoin('ai_providers as providers', 'providers.id', '=', 'answers.ai_provider_id')
+            ->leftJoinSub(NakanoTransaction::chargedPerAnswer(), 'charges', 'charges.message_id', '=', 'answers.id')
             ->leftJoin('ai_models as prices', fn ($join) => $join
                 ->on('prices.ai_provider_id', '=', 'answers.ai_provider_id')
                 ->on('prices.name', '=', 'answers.model'));
@@ -147,7 +154,7 @@ final readonly class ChatTurns
             'requests.kind as request_kind', 'requests.content as request_content', 'requests.autofix_attempt as request_autofix_attempt',
             'requests.user_id as request_user_id', 'users.name as user_name', 'projects.name as project_name',
             'projects.slug as project_slug', 'providers.name as provider_name',
-        ])->selectRaw(self::COST_SQL.' as cost_usd');
+        ])->selectRaw(self::COST_SQL.' as cost_usd')->selectRaw(self::NAKANOS_SQL.' as nakanos');
     }
 
     private function toData(Message $row): ChatTurnData
@@ -173,6 +180,7 @@ final readonly class ChatTurns
             steps: $row->steps,
             toolCalls: $row->tool_calls,
             cost: $row->getAttribute('cost_usd') === null ? null : (float) $row->getAttribute('cost_usd'),
+            nakanos: $row->getAttribute('nakanos') === null ? null : (int) $row->getAttribute('nakanos'),
             createdAt: $row->created_at,
         );
     }

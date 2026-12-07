@@ -32,12 +32,9 @@ it('survives a hand-edited filter in the URL', function (array $query): void {
     'search as an array' => [['filters' => ['search' => ['x']]]],
 ]);
 
-it('shows the daily token limit each user really has', function (): void {
-    config(['promobuilder.default_daily_token_limit' => 200000]);
-    User::factory()->create(['name' => 'Carla Mendes', 'daily_token_limit' => 50000]);
-    User::factory()->create(['name' => 'Diego Ramos', 'daily_token_limit' => null]);
+it('shows the nakanos each user has left', function (): void {
+    User::factory()->create(['name' => 'Carla Mendes', 'nakanos' => 12500]);
 
-    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
-        ->assertSee('/ 50.000')
-        ->assertSee('/ 200.000 (padrão)');
+    Livewire::actingAs(User::factory()->admin()->create(['nakanos' => 0]))->test(Index::class)
+        ->assertSeeInOrder(['Carla Mendes', '12.500']);
 });

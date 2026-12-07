@@ -74,6 +74,16 @@ final class Message extends Model
     }
 
     /**
+     * What the answer charged in nakanos (ADR 0010).
+     *
+     * @return HasMany<NakanoTransaction, $this>
+     */
+    public function nakanoTransactions(): HasMany
+    {
+        return $this->hasMany(NakanoTransaction::class);
+    }
+
+    /**
      * An agent answer the person stopped (not a cancelled round of questions, shown in its questionnaire).
      */
     public function isCancelledAnswer(): bool

@@ -32,6 +32,7 @@ final readonly class ChatTurnTotalsQuery
             ->selectRaw('sum(CAST(answers.output_tokens AS BIGINT)) as output_tokens')
             ->selectRaw('sum(CAST(COALESCE(answers.reasoning_tokens, 0) AS BIGINT)) as reasoning_tokens')
             ->selectRaw("sum({$cost}) as cost")
+            ->selectRaw('sum(COALESCE('.ChatTurns::NAKANOS_SQL.', 0)) as nakanos')
             ->selectRaw("sum(CASE WHEN ({$cost}) IS NULL THEN 0 ELSE 1 END) as priced")
             ->selectRaw("sum(CASE WHEN ({$cost}) IS NULL AND {$spent} THEN 1 ELSE 0 END) as unpriced")
             ->first();
@@ -56,6 +57,7 @@ final readonly class ChatTurnTotalsQuery
             outputTokens: (int) ($row->output_tokens ?? 0),
             reasoningTokens: (int) ($row->reasoning_tokens ?? 0),
             cost: (float) ($row->cost ?? 0),
+            nakanos: (int) ($row->nakanos ?? 0),
             priced: (int) ($row->priced ?? 0),
             unpriced: (int) ($row->unpriced ?? 0),
             unpricedModels: array_values($unpricedModels),

@@ -21,6 +21,7 @@ final readonly class ChatTurnTotalsData
         public int $outputTokens,
         public int $reasoningTokens,
         public float $cost,
+        public int $nakanos,
         public int $priced,
         public int $unpriced,
         public array $unpricedModels,

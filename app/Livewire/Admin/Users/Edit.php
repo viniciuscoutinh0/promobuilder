@@ -56,7 +56,6 @@ final class Edit extends Component
                 Auth::user(),
                 isAdmin: (bool) $data['is_admin'],
                 canCreateProjects: (bool) $data['can_create_projects'],
-                dailyTokenLimit: $data['daily_token_limit'] === null ? null : (int) $data['daily_token_limit'],
                 groupIds: array_map(intval(...), $data['group_ids'] ?? []),
             );
         } catch (ActorIsNotAdmin) {

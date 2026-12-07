@@ -1,4 +1,4 @@
-@props(['message', 'canEdit' => false, 'vote' => null, 'canRetry' => false])
+@props(['message', 'canEdit' => false, 'vote' => null, 'canRetry' => false, 'nakanos' => null])
 
 @php($up = $vote === \App\Enums\FeedbackRating::Up)
 @php($down = $vote === \App\Enums\FeedbackRating::Down)
@@ -33,5 +33,8 @@
                 </flux:button>
             </flux:tooltip>
         @endif
+    @endif
+    @if ($nakanos)
+        <span class="ms-2 text-xs tabular-nums"><x-count :n="$nakanos" one="nakano" many="nakanos" /></span>
     @endif
 </div>

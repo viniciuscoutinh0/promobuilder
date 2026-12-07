@@ -55,6 +55,10 @@
 
         <flux:sidebar.spacer />
 
+        <flux:sidebar.nav>
+            <livewire:nakanos.balance />
+        </flux:sidebar.nav>
+
         <flux:dropdown position="top" align="start">
             <flux:sidebar.profile :name="auth()->user()->name" :initials="auth()->user()->initials" />
 

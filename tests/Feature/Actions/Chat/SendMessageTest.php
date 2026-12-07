@@ -8,14 +8,13 @@ use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\SkillSource;
-use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
-use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 
@@ -43,15 +42,13 @@ it('refuses a new prompt while a generation is pending or running', function (Me
     Queue::assertNothingPushed();
 })->with([MessageStatus::Pending, MessageStatus::Running]);
 
-it('refuses a prompt when the user spent the daily quota', function (): void {
-    $this->freezeTime();
+it('refuses a prompt when the user has no nakanos left', function (): void {
     Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 1000]);
+    $user = User::factory()->create(['nakanos' => 0]);
     $project = Project::factory()->for($user, 'owner')->create();
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 800, 'output_tokens' => 200]);
 
     expect(fn () => app(SendMessage::class)->handle($project, $user, ChatRequestData::typed('Mais uma')))
-        ->toThrow(DailyQuotaExceeded::class);
+        ->toThrow(NakanosExhausted::class);
 });
 
 it('keeps the files attached to the request', function (): void {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Actions\Auth\SyncEntraUser;
 use App\Data\Auth\EntraUserData;
+use App\Enums\NakanoTransactionKind;
+use App\Models\NakanoSettings;
 use App\Models\User;
 
 it('creates a user without permissions on the first login', function (): void {
@@ -35,4 +37,14 @@ it('links an existing user with the same email that has no Entra id yet', functi
     expect($user->id)->toBe($existing->id)
         ->and($user->entra_object_id)->toBe('oid-9')
         ->and($user->is_admin)->toBeTrue();
+});
+
+it('gives a new person the initial nakanos once', function (): void {
+    NakanoSettings::current()->update(['initial_nakanos' => 500]);
+
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br'));
+    app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br'));
+
+    expect($user->refresh()->nakanos)->toBe(500)
+        ->and($user->nakanoTransactions()->sole()->kind)->toBe(NakanoTransactionKind::Initial);
 });

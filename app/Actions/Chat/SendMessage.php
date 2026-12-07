@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Actions\Chat;
 
+use App\Actions\Nakanos\EnsureNakanos;
 use App\Actions\Skills\ResolveMessageSkills;
 use App\Data\Chat\ChatRequestData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\SkillSource;
-use App\Exceptions\Chat\DailyQuotaExceeded;
 use App\Exceptions\Chat\GenerationInProgress;
+use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Jobs\GenerateChangeJob;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 final readonly class SendMessage
 {
     public function __construct(
-        private EnsureDailyQuota $ensureDailyQuota,
+        private EnsureNakanos $ensureNakanos,
         private EnsureProjectIdle $ensureProjectIdle,
         private ResolveMessageSkills $resolveSkills,
         private PreviousRequestQuery $previousRequest,
@@ -35,14 +36,14 @@ final readonly class SendMessage
     /**
      * @return Message The pending answer.
      *
-     * @throws DailyQuotaExceeded
+     * @throws NakanosExhausted
      * @throws GenerationInProgress
      * @throws SkillNotAvailable
      * @throws TooManyMessageSkills
      */
     public function handle(Project $project, User $user, ChatRequestData $request): Message
     {
-        $this->ensureDailyQuota->handle($user);
+        $this->ensureNakanos->handle($user);
         $skills = $this->skills($project, $user, $request);
 
         [$prompt, $answer] = DB::transaction(function () use ($project, $user, $request, $skills): array {

@@ -19,9 +19,9 @@ use App\Models\AgentSkillReference;
 use App\Models\AiModel;
 use App\Models\AiSettings;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Models\ProjectFile;
-use App\Models\TokenUsage;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
@@ -180,12 +180,12 @@ it('answers without a new version when the agent changes no file', function (): 
         ->and($this->project->versions()->count())->toBe(0);
 });
 
-it('records the token usage for the user and the answer', function (): void {
-    CodeAgent::fake(['Pronto.']);
+it('charges the answer in nakanos to the person who asked', function (): void {
+    CodeAgent::fake([new TextResponse('Pronto.', new TextUsage(1200, 300), new Meta)]);
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    expect(TokenUsage::query()->where('user_id', $this->project->owner_id)->exists())->toBeTrue()
+    expect(NakanoTransaction::query()->where('user_id', $this->prompt->user_id)->where('message_id', $this->answer->id)->value('amount'))->toBe(-2)
         ->and($this->answer->refresh()->model)->not->toBeNull();
 });
 
@@ -215,8 +215,7 @@ it('keeps what a failed answer did and spent before the failure', function (): v
     expect($this->answer)->status->toBe(MessageStatus::Failed)
         ->ai_provider_id->toBe($this->aiSettings->codeModel->ai_provider_id)
         ->model->toBe($this->aiSettings->codeModel->name)
-        ->and(collect($this->answer->activity)->pluck('type')->all())->toBe(['tool', 'step'])
-        ->and(TokenUsage::query()->where('user_id', $this->project->owner_id)->exists())->toBeTrue();
+        ->and(collect($this->answer->activity)->pluck('type')->all())->toBe(['tool', 'step']);
 });
 
 it('marks the answer as failed and discards half-made edits when the agent fails', function (): void {

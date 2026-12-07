@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
+use App\Actions\Nakanos\RecordNakanoTransaction;
 use App\Data\Auth\EntraUserData;
+use App\Enums\NakanoTransactionKind;
+use App\Models\NakanoSettings;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Finds or creates the platform user for an Entra ID login. Permissions are never granted here:
- * they live in the PromoBuilder admin.
+ * they live in the PromoBuilder admin. A new person gets the initial nakanos.
  */
 final readonly class SyncEntraUser
 {
+    public function __construct(private RecordNakanoTransaction $recordNakanos) {}
+
     public function handle(EntraUserData $data): User
     {
         $user = User::query()->where('entra_object_id', $data->objectId)->first()
@@ -22,11 +28,18 @@ final readonly class SyncEntraUser
                 ->first()
             ?? new User;
 
-        $user->fill([
-            'entra_object_id' => $data->objectId,
-            'name' => $data->name,
-            'email' => $data->email,
-        ])->save();
+        // One transaction: a person created without the initial nakanos would never get them.
+        DB::transaction(function () use ($user, $data): void {
+            $user->fill([
+                'entra_object_id' => $data->objectId,
+                'name' => $data->name,
+                'email' => $data->email,
+            ])->save();
+
+            if ($user->wasRecentlyCreated) {
+                $this->recordNakanos->handle($user, NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
+            }
+        });
 
         return $user->refresh();
     }

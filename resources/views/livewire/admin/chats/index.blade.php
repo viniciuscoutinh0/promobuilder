@@ -23,37 +23,48 @@
 
     <div class="space-y-6" wire:loading.delay.class="opacity-50" wire:loading.attr="aria-busy">
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <flux:card size="sm" class="space-y-1">
-            <flux:text>Custo</flux:text>
-            <flux:heading size="xl"><x-usd :value="$totals->knownCost()" empty="Sem preço" /></flux:heading>
+        <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+            <flux:card.header><flux:card.heading class="truncate" title="Custo">Custo</flux:card.heading></flux:card.header>
+            <flux:card.body class="flex-1 space-y-1">
+                <flux:heading size="xl"><x-usd :value="$totals->knownCost()" empty="Sem preço" /></flux:heading>
+                <flux:text size="sm"><x-count :n="$totals->nakanos" one="nakano" many="nakanos" /></flux:text>
+            </flux:card.body>
         </flux:card>
-        <flux:card size="sm" class="space-y-1">
-            <flux:text>Respostas</flux:text>
-            <flux:heading size="xl"><x-tokens :n="$totals->answers" /></flux:heading>
+        <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+            <flux:card.header><flux:card.heading class="truncate" title="Respostas">Respostas</flux:card.heading></flux:card.header>
+            <flux:card.body class="flex-1 space-y-1">
+                <flux:heading size="xl"><x-tokens :n="$totals->answers" /></flux:heading>
+            </flux:card.body>
         </flux:card>
-        <flux:card size="sm" class="space-y-1">
-            <flux:text>Custo médio por resposta</flux:text>
-            <flux:heading size="xl"><x-usd :value="$totals->averageCost()" empty="Sem preço" /></flux:heading>
+        <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+            <flux:card.header><flux:card.heading class="truncate" title="Custo médio por resposta">Custo médio</flux:card.heading></flux:card.header>
+            <flux:card.body class="flex-1 space-y-1">
+                <flux:heading size="xl"><x-usd :value="$totals->averageCost()" empty="Sem preço" /></flux:heading>
+            </flux:card.body>
         </flux:card>
-        <flux:card size="sm" class="space-y-1">
-            <flux:text>Taxa de erro</flux:text>
-            <flux:heading size="xl" class="tabular-nums">
-                {{ $totals->errorRate() === null ? '—' : \Illuminate\Support\Number::percentage($totals->errorRate() * 100, maxPrecision: 1, locale: app()->getLocale()) }}
-            </flux:heading>
+        <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+            <flux:card.header><flux:card.heading class="truncate" title="Taxa de erro">Taxa de erro</flux:card.heading></flux:card.header>
+            <flux:card.body class="flex-1 space-y-1">
+                <flux:heading size="xl" class="tabular-nums">
+                    {{ $totals->errorRate() === null ? '—' : \Illuminate\Support\Number::percentage($totals->errorRate() * 100, maxPrecision: 1, locale: app()->getLocale()) }}
+                </flux:heading>
+            </flux:card.body>
         </flux:card>
-        <flux:card size="sm" class="col-span-2 space-y-1 lg:col-span-1">
-            <flux:text>Tokens</flux:text>
-            <dl class="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-                <dt class="text-zinc-500">Input</dt><dd class="text-end"><x-tokens :n="$totals->inputTokens" /></dd>
-                <dt class="text-zinc-500">Cache lido</dt><dd class="text-end"><x-tokens :n="$totals->cacheReadTokens" /></dd>
-                @if ($totals->cacheWriteTokens > 0)
-                    <dt class="text-zinc-500">Cache escrito</dt><dd class="text-end"><x-tokens :n="$totals->cacheWriteTokens" /></dd>
-                @endif
-                <dt class="text-zinc-500">Output</dt><dd class="text-end"><x-tokens :n="$totals->outputTokens" /></dd>
-                @if ($totals->reasoningTokens > 0)
-                    <dt class="text-zinc-500">Raciocínio</dt><dd class="text-end"><x-tokens :n="$totals->reasoningTokens" /></dd>
-                @endif
-            </dl>
+        <flux:card size="sm" body="inset" variant="soft" class="col-span-2 flex flex-col lg:col-span-1">
+            <flux:card.header><flux:card.heading>Tokens</flux:card.heading></flux:card.header>
+            <flux:card.body class="flex-1">
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+                    <dt class="text-zinc-500">Input</dt><dd class="text-end"><x-tokens :n="$totals->inputTokens" /></dd>
+                    <dt class="text-zinc-500">Cache lido</dt><dd class="text-end"><x-tokens :n="$totals->cacheReadTokens" /></dd>
+                    @if ($totals->cacheWriteTokens > 0)
+                        <dt class="text-zinc-500">Cache escrito</dt><dd class="text-end"><x-tokens :n="$totals->cacheWriteTokens" /></dd>
+                    @endif
+                    <dt class="text-zinc-500">Output</dt><dd class="text-end"><x-tokens :n="$totals->outputTokens" /></dd>
+                    @if ($totals->reasoningTokens > 0)
+                        <dt class="text-zinc-500">Raciocínio</dt><dd class="text-end"><x-tokens :n="$totals->reasoningTokens" /></dd>
+                    @endif
+                </dl>
+            </flux:card.body>
         </flux:card>
     </div>
 
@@ -72,56 +83,57 @@
     @endif
 
     <flux:card body="inset" variant="soft">
-        <flux:card.header class="space-y-3">
-            <div class="flex flex-wrap items-end gap-2">
-                <div class="w-full sm:w-48">
-                    <flux:select variant="listbox" searchable wire:model.live="filters.user" aria-label="Usuário">
-                        <flux:select.option value="">Todos os usuários</flux:select.option>
-                        @foreach ($this->users as $user)
-                            <flux:select.option :value="(string) $user->id" wire:key="user-{{ $user->id }}">{{ $user->name }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                <div class="w-full sm:w-56">
-                    <flux:select variant="listbox" searchable wire:model.live="filters.project" aria-label="Projeto">
-                        <flux:select.option value="">Todos os projetos</flux:select.option>
-                        @foreach ($this->projects as $project)
-                            <flux:select.option :value="(string) $project->id" wire:key="project-{{ $project->id }}">{{ $project->name }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                <div class="w-full sm:w-44">
-                    <flux:select variant="listbox" wire:model.live="filters.model" aria-label="Modelo">
-                        <flux:select.option value="">Todos os modelos</flux:select.option>
-                        @foreach ($this->models as $model)
-                            <flux:select.option :value="$model" wire:key="model-{{ $model }}">{{ $model }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                @if ($this->skills->isNotEmpty())
-                    <div class="w-full sm:w-48">
-                        <flux:select variant="listbox" searchable wire:model.live="filters.skill" aria-label="Habilidade">
-                            <flux:select.option value="">Todas as habilidades</flux:select.option>
-                            @foreach ($this->skills as $skill)
-                                <flux:select.option :value="(string) $skill->id" wire:key="skill-{{ $skill->id }}">{{ $skill->title }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                @endif
-                <div class="w-full sm:w-40">
-                    <flux:select variant="listbox" wire:model.live="filters.kind" aria-label="Tipo">
-                        <flux:select.option value="">Todos os tipos</flux:select.option>
-                        @foreach ($kinds as $kind)
-                            <flux:select.option :value="$kind->value">{{ $kind->label() }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                </div>
-                <flux:checkbox wire:model.live="filters.problems" label="Só com erro ou correção" class="py-2" />
-                @if ($filtered)
+        <flux:card.header>
+            <flux:card.heading class="truncate" :title="$activeFilters === [] ? null : implode(' · ', $activeFilters)">{{ $activeFilters === [] ? 'Todos os turnos' : implode(' · ', $activeFilters) }}</flux:card.heading>
+            <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
+            <flux:card.actions>
+                @if ($activeFilters !== [])
                     <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
                 @endif
-            </div>
-            <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button size="sm" icon="funnel" data-active-filters="{{ count($activeFilters) }}">
+                        Filtros
+                        @if ($activeFilters !== [])
+                            <flux:badge size="sm" color="accent" class="ms-1 tabular-nums">{{ count($activeFilters) }}</flux:badge>
+                        @endif
+                    </flux:button>
+                    <flux:popover class="grid w-[34rem] max-w-[calc(100vw-2rem)] grid-cols-1 gap-3 sm:grid-cols-2">
+                        <flux:select variant="listbox" searchable wire:model.live="filters.user" label="Usuário">
+                            <flux:select.option value="">Todos os usuários</flux:select.option>
+                            @foreach ($this->users as $user)
+                                <flux:select.option :value="(string) $user->id" wire:key="user-{{ $user->id }}">{{ $user->name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:select variant="listbox" searchable wire:model.live="filters.project" label="Projeto">
+                            <flux:select.option value="">Todos os projetos</flux:select.option>
+                            @foreach ($this->projects as $project)
+                                <flux:select.option :value="(string) $project->id" wire:key="project-{{ $project->id }}">{{ $project->name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:select variant="listbox" wire:model.live="filters.model" label="Modelo">
+                            <flux:select.option value="">Todos os modelos</flux:select.option>
+                            @foreach ($this->models as $model)
+                                <flux:select.option :value="$model" wire:key="model-{{ $model }}">{{ $model }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        @if ($this->skills->isNotEmpty())
+                            <flux:select variant="listbox" searchable wire:model.live="filters.skill" label="Habilidade">
+                                <flux:select.option value="">Todas as habilidades</flux:select.option>
+                                @foreach ($this->skills as $skill)
+                                    <flux:select.option :value="(string) $skill->id" wire:key="skill-{{ $skill->id }}">{{ $skill->title }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                        @endif
+                        <flux:select variant="listbox" wire:model.live="filters.kind" label="Tipo">
+                            <flux:select.option value="">Todos os tipos</flux:select.option>
+                            @foreach ($kinds as $kind)
+                                <flux:select.option :value="$kind->value">{{ $kind->label() }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <div class="sm:col-span-2"><flux:checkbox wire:model.live="filters.problems" :label="\App\Livewire\Admin\Chats\Index::ONLY_PROBLEMS" /></div>
+                    </flux:popover>
+                </flux:dropdown>
+            </flux:card.actions>
         </flux:card.header>
         <flux:card.body>
             <flux:table bleed :paginate="$this->turns">
@@ -171,6 +183,9 @@
                             </flux:table.cell>
                             <flux:table.cell align="end" class="align-top font-medium">
                                 <x-usd :value="$turn->cost" />
+                                @if ($turn->nakanos !== null)
+                                    <div class="text-xs font-normal text-zinc-500"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></div>
+                                @endif
                             </flux:table.cell>
                         </flux:table.row>
                     @empty

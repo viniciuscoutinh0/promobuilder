@@ -36,6 +36,9 @@ final class Index extends Component
     use AuthorizesAdmin;
     use WithPagination;
 
+    /** The checkbox of the menu, and how the list heading names it when it is on. */
+    public const string ONLY_PROBLEMS = 'Só com erro ou correção';
+
     public const array PERIODS = [1 => 'Últimas 24 horas', 7 => 'Últimos 7 dias', 30 => 'Últimos 30 dias', 90 => 'Últimos 90 dias'];
 
     /** @var array{days: string, user: string, project: string, model: string, skill: string, kind: string, problems: bool, sort: string} */
@@ -119,8 +122,27 @@ final class Index extends Component
             'periods' => self::PERIODS,
             'kinds' => TurnKind::cases(),
             'sorts' => TurnSort::cases(),
-            'filtered' => ChatTurnFiltersData::narrows($this->filters),
+            'activeFilters' => $this->activeFilterLabels(),
         ]);
+    }
+
+    /**
+     * What each narrowing filter in use keeps, in the order of the menu, so the list can name them.
+     *
+     * @return list<string>
+     */
+    private function activeFilterLabels(): array
+    {
+        $filters = $this->filterData();
+
+        return array_values(array_filter([
+            $filters->userId === null ? null : $this->users->firstWhere('id', $filters->userId)?->name,
+            $filters->projectId === null ? null : $this->projects->firstWhere('id', $filters->projectId)?->name,
+            $filters->model,
+            $filters->skillId === null ? null : $this->skills->firstWhere('id', $filters->skillId)?->title,
+            $filters->kind?->label(),
+            $filters->onlyProblems ? self::ONLY_PROBLEMS : null,
+        ]));
     }
 
     private function filterData(): ChatTurnFiltersData

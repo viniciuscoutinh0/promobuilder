@@ -55,11 +55,6 @@ return [
     'history_messages' => (int) env('PROMOBUILDER_HISTORY_MESSAGES', 20),
 
     /*
-    | Daily token quota per user when the user has no limit of their own.
-    */
-    'default_daily_token_limit' => (int) env('PROMOBUILDER_DAILY_TOKEN_LIMIT', 2_000_000),
-
-    /*
     | Gateway of the generated apps (/_api on the preview and app hosts).
     */
     'apps' => [

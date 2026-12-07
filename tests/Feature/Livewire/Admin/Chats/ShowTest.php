@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\NakanoTransactionKind;
 use App\Livewire\Admin\Chats\Show;
 use App\Models\AiModel;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Models\User;
 use Livewire\Livewire;
@@ -82,4 +84,12 @@ it('says the project has no price instead of a cost per turn', function (): void
 
     preg_match('#<aside\b.*?(<ol\b.*?</ol>)#s', $page->html(), $history);
     expect($history[1])->not->toContain('Modelo sem preço cadastrado');
+});
+
+it('shows the nakanos the answer charged', function (): void {
+    $answer = Message::factory()->assistant()->create();
+    NakanoTransaction::factory()->create(['amount' => -9, 'kind' => NakanoTransactionKind::Answer, 'message_id' => $answer->id]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSee('9 nakanos');
 });

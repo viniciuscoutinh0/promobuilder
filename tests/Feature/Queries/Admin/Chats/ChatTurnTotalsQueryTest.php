@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Data\Admin\ChatTurnFiltersData;
 use App\Enums\MessageStatus;
+use App\Enums\NakanoTransactionKind;
 use App\Models\AiModel;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Queries\Admin\Chats\ChatTurnTotalsQuery;
 
@@ -42,4 +44,14 @@ it('is empty without answers', function (): void {
         ->and($totals->knownCost())->toBeNull()
         ->and($totals->errorRate())->toBeNull()
         ->and($totals->averageCost())->toBeNull();
+});
+
+it('sums the nakanos the answers charged', function (): void {
+    $project = Project::factory()->create();
+    foreach ([-3, -4] as $amount) {
+        NakanoTransaction::factory()->create(['user_id' => $project->owner_id, 'amount' => $amount, 'kind' => NakanoTransactionKind::Answer, 'message_id' => Message::factory()->for($project)->assistant()->create()->id]);
+    }
+    NakanoTransaction::factory()->create(['amount' => 500]);
+
+    expect(app(ChatTurnTotalsQuery::class)->handle(new ChatTurnFiltersData)->nakanos)->toBe(7);
 });

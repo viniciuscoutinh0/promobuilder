@@ -8,7 +8,6 @@ use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Create;
 use App\Models\AgentSkill;
 use App\Models\Project;
-use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -82,17 +81,15 @@ it('does not let users without permission create projects', function (): void {
     expect(Project::query()->count())->toBe(0);
 });
 
-it('creates no empty project when the daily quota is spent and says why', function (): void {
-    $this->freezeTime();
-    $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
+it('creates no empty project when the person has no nakanos and says why', function (): void {
+    $user = User::factory()->creator()->create(['nakanos' => 0]);
 
     Livewire::actingAs($user)->test(Create::class)
-        ->set('prompt', 'Algo sem cota')
+        ->set('prompt', 'Algo sem nakanos')
         ->call('create')
         ->assertHasErrors('prompt')
-        ->assertSee('limite diário')
-        ->assertSet('prompt', 'Algo sem cota')
+        ->assertSee('Seus nakanos acabaram')
+        ->assertSet('prompt', 'Algo sem nakanos')
         ->assertNoRedirect();
 });
 

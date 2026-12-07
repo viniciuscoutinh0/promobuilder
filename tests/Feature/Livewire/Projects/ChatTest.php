@@ -8,6 +8,7 @@ use App\Enums\FeedbackReason;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Enums\NakanoTransactionKind;
 use App\Enums\ProjectFileStatus;
 use App\Enums\ProjectRole;
 use App\Enums\QuestionType;
@@ -22,10 +23,10 @@ use App\Models\AiSettings;
 use App\Models\Group;
 use App\Models\Message;
 use App\Models\MessageFeedback;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\ProjectMember;
-use App\Models\TokenUsage;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
@@ -75,12 +76,10 @@ it('tells the user when a generation is already running', function (): void {
     Queue::assertNothingPushed();
 });
 
-it('tells the user when the daily quota is spent', function (): void {
-    $this->freezeTime();
+it('tells the user when the person has no nakanos', function (): void {
     Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 10]);
+    $user = User::factory()->create(['nakanos' => 0]);
     $project = Project::factory()->for($user, 'owner')->create();
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
     Livewire::actingAs($user)->test(Chat::class, ['project' => $project])
         ->set('prompt', 'Mais')
@@ -772,4 +771,25 @@ it('ignores answers of other projects', function (): void {
         ->call('rate', $foreign->id, 'up');
 
     expect(MessageFeedback::query()->count())->toBe(0);
+});
+
+it('shows under each answer the nakanos it charged', function (): void {
+    $project = Project::factory()->create();
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id]);
+    $answer = Message::factory()->for($project)->assistant()->create(['content' => 'Pronto.']);
+    NakanoTransaction::factory()->create(['user_id' => $project->owner_id, 'amount' => -12, 'kind' => NakanoTransactionKind::Answer, 'message_id' => $answer->id]);
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSee('12 nakanos');
+});
+
+it('tells the menu to refresh the balance when an answer finishes', function (): void {
+    $project = Project::factory()->create();
+    $answer = Message::factory()->for($project)->pending()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->call('onGenerationUpdated', ['message_id' => $answer->id, 'status' => 'running', 'content' => '', 'activity' => null])
+        ->assertNotDispatched('nakanos-changed')
+        ->call('onGenerationUpdated', ['message_id' => $answer->id, 'status' => 'completed', 'content' => 'Pronto.', 'activity' => null])
+        ->assertDispatched('nakanos-changed');
 });
