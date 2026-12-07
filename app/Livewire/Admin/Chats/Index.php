@@ -119,8 +119,27 @@ final class Index extends Component
             'periods' => self::PERIODS,
             'kinds' => TurnKind::cases(),
             'sorts' => TurnSort::cases(),
-            'activeFilters' => ChatTurnFiltersData::activeCount($this->filters),
+            'activeFilters' => $this->activeFilterLabels(),
         ]);
+    }
+
+    /**
+     * What each narrowing filter in use keeps, in the order of the menu, so the list can name them.
+     *
+     * @return list<string>
+     */
+    private function activeFilterLabels(): array
+    {
+        $filters = $this->filterData();
+
+        return array_values(array_filter([
+            $filters->userId === null ? null : $this->users->firstWhere('id', $filters->userId)?->name,
+            $filters->projectId === null ? null : $this->projects->firstWhere('id', $filters->projectId)?->name,
+            $filters->model,
+            $filters->skillId === null ? null : $this->skills->firstWhere('id', $filters->skillId)?->title,
+            $filters->kind?->label(),
+            $filters->onlyProblems ? 'Só com erro ou correção' : null,
+        ]));
     }
 
     private function filterData(): ChatTurnFiltersData

@@ -7,8 +7,14 @@
             @endif
         </div>
 
-        <flux:input inputmode="numeric" wire:model="amount" label="Quantidade" placeholder="1.000"
-            description="Positivo adiciona, negativo remove." />
+        <div x-data="{ get after() { const n = Number(String($wire.amount).replace(/[\s.]/g, '')); return Number.isInteger(n) && n !== 0 ? {{ (int) $this->user?->nakanos }} + n : null } }">
+            <flux:input inputmode="numeric" wire:model="amount" label="Quantidade" placeholder="1.000"
+                description="Positivo adiciona, negativo remove." />
+            {{-- The balance after the change, so the admin needn't add it up (Working Memory). --}}
+            <flux:text size="sm" class="mt-2 tabular-nums" x-show="after !== null" x-cloak>
+                Fica com <span class="font-medium text-zinc-800 dark:text-white" x-text="after?.toLocaleString('pt-BR')"></span> nakanos.
+            </flux:text>
+        </div>
         <flux:input wire:model="reason" label="Motivo" badge="Opcional" placeholder="Projeto do trimestre" />
 
         <div class="flex justify-end gap-2">

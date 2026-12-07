@@ -84,17 +84,17 @@
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
-            <flux:card.heading>{{ $activeFilters === 0 ? 'Todos os turnos' : 'Turnos filtrados' }}</flux:card.heading>
+            <flux:card.heading class="truncate" :title="$activeFilters === [] ? null : implode(' · ', $activeFilters)">{{ $activeFilters === [] ? 'Todos os turnos' : implode(' · ', $activeFilters) }}</flux:card.heading>
             <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
             <flux:card.actions>
-                @if ($activeFilters > 0)
+                @if ($activeFilters !== [])
                     <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
                 @endif
                 <flux:dropdown position="bottom" align="end">
-                    <flux:button size="sm" icon="funnel" data-active-filters="{{ $activeFilters }}">
+                    <flux:button size="sm" icon="funnel" data-active-filters="{{ count($activeFilters) }}">
                         Filtros
-                        @if ($activeFilters > 0)
-                            <flux:badge size="sm" color="accent" class="ms-1 tabular-nums">{{ $activeFilters }}</flux:badge>
+                        @if ($activeFilters !== [])
+                            <flux:badge size="sm" color="accent" class="ms-1 tabular-nums">{{ count($activeFilters) }}</flux:badge>
                         @endif
                     </flux:button>
                     <flux:popover class="grid w-[34rem] max-w-[calc(100vw-2rem)] grid-cols-1 gap-3 sm:grid-cols-2">

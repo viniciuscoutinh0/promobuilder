@@ -1,6 +1,6 @@
 <div class="contents">
     <flux:modal.trigger name="nakanos">
-        <flux:sidebar.item icon:variant="mini" icon="wallet" as="button">
+        <flux:sidebar.item icon:variant="mini" icon="wallet" as="button" :badge="$this->nakanos <= 0 ? 'Acabou' : null" badge:color="red">
             <x-count :n="$this->nakanos" one="nakano" many="nakanos" />
         </flux:sidebar.item>
     </flux:modal.trigger>
@@ -13,14 +13,15 @@
             <div class="relative grid size-16 place-items-center rounded-full border border-zinc-200 bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-800">
                 <flux:icon.wallet variant="solid" class="size-7 text-accent" />
             </div>
-            <flux:badge class="relative mt-5 tabular-nums" :color="$this->nakanos <= 0 ? 'red' : 'zinc'">
-                Saldo {{ \Illuminate\Support\Number::format($this->nakanos, locale: app()->getLocale()) }}
-            </flux:badge>
         </div>
 
         <div class="pt-5 text-center">
             <flux:heading size="lg"><x-count :n="$this->nakanos" one="nakano" many="nakanos" /></flux:heading>
-            <flux:text class="mt-1">Cada resposta do agente gasta 1 nakano a cada 1.000 tokens. Para receber mais, fale com um admin.</flux:text>
+            @if ($this->nakanos <= 0)
+                <flux:text class="mt-1 text-red-600 dark:text-red-400">Seus nakanos acabaram. Peça mais a um admin.</flux:text>
+            @else
+                <flux:text class="mt-1">Cada resposta do agente gasta 1 nakano a cada 1.000 tokens. Para receber mais, fale com um admin.</flux:text>
+            @endif
         </div>
 
         @if ($this->latest->isNotEmpty())

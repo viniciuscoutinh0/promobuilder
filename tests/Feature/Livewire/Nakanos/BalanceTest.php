@@ -33,6 +33,16 @@ it('refreshes the balance when an answer ends', function (): void {
     $balance->dispatch('nakanos-changed')->assertSee('5 nakanos');
 });
 
+it('tells the person whose nakanos ran out how to get more, in the menu and in the card', function (): void {
+    Livewire::actingAs(User::factory()->create(['nakanos' => 0]))->test(Balance::class)
+        ->assertSee('Acabou')
+        ->assertSee('Seus nakanos acabaram. Peça mais a um admin.');
+
+    Livewire::actingAs(User::factory()->create(['nakanos' => 10]))->test(Balance::class)
+        ->assertDontSee('Acabou')
+        ->assertDontSee('Seus nakanos acabaram');
+});
+
 it('sits in the menu of everyone signed in', function (): void {
     Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
         ->assertSeeLivewire(Balance::class);

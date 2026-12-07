@@ -40,18 +40,6 @@ final readonly class ChatTurnFiltersData
     }
 
     /**
-     * @param  array<string, mixed>  $filters
-     */
-    public static function activeCount(array $filters): int
-    {
-        return count(array_filter(
-            Arr::except(self::DEFAULTS, self::FRAMING),
-            fn (mixed $default, string $key): bool => ($filters[$key] ?? $default) != $default,
-            ARRAY_FILTER_USE_BOTH,
-        ));
-    }
-
-    /**
      * @param  array<string, mixed>  $filters  The URL filters, as strings (see DEFAULTS).
      */
     public static function fromFilters(array $filters): self

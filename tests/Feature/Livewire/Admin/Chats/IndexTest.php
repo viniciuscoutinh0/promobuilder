@@ -66,3 +66,15 @@ it('groups the filters in a menu that counts the ones in use', function (): void
         ->set('filters.days', '7')
         ->assertSeeHtml('data-active-filters="2"');
 });
+
+it('names the filters in use in the heading of the list, so they show without opening the menu', function (): void {
+    $ana = User::factory()->create(['name' => 'Ana Souza']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSee('Todos os turnos')
+        ->set('filters.user', (string) $ana->id)
+        ->set('filters.kind', 'fix')
+        ->set('filters.problems', true)
+        ->assertSee('Ana Souza · Correção · Só com erro ou correção')
+        ->assertDontSee('Todos os turnos');
+});
