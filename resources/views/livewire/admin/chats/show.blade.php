@@ -25,41 +25,52 @@
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div class="min-w-0 space-y-6">
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <flux:card size="sm" class="space-y-1">
-                    <flux:text>Custo</flux:text>
-                    <flux:heading size="xl"><x-usd :value="$turn->cost" /></flux:heading>
-                    @if ($turn->nakanos !== null)
-                        <flux:text size="sm"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></flux:text>
-                    @endif
+                <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                    <flux:card.header><flux:card.heading class="truncate" title="Custo">Custo</flux:card.heading></flux:card.header>
+                    <flux:card.body class="flex-1 space-y-1">
+                        <flux:heading size="xl"><x-usd :value="$turn->cost" /></flux:heading>
+                        @if ($turn->nakanos !== null)
+                            <flux:text size="sm"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></flux:text>
+                        @endif
+                    </flux:card.body>
                 </flux:card>
-                <flux:card size="sm" class="space-y-1">
-                    <flux:text>Modelo</flux:text>
-                    <div class="truncate font-mono text-sm" title="{{ $turn->model }}">{{ $turn->model ?? '—' }}</div>
-                    <flux:text size="sm">{{ $turn->providerName ?? '—' }}</flux:text>
+                <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                    <flux:card.header><flux:card.heading class="truncate" title="Modelo">Modelo</flux:card.heading></flux:card.header>
+                    <flux:card.body class="flex-1 space-y-1">
+                        <div class="truncate font-mono text-sm" title="{{ $turn->model }}">{{ $turn->model ?? '—' }}</div>
+                        <flux:text size="sm">{{ $turn->providerName ?? '—' }}</flux:text>
+                    </flux:card.body>
                 </flux:card>
-                <flux:card size="sm" class="space-y-1">
-                    <flux:text>Passos e ferramentas</flux:text>
-                    <flux:heading size="xl" class="tabular-nums">{{ $turn->steps ?? '—' }} <span class="text-base font-normal text-zinc-500">/ {{ $turn->toolCalls ?? '—' }}</span></flux:heading>
+                <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                    <flux:card.header><flux:card.heading class="truncate" title="Passos e ferramentas">Passos e ferramentas</flux:card.heading></flux:card.header>
+                    <flux:card.body class="flex-1 space-y-1">
+                        <flux:heading size="xl" class="tabular-nums">{{ $turn->steps ?? '—' }} <span class="text-base font-normal text-zinc-500">/ {{ $turn->toolCalls ?? '—' }}</span></flux:heading>
+                    </flux:card.body>
                 </flux:card>
-                <flux:card size="sm" class="space-y-1">
-                    <flux:text>Duração</flux:text>
-                    <flux:heading size="xl" class="tabular-nums">{{ $seconds === null ? '—' : \Carbon\CarbonInterval::seconds((int) $seconds)->cascade()->forHumans(short: true) }}</flux:heading>
+                <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                    <flux:card.header><flux:card.heading class="truncate" title="Duração">Duração</flux:card.heading></flux:card.header>
+                    <flux:card.body class="flex-1 space-y-1">
+                        <flux:heading size="xl" class="tabular-nums">{{ $seconds === null ? '—' : \Carbon\CarbonInterval::seconds((int) $seconds)->cascade()->forHumans(short: true) }}</flux:heading>
+                    </flux:card.body>
                 </flux:card>
             </div>
 
-            <flux:card size="sm">
-                <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
-                    <div><dt class="text-zinc-500">Input</dt><dd><x-tokens :n="$turn->inputTokens" /></dd></div>
-                    <div><dt class="text-zinc-500">Cache lido</dt><dd><x-tokens :n="$turn->cacheReadTokens ?? 0" /></dd></div>
-                    <div><dt class="text-zinc-500">Cache escrito</dt><dd><x-tokens :n="$turn->cacheWriteTokens ?? 0" /></dd></div>
-                    <div><dt class="text-zinc-500">Output</dt><dd><x-tokens :n="$turn->outputTokens" /></dd></div>
-                    <div><dt class="text-zinc-500">Raciocínio</dt><dd>@if ($turn->reasoningTokens === null) <span class="text-zinc-400">—</span> @else <x-tokens :n="$turn->reasoningTokens" /> @endif</dd></div>
-                </dl>
+            <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                <flux:card.header><flux:card.heading>Tokens</flux:card.heading></flux:card.header>
+                <flux:card.body>
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
+                        <div><dt class="text-zinc-500">Input</dt><dd><x-tokens :n="$turn->inputTokens" /></dd></div>
+                        <div><dt class="text-zinc-500">Cache lido</dt><dd><x-tokens :n="$turn->cacheReadTokens ?? 0" /></dd></div>
+                        <div><dt class="text-zinc-500">Cache escrito</dt><dd><x-tokens :n="$turn->cacheWriteTokens ?? 0" /></dd></div>
+                        <div><dt class="text-zinc-500">Output</dt><dd><x-tokens :n="$turn->outputTokens" /></dd></div>
+                        <div><dt class="text-zinc-500">Raciocínio</dt><dd>@if ($turn->reasoningTokens === null) <span class="text-zinc-400">—</span> @else <x-tokens :n="$turn->reasoningTokens" /> @endif</dd></div>
+                    </dl>
+                </flux:card.body>
             </flux:card>
 
-            <section class="space-y-2">
-                <flux:heading>Pedido</flux:heading>
-                <flux:card size="sm" class="space-y-3">
+            <flux:card size="sm" body="inset" variant="soft" class="flex flex-col">
+                <flux:card.header><flux:card.heading>Pedido</flux:card.heading></flux:card.header>
+                <flux:card.body class="space-y-3">
                     <div class="text-sm whitespace-pre-line wrap-anywhere">{{ $turn->request ?? 'Sem pedido antes desta resposta.' }}</div>
                     @if ($this->attachments->isNotEmpty() || $answer->skillsUsed->isNotEmpty())
                         <div class="flex flex-wrap gap-1">
@@ -71,8 +82,8 @@
                             @endforeach
                         </div>
                     @endif
-                </flux:card>
-            </section>
+                </flux:card.body>
+            </flux:card>
 
             @if ($this->toolCounts !== [])
                 <section class="space-y-2">
@@ -105,21 +116,21 @@
                 @endif
             </section>
 
-            <section class="space-y-2">
-                <flux:heading>Resposta</flux:heading>
-                @if ($answer->error)
-                    <flux:callout variant="danger" icon="exclamation-triangle" heading="Erro">
-                        <flux:callout.text><span class="font-mono text-xs wrap-anywhere">{{ $answer->error }}</span></flux:callout.text>
-                    </flux:callout>
-                @endif
-                <flux:card size="sm">
+            <flux:card size="sm" body="inset" variant="soft">
+                <flux:card.header><flux:card.heading>Resposta</flux:card.heading></flux:card.header>
+                <flux:card.body class="space-y-3">
+                    @if ($answer->error)
+                        <flux:callout variant="danger" icon="exclamation-triangle" heading="Erro">
+                            <flux:callout.text><span class="font-mono text-xs wrap-anywhere">{{ $answer->error }}</span></flux:callout.text>
+                        </flux:callout>
+                    @endif
                     @if (filled($answer->content))
                         <x-chat.markdown :text="$answer->content" />
                     @else
                         <flux:text>Sem texto.</flux:text>
                     @endif
-                </flux:card>
-            </section>
+                </flux:card.body>
+            </flux:card>
         </div>
 
         <aside class="min-w-0 space-y-2 lg:sticky lg:top-6 lg:self-start">

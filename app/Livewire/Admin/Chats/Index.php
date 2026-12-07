@@ -119,7 +119,7 @@ final class Index extends Component
             'periods' => self::PERIODS,
             'kinds' => TurnKind::cases(),
             'sorts' => TurnSort::cases(),
-            'filtered' => ChatTurnFiltersData::narrows($this->filters),
+            'activeFilters' => ChatTurnFiltersData::activeCount($this->filters),
         ]);
     }
 

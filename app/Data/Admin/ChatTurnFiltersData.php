@@ -42,9 +42,13 @@ final readonly class ChatTurnFiltersData
     /**
      * @param  array<string, mixed>  $filters
      */
-    public static function narrows(array $filters): bool
+    public static function activeCount(array $filters): int
     {
-        return Arr::except($filters, self::FRAMING) != Arr::except(self::DEFAULTS, self::FRAMING);
+        return count(array_filter(
+            Arr::except(self::DEFAULTS, self::FRAMING),
+            fn (mixed $default, string $key): bool => ($filters[$key] ?? $default) != $default,
+            ARRAY_FILTER_USE_BOTH,
+        ));
     }
 
     /**

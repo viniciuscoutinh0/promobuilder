@@ -57,3 +57,12 @@ it('shows the nakanos each turn charged and their total', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
         ->assertSeeInOrder(['Custo', '1 nakano', 'Quando', '1 nakano']);
 });
+
+it('groups the filters in a menu that counts the ones in use', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSeeHtml('data-active-filters="0"')
+        ->set('filters.kind', 'fix')
+        ->set('filters.problems', true)
+        ->set('filters.days', '7')
+        ->assertSeeHtml('data-active-filters="2"');
+});
