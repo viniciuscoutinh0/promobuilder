@@ -27,3 +27,4 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Rascunho de spec**: o `SPEC.md` escrito no modo Planejar, guardado na resposta até ser aprovado, descartado ou substituído (ADR 0006).
 - **Resposta cancelada**: resposta do agente interrompida pelo botão Parar; não cria versão nem entra no histórico do agente (fatia 12).
 - **Arquivo do projeto**: arquivo enviado pela pessoa (Excel, Word, PowerPoint, PDF, imagem), guardado fora do git em `project_files`, com o texto extraído para o agente (fatia 13). Não confundir com os arquivos do código do app no workspace.
+- **Nakano** (plural **nakanos**): crédito que a pessoa gasta com o agente; 1 nakano = 1.000 tokens. Cada pessoa tem um saldo, e cada movimento (saldo inicial, ajuste do admin, resposta do agente) fica no extrato (ADR 0010). Substitui a antiga cota diária de tokens.

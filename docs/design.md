@@ -32,7 +32,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 - **Memória:** tabela própria `messages`. O contexto é montado manualmente com `withMessages()`: árvore de arquivos, arquivos relevantes e últimas N mensagens. O trait `RemembersConversations` não é usado. Tool results com conteúdo de arquivo ficam fora do histórico persistido e do broadcast.
 - **Execução:** job na fila Redis. Uma geração por vez por projeto, com lock no Redis.
 - **Streaming:** Laravel Reverb + Echo. O job faz broadcast dos eventos (texto, tool call, build pronto, auto-fix) e o componente Livewire escuta com `#[On('echo-private:project.{id}')]`. Novo serviço `builder_reverb` no compose.
-- **Cota:** limite diário de tokens por usuário (configurável e mais alto para admins). Painel admin mostra o consumo por usuário e por projeto, a partir do usage gravado em cada mensagem.
+- **Nakanos:** crédito por pessoa, 1 nakano a cada 1.000 tokens, cobrado de quem pediu ao fim de cada resposta. Sem saldo, não há pedido novo; o admin ajusta saldos e o saldo inicial (ADR 0010). Substituiu a cota diária de tokens.
 
 ### Código, build e preview
 
@@ -182,7 +182,7 @@ Objetivo: a pessoa interrompe o agente e decide antes de a spec mudar o projeto.
 
 - **Parar:** enquanto o agente trabalha, o botão de enviar vira "Parar". Só quem edita o projeto vê; qualquer editor para a geração de outro.
   - Pedido na fila: cancelado na hora; o job, quando roda, não faz nada.
-  - Pedido rodando: para no próximo evento do streaming (a chamada de ferramenta em andamento termina). As edições sem commit são descartadas, nenhuma versão é criada. Os tokens dos passos já concluídos contam na cota (um middleware do `CodeAgent` soma o uso de cada passo); só o passo em andamento no momento do Parar fica de fora. Um Parar que chega durante o commit desfaz o commit.
+  - Pedido rodando: para no próximo evento do streaming (a chamada de ferramenta em andamento termina). As edições sem commit são descartadas, nenhuma versão é criada. Os tokens dos passos já concluídos são cobrados em nakanos (um middleware do `CodeAgent` soma o uso de cada passo); só o passo em andamento no momento do Parar fica de fora. Um Parar que chega durante o commit desfaz o commit.
   - "Refazer o pedido" refaz no mesmo modo do pedido original: um pedido do modo Planejar volta no modo Planejar.
   - No chat, a resposta fica "Cancelada": o texto parcial acinzentado com um selo. Ela e o pedido que ficou sem resposta saem do histórico enviado ao agente.
   - Parar uma correção automática encerra a sequência; o aviso "Corrigir" do build que falhou continua.
@@ -287,7 +287,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
-- `token_usages`: user, data, tokens (para a cota).
+- `nakano_transactions`: user, quantidade, tipo, resposta, admin, motivo (o extrato de nakanos; ADR 0010). `token_usages` e a cota diária saíram com ele.
 
 ## Fatias de entrega
 
