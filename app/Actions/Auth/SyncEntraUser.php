@@ -37,7 +37,7 @@ final readonly class SyncEntraUser
             ])->save();
 
             if ($user->wasRecentlyCreated) {
-                $this->recordNakanos->handle($user->refresh(), NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
+                $this->recordNakanos->handle($user, NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
             }
         });
 

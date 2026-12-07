@@ -9,6 +9,7 @@ enum NakanoTransactionKind: string
     case Initial = 'initial';
     case TopUp = 'top_up';
     case Answer = 'answer';
+    case Evals = 'evals';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum NakanoTransactionKind: string
             self::Initial => 'Saldo inicial',
             self::TopUp => 'Ajuste do admin',
             self::Answer => 'Resposta do agente',
+            self::Evals => 'Recarga das evals',
         };
     }
 }

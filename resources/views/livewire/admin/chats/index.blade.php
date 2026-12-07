@@ -130,7 +130,7 @@
                                 <flux:select.option :value="$kind->value">{{ $kind->label() }}</flux:select.option>
                             @endforeach
                         </flux:select>
-                        <div class="sm:col-span-2"><flux:checkbox wire:model.live="filters.problems" label="Só com erro ou correção" /></div>
+                        <div class="sm:col-span-2"><flux:checkbox wire:model.live="filters.problems" :label="\App\Livewire\Admin\Chats\Index::ONLY_PROBLEMS" /></div>
                     </flux:popover>
                 </flux:dropdown>
             </flux:card.actions>

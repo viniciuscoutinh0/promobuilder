@@ -8,12 +8,13 @@ use App\Data\Chat\ConversationData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 
 /**
  * A project's chat for the page. The open round, the pending draft and the request an answer
  * answers come from the queries the Actions check, so the page offers only what they accept. Each
- * message carries nakanos_charged: what it charged, negative, or null.
+ * message carries nakanos_charged: what it charged, or null.
  */
 final readonly class ConversationQuery
 {
@@ -25,7 +26,12 @@ final readonly class ConversationQuery
 
     public function handle(Project $project): ConversationData
     {
-        $messages = $project->messages()->with('user')->withSum('nakanoTransactions as nakanos_charged', 'amount')->oldest('id')->get();
+        $messages = $project->messages()
+            ->with('user')
+            ->leftJoinSub(NakanoTransaction::chargedPerAnswer(), 'charges', 'charges.message_id', '=', 'messages.id')
+            ->select('messages.*', 'charges.nakanos as nakanos_charged')
+            ->oldest('messages.id')
+            ->get();
         $activeAnswer = $messages->first(fn (Message $message): bool => ! $message->status->isFinal());
 
         return new ConversationData(

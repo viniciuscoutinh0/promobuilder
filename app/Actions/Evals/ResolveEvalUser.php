@@ -28,10 +28,10 @@ final readonly class ResolveEvalUser
             'name' => 'Evals',
             'password' => Str::random(64),
             'can_create_projects' => true,
-        ])->refresh();
+        ]);
 
         if ($user->nakanos < self::NAKANOS) {
-            $this->recordNakanos->handle($user, self::NAKANOS - $user->nakanos, NakanoTransactionKind::TopUp, reason: 'Evals');
+            $this->recordNakanos->handle($user, self::NAKANOS - $user->nakanos, NakanoTransactionKind::Evals);
         }
 
         return $user;

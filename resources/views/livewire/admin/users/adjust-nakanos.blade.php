@@ -12,7 +12,7 @@
             <flux:radio value="remove" icon="minus" icon:variant="mini" label="Remover" />
         </flux:radio.group>
 
-        <div x-data="{ get after() { const n = Number(String($wire.amount).replace(/[\s.]/g, '')); return Number.isInteger(n) && n > 0 ? {{ (int) $this->user?->nakanos }} + ($wire.direction === 'remove' ? -n : n) : null } }">
+        <div x-data="{ get after() { const t = String($wire.amount).trim(); const n = Number(/^\d{1,3}([.\s]\d{3})+$/.test(t) ? t.replace(/[.\s]/g, '') : t); return Number.isInteger(n) && n > 0 ? {{ (int) $this->user?->nakanos }} + ($wire.direction === 'remove' ? -n : n) : null } }">
             <flux:input inputmode="numeric" wire:model="amount" label="Quantidade" placeholder="1.000" />
             {{-- The balance after the change, so the admin needn't add it up (Working Memory). --}}
             <flux:text size="sm" class="mt-2 tabular-nums" x-show="after !== null" x-cloak>

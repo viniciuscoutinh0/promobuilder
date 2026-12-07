@@ -6,6 +6,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Nakanos\SaveNakanoSettings;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\ReadsTypedNumbers;
 use App\Models\NakanoSettings;
 use App\Models\NakanoTransaction;
 use App\Models\User;
@@ -28,9 +29,9 @@ use Livewire\WithPagination;
 final class Nakanos extends Component
 {
     use AuthorizesAdmin;
+    use ReadsTypedNumbers;
     use WithPagination;
 
-    /** Typed as text, so it takes 1.500 as the page shows it (Postel's Law). */
     public string $initial = '';
 
     /** @var array{user: string} */
@@ -51,8 +52,8 @@ final class Nakanos extends Component
 
     public function saveSettings(): void
     {
-        $this->initial = (string) preg_replace('/[\s.]/', '', $this->initial);
-        $data = $this->validate(['initial' => ['required', 'integer', 'between:0,1000000000']]);
+        $this->initial = $this->withoutThousands($this->initial);
+        $data = $this->validate(['initial' => ['required', 'integer', 'between:0,'.NakanoTransaction::MAX_AMOUNT]]);
 
         app(SaveNakanoSettings::class)->handle((int) $data['initial'], Auth::user());
 

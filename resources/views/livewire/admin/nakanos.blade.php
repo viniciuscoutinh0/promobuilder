@@ -1,4 +1,4 @@
-<x-admin.page title="Nakanos" subtitle="O crédito que cada pessoa gasta com o agente: 1 nakano a cada 1.000 tokens.">
+<x-admin.page title="Nakanos" :subtitle="'O crédito que cada pessoa gasta com o agente: 1 nakano a cada '.\Illuminate\Support\Number::format(\App\Models\NakanoTransaction::TOKENS_PER_NAKANO, locale: app()->getLocale()).' tokens.'">
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside class="min-w-0 space-y-4 lg:order-last">
             <flux:card body="inset" variant="soft">
@@ -66,9 +66,7 @@
                                             <div class="text-xs text-zinc-500">{{ collect([$transaction->reason, $transaction->creator ? 'por '.$transaction->creator->name : null])->filter()->join(' · ') }}</div>
                                         @endif
                                     </flux:table.cell>
-                                    <flux:table.cell align="end" @class(['font-medium tabular-nums', 'text-green-600 dark:text-green-400' => $transaction->amount > 0])>
-                                        {{ $transaction->amount > 0 ? '+' : '' }}{{ \Illuminate\Support\Number::format($transaction->amount, locale: app()->getLocale()) }}
-                                    </flux:table.cell>
+                                    <flux:table.cell align="end"><x-nakanos.amount :amount="$transaction->amount" /></flux:table.cell>
                                 </flux:table.row>
                             @empty
                                 <x-table-empty colspan="4">Nenhum lançamento.</x-table-empty>

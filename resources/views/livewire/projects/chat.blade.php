@@ -85,7 +85,7 @@
                     <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-2">
                         <x-chat.activity :message="$message" />
                         <x-chat.markdown :text="$message->content" />
-                        <x-chat.answer-actions :message="$message" :can-edit="$this->canEdit" :nakanos="$message->nakanos_charged === null ? null : -(int) $message->nakanos_charged"
+                        <x-chat.answer-actions :message="$message" :can-edit="$this->canEdit" :nakanos="$message->nakanos_charged === null ? null : (int) $message->nakanos_charged"
                             :vote="$this->canEdit ? $this->myFeedback->get($message->id)?->rating : null"
                             :can-retry="$retryableId === $message->id" />
                     </div>

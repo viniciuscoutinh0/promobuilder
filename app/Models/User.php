@@ -20,12 +20,25 @@ final class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** A new person starts with no nakanos until something grants them (ADR 0010). */
+    protected $attributes = [
+        'nakanos' => 0,
+    ];
+
     /**
      * @return BelongsToMany<Group, $this>
      */
     public function groups(): BelongsToMany
     {
         return $this->belongsToMany(Group::class)->withTimestamps();
+    }
+
+    /**
+     * Whether the person may send a new request: what it then spends may take the balance below zero (ADR 0010).
+     */
+    public function hasNakanos(): bool
+    {
+        return $this->nakanos > 0;
     }
 
     /**

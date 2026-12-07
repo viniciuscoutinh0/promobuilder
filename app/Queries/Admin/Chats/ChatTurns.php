@@ -9,10 +9,10 @@ use App\Data\Admin\ChatTurnFiltersData;
 use App\Enums\MessageKind;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
-use App\Enums\NakanoTransactionKind;
 use App\Enums\TurnKind;
 use App\Enums\TurnSort;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -75,16 +75,7 @@ final readonly class ChatTurns
             ->leftJoin('messages as requests', 'requests.id', '=', 'answers.request_id')
             ->leftJoin('users', 'users.id', '=', 'requests.user_id')
             ->leftJoin('ai_providers as providers', 'providers.id', '=', 'answers.ai_provider_id')
-            ->leftJoinSub(
-                DB::table('nakano_transactions')
-                    ->where('kind', NakanoTransactionKind::Answer->value)
-                    ->groupBy('message_id')
-                    ->selectRaw('message_id, -sum(amount) as nakanos'),
-                'charges',
-                'charges.message_id',
-                '=',
-                'answers.id',
-            )
+            ->leftJoinSub(NakanoTransaction::chargedPerAnswer(), 'charges', 'charges.message_id', '=', 'answers.id')
             ->leftJoin('ai_models as prices', fn ($join) => $join
                 ->on('prices.ai_provider_id', '=', 'answers.ai_provider_id')
                 ->on('prices.name', '=', 'answers.model'));

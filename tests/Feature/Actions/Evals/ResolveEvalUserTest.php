@@ -12,7 +12,7 @@ it('creates the eval account with nakanos for a whole run, recorded as a movemen
     expect($user->nakanos)->toBe(1_000_000_000)
         ->and($user->nakanoTransactions()->sole())
         ->amount->toBe(1_000_000_000)
-        ->kind->toBe(NakanoTransactionKind::TopUp);
+        ->kind->toBe(NakanoTransactionKind::Evals);
 });
 
 it('fills the balance of an existing eval account back up', function (): void {

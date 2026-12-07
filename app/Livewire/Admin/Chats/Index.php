@@ -36,6 +36,9 @@ final class Index extends Component
     use AuthorizesAdmin;
     use WithPagination;
 
+    /** The checkbox of the menu, and how the list heading names it when it is on. */
+    public const string ONLY_PROBLEMS = 'Só com erro ou correção';
+
     public const array PERIODS = [1 => 'Últimas 24 horas', 7 => 'Últimos 7 dias', 30 => 'Últimos 30 dias', 90 => 'Últimos 90 dias'];
 
     /** @var array{days: string, user: string, project: string, model: string, skill: string, kind: string, problems: bool, sort: string} */
@@ -138,7 +141,7 @@ final class Index extends Component
             $filters->model,
             $filters->skillId === null ? null : $this->skills->firstWhere('id', $filters->skillId)?->title,
             $filters->kind?->label(),
-            $filters->onlyProblems ? 'Só com erro ou correção' : null,
+            $filters->onlyProblems ? self::ONLY_PROBLEMS : null,
         ]));
     }
 

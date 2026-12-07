@@ -17,7 +17,7 @@ final readonly class EnsureNakanos
      */
     public function handle(User $user): void
     {
-        if ($user->nakanos <= 0) {
+        if (! $user->hasNakanos()) {
             throw NakanosExhausted::for($user);
         }
     }

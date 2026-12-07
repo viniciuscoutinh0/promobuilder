@@ -40,7 +40,7 @@ it('refuses zero or no amount', function (string $amount): void {
         ->set('amount', $amount)
         ->call('save')
         ->assertHasErrors('amount');
-})->with(['0', '', 'muito', '-200']);
+})->with(['0', '', 'muito', '-200', '1.5', '1.2.3']);
 
 it('adds again after removing, since every opening starts on Adicionar', function (): void {
     $user = User::factory()->create(['nakanos' => 100]);

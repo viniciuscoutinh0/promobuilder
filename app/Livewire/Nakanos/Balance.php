@@ -6,6 +6,7 @@ namespace App\Livewire\Nakanos;
 
 use App\Models\NakanoTransaction;
 use App\Models\User;
+use App\Queries\Nakanos\NakanoTransactionsQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -24,9 +25,9 @@ final class Balance extends Component
      * Read fresh: an answer that just ended may have spent some.
      */
     #[Computed]
-    public function nakanos(): int
+    public function person(): User
     {
-        return (int) User::query()->whereKey(Auth::id())->value('nakanos');
+        return User::query()->findOrFail(Auth::id(), ['id', 'nakanos']);
     }
 
     /**
@@ -35,20 +36,13 @@ final class Balance extends Component
     #[Computed]
     public function latest(): Collection
     {
-        return NakanoTransaction::query()
-            ->with(['message:id,project_id', 'message.project:id,name'])
-            ->where('user_id', Auth::id())
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(self::LATEST)
-            ->get()
-            ->toBase();
+        return app(NakanoTransactionsQuery::class)->latest((int) Auth::id(), self::LATEST);
     }
 
     #[On('nakanos-changed')]
     public function refresh(): void
     {
-        unset($this->nakanos, $this->latest);
+        unset($this->person, $this->latest);
     }
 
     public function render(): View

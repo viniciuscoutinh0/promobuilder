@@ -13,8 +13,6 @@ final readonly class UsersForAdminQuery
     private const int PER_PAGE = 25;
 
     /**
-     * Users with their groups.
-     *
      * @return LengthAwarePaginator<int, User>
      */
     public function handle(string $search = ''): LengthAwarePaginator

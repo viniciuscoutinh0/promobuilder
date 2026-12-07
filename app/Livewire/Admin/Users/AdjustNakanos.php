@@ -7,6 +7,8 @@ namespace App\Livewire\Admin\Users;
 use App\Actions\Nakanos\RecordNakanoTransaction;
 use App\Enums\NakanoTransactionKind;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\ReadsTypedNumbers;
+use App\Models\NakanoTransaction;
 use App\Models\User;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -22,11 +24,11 @@ use Livewire\Component;
 final class AdjustNakanos extends Component
 {
     use AuthorizesAdmin;
+    use ReadsTypedNumbers;
 
     #[Locked]
     public ?int $userId = null;
 
-    /** Typed as text: the list shows 1.000, so the field takes dots and spaces too (Postel's Law). */
     public string $amount = '';
 
     /** Whether the amount is added or removed: a sign typed in the amount is easy to miss (Mental Model). */
@@ -58,10 +60,10 @@ final class AdjustNakanos extends Component
             return;
         }
 
-        $this->amount = (string) preg_replace('/[\s.]/', '', $this->amount);
+        $this->amount = $this->withoutThousands($this->amount);
         $data = $this->validate([
             'direction' => ['required', 'in:add,remove'],
-            'amount' => ['required', 'integer', 'between:1,1000000000'],
+            'amount' => ['required', 'integer', 'between:1,'.NakanoTransaction::MAX_AMOUNT],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
