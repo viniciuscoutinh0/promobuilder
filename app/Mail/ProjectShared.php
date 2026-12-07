@@ -42,6 +42,17 @@ final class ProjectShared extends Mailable implements ShouldQueue
     {
         return new Content(markdown: 'mail.projects.shared', with: [
             'url' => route('projects.show', $this->project),
+            'projectName' => self::plain($this->project->name),
+            'sharedByName' => self::plain($this->sharedBy->name),
         ]);
+    }
+
+    /**
+     * Names are typed by people: escaped so markdown in them stays text and never becomes a link
+     * in a mail from the company sender.
+     */
+    private static function plain(string $text): string
+    {
+        return (string) preg_replace('/([\\\\`*_{}\[\]()#+\-.!|<>~])/', '\\\\$1', $text);
     }
 }

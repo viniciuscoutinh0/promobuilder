@@ -29,3 +29,13 @@ it('invites someone who has never signed in to sign in with their company accoun
         ->assertSeeInHtml('conta da empresa')
         ->assertSeeInHtml('Visualizador');
 });
+
+it('shows a name written as markdown as plain text, never as a link', function (): void {
+    $project = Project::factory()->create(['name' => '[Clique aqui](https://evil.example) **urgente**']);
+    $mail = new ProjectShared($project, ProjectRole::Editor, User::factory()->create(['name' => '![x](https://evil.example/a.png)']));
+
+    $mail->assertDontSeeInHtml('href="https://evil.example"', false)
+        ->assertDontSeeInHtml('src="https://evil.example/a.png"', false)
+        ->assertDontSeeInHtml('<strong>urgente</strong>', false)
+        ->assertSeeInText('[Clique aqui](https://evil.example) **urgente**');
+});

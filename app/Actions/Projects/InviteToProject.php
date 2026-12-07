@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\ProjectInvitation;
 use App\Models\ProjectMember;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -33,7 +34,7 @@ final readonly class InviteToProject
         $email = mb_strtolower(trim($email));
         $domains = config('promobuilder.invite_domains');
 
-        if (! in_array(Str::after($email, '@'), $domains, true)) {
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || ! in_array(Str::afterLast($email, '@'), $domains, true)) {
             throw InvalidProjectInvitation::domain($domains);
         }
 
@@ -44,7 +45,11 @@ final readonly class InviteToProject
         $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
 
         if ($user !== null) {
-            return $this->share->handle($project, $user, $role, $invitedBy);
+            return DB::transaction(function () use ($project, $user, $role, $invitedBy, $email): ProjectMember {
+                $project->invitations()->where('email', $email)->delete();
+
+                return $this->share->handle($project, $user, $role, $invitedBy);
+            });
         }
 
         $invitation = $project->invitations()->updateOrCreate(['email' => $email], ['role' => $role, 'invited_by' => $invitedBy->id]);

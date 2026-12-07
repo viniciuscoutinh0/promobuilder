@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Actions\Auth\SyncEntraUser;
 use App\Data\Auth\EntraUserData;
 use App\Enums\NakanoTransactionKind;
+use App\Enums\ProjectRole;
 use App\Models\NakanoSettings;
 use App\Models\ProjectInvitation;
+use App\Models\ProjectMember;
 use App\Models\User;
 
 it('creates a user without permissions on the first login', function (): void {
@@ -59,4 +61,15 @@ it('turns the pending invitations of the email signing in into memberships', fun
     expect($user->can('view', $invited->project))->toBeTrue()
         ->and($user->can('update', $invited->project))->toBeFalse()
         ->and(ProjectInvitation::query()->pluck('id')->all())->toBe([$other->id]);
+});
+
+it('keeps the role of someone already a member and matches the invitation whatever the case of the email', function (): void {
+    $user = User::factory()->create(['entra_object_id' => 'oid-3', 'email' => 'bia@promofarma.com.br']);
+    $member = ProjectMember::factory()->create(['user_id' => $user->id]);
+    ProjectInvitation::factory()->viewer()->for($member->project)->create(['email' => 'BIA@promofarma.com.br']);
+
+    app(SyncEntraUser::class)->handle(new EntraUserData('oid-3', 'Bia Lima', 'bia@promofarma.com.br'));
+
+    expect($member->refresh()->role)->toBe(ProjectRole::Editor)
+        ->and(ProjectInvitation::query()->exists())->toBeFalse();
 });

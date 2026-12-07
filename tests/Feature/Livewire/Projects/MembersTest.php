@@ -134,9 +134,11 @@ it('keeps invitations with the owner: a member sees them but cannot invite, rese
         ->set('inviteEmail', 'caio@promofarma.com.br')
         ->call('invite')
         ->call('resendInvitation', $invitation->id)
+        ->call('changeInvitationRole', $invitation->id, ProjectRole::Viewer->value)
         ->call('cancelInvitation', $invitation->id);
 
-    expect($project->invitations()->pluck('email')->all())->toBe([$invitation->email]);
+    expect($project->invitations()->pluck('email')->all())->toBe([$invitation->email])
+        ->and($invitation->refresh()->role)->toBe(ProjectRole::Editor);
     Mail::assertNothingQueued();
 });
 

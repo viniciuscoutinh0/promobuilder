@@ -58,8 +58,24 @@ it('refuses an email outside the company domains, and the owner role', function 
         ->toThrow(InvalidProjectInvitation::class, 'Só e-mails da empresa (promofarma.com.br, nakano.com.br).')
         ->and(fn () => app(InviteToProject::class)->handle($project, 'bia@promofarma.com.br.evil.com', ProjectRole::Viewer, $project->owner))
         ->toThrow(InvalidProjectInvitation::class)
+        ->and(fn () => app(InviteToProject::class)->handle($project, 'promofarma.com.br', ProjectRole::Viewer, $project->owner))
+        ->toThrow(InvalidProjectInvitation::class)
+        ->and(fn () => app(InviteToProject::class)->handle($project, 'a@b@promofarma.com.br', ProjectRole::Viewer, $project->owner))
+        ->toThrow(InvalidProjectInvitation::class)
         ->and(fn () => app(InviteToProject::class)->handle($project, 'bia@promofarma.com.br', ProjectRole::Owner, $project->owner))
         ->toThrow(InvalidProjectMember::class)
         ->and(ProjectInvitation::query()->exists())->toBeFalse();
     Mail::assertNothingQueued();
+});
+
+it('drops a pending invitation once its email belongs to someone the project is shared with', function (): void {
+    Mail::fake();
+    $project = Project::factory()->create();
+    ProjectInvitation::factory()->for($project)->create(['email' => 'ana@promofarma.com.br']);
+    $ana = User::factory()->create(['email' => 'ana@promofarma.com.br']);
+
+    app(InviteToProject::class)->handle($project, 'ana@promofarma.com.br', ProjectRole::Viewer, $project->owner);
+
+    expect($ana->can('view', $project))->toBeTrue()
+        ->and($project->invitations()->exists())->toBeFalse();
 });
