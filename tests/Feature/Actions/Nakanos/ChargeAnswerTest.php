@@ -43,3 +43,14 @@ it('charges nothing for an answer that spent no tokens, or that nobody asked', f
     expect($user->refresh()->nakanos)->toBe(10)
         ->and(NakanoTransaction::query()->exists())->toBeFalse();
 });
+
+it('charges an answer once, however many times it is called', function (): void {
+    $user = User::factory()->create(['nakanos' => 10]);
+    $prompt = Message::factory()->create(['user_id' => $user->id]);
+    $answer = Message::factory()->for($prompt->project)->assistant()->create();
+
+    app(ChargeAnswer::class)->handle($prompt, $answer, new TextUsage(2000, 0));
+    app(ChargeAnswer::class)->handle($prompt, $answer, new TextUsage(2000, 0));
+
+    expect($user->refresh()->nakanos)->toBe(8);
+});

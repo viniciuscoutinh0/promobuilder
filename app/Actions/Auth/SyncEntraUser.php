@@ -9,6 +9,7 @@ use App\Data\Auth\EntraUserData;
 use App\Enums\NakanoTransactionKind;
 use App\Models\NakanoSettings;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Finds or creates the platform user for an Entra ID login. Permissions are never granted here:
@@ -27,15 +28,18 @@ final readonly class SyncEntraUser
                 ->first()
             ?? new User;
 
-        $user->fill([
-            'entra_object_id' => $data->objectId,
-            'name' => $data->name,
-            'email' => $data->email,
-        ])->save();
+        // One transaction: a person created without the initial nakanos would never get them.
+        DB::transaction(function () use ($user, $data): void {
+            $user->fill([
+                'entra_object_id' => $data->objectId,
+                'name' => $data->name,
+                'email' => $data->email,
+            ])->save();
 
-        if ($user->wasRecentlyCreated) {
-            $this->recordNakanos->handle($user, NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
-        }
+            if ($user->wasRecentlyCreated) {
+                $this->recordNakanos->handle($user->refresh(), NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
+            }
+        });
 
         return $user->refresh();
     }

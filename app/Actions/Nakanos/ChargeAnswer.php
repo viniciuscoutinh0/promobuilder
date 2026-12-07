@@ -26,7 +26,8 @@ final readonly class ChargeAnswer
         $nakanos = (int) ceil(($usage->inputTokens + $usage->outputTokens) / self::TOKENS_PER_NAKANO);
         $user = $prompt->user_id === null ? null : User::query()->find($prompt->user_id);
 
-        if ($nakanos > 0 && $user !== null) {
+        // Once per answer: a stop that lands while the answer is failing reaches here twice.
+        if ($nakanos > 0 && $user !== null && ! $answer->nakanoTransactions()->exists()) {
             $this->record->handle($user, -$nakanos, NakanoTransactionKind::Answer, $answer);
         }
     }
