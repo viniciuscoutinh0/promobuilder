@@ -47,8 +47,8 @@ test('the main flows work and nothing moves', async ({ page }) => {
         expect(motion.transition.split(',').every((duration) => parseFloat(duration) === 0)).toBe(true);
     }
 
-    for (const motion of await motionOf(page, '.t-matrix i, .t-build-bar')) {
-        expect(motion.animation).not.toMatch(/t-matrix-pulse|t-build-bar/);
+    for (const motion of await motionOf(page, '.t-build-bar')) {
+        expect(motion.animation).not.toMatch(/t-build-bar/);
     }
 
     // Reduced motion is gentler, not zero: an entrance keeps its fade and drops the rise and the blur.

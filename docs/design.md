@@ -155,7 +155,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
 - **Sem React no PromoBuilder:** as libraries do `libraries-dev` são componentes React. Delas vêm só as regras de uso e dois efeitos leves, recriados em CSS e Alpine, sem pacote npm e sem copiar código:
   - indicador de "pensando": o "Matrix dot loader" do `transitions-dev`, no lugar do spinner;
   - Border beam: uma luz que percorre a borda do campo de mensagem enquanto o agente gera.
-- **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito. O texto da atividade ("Lendo X…") aparece na hora: é informação, não efeito; só os pontos e o brilho esperam os 2 s.
+- **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito. O texto da atividade ("Lendo X…") aparece na hora: é informação, não efeito. Na resposta do agente, os pontos e o brilho também aparecem na hora, porque a resposta é sempre uma espera longa; nos outros lugares esperam os 2 s.
 - **Tokens:** `resources/css/transitions.css`, importado no `app.css`, com a escala de movimento (`--duration-*`, `--ease-*`, `--distance-*`, `--scale-*`, `--blur-*`) e só os snippets usados. As cores de tema escuro ficam em `.dark`, o seletor do Flux.
 - **Flux intacto:** dropdown, modal, toast e switch do Flux mantêm a animação própria. As classes `t-*` entram só no nosso markup.
 - **Pontos:**
@@ -164,7 +164,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
   - Mensagens novas: entrada com subida e desfoque (texts reveal), só para mensagens que chegam durante a sessão. O histórico abre parado.
   - Questionário: os passos deslizam (page side-by-side) e a marcação das opções desenha o traço (checkbox check). O Próximo continua desabilitado sem resposta; sem tremor.
   - Preview: skeleton só enquanto o projeto ainda não tem nenhum build pronto. Num rebuild, o preview atual continua visível com uma faixa de shimmer no topo, e o novo preview aparece com cross-blur. O preview usa dois iframes: a página nova carrega no escondido e cruza por cima da antiga quando está pronta.
-- **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos.
+- **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos. Os pontos do indicador do agente continuam pulsando: é troca de cor, não movimento, e é o único sinal de que a resposta segue.
 - **Ícones:** só `solid` e `mini`, nunca o `outline` padrão. `mini` em linha, em botões e em texto; `solid` em ícones grandes isolados. O `micro` que o Flux usa por padrão em botões pequenos é da família solid e fica. Os 👍/👎 ficam sempre `mini` e mostram o voto pela cor e pelo `aria-pressed`. Regra em `.ai/rules/views.md`.
 
 ### Layout inspirado no Lovable (fatia 11)
