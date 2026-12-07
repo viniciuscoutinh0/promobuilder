@@ -22,4 +22,4 @@ Cada pessoa tinha uma cota diária de tokens (`users.daily_token_limit`, padrão
 - Mudar a taxa muda o valor de todo saldo já dado. Faça isso só com um novo ADR e, se preciso, um ajuste nos saldos.
 - Respostas anteriores à migration não têm cobrança registrada: a análise dos chats mostra nakanos só a partir dela.
 - Sem recarga automática, alguém precisa repor os saldos. Uma recarga mensal pode vir depois, como mais um tipo de movimento.
-- A pessoa vê o saldo no menu e o extrato em Meus nakanos, então o bloqueio deixa de ser surpresa.
+- A pessoa vê o saldo no menu; ele abre um modal com o saldo e os últimos movimentos, então o bloqueio deixa de ser surpresa.
