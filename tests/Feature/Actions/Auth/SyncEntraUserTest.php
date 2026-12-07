@@ -6,6 +6,7 @@ use App\Actions\Auth\SyncEntraUser;
 use App\Data\Auth\EntraUserData;
 use App\Enums\NakanoTransactionKind;
 use App\Models\NakanoSettings;
+use App\Models\ProjectInvitation;
 use App\Models\User;
 
 it('creates a user without permissions on the first login', function (): void {
@@ -47,4 +48,15 @@ it('gives a new person the initial nakanos once', function (): void {
 
     expect($user->refresh()->nakanos)->toBe(500)
         ->and($user->nakanoTransactions()->sole()->kind)->toBe(NakanoTransactionKind::Initial);
+});
+
+it('turns the pending invitations of the email signing in into memberships', function (): void {
+    $invited = ProjectInvitation::factory()->viewer()->create(['email' => 'bia@promofarma.com.br']);
+    $other = ProjectInvitation::factory()->create(['email' => 'caio@promofarma.com.br']);
+
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-2', 'Bia Lima', 'bia@promofarma.com.br'));
+
+    expect($user->can('view', $invited->project))->toBeTrue()
+        ->and($user->can('update', $invited->project))->toBeFalse()
+        ->and(ProjectInvitation::query()->pluck('id')->all())->toBe([$other->id]);
 });

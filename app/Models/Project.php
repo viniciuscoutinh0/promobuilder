@@ -44,6 +44,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<ProjectInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(ProjectInvitation::class);
+    }
+
+    /**
      * @return HasMany<Message, $this>
      */
     public function messages(): HasMany
