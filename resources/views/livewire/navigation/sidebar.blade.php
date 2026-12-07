@@ -43,6 +43,7 @@
             <flux:sidebar.group heading="Admin" class="in-data-flux-sidebar-collapsed-desktop:mt-0">
                 <flux:sidebar.item icon:variant="mini" icon="users" :href="route('admin.users.index')" :current="request()->routeIs('admin.users.*')" wire:navigate>Usuários</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="user-group" :href="route('admin.groups')" :current="request()->routeIs('admin.groups')" wire:navigate>Grupos</flux:sidebar.item>
+                <flux:sidebar.item icon:variant="mini" icon="chart-bar" :href="route('admin.chats.index')" :current="request()->routeIs('admin.chats.*')" wire:navigate>Análise dos chats</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="hand-thumb-down" :href="route('admin.feedback')" :current="request()->routeIs('admin.feedback')" wire:navigate>Feedback</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="sparkles" :href="route('admin.skills')" :current="request()->routeIs('admin.skills')" wire:navigate>Habilidades</flux:sidebar.item>
                 <flux:sidebar.item icon:variant="mini" icon="cpu-chip" :href="route('admin.models')" :current="request()->routeIs('admin.models')" wire:navigate>Modelos de IA</flux:sidebar.item>

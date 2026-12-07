@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Livewire\Admin\Chats\Index;
+use App\Models\AiModel;
+use App\Models\Message;
+use App\Models\Project;
+use App\Models\User;
+use Livewire\Livewire;
+
+it('lists the turns with their cost and the totals', function (): void {
+    $model = AiModel::factory()->create(['input_price' => '1', 'output_price' => '1']);
+    $project = Project::factory()->create(['name' => 'Estoque Nordeste']);
+    Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Crie a tela de reposição']);
+    Message::factory()->for($project)->assistant()->create(['ai_provider_id' => $model->ai_provider_id, 'model' => $model->name, 'input_tokens' => 2_000_000]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSee('Crie a tela de reposição')
+        ->assertSee('Estoque Nordeste')
+        ->assertSee('US$'."\u{a0}".'2,00')
+        ->assertSee('1 turno');
+});
+
+it('warns about answers of a model without price', function (): void {
+    Message::factory()->assistant()->create(['model' => 'gpt-sem-preco', 'input_tokens' => 10]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSee('1 resposta sem preço')
+        ->assertSee('gpt-sem-preco');
+});
+
+it('goes back to the first page when a filter changes, and clears the filters but the period', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->set('paginators.page', 3)
+        ->set('filters.kind', 'fix')
+        ->assertSet('paginators.page', 1)
+        ->set('filters.days', '7')
+        ->call('clearFilters')
+        ->assertSet('filters.kind', '')
+        ->assertSet('filters.days', '7');
+});
+
+it('is only reachable by admins', function (): void {
+    $this->actingAs(User::factory()->create())->get(route('admin.chats.index'))->assertForbidden();
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.chats.index'))->assertOk();
+});
