@@ -55,7 +55,7 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
     $reports = File::files($this->root.'/reports');
     $report = json_decode(File::get($reports[0]->getPathname()), true);
     expect(Project::query()->sole()->owner_id)->toBe($user->id)
-        ->and($user->daily_token_limit)->toBeGreaterThan(config('promobuilder.default_daily_token_limit'))
+        ->and($user->nakanos)->toBeGreaterThan(1_000_000)
         ->and($reports)->toHaveCount(1)
         ->and($report['models']['code'])->toBe($this->aiSettings->codeModel->name)
         ->and($report['results'])->toHaveCount(1)

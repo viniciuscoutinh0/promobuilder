@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Models\TokenUsage;
+use App\Enums\NakanoTransactionKind;
+use App\Models\NakanoTransaction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<TokenUsage>
+ * @extends Factory<NakanoTransaction>
  */
-final class TokenUsageFactory extends Factory
+final class NakanoTransactionFactory extends Factory
 {
     /**
      * @return array<string, mixed>
@@ -20,9 +21,8 @@ final class TokenUsageFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'date' => now()->toDateString(),
-            'input_tokens' => 0,
-            'output_tokens' => 0,
+            'amount' => 100,
+            'kind' => NakanoTransactionKind::TopUp,
         ];
     }
 }

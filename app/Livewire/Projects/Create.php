@@ -6,7 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Data\Chat\ChatRequestData;
-use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\TagsSkills;
@@ -105,7 +105,7 @@ final class Create extends Component
 
         try {
             $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
-        } catch (DailyQuotaExceeded $exception) {
+        } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
 
             return;

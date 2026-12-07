@@ -5,13 +5,12 @@ declare(strict_types=1);
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
-use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
 use App\Models\Project;
-use App\Models\TokenUsage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -34,13 +33,11 @@ it('creates the project named after the request and queues the request', functio
     Queue::assertPushed(GenerateChangeJob::class);
 });
 
-it('creates nothing when the daily quota is spent', function (): void {
-    $this->freezeTime();
-    $user = User::factory()->creator()->create(['daily_token_limit' => 10]);
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
+it('creates nothing when the person has no nakanos', function (): void {
+    $user = User::factory()->creator()->create(['nakanos' => 0]);
 
     expect(fn () => app(StartProjectFromPrompt::class)->handle($user, 'Algo', planMode: false))
-        ->toThrow(DailyQuotaExceeded::class);
+        ->toThrow(NakanosExhausted::class);
     expect(Project::query()->count())->toBe(0);
     Queue::assertNotPushed(GenerateChangeJob::class);
 });

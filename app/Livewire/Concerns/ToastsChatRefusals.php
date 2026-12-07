@@ -9,7 +9,7 @@ use Closure;
 use Flux\Flux;
 
 /**
- * Components that send chat requests: a refusal (busy project, spent quota, a decided draft...)
+ * Components that send chat requests: a refusal (busy project, no nakanos left, a decided draft...)
  * becomes a toast with its notice.
  */
 trait ToastsChatRefusals

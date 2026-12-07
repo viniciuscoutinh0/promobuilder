@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Chat;
 
 use App\Actions\Autofix\StartAutofix;
+use App\Actions\Nakanos\ChargeAnswer;
 use App\Actions\Versions\CommitAndRecord;
 use App\Ai\AgentRun;
 use App\Ai\Agents\CodeAgent;
@@ -38,7 +39,7 @@ final readonly class GenerateChange
         private RecordAnswerOutcome $recordOutcome,
         private CommitAndRecord $commitAndRecord,
         private FailGeneration $failGeneration,
-        private RecordTokenUsage $recordTokenUsage,
+        private ChargeAnswer $chargeAnswer,
         private CancellationSignal $cancellation,
         private InterviewForRequestQuery $interviewFor,
         private PendingSpecDraftQuery $pendingDraft,
@@ -143,12 +144,12 @@ final readonly class GenerateChange
             }
 
             // A stop that landed meanwhile keeps the answer cancelled, but this run's edits still go.
-            // The finished steps were billed all the same: they count on the answer and in the quota.
+            // The finished steps were billed all the same: they count on the answer and in nakanos.
             if (! $this->failGeneration->handle($answer, Str::limit($exception->getMessage(), 2000), $run->text, $run->spent())) {
                 $this->workspace->discardChanges($project);
             }
 
-            $this->recordUsage($prompt, $run->usage());
+            $this->charge($prompt, $answer, $run->usage());
 
             throw $exception;
         }
@@ -159,7 +160,7 @@ final readonly class GenerateChange
             return;
         }
 
-        $this->recordUsage($prompt, $run->usage());
+        $this->charge($prompt, $answer, $run->usage());
         GenerationUpdated::send($answer, $answer->content);
     }
 
@@ -177,15 +178,16 @@ final readonly class GenerateChange
             ...$run->spent(),
         ]);
 
-        // What the finished steps spent counts in the quota; the step in flight is not known.
-        $this->recordUsage($prompt, $run->usage());
+        // What the finished steps spent is charged; the step in flight is not known.
+        $this->charge($prompt, $answer, $run->usage());
         GenerationUpdated::send($answer, $answer->content);
     }
 
-    private function recordUsage(Message $prompt, TextUsage $usage): void
+    /**
+     * A failure charging must not fail an answer that is already done; it is reported.
+     */
+    private function charge(Message $prompt, Message $answer, TextUsage $usage): void
     {
-        if ($prompt->user_id !== null) {
-            rescue(fn () => $this->recordTokenUsage->handle($prompt->user_id, $usage->inputTokens, $usage->outputTokens));
-        }
+        rescue(fn () => $this->chargeAnswer->handle($prompt, $answer, $usage));
     }
 }

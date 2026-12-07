@@ -25,7 +25,6 @@ use App\Models\MessageFeedback;
 use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\ProjectMember;
-use App\Models\TokenUsage;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
@@ -75,12 +74,10 @@ it('tells the user when a generation is already running', function (): void {
     Queue::assertNothingPushed();
 });
 
-it('tells the user when the daily quota is spent', function (): void {
-    $this->freezeTime();
+it('tells the user when the person has no nakanos', function (): void {
     Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 10]);
+    $user = User::factory()->create(['nakanos' => 0]);
     $project = Project::factory()->for($user, 'owner')->create();
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
 
     Livewire::actingAs($user)->test(Chat::class, ['project' => $project])
         ->set('prompt', 'Mais')

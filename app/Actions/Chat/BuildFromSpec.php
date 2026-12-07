@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Chat;
 
+use App\Actions\Nakanos\EnsureNakanos;
 use App\Data\Chat\ChatRequestData;
 use App\Enums\MessageKind;
 use App\Exceptions\Chat\ChatException;
@@ -24,7 +25,7 @@ final readonly class BuildFromSpec
         .'"'.ProjectSpec::ASSUMED_DECISIONS.'" no SPEC.md. Depois construa o app seguindo o SPEC.md.';
 
     public function __construct(
-        private EnsureDailyQuota $ensureDailyQuota,
+        private EnsureNakanos $ensureNakanos,
         private ApproveSpecDraft $approveSpecDraft,
         private SendMessage $sendMessage,
     ) {}
@@ -37,8 +38,8 @@ final readonly class BuildFromSpec
      */
     public function handle(Project $project, User $user, ?Message $draft, bool $skippingQuestions = false): Message
     {
-        // Checked before the approval: a spent quota must not leave an approved spec nobody builds.
-        $this->ensureDailyQuota->handle($user);
+        // Checked before the approval: a person without nakanos must not leave an approved spec nobody builds.
+        $this->ensureNakanos->handle($user);
 
         if ($draft !== null) {
             $this->approveSpecDraft->handle($draft, $user);

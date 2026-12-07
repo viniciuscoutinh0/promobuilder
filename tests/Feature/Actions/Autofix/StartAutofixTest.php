@@ -12,7 +12,6 @@ use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
-use App\Models\TokenUsage;
 use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\Queue;
@@ -79,11 +78,9 @@ it('skips while another generation is in progress', function (): void {
     Queue::assertNothingPushed();
 });
 
-it('skips when the user who caused the version spent the daily quota', function (): void {
-    $this->freezeTime();
+it('skips when the user who caused the version has no nakanos left', function (): void {
     Queue::fake([GenerateChangeJob::class]);
-    $user = User::factory()->create(['daily_token_limit' => 10]);
-    TokenUsage::factory()->for($user)->create(['input_tokens' => 10]);
+    $user = User::factory()->create(['nakanos' => 0]);
     $project = Project::factory()->for($user, 'owner')->create();
     $version = Version::factory()->for($project)->failedBuild()->create(['created_by' => $user->id]);
 

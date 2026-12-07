@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions\Projects;
 
-use App\Actions\Chat\EnsureDailyQuota;
 use App\Actions\Chat\SendMessage;
 use App\Actions\Files\ExtractProjectFile;
 use App\Actions\Files\StoreProjectUploads;
+use App\Actions\Nakanos\EnsureNakanos;
 use App\Actions\Skills\ResolveMessageSkills;
 use App\Data\Chat\ChatRequestData;
 use App\Data\Projects\StartedProjectData;
-use App\Exceptions\Chat\DailyQuotaExceeded;
+use App\Exceptions\Chat\NakanosExhausted;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -23,7 +23,7 @@ use Illuminate\Http\UploadedFile;
 final readonly class StartProjectFromPrompt
 {
     public function __construct(
-        private EnsureDailyQuota $ensureDailyQuota,
+        private EnsureNakanos $ensureNakanos,
         private CreateProject $createProject,
         private NameProjectFromPrompt $nameProject,
         private SendMessage $sendMessage,
@@ -36,11 +36,11 @@ final readonly class StartProjectFromPrompt
      * @param  list<UploadedFile>  $uploads  files attached on the new project screen
      * @param  list<int>  $skills  catalog skills tagged on the first request (ADR 0008)
      *
-     * @throws DailyQuotaExceeded when the quota is spent: checked first, so no empty project is left behind
+     * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
      */
     public function handle(User $owner, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
     {
-        $this->ensureDailyQuota->handle($owner);
+        $this->ensureNakanos->handle($owner);
         // Checked before anything is created, so a refused skill leaves no empty project behind.
         $skills = $this->resolveSkills->handle($owner, $skills);
 
@@ -55,7 +55,7 @@ final readonly class StartProjectFromPrompt
 
         try {
             $this->sendMessage->handle($project, $owner, ChatRequestData::typed($prompt, $planMode, $stored->ids(), $skills));
-        } catch (DailyQuotaExceeded $exception) {
+        } catch (NakanosExhausted $exception) {
             // Spent by another tab in the meantime: the project exists, the request did not run.
             return new StartedProjectData($project, queued: false, refusals: $stored->refusals, notQueuedNotice: $exception->notice());
         }

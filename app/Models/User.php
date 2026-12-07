@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -28,11 +29,11 @@ final class User extends Authenticatable
     }
 
     /**
-     * The AI tokens the person may spend per day: their own limit, or the platform's default.
+     * @return HasMany<NakanoTransaction, $this>
      */
-    public function effectiveDailyTokenLimit(): int
+    public function nakanoTransactions(): HasMany
     {
-        return $this->daily_token_limit ?? (int) config('promobuilder.default_daily_token_limit');
+        return $this->hasMany(NakanoTransaction::class);
     }
 
     /**
@@ -85,7 +86,7 @@ final class User extends Authenticatable
             'password' => 'hashed',
             'is_admin' => 'bool',
             'can_create_projects' => 'bool',
-            'daily_token_limit' => 'int',
+            'nakanos' => 'int',
         ];
     }
 }

@@ -50,7 +50,7 @@ final readonly class StartAutofix
         try {
             return $this->start($version, $author, $version->autofix_attempt + 1);
         } catch (ChatException) {
-            // Busy project or spent quota: the failed build stays visible with its "Corrigir" button.
+            // Busy project or no nakanos left: the failed build stays visible with its "Corrigir" button.
             return null;
         }
     }
@@ -60,7 +60,7 @@ final readonly class StartAutofix
      *
      * @return Message|null The pending answer, or null when the build did not fail.
      *
-     * @throws ChatException When the chat refuses the request (busy project, spent quota).
+     * @throws ChatException When the chat refuses the request (busy project, no nakanos left).
      */
     public function requested(Version $version, User $user): ?Message
     {
