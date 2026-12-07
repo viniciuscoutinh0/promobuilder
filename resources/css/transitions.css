@@ -49,7 +49,7 @@
     /* Matrix dot loader (31) */
     --matrix-cycle: 1200ms;
     --matrix-base: var(--color-zinc-300);
-    --matrix-active: var(--color-zinc-500);
+    --matrix-active: var(--color-zinc-700);
     --matrix-ease: ease-in-out;
     /* Streaming text (30) */
     --stream-gap: 60ms;
@@ -71,8 +71,8 @@
 .dark {
     --think-base: var(--color-zinc-400);
     --think-highlight: var(--color-white);
-    --matrix-base: var(--color-zinc-700);
-    --matrix-active: var(--color-zinc-300);
+    --matrix-base: var(--color-zinc-600);
+    --matrix-active: var(--color-zinc-100);
 }
 
 /* Thinking states. Unlike the snippet, the line hugs the left edge and the
@@ -137,8 +137,8 @@
 .t-matrix {
     display: grid;
     flex-shrink: 0;
-    grid-template-columns: repeat(4, 2px);
-    grid-auto-rows: 2px;
+    grid-template-columns: repeat(4, 3px);
+    grid-auto-rows: 3px;
     gap: 2px;
     opacity: 0;
     animation: t-wait-in var(--duration-fast) var(--ease-out) var(--wait-indicator) forwards;
