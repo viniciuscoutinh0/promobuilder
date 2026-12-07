@@ -13,7 +13,7 @@
             @if ($this->canManage)
                 <form wire:submit="share" class="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div class="min-w-0 flex-1">
-                        <flux:select variant="combobox" wire:model="userId" label="Pessoa" placeholder="Buscar pelo nome">
+                        <flux:select variant="listbox" searchable wire:model="userId" label="Pessoa" placeholder="Escolha a pessoa">
                             @foreach ($this->candidates as $candidate)
                                 <flux:select.option :value="$candidate->id" wire:key="candidate-{{ $candidate->id }}">{{ $candidate->name }}</flux:select.option>
                             @endforeach

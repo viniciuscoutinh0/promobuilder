@@ -5,7 +5,8 @@ declare(strict_types=1);
 use Symfony\Component\Finder\Finder;
 
 /**
- * PromoBuilder icons are solid or mini, never the outline default (.ai/rules/views.md).
+ * Flux variants the views must ask for (.ai/rules/views.md): icons solid or mini, never the outline
+ * default; selects as listbox, never the native select.
  *
  * @return array<string, string>
  */
@@ -44,5 +45,15 @@ it('never asks for the outline icon variant', function (): void {
     foreach (bladeViews() as $path => $contents) {
         expect($contents)->not->toMatch('/icon(?:-trailing)?:variant="[^"]*outline/', $path)
             ->and($contents)->not->toMatch('/<flux:icon\b[^>]*variant="[^"]*outline/', $path);
+    }
+});
+
+it('renders every select as a listbox', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        preg_match_all('/<flux:select(?:\s+[^\s=>"]+(?:="[^"]*")?)*\s*>/', $contents, $matches);
+
+        foreach ($matches[0] as $tag) {
+            expect($tag)->toMatch('/\bvariant="listbox"/', "{$path}: {$tag}");
+        }
     }
 });
