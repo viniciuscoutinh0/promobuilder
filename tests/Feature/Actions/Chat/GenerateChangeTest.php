@@ -27,7 +27,10 @@ use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\Data\ToolCall;
+use Laravel\Ai\Responses\TextResponse;
 
 usesTemporaryWorkspaces();
 usesConfiguredAi();
@@ -186,6 +189,36 @@ it('records the token usage for the user and the answer', function (): void {
         ->and($this->answer->refresh()->model)->not->toBeNull();
 });
 
+it('stores the provider and every kind of token the answer spent', function (): void {
+    CodeAgent::fake([new TextResponse('Pronto.', new TextUsage(1200, 300, cacheReadInputTokens: 900, cacheWriteInputTokens: 100, reasoningTokens: 40), new Meta)]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh())
+        ->ai_provider_id->toBe($this->aiSettings->codeModel->ai_provider_id)
+        ->input_tokens->toBe(1200)
+        ->output_tokens->toBe(300)
+        ->cached_input_tokens->toBe(900)
+        ->cache_write_tokens->toBe(100)
+        ->reasoning_tokens->toBe(40);
+});
+
+it('keeps what a failed answer did and spent before the failure', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'list_files', []),
+        fn () => throw new RuntimeException('provider down'),
+    ]);
+
+    expect(fn () => app(GenerateChange::class)->handle($this->prompt, $this->answer))->toThrow(RuntimeException::class);
+
+    $this->answer->refresh();
+    expect($this->answer)->status->toBe(MessageStatus::Failed)
+        ->ai_provider_id->toBe($this->aiSettings->codeModel->ai_provider_id)
+        ->model->toBe($this->aiSettings->codeModel->name)
+        ->and(collect($this->answer->activity)->pluck('type')->all())->toBe(['tool', 'step'])
+        ->and(TokenUsage::query()->where('user_id', $this->project->owner_id)->exists())->toBeTrue();
+});
+
 it('marks the answer as failed and discards half-made edits when the agent fails', function (): void {
     CodeAgent::fake(function (): never {
         app(ProjectWorkspace::class)->writeFile(test()->project, 'src/half.tsx', 'broken');
@@ -316,9 +349,10 @@ it('keeps the tool calls and the text of the answer, in order, for the activity 
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    $activity = $this->answer->refresh()->activity;
-    expect($activity[0])->toMatchArray(['type' => 'tool', 'name' => 'write_file', 'ok' => true])
-        ->and(collect($activity)->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
+    $activity = collect($this->answer->refresh()->activity);
+    expect($activity[0])->toMatchArray(['type' => 'tool', 'name' => 'write_file', 'ok' => true, 'arguments' => '{"path":"src/pages/About.tsx","content":"export default () => null;"}'])
+        ->and($activity->where('type', 'step'))->toHaveCount(2)
+        ->and($activity->where('type', 'text')->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
 });
 
 it('keeps no activity for an answer without tool calls', function (): void {

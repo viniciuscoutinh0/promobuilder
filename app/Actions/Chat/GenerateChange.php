@@ -93,7 +93,7 @@ final readonly class GenerateChange
             return;
         }
 
-        $run = new AgentRun($answer, $agent, $agentModel->model);
+        $run = new AgentRun($answer, $agent, $agentModel);
 
         // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e aprovar a spec").
         $stopIfRequested = function () use ($project, $prompt, $answer, $run): bool {
@@ -148,6 +148,11 @@ final readonly class GenerateChange
                 $this->workspace->discardChanges($project);
             }
 
+            // The finished steps were billed all the same: they count on the answer and in the quota.
+            $usage = $run->completedUsage();
+            $answer->update(['activity' => $run->storedActivity(), ...$this->numbers($run, $usage)]);
+            $this->recordUsage($prompt, $usage);
+
             throw $exception;
         }
 
@@ -172,13 +177,30 @@ final readonly class GenerateChange
             'status' => MessageStatus::Cancelled,
             'content' => trim($run->text),
             'activity' => $run->storedActivity(),
-            'input_tokens' => $usage->inputTokens,
-            'output_tokens' => $usage->outputTokens,
+            ...$this->numbers($run, $usage),
         ]);
 
         // What the finished steps spent counts in the quota; the step in flight is not known.
         $this->recordUsage($prompt, $usage);
         GenerationUpdated::send($answer, $answer->content);
+    }
+
+    /**
+     * What an unfinished run spent, as its answer stores it.
+     *
+     * @return array<string, int|string|null>
+     */
+    private function numbers(AgentRun $run, TextUsage $usage): array
+    {
+        return [
+            'model' => $run->model,
+            'ai_provider_id' => $run->agentModel->aiProviderId,
+            'input_tokens' => $usage->inputTokens,
+            'output_tokens' => $usage->outputTokens,
+            'cached_input_tokens' => $usage->cacheReadInputTokens,
+            'cache_write_tokens' => $usage->cacheWriteInputTokens,
+            'reasoning_tokens' => $usage->reasoningTokens,
+        ];
     }
 
     private function recordUsage(Message $prompt, TextUsage $usage): void

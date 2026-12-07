@@ -19,6 +19,7 @@ final readonly class AgentRunResultData
         public string $text,
         public ?array $activity,
         public string $model,
+        public int $aiProviderId,
         public TextUsage $usage,
         public int $steps,
         public int $toolCalls,

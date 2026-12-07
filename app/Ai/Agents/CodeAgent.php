@@ -76,6 +76,19 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     /** @var Collection<int, AgentSkill>|null */
     private ?Collection $catalogSkills = null;
 
+    /** @var list<Closure(TextUsage): void> */
+    private array $stepListeners = [];
+
+    /**
+     * Called with each model call's usage as it ends, in the order of the stream.
+     *
+     * @param  Closure(TextUsage): void  $listener
+     */
+    public function onStep(Closure $listener): void
+    {
+        $this->stepListeners[] = $listener;
+    }
+
     public function completedUsage(): TextUsage
     {
         return $this->completedUsage;
@@ -148,6 +161,10 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             Stop::when(fn (): bool => $this->interview->asked()),
             fn (PendingStep $step, Closure $next): StepResult => $next($step)->then(function (StepResponse $response): void {
                 $this->completedUsage = $this->completedUsage->add($response->usage);
+
+                foreach ($this->stepListeners as $listener) {
+                    $listener($response->usage);
+                }
             }),
         ];
     }

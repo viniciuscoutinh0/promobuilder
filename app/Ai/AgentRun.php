@@ -6,6 +6,7 @@ namespace App\Ai;
 
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
+use App\Data\Ai\AgentModelData;
 use App\Data\Chat\AgentRunResultData;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
@@ -41,13 +42,17 @@ final class AgentRun
 
     private int $broadcastLength = 0;
 
+    public string $model;
+
     public function __construct(
         private readonly Message $answer,
         private readonly CodeAgent $agent,
-        public string $model,
+        public readonly AgentModelData $agentModel,
     ) {
+        $this->model = $agentModel->model;
         $this->activity = new ActivityLog;
         $this->usage = new TextUsage;
+        $agent->onStep(fn (TextUsage $usage) => $this->activity->step($usage));
     }
 
     public function record(StreamEvent $event): void
@@ -73,7 +78,7 @@ final class AgentRun
             }
         } elseif ($event instanceof ToolCall) {
             $label = $this->agent->activityLabel($event->toolCall->name, $event->toolCall->arguments);
-            $this->activity->toolCall($event->toolCall->id, $event->toolCall->name, $label);
+            $this->activity->toolCall($event->toolCall->id, $event->toolCall->name, $label, $event->toolCall->arguments);
             GenerationUpdated::send($this->answer, $this->text, $label);
         }
     }
@@ -93,6 +98,7 @@ final class AgentRun
             text: $this->text,
             activity: $this->storedActivity(),
             model: $this->model,
+            aiProviderId: $this->agentModel->aiProviderId,
             usage: $this->usage,
             steps: $this->steps,
             toolCalls: $this->toolCalls,

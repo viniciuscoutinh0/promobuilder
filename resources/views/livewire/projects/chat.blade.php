@@ -99,6 +99,14 @@
         @endforelse
     </div>
 
+    @if ($this->canEdit && ! $this->aiConfigured)
+        <div class="px-3 pt-3">
+            <flux:callout variant="warning" icon="exclamation-triangle" heading="A IA ainda não foi configurada.">
+                <flux:callout.text>Os pedidos não serão respondidos até um administrador escolher o modelo do agente.</flux:callout.text>
+            </flux:callout>
+        </div>
+    @endif
+
     @if ($this->canEdit && ! $busy && $this->currentVersion?->build_status === \App\Enums\BuildStatus::Failed)
         <div class="px-3 pt-3">
             <flux:callout variant="warning" icon="exclamation-triangle" heading="O build da versão {{ $this->currentVersion->number }} falhou.">

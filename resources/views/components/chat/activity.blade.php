@@ -44,7 +44,7 @@
                             <flux:icon.light-bulb variant="mini" class="mt-0.5 size-4 shrink-0" />
                             <x-chat.markdown :text="$entry['text']" class="text-zinc-500! italic dark:text-zinc-400!" />
                         </div>
-                    @else
+                    @elseif ($entry['type'] === \App\Enums\ActivityEntryType::Text->value)
                         <x-chat.markdown :text="$entry['text']" />
                     @endif
                 @endforeach
