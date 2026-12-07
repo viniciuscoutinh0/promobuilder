@@ -164,7 +164,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
   - Mensagens novas: entrada com subida e desfoque (texts reveal), só para mensagens que chegam durante a sessão. O histórico abre parado.
   - Questionário: os passos deslizam (page side-by-side) e a marcação das opções desenha o traço (checkbox check). O Próximo continua desabilitado sem resposta; sem tremor.
   - Preview: skeleton só enquanto o projeto ainda não tem nenhum build pronto. Num rebuild, o preview atual continua visível com uma faixa de shimmer no topo, e o novo preview aparece com cross-blur. O preview usa dois iframes: a página nova carrega no escondido e cruza por cima da antiga quando está pronta.
-- **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos.
+- **Movimento reduzido:** todo snippet mantém o bloco `prefers-reduced-motion`. Um teste de navegador com `reducedMotion: 'reduce'` cobre os fluxos. Os pontos do indicador do agente continuam pulsando: é troca de cor, não movimento, e é o único sinal de que a resposta segue.
 - **Ícones:** só `solid` e `mini`, nunca o `outline` padrão. `mini` em linha, em botões e em texto; `solid` em ícones grandes isolados. O `micro` que o Flux usa por padrão em botões pequenos é da família solid e fica. Os 👍/👎 ficam sempre `mini` e mostram o voto pela cor e pelo `aria-pressed`. Regra em `.ai/rules/views.md`.
 
 ### Layout inspirado no Lovable (fatia 11)

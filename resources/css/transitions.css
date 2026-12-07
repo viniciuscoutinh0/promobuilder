@@ -221,7 +221,7 @@
     .t-think-text::before { display: none !important; }
     /* Still waits --wait-indicator, then appears at once: a short wait shows nothing, as with motion. */
     .t-matrix { animation: t-wait-in 1ms steps(1, end) var(--wait-indicator) forwards !important; }
-    .t-matrix i { animation: none !important; }
+    /* The dots keep pulsing: a color change, not movement, and the only sign the agent is still working. */
     .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
     /* Reduced motion keeps the fade, drops the rise and the blur. */
     .t-enter { animation: t-fade var(--duration-fast) var(--ease-out) both !important; }
