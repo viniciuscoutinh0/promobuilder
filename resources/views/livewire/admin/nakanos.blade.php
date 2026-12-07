@@ -8,10 +8,10 @@
                 </flux:card.header>
                 <flux:card.body>
                     <form wire:submit="saveSettings">
-                        <div class="flex items-start gap-2">
-                            <flux:input inputmode="numeric" wire:model="initial" aria-label="Saldo inicial" class="min-w-0 flex-1" />
+                        <flux:input.group>
+                            <flux:input inputmode="numeric" wire:model="initial" aria-label="Saldo inicial" />
                             <flux:button type="submit" variant="primary">Salvar</flux:button>
-                        </div>
+                        </flux:input.group>
                         <flux:error name="initial" />
                     </form>
                 </flux:card.body>
@@ -22,7 +22,7 @@
                     <flux:card.subheading>Em Usuários, no menu da pessoa, adicione ou tire nakanos com um motivo.</flux:card.subheading>
                 </flux:card.header>
                 <flux:card.body>
-                    <flux:button size="sm" icon="users" icon:variant="mini" :href="route('admin.users.index')" wire:navigate>Abrir Usuários</flux:button>
+                    <flux:button icon="users" icon:variant="mini" :href="route('admin.users.index')" wire:navigate class="w-full">Abrir Usuários</flux:button>
                 </flux:card.body>
             </flux:card>
         </aside>
