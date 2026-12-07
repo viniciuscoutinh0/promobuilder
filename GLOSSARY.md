@@ -28,3 +28,4 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Resposta cancelada**: resposta do agente interrompida pelo botão Parar; não cria versão nem entra no histórico do agente (fatia 12).
 - **Arquivo do projeto**: arquivo enviado pela pessoa (Excel, Word, PowerPoint, PDF, imagem), guardado fora do git em `project_files`, com o texto extraído para o agente (fatia 13). Não confundir com os arquivos do código do app no workspace.
 - **Nakano** (plural **nakanos**): crédito que a pessoa gasta com o agente; 1 nakano = 1.000 tokens. Cada pessoa tem um saldo, e cada movimento (saldo inicial, ajuste do admin, resposta do agente) fica no extrato (ADR 0010). Substitui a antiga cota diária de tokens.
+- **Convite**: projeto compartilhado com um e-mail da empresa que ainda não entrou no PromoBuilder (`project_invitations`). A pessoa recebe um e-mail e vira membro, com o papel do convite, no primeiro login (ADR 0011).
