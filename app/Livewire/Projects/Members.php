@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\CancelProjectInvitation;
+use App\Actions\Projects\ChangeInvitationRole;
+use App\Actions\Projects\InviteToProject;
 use App\Actions\Projects\ShareProject;
 use App\Actions\Projects\StopSharingProject;
 use App\Enums\ProjectRole;
+use App\Exceptions\Projects\InvalidProjectInvitation;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
+use App\Models\ProjectInvitation;
 use App\Models\ProjectMember;
 use App\Models\User;
 use Flux\Flux;
@@ -35,6 +40,10 @@ final class Members extends Component
     public ?int $userId = null;
 
     public string $role = 'editor';
+
+    public string $inviteEmail = '';
+
+    public string $inviteRole = 'editor';
 
     /**
      * The people picker (every user) loads only after the modal was opened once.
@@ -67,6 +76,17 @@ final class Members extends Component
     }
 
     /**
+     * Emails the project was shared with that never signed in (ADR 0011).
+     *
+     * @return Collection<int, ProjectInvitation>
+     */
+    #[Computed]
+    public function invitations(): Collection
+    {
+        return $this->project->invitations()->orderBy('email')->get();
+    }
+
+    /**
      * People the project can still be shared with.
      *
      * @return Collection<int, User>
@@ -89,10 +109,10 @@ final class Members extends Component
     public function open(): void
     {
         $this->project->refresh();
-        $this->reset('userId', 'role');
+        $this->reset('userId', 'role', 'inviteEmail', 'inviteRole');
         $this->resetValidation();
         $this->opened = true;
-        unset($this->members, $this->candidates);
+        unset($this->members, $this->candidates, $this->invitations);
         Flux::modal('project-members')->show();
     }
 
@@ -104,18 +124,87 @@ final class Members extends Component
 
         $this->validate([
             'userId' => ['required', 'integer', Rule::exists('users', 'id'), Rule::notIn([$this->project->owner_id])],
-            'role' => ['required', Rule::in(array_map(fn (ProjectRole $role): string => $role->value, ProjectRole::shareable()))],
+            'role' => ['required', Rule::in(ProjectRole::shareableValues())],
         ], [
             'userId.required' => 'Escolha uma pessoa.',
             'userId.not_in' => 'O dono já tem o projeto.',
         ]);
 
         $user = User::query()->findOrFail($this->userId);
-        $share->handle($this->project, $user, ProjectRole::from($this->role));
+        $share->handle($this->project, $user, ProjectRole::from($this->role), Auth::user());
 
         $this->reset('userId', 'role');
         unset($this->members, $this->candidates);
         Flux::toast("Projeto compartilhado com {$user->name}.");
+    }
+
+    public function invite(InviteToProject $invite): void
+    {
+        if (! $this->allowed('manageMembers', self::ONLY_OWNER)) {
+            return;
+        }
+
+        $this->validate([
+            'inviteEmail' => ['required', 'email', 'max:255'],
+            'inviteRole' => ['required', Rule::in(ProjectRole::shareableValues())],
+        ], [
+            'inviteEmail.required' => 'Digite o e-mail.',
+            'inviteEmail.email' => 'Digite um e-mail válido.',
+        ]);
+
+        try {
+            $result = $invite->handle($this->project, $this->inviteEmail, ProjectRole::from($this->inviteRole), Auth::user());
+        } catch (InvalidProjectInvitation $exception) {
+            $this->addError('inviteEmail', $exception->getMessage());
+
+            return;
+        }
+
+        $this->reset('inviteEmail', 'inviteRole');
+        unset($this->members, $this->candidates, $this->invitations);
+        Flux::toast($result instanceof ProjectMember
+            ? "Projeto compartilhado com {$result->loadMissing('user')->user->name}."
+            : "Convite enviado para {$result->email}.");
+    }
+
+    public function changeInvitationRole(int $invitationId, string $role, ChangeInvitationRole $change): void
+    {
+        $newRole = ProjectRole::tryFrom($role);
+
+        if (! $this->allowed('manageMembers', self::ONLY_OWNER) || $newRole?->isShareable() !== true) {
+            return;
+        }
+
+        $invitation = $this->project->invitations()->findOrFail($invitationId);
+        $change->handle($invitation, $newRole);
+
+        unset($this->invitations);
+        Flux::toast("{$invitation->email} vai entrar como {$newRole->label()}.");
+    }
+
+    public function resendInvitation(int $invitationId, InviteToProject $invite): void
+    {
+        if (! $this->allowed('manageMembers', self::ONLY_OWNER)) {
+            return;
+        }
+
+        $invitation = $this->project->invitations()->findOrFail($invitationId);
+        $invite->handle($this->project, $invitation->email, $invitation->role, Auth::user());
+
+        Flux::toast("Convite reenviado para {$invitation->email}.");
+    }
+
+    public function cancelInvitation(int $invitationId, CancelProjectInvitation $cancel): void
+    {
+        if (! $this->allowed('manageMembers', self::ONLY_OWNER)) {
+            return;
+        }
+
+        $invitation = $this->project->invitations()->findOrFail($invitationId);
+        $cancel->handle($invitation);
+
+        unset($this->invitations);
+        Flux::toast("Convite para {$invitation->email} cancelado.");
     }
 
     public function changeRole(int $memberId, string $role, ShareProject $share): void
@@ -127,11 +216,11 @@ final class Members extends Component
         $member = $this->project->members()->with('user')->findOrFail($memberId);
         $newRole = ProjectRole::tryFrom($role);
 
-        if ($newRole === null || ! in_array($newRole, ProjectRole::shareable(), true)) {
+        if ($newRole?->isShareable() !== true) {
             return;
         }
 
-        $share->handle($this->project, $member->user, $newRole);
+        $share->handle($this->project, $member->user, $newRole, Auth::user());
 
         unset($this->members);
         Flux::toast("{$member->user->name} agora é {$newRole->label()}.");
@@ -152,6 +241,9 @@ final class Members extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.members', ['roles' => ProjectRole::shareable()]);
+        return view('livewire.projects.members', [
+            'roles' => ProjectRole::shareable(),
+            'inviteDomain' => config('promobuilder.invite_domains')[0],
+        ]);
     }
 }

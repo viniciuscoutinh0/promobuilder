@@ -213,7 +213,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - **Criar projetos:** só usuários ou grupos liberados pelo admin.
 - **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
 - **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
-- **Compartilhar:** botão no cabeçalho do projeto. Todos com acesso veem o dono e os membros; só o dono adiciona pessoas, troca o papel (editor ou visualizador) e remove. Quem abre o app publicado continua sendo escolhido em Publicar.
+- **Compartilhar:** botão no cabeçalho do projeto. Todos com acesso veem o dono, os membros e os convites pendentes; só o dono adiciona pessoas, convida por e-mail quem ainda não entrou, troca o papel (editor ou visualizador) e remove (ADR 0011). Quem recebe o projeto ganha um e-mail. Quem abre o app publicado continua sendo escolhido em Publicar.
 - **Apps publicados e preview:** o app redireciona para a plataforma, que autentica no Entra e devolve um código curto. O código vira sessão em cookie restrito ao subdomínio do app. Um único app registration no Entra.
 - **Acesso a app publicado:** o dono escolhe "toda a empresa" ou usuários e grupos específicos. Padrão: só o dono e os editores.
 
@@ -281,6 +281,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - `projects`: owner, nome, slug, knowledge, `current_version_id`, `published_version_id`, `app_access` (`company` ou `restricted`).
 - `project_app_users` e `project_app_groups`: quem abre o app publicado no modo `restricted`, além do dono e dos editores.
 - `project_members`: project, user, role (`editor`, `viewer`): as pessoas com quem o dono compartilhou o projeto. O dono é só `projects.owner_id`.
+- `project_invitations`: project, email, role, invited_by: convites para e-mails que ainda não entraram; viram `project_members` no primeiro login (ADR 0011).
 - `messages`: project, user, role (`user`, `assistant`), conteúdo, modelo, tokens de entrada e de saída.
 - `versions`: project, número, commit SHA, origem (`chat`, `manual`, `visual`, `autofix`, `restore`, `import`), status do build, log do build.
 - `deployments`: project, version (nula quando o app sai do ar), publicado por, data.

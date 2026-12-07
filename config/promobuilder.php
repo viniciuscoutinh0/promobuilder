@@ -12,6 +12,15 @@ return [
     'dev_login' => (bool) env('PROMOBUILDER_DEV_LOGIN', false),
 
     /*
+    | Email domains a project may be shared with by invitation, comma separated: the login is single
+    | tenant, so nobody else could ever accept (ADR 0011).
+    */
+    'invite_domains' => array_values(array_filter(array_map(
+        fn (string $domain): string => mb_strtolower(trim($domain)),
+        explode(',', (string) env('PROMOBUILDER_INVITE_DOMAINS', 'promofarma.com.br')),
+    ))),
+
+    /*
     | Template copied into every new project (React + Vite + shadcn/ui).
     */
     'template_path' => resource_path('project-template'),
