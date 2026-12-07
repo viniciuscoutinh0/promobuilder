@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\NakanoTransactionKind;
 use App\Livewire\Admin\Chats\Index;
 use App\Models\AiModel;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Models\User;
 use Livewire\Livewire;
@@ -46,4 +48,12 @@ it('goes back to the first page when a filter changes, and clears the filters bu
 it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.chats.index'))->assertForbidden();
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.chats.index'))->assertOk();
+});
+
+it('shows the nakanos each turn charged and their total', function (): void {
+    $answer = Message::factory()->assistant()->create();
+    NakanoTransaction::factory()->create(['amount' => -1, 'kind' => NakanoTransactionKind::Answer, 'message_id' => $answer->id]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSeeInOrder(['Custo', '1 nakano', 'Quando', '1 nakano']);
 });

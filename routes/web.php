@@ -17,6 +17,7 @@ use App\Livewire\Admin\Datasets as AdminDatasets;
 use App\Livewire\Admin\Feedback as AdminFeedback;
 use App\Livewire\Admin\Groups as AdminGroups;
 use App\Livewire\Admin\Models as AdminModels;
+use App\Livewire\Admin\Nakanos as AdminNakanos;
 use App\Livewire\Admin\NamedQueries as AdminNamedQueries;
 use App\Livewire\Admin\Skills as AdminSkills;
 use App\Livewire\Admin\Users\Index as AdminUsersIndex;
@@ -67,6 +68,7 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/feedback', AdminFeedback::class)->name('feedback');
         Route::livewire('/skills', AdminSkills::class)->name('skills');
         Route::livewire('/models', AdminModels::class)->name('models');
+        Route::livewire('/nakanos', AdminNakanos::class)->name('nakanos');
         Route::livewire('/chats', AdminChatsIndex::class)->name('chats.index');
         Route::livewire('/chats/{answer}', AdminChatsShow::class)->name('chats.show');
     });

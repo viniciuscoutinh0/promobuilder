@@ -28,6 +28,9 @@
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Custo</flux:text>
                     <flux:heading size="xl"><x-usd :value="$turn->cost" /></flux:heading>
+                    @if ($turn->nakanos !== null)
+                        <flux:text size="sm"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></flux:text>
+                    @endif
                 </flux:card>
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Modelo</flux:text>

@@ -26,6 +26,7 @@
         <flux:card size="sm" class="space-y-1">
             <flux:text>Custo</flux:text>
             <flux:heading size="xl"><x-usd :value="$totals->knownCost()" empty="Sem preço" /></flux:heading>
+            <flux:text size="sm"><x-count :n="$totals->nakanos" one="nakano" many="nakanos" /></flux:text>
         </flux:card>
         <flux:card size="sm" class="space-y-1">
             <flux:text>Respostas</flux:text>
@@ -171,6 +172,9 @@
                             </flux:table.cell>
                             <flux:table.cell align="end" class="align-top font-medium">
                                 <x-usd :value="$turn->cost" />
+                                @if ($turn->nakanos !== null)
+                                    <div class="text-xs font-normal text-zinc-500"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></div>
+                                @endif
                             </flux:table.cell>
                         </flux:table.row>
                     @empty

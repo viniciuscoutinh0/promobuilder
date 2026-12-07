@@ -42,6 +42,7 @@
                                     <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $user->name }}" />
                                     <flux:menu>
                                         <flux:menu.item icon="pencil-square" x-on:click="$dispatch('users::edit', { id: {{ $user->id }} })">Editar</flux:menu.item>
+                                        <flux:menu.item icon="plus-circle" x-on:click="$dispatch('users::adjust-nakanos', { id: {{ $user->id }} })">Ajustar nakanos</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>
@@ -55,4 +56,5 @@
     </flux:card>
 
     <livewire:admin.users.edit />
+    <livewire:admin.users.adjust-nakanos />
 </x-admin.page>

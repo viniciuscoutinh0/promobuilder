@@ -5,11 +5,13 @@ declare(strict_types=1);
 use App\Data\Admin\ChatTurnFiltersData;
 use App\Enums\MessageKind;
 use App\Enums\MessageStatus;
+use App\Enums\NakanoTransactionKind;
 use App\Enums\TurnKind;
 use App\Enums\TurnSort;
 use App\Models\AgentSkill;
 use App\Models\AiModel;
 use App\Models\Message;
+use App\Models\NakanoTransaction;
 use App\Models\Project;
 use App\Models\User;
 use App\Queries\Admin\Chats\ChatTurns;
@@ -152,4 +154,15 @@ it('lists the turns of one project, oldest first', function (): void {
     $second = Message::factory()->for($project)->assistant()->create();
 
     expect(app(ChatTurns::class)->forProject($project->id)->pluck('id')->all())->toBe([$first->id, $second->id]);
+});
+
+it('carries the nakanos each answer charged', function (): void {
+    $project = Project::factory()->create();
+    $answer = chatTurn($project);
+    chatTurn($project);
+    NakanoTransaction::factory()->create(['user_id' => $project->owner_id, 'amount' => -7, 'kind' => NakanoTransactionKind::Answer, 'message_id' => $answer->id]);
+
+    $turns = app(ChatTurns::class)->forProject($project->id);
+
+    expect($turns->pluck('nakanos')->all())->toBe([7, null]);
 });
