@@ -19,7 +19,8 @@ it('lists the turns with their cost and the totals', function (): void {
         ->assertSee('Crie a tela de reposição')
         ->assertSee('Estoque Nordeste')
         ->assertSee('US$'."\u{a0}".'2,00')
-        ->assertSee('1 turno');
+        ->assertSee('1 turno')
+        ->assertSeeHtml(route('admin.chats.show', Message::query()->where('role', 'assistant')->sole()->id));
 });
 
 it('warns about answers of a model without price', function (): void {

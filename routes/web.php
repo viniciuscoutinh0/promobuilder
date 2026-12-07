@@ -10,6 +10,7 @@ use App\Http\Controllers\Projects\HomeController;
 use App\Http\Controllers\Projects\ProjectFileDownloadController;
 use App\Http\Controllers\Publishing\OpenAppController;
 use App\Livewire\Admin\Chats\Index as AdminChatsIndex;
+use App\Livewire\Admin\Chats\Show as AdminChatsShow;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
 use App\Livewire\Admin\Datasets as AdminDatasets;
@@ -67,5 +68,6 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/skills', AdminSkills::class)->name('skills');
         Route::livewire('/models', AdminModels::class)->name('models');
         Route::livewire('/chats', AdminChatsIndex::class)->name('chats.index');
+        Route::livewire('/chats/{answer}', AdminChatsShow::class)->whereNumber('answer')->name('chats.show');
     });
 });

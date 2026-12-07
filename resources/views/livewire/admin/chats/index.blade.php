@@ -146,7 +146,7 @@
                                     @endif
                                     <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->project_name }}">{{ $turn->project_name }}</span>
                                 </div>
-                                <div class="mt-1 line-clamp-2 wrap-anywhere">{{ \Illuminate\Support\Str::limit((string) $turn->request_content, 200) }}</div>
+                                <a href="{{ route('admin.chats.show', $turn->id) }}" wire:navigate class="mt-1 line-clamp-2 wrap-anywhere text-zinc-800 hover:underline dark:text-white">{{ filled($turn->request_content) ? \Illuminate\Support\Str::limit((string) $turn->request_content, 200) : 'Ver o turno' }}</a>
                             </flux:table.cell>
                             <flux:table.cell class="align-top">
                                 <div class="font-mono text-xs">{{ $turn->model ?? '—' }}</div>
