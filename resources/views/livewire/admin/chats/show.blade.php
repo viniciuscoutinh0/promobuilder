@@ -124,7 +124,7 @@
                 <flux:heading>Histórico do chat</flux:heading>
                 <flux:text size="sm"><x-count :n="$this->history->count()" one="turno" many="turnos" /></flux:text>
             </div>
-            <flux:text size="sm">Total do projeto: <x-usd :value="$this->projectCost" class="font-medium text-zinc-800 dark:text-white" /></flux:text>
+            <flux:text size="sm">Total do projeto: <x-usd :value="$this->projectCost" empty="sem preço" class="font-medium text-zinc-800 dark:text-white" /></flux:text>
             <ol class="max-h-[70dvh] space-y-1 overflow-y-auto overscroll-contain pe-1">
                 @foreach ($this->history as $item)
                     <li wire:key="history-{{ $item->id }}">
@@ -140,7 +140,9 @@
                                     <span @class(['size-1.5 shrink-0 rounded-full', 'bg-red-500' => $item->status === \App\Enums\MessageStatus::Failed, 'bg-zinc-300 dark:bg-zinc-600' => $item->status !== \App\Enums\MessageStatus::Failed])></span>
                                     {{ $item->kindLabel() }} · <x-datetime :value="$item->createdAt" />
                                 </span>
-                                <x-usd :value="$item->cost" class="shrink-0" />
+                                @if ($this->projectCost !== null)
+                                    <x-usd :value="$item->cost" class="shrink-0" />
+                                @endif
                             </div>
                             <div class="line-clamp-2 wrap-anywhere text-zinc-700 dark:text-zinc-200">{{ \Illuminate\Support\Str::limit((string) $item->request, 140) }}</div>
                         </a>

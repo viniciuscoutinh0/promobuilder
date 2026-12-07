@@ -28,7 +28,8 @@ it('warns about answers of a model without price', function (): void {
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
         ->assertSee('1 resposta sem preço')
-        ->assertSee('gpt-sem-preco');
+        ->assertSee('gpt-sem-preco')
+        ->assertSee('Sem preço');
 });
 
 it('goes back to the first page when a filter changes, and clears the filters but the period', function (): void {
