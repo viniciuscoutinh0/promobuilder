@@ -76,6 +76,7 @@ final readonly class RecordAnswerOutcome
                 'spec_draft' => $outcome->specDraft,
                 'spec_state' => $outcome->specDraft !== null ? SpecDraftState::Pending : null,
                 'status' => MessageStatus::Completed,
+                'finished_at' => now(),
                 'content' => $run->text !== '' ? $run->text : ($run->questions !== null ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $run->questions,
                 'plan_mode' => $run->planning,

@@ -67,11 +67,6 @@ final class ActivityLog
         }
     }
 
-    public function toolCount(): int
-    {
-        return count(self::tools($this->entries));
-    }
-
     /**
      * @param  list<array<string, mixed>>  $entries
      * @return list<array<string, mixed>>

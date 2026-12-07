@@ -172,6 +172,7 @@ final readonly class GenerateChange
         $this->workspace->discardChanges($project);
         $answer->update([
             'status' => MessageStatus::Cancelled,
+            'finished_at' => now(),
             'content' => trim($run->text),
             ...$run->spent(),
         ]);

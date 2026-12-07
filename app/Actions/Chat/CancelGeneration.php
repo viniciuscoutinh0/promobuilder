@@ -23,7 +23,7 @@ final readonly class CancelGeneration
         $cancelled = Message::query()
             ->whereKey($answer->id)
             ->whereIn('status', MessageStatus::activeValues())
-            ->update(['status' => MessageStatus::Cancelled->value]);
+            ->update(['status' => MessageStatus::Cancelled->value, 'finished_at' => now()]);
 
         if ($cancelled === 0) {
             return false;

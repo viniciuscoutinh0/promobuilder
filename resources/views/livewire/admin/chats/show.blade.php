@@ -2,7 +2,7 @@
     $turn = $this->turn;
     $entries = $answer->activity ?? [];
     $stepNumber = 0;
-    $seconds = $answer->status->isFinal() ? $answer->created_at->diffInSeconds($answer->updated_at) : null;
+    $seconds = $answer->finished_at === null ? null : $answer->created_at->diffInSeconds($answer->finished_at);
 @endphp
 
 <div class="mx-auto max-w-7xl space-y-6 p-6">
@@ -87,58 +87,15 @@
             <section class="space-y-2">
                 <flux:heading>Como o agente atuou</flux:heading>
                 @if ($entries === [])
-                    <flux:text>Sem atividade registrada: a resposta não chamou nenhuma ferramenta, ou é anterior a este registro.</flux:text>
+                    <flux:text>Sem atividade registrada.</flux:text>
                 @else
                     <ol class="space-y-3 border-s border-zinc-200 ps-4 dark:border-zinc-700">
                         @foreach ($entries as $index => $entry)
                             <li wire:key="entry-{{ $index }}" class="relative">
-                                @switch($entry['type'])
-                                    @case(\App\Enums\ActivityEntryType::Thought->value)
-                                        <div class="flex gap-2 text-zinc-500 dark:text-zinc-400">
-                                            <flux:icon.light-bulb variant="mini" class="mt-0.5 size-4 shrink-0" />
-                                            <x-chat.markdown :text="$entry['text']" class="min-w-0 text-zinc-500! italic dark:text-zinc-400!" />
-                                        </div>
-                                        @break
-                                    @case(\App\Enums\ActivityEntryType::Text->value)
-                                        <x-chat.markdown :text="$entry['text']" />
-                                        @break
-                                    @case(\App\Enums\ActivityEntryType::Tool->value)
-                                        <div x-data="{ open: false }" class="text-sm">
-                                            <button type="button" class="flex w-full min-w-0 items-start gap-2 text-start" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'" @disabled(! isset($entry['arguments']))>
-                                                <flux:icon.wrench variant="mini" @class(['mt-0.5 size-4 shrink-0', 'text-red-500 dark:text-red-400' => $entry['ok'] === false, 'text-zinc-400' => $entry['ok'] !== false]) />
-                                                <span class="min-w-0 flex-1 wrap-anywhere">{{ $entry['label'] }} <code class="text-xs text-zinc-500">{{ $entry['name'] }}</code></span>
-                                                @if ($entry['ok'] === false)
-                                                    <flux:badge size="sm" color="red" class="shrink-0">falhou</flux:badge>
-                                                @elseif ($entry['ok'] === null)
-                                                    <flux:badge size="sm" class="shrink-0">sem resultado</flux:badge>
-                                                @endif
-                                                @isset($entry['arguments'])
-                                                    <flux:icon.chevron-down variant="micro" class="mt-0.5 size-4 shrink-0 text-zinc-400" x-bind:class="open && 'rotate-180'" />
-                                                @endisset
-                                            </button>
-                                            @isset($entry['arguments'])
-                                                <pre x-show="open" x-cloak class="mt-2 max-h-72 overflow-auto overscroll-contain rounded-lg bg-zinc-100 p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere dark:bg-zinc-800">{{ $entry['arguments'] }}</pre>
-                                            @endisset
-                                        </div>
-                                        @break
-                                    @case(\App\Enums\ActivityEntryType::Step->value)
-                                        @php($stepNumber++)
-                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-zinc-50 px-2 py-1 text-xs text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
-                                            <span class="font-medium text-zinc-700 dark:text-zinc-200">Chamada {{ $stepNumber }} ao modelo</span>
-                                            <span>input <x-tokens :n="$entry['input']" /></span>
-                                            @if ($entry['cache_read'])
-                                                <span>cache lido <x-tokens :n="$entry['cache_read']" /></span>
-                                            @endif
-                                            @if ($entry['cache_write'])
-                                                <span>cache escrito <x-tokens :n="$entry['cache_write']" /></span>
-                                            @endif
-                                            <span>output <x-tokens :n="$entry['output']" /></span>
-                                            @if ($entry['reasoning'])
-                                                <span>raciocínio <x-tokens :n="$entry['reasoning']" /></span>
-                                            @endif
-                                        </div>
-                                        @break
-                                @endswitch
+                                @if ($entry['type'] === \App\Enums\ActivityEntryType::Step->value)
+                                    @php($stepNumber++)
+                                @endif
+                                <x-chat.activity-entry :entry="$entry" detailed :step="$stepNumber" />
                             </li>
                         @endforeach
                     </ol>

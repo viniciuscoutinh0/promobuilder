@@ -355,12 +355,21 @@ it('keeps the tool calls and the text of the answer, in order, for the activity 
         ->and($activity->where('type', 'text')->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
 });
 
-it('keeps no activity for an answer without tool calls', function (): void {
+it('keeps the activity of an answer without tool calls, for its model call', function (): void {
     CodeAgent::fake(['Só uma resposta.']);
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    expect($this->answer->refresh()->activity)->toBeNull();
+    expect(collect($this->answer->refresh()->activity)->pluck('type')->all())->toBe(['text', 'step']);
+});
+
+it('records when the answer finished', function (): void {
+    $this->travelTo(now()->startOfSecond());
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->finished_at?->toDateTimeString())->toBe(now()->toDateTimeString());
 });
 
 it('does nothing for an answer cancelled while it waited in the queue', function (): void {

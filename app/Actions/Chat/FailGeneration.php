@@ -30,7 +30,7 @@ final readonly class FailGeneration
         $failed = Message::query()
             ->whereKey($answer->id)
             ->whereIn('status', MessageStatus::activeValues())
-            ->update([...$this->stored($columns), 'status' => MessageStatus::Failed->value, 'error' => $reason]);
+            ->update([...$this->stored($columns), 'status' => MessageStatus::Failed->value, 'error' => $reason, 'finished_at' => now()]);
 
         if ($failed === 0) {
             return false;

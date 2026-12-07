@@ -66,3 +66,10 @@ it('totals the cost of every turn of the project', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSet('projectCost', 2.0);
 });
+
+it('measures the answer from its creation to when it finished', function (): void {
+    $answer = Message::factory()->assistant()->create(['created_at' => '2026-12-01 10:00:00', 'finished_at' => '2026-12-01 10:02:05', 'updated_at' => '2026-12-03 09:00:00']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSee('2min 5s');
+});

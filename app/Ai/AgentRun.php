@@ -113,7 +113,7 @@ final class AgentRun
         $usage = $this->usage;
 
         return [
-            'activity' => $this->activity->toolCount() > 0 ? $this->activity->entries() : null,
+            'activity' => $this->activity->entries() ?: null,
             // The configured name, which prices it: providers report dated snapshot names.
             'model' => $this->agentModel->model,
             'ai_provider_id' => $this->agentModel->aiProviderId,

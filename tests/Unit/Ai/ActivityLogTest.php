@@ -25,7 +25,7 @@ it('keeps what the agent did in order, merging text and thoughts between tool ca
         ['type' => 'step', 'input' => 1200, 'output' => 80, 'cache_read' => 900, 'cache_write' => null, 'reasoning' => 30],
         ['type' => 'tool', 'name' => 'write_file', 'label' => 'Editando src/App.tsx', 'ok' => false, 'arguments' => '{}'],
         ['type' => 'text', 'text' => 'Pronto.'],
-    ])->and($log->toolCount())->toBe(2);
+    ]);
 });
 
 it('drops blank text and keeps a tool without a result as unknown', function (): void {

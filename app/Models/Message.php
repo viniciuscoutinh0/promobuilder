@@ -168,6 +168,7 @@ final class Message extends Model
             'cache_write_tokens' => 'int',
             'reasoning_tokens' => 'int',
             'activity' => 'array',
+            'finished_at' => 'datetime',
             'attachments' => 'array',
             'spec_state' => SpecDraftState::class,
             'plan_mode' => 'bool',

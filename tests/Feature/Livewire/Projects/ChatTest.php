@@ -503,7 +503,10 @@ it('lists the actions the agent took in a collapsible line, with the whole seque
 
 it('shows no actions line for answers without tool calls', function (): void {
     $project = Project::factory()->create();
-    Message::factory()->for($project)->assistant()->create(['content' => 'Oi.']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Oi.', 'activity' => [
+        ['type' => 'text', 'text' => 'Oi.'],
+        ['type' => 'step', 'input' => 10, 'output' => 2, 'cache_read' => null, 'cache_write' => null, 'reasoning' => null],
+    ]]);
 
     Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->assertDontSee('ações executadas')
