@@ -21,10 +21,11 @@
         </div>
     </x-slot:actions>
 
+    <div class="space-y-6" wire:loading.delay.class="opacity-50" wire:loading.attr="aria-busy">
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <flux:card size="sm" class="space-y-1">
             <flux:text>Custo</flux:text>
-            <flux:heading size="xl"><x-usd :value="$totals->knownCost()" /></flux:heading>
+            <flux:heading size="xl"><x-usd :value="$totals->knownCost()" empty="Sem preço" /></flux:heading>
         </flux:card>
         <flux:card size="sm" class="space-y-1">
             <flux:text>Respostas</flux:text>
@@ -32,7 +33,7 @@
         </flux:card>
         <flux:card size="sm" class="space-y-1">
             <flux:text>Custo médio por resposta</flux:text>
-            <flux:heading size="xl"><x-usd :value="$totals->averageCost()" /></flux:heading>
+            <flux:heading size="xl"><x-usd :value="$totals->averageCost()" empty="Sem preço" /></flux:heading>
         </flux:card>
         <flux:card size="sm" class="space-y-1">
             <flux:text>Taxa de erro</flux:text>
@@ -107,7 +108,7 @@
                         </flux:select>
                     </div>
                 @endif
-                <div class="w-full sm:w-36">
+                <div class="w-full sm:w-40">
                     <flux:select variant="listbox" wire:model.live="filters.kind" aria-label="Tipo">
                         <flux:select.option value="">Todos os tipos</flux:select.option>
                         @foreach ($kinds as $kind)
@@ -179,4 +180,5 @@
             </flux:table>
         </flux:card.body>
     </flux:card>
+    </div>
 </x-admin.page>

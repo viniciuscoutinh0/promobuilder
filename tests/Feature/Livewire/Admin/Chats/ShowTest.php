@@ -73,3 +73,13 @@ it('measures the answer from its creation to when it finished', function (): voi
     Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSee('2min 5s');
 });
+
+it('says the project has no price instead of a cost per turn', function (): void {
+    $answer = Message::factory()->assistant()->create(['model' => 'gpt-sem-preco', 'input_tokens' => 10]);
+
+    $page = Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSeeTextInOrder(['Total do projeto:', 'sem preço']);
+
+    preg_match('#<aside\b.*?(<ol\b.*?</ol>)#s', $page->html(), $history);
+    expect($history[1])->not->toContain('Modelo sem preço cadastrado');
+});

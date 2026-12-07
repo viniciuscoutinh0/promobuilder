@@ -19,7 +19,7 @@
             @foreach ($roles as $role)
                 <form wire:submit="assign('{{ $role->value }}')" class="flex min-w-0 items-end gap-2" wire:key="role-{{ $role->value }}">
                     <div class="min-w-0 flex-1">
-                        <flux:select wire:model="usage.{{ $role->value }}" :label="$role->label()" :description="$role->description()"
+                        <flux:select variant="listbox" wire:model="usage.{{ $role->value }}" :label="$role->label()" :description="$role->description()"
                             :placeholder="$role->fallback() === null ? 'Escolha um modelo' : 'Mesmo do '.mb_lcfirst($role->fallback()->label())">
                             @if ($role->fallback() !== null)
                                 <flux:select.option value="">Mesmo do {{ mb_lcfirst($role->fallback()->label()) }}</flux:select.option>
