@@ -534,6 +534,7 @@ final class Chat extends Component
             $this->liveMessageId = null;
             $this->liveActivity = null;
             unset($this->conversation, $this->currentVersion);
+            $this->dispatch('nakanos-changed');
         }
     }
 

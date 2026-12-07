@@ -69,3 +69,15 @@ it('opens the admin group of the current page, and Dados while access requests w
 
     expect(openAdminGroups($this->get(route('admin.users.index'))->getContent()))->toBe(['Pessoas', 'Dados']);
 });
+
+it('shows the person\'s nakanos, linked to their statement, and refreshes them when told', function (): void {
+    $user = User::factory()->create(['nakanos' => 1240]);
+
+    $sidebar = Livewire::actingAs($user)->test(Sidebar::class)
+        ->assertSee('1.240 nakanos')
+        ->assertSeeHtml(route('nakanos.index'));
+
+    $user->update(['nakanos' => 5]);
+
+    $sidebar->dispatch('nakanos-changed')->assertSee('5 nakanos');
+});

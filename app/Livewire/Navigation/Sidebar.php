@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Navigation;
 
 use App\Models\Project;
+use App\Models\User;
 use App\Queries\Admin\PendingGrantsCountQuery;
 use App\Queries\Projects\ProjectLinksForUserQuery;
 use Illuminate\Contracts\View\View;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -33,6 +35,21 @@ final class Sidebar extends Component
     public function projects(): Collection
     {
         return app(ProjectLinksForUserQuery::class)->handle(Auth::user());
+    }
+
+    /**
+     * Read fresh: an answer that just ended may have spent some.
+     */
+    #[Computed]
+    public function nakanos(): int
+    {
+        return (int) User::query()->whereKey(Auth::id())->value('nakanos');
+    }
+
+    #[On('nakanos-changed')]
+    public function refreshNakanos(): void
+    {
+        unset($this->nakanos);
     }
 
     #[Computed]

@@ -55,6 +55,12 @@
 
         <flux:sidebar.spacer />
 
+        <flux:sidebar.nav>
+            <flux:sidebar.item icon:variant="mini" icon="wallet" :href="route('nakanos.index')" :current="request()->routeIs('nakanos.index')" wire:navigate>
+                <x-count :n="$this->nakanos" one="nakano" many="nakanos" />
+            </flux:sidebar.item>
+        </flux:sidebar.nav>
+
         <flux:dropdown position="top" align="start">
             <flux:sidebar.profile :name="auth()->user()->name" :initials="auth()->user()->initials" />
 

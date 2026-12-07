@@ -12,7 +12,8 @@ use App\Models\Project;
 
 /**
  * A project's chat for the page. The open round, the pending draft and the request an answer
- * answers come from the queries the Actions check, so the page offers only what they accept.
+ * answers come from the queries the Actions check, so the page offers only what they accept. Each
+ * message carries nakanos_charged: what it charged, negative, or null.
  */
 final readonly class ConversationQuery
 {
@@ -24,7 +25,7 @@ final readonly class ConversationQuery
 
     public function handle(Project $project): ConversationData
     {
-        $messages = $project->messages()->with('user')->oldest('id')->get();
+        $messages = $project->messages()->with('user')->withSum('nakanoTransactions as nakanos_charged', 'amount')->oldest('id')->get();
         $activeAnswer = $messages->first(fn (Message $message): bool => ! $message->status->isFinal());
 
         return new ConversationData(
