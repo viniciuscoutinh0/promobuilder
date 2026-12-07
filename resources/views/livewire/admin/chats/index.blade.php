@@ -21,7 +21,8 @@
         </div>
     </x-slot:actions>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5" wire:loading.delay.class="opacity-50" wire:loading.attr="aria-busy">
+    <div class="space-y-6" wire:loading.delay.class="opacity-50" wire:loading.attr="aria-busy">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <flux:card size="sm" class="space-y-1">
             <flux:text>Custo</flux:text>
             <flux:heading size="xl"><x-usd :value="$totals->knownCost()" empty="Sem preço" /></flux:heading>
@@ -70,7 +71,7 @@
         </flux:callout>
     @endif
 
-    <flux:card body="inset" variant="soft" wire:loading.delay.class="opacity-50" wire:loading.attr="aria-busy">
+    <flux:card body="inset" variant="soft">
         <flux:card.header class="space-y-3">
             <div class="flex flex-wrap items-end gap-2">
                 <div class="w-full sm:w-48">
@@ -179,4 +180,5 @@
             </flux:table>
         </flux:card.body>
     </flux:card>
+    </div>
 </x-admin.page>

@@ -40,3 +40,32 @@ it('groups the admin pages into people, data and the AI agent', function (): voi
     Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
         ->assertSeeInOrder(['Admin', 'Pessoas', 'Usuários', 'Grupos', 'Dados', 'Conexões', 'Datasets', 'Queries', 'Acessos', 'Agente de IA', 'Modelos de IA', 'Habilidades', 'Análise dos chats', 'Feedback']);
 });
+
+/**
+ * The admin menu groups that render open, by heading.
+ *
+ * @return list<string>
+ */
+function openAdminGroups(string $html): array
+{
+    $open = [];
+    foreach (array_slice(explode('<ui-disclosure', $html), 1) as $group) {
+        $group = strstr($group, '</ui-disclosure>', true);
+        $tag = strstr($group, '>', true);
+        if (preg_match('/\sopen\s/', $tag) === 1 && preg_match('/Pessoas|Dados|Agente de IA/', $group, $heading) === 1) {
+            $open[] = $heading[0];
+        }
+    }
+
+    return $open;
+}
+
+it('opens the admin group of the current page, and Dados while access requests wait', function (): void {
+    $this->actingAs(User::factory()->admin()->create());
+
+    expect(openAdminGroups($this->get(route('admin.chats.index'))->getContent()))->toBe(['Agente de IA']);
+
+    ProjectDataGrant::factory()->create();
+
+    expect(openAdminGroups($this->get(route('admin.users.index'))->getContent()))->toBe(['Pessoas', 'Dados']);
+});

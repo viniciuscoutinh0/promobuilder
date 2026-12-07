@@ -51,6 +51,7 @@ it('never asks for the outline icon variant', function (): void {
 it('renders every select as a listbox', function (): void {
     foreach (bladeViews() as $path => $contents) {
         preg_match_all('/<flux:select(?:\s+[^\s=>"]+(?:="[^"]*")?)*\s*>/', $contents, $matches);
+        expect($matches[0])->toHaveCount(preg_match_all('/<flux:select\s/', $contents), "{$path}: a select tag the check cannot read");
 
         foreach ($matches[0] as $tag) {
             expect($tag)->toMatch('/\bvariant="listbox"/', "{$path}: {$tag}");
