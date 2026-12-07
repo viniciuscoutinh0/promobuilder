@@ -34,5 +34,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="PROMOBUILDER_MODEL_CODE" value="" force="true"/>
+        <env name="PROMOBUILDER_MODEL_SMART" value="" force="true"/>
     </php>
 </phpunit>

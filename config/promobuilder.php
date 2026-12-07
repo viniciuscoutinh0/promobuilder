@@ -38,11 +38,15 @@ return [
     'max_file_bytes' => BuilderContract::maxSourceBytes(),
 
     /*
-    | OpenAI models per task (see docs/design.md, Q12).
+    | The AI configuration the .env held before it moved to /admin/models (ADR 0009). Read once,
+    | by the migration that imports it; the app reads providers and models from the database.
     */
-    'models' => [
-        'code' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
-        'smart' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
+    'ai_import' => [
+        'key' => env('OPENAI_API_KEY'),
+        'url' => env('OPENAI_URL'),
+        'store' => (bool) env('OPENAI_STORE', false),
+        'code_model' => env('PROMOBUILDER_MODEL_CODE', 'gpt-6.1-sol'),
+        'autofix_model' => env('PROMOBUILDER_MODEL_SMART', 'gpt-6-astra'),
     ],
 
     /*

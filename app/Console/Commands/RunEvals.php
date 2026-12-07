@@ -7,8 +7,10 @@ namespace App\Console\Commands;
 use App\Actions\Evals\ResolveEvalUser;
 use App\Actions\Evals\RunEvalCase;
 use App\Data\Evals\EvalResultData;
+use App\Enums\AgentModelRole;
 use App\Enums\EvalMetric;
 use App\Exceptions\Evals\EvalException;
+use App\Queries\Ai\AgentModelQuery;
 use App\Services\Evals\EvalCases;
 use App\Services\Evals\EvalReports;
 use Illuminate\Console\Command;
@@ -25,7 +27,7 @@ final class RunEvals extends Command
 
     protected $description = 'Run the agent eval cases with the real model and save a report';
 
-    public function handle(EvalCases $cases, ResolveEvalUser $resolveUser, RunEvalCase $runCase, EvalReports $reports): int
+    public function handle(EvalCases $cases, ResolveEvalUser $resolveUser, RunEvalCase $runCase, EvalReports $reports, AgentModelQuery $agentModels): int
     {
         try {
             /** @var list<string> $only */
@@ -83,8 +85,8 @@ final class RunEvals extends Command
 
         $directory = (string) config('promobuilder.evals.reports_path');
         $path = $reports->save($directory, $results, [
-            'code' => (string) config('promobuilder.models.code'),
-            'smart' => (string) config('promobuilder.models.smart'),
+            'code' => (string) $agentModels->handle(AgentModelRole::Code)?->name,
+            'smart' => (string) $agentModels->handle(AgentModelRole::Autofix)?->name,
         ]);
         $totals = $reports->totals($results);
         $this->components->info("{$totals['passed']}/{$totals['cases']} casos passaram. Relatório: {$path}");

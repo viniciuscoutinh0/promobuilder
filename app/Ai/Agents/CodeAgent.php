@@ -34,7 +34,6 @@ use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Laravel\Ai\Attributes\MaxSteps;
-use Laravel\Ai\Attributes\Provider;
 use Laravel\Ai\Attributes\Timeout;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\Conversational;
@@ -48,7 +47,6 @@ use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Responses\Data\TextUsage;
 
-#[Provider('openai')]
 #[MaxSteps(60)]
 #[Timeout(180)]
 final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools

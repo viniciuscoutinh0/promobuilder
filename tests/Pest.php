@@ -7,6 +7,7 @@ use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Enums\VersionSource;
+use App\Models\AiSettings;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\AppData\AppDatabase;
@@ -163,4 +164,14 @@ function projectWithTasks(): Project
 function tasksRow(Project $project, AppEnvironment $environment, int $id): array|false
 {
     return app(AppDatabase::class)->connect($project, $environment)->query("SELECT * FROM tasks WHERE id = {$id}")->fetch();
+}
+
+/**
+ * Gives every test of the calling file a configured code model (ADR 0009), so the agent can run on a fake.
+ */
+function usesConfiguredAi(): void
+{
+    beforeEach(function (): void {
+        $this->aiSettings = AiSettings::factory()->create();
+    });
 }

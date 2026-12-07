@@ -11,14 +11,17 @@ use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
 use App\Ai\Prompts\RequestPrompt;
 use App\Data\Chat\AnswerOutcomeData;
+use App\Enums\AgentModelRole;
 use App\Enums\MessageStatus;
 use App\Events\GenerationUpdated;
+use App\Exceptions\Ai\AiNotConfigured;
 use App\Models\Message;
 use App\Models\Project;
 use App\Queries\Chat\InterviewForRequestQuery;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Queries\Skills\MessageSkillsQuery;
+use App\Services\Ai\AgentModels;
 use App\Services\Chat\CancellationSignal;
 use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
@@ -41,6 +44,7 @@ final readonly class GenerateChange
         private PendingSpecDraftQuery $pendingDraft,
         private MessageSkillsQuery $messageSkills,
         private ProjectFilesByIdsQuery $filesByIds,
+        private AgentModels $agentModels,
     ) {}
 
     public function handle(Message $prompt, Message $answer): void
@@ -79,8 +83,17 @@ final readonly class GenerateChange
         $answer->skillsUsed()->sync($requestSkills->modelKeys());
         $agent = new CodeAgent($project, $this->workspace, $this->requestPrompt->history($prompt), $interview, $requestSkills);
         // The last repair attempt: the code model already failed, escalate.
-        $model = (string) config($prompt->autofixAttempt() >= StartAutofix::MAX_ATTEMPTS ? 'promobuilder.models.smart' : 'promobuilder.models.code');
-        $run = new AgentRun($answer, $agent, $model);
+        $role = $prompt->autofixAttempt() >= StartAutofix::MAX_ATTEMPTS ? AgentModelRole::Autofix : AgentModelRole::Code;
+
+        try {
+            $agentModel = $this->agentModels->for($role);
+        } catch (AiNotConfigured $exception) {
+            $this->failGeneration->handle($answer, $exception->getMessage());
+
+            return;
+        }
+
+        $run = new AgentRun($answer, $agent, $agentModel->model);
 
         // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e aprovar a spec").
         $stopIfRequested = function () use ($project, $prompt, $answer, $run): bool {
@@ -98,7 +111,8 @@ final readonly class GenerateChange
             $response = $agent->stream(
                 $this->requestPrompt->text($project, $prompt, $attached, $requestSkills),
                 attachments: $this->requestPrompt->attachments($attached),
-                model: $model,
+                provider: $agentModel->provider,
+                model: $agentModel->model,
             );
 
             foreach ($response as $event) {

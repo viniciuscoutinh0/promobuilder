@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
 
 usesTemporaryWorkspaces();
+usesConfiguredAi();
 
 it('ignores messages that no longer exist', function (): void {
     CodeAgent::fake()->preventStrayPrompts();

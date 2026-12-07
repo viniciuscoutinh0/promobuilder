@@ -16,6 +16,8 @@ use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
+use App\Models\AiModel;
+use App\Models\AiSettings;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -28,6 +30,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 usesTemporaryWorkspaces();
+usesConfiguredAi();
 
 beforeEach(function (): void {
     Queue::fake([BuildVersionJob::class]);
@@ -251,7 +254,8 @@ it('tells the agent which files were edited by hand since its last answer', func
 ]);
 
 it('records an autofix run as an autofix version and escalates the model on the second attempt', function (int $attempt, string $model): void {
-    config()->set('promobuilder.models', ['code' => 'code-model', 'smart' => 'smart-model', 'cheap' => 'cheap-model']);
+    $this->aiSettings->codeModel->update(['name' => 'code-model']);
+    $this->aiSettings->update(['autofix_model_id' => AiModel::factory()->create(['name' => 'smart-model'])->id]);
     $this->prompt->update(['kind' => MessageKind::Autofix, 'autofix_attempt' => $attempt]);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/fix.ts', 'content' => 'export {};']),
@@ -265,6 +269,27 @@ it('records an autofix run as an autofix version and escalates the model on the 
         ->and($version->autofix_attempt)->toBe($attempt)
         ->and($this->answer->refresh()->model)->toBe($model);
 })->with([[1, 'code-model'], [2, 'smart-model']]);
+
+it('runs on the provider and model configured in the database', function (): void {
+    $settings = AiSettings::query()->sole();
+    CodeAgent::fake(['Ok.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => $agentPrompt->provider->name() === $settings->codeModel->provider->sdkName()
+        && $agentPrompt->model === $settings->codeModel->name);
+});
+
+it('fails the answer without calling the agent when no model is configured', function (): void {
+    AiSettings::query()->delete();
+    CodeAgent::fake(['Ok.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh())->status->toBe(MessageStatus::Failed)
+        ->error->toContain('No AI model is configured');
+    CodeAgent::assertNeverPrompted();
+});
 
 it('names a version built from interview answers after the request that started the interview', function (): void {
     $answers = Message::factory()->for($this->project)->create([
