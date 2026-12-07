@@ -27,7 +27,8 @@ it('adds or removes nakanos with the reason and the admin who did it, and notifi
 
     Livewire::actingAs($admin)->test(AdjustNakanos::class)
         ->call('onShow', $user->id)
-        ->set('amount', '-200')
+        ->set('direction', 'remove')
+        ->set('amount', '200')
         ->call('save');
 
     expect($user->refresh()->nakanos)->toBe(900);
@@ -39,7 +40,29 @@ it('refuses zero or no amount', function (string $amount): void {
         ->set('amount', $amount)
         ->call('save')
         ->assertHasErrors('amount');
-})->with(['0', '', 'muito']);
+})->with(['0', '', 'muito', '-200']);
+
+it('adds again after removing, since every opening starts on Adicionar', function (): void {
+    $user = User::factory()->create(['nakanos' => 100]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(AdjustNakanos::class)
+        ->set('direction', 'remove')
+        ->call('onShow', $user->id)
+        ->assertSet('direction', 'add')
+        ->set('amount', '50')
+        ->call('save');
+
+    expect($user->refresh()->nakanos)->toBe(150);
+});
+
+it('refuses a direction other than adding or removing', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(AdjustNakanos::class)
+        ->call('onShow', User::factory()->create()->id)
+        ->set('direction', 'double')
+        ->set('amount', '10')
+        ->call('save')
+        ->assertHasErrors('direction');
+});
 
 it('denies non-admins', function (): void {
     Livewire::actingAs(User::factory()->create())->test(AdjustNakanos::class)->assertForbidden();

@@ -29,6 +29,9 @@ final class AdjustNakanos extends Component
     /** Typed as text: the list shows 1.000, so the field takes dots and spaces too (Postel's Law). */
     public string $amount = '';
 
+    /** Whether the amount is added or removed: a sign typed in the amount is easy to miss (Mental Model). */
+    public string $direction = 'add';
+
     public string $reason = '';
 
     #[Computed]
@@ -41,7 +44,7 @@ final class AdjustNakanos extends Component
     public function onShow(int $id): void
     {
         $this->resetValidation();
-        $this->reset('amount', 'reason');
+        $this->reset('amount', 'reason', 'direction');
         $this->userId = User::query()->findOrFail($id)->id;
         unset($this->user);
         Flux::modal('users-adjust-nakanos')->show();
@@ -57,11 +60,12 @@ final class AdjustNakanos extends Component
 
         $this->amount = (string) preg_replace('/[\s.]/', '', $this->amount);
         $data = $this->validate([
-            'amount' => ['required', 'integer', 'not_in:0', 'between:-1000000000,1000000000'],
+            'direction' => ['required', 'in:add,remove'],
+            'amount' => ['required', 'integer', 'between:1,1000000000'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        app(RecordNakanoTransaction::class)->handle($user, (int) $data['amount'], NakanoTransactionKind::TopUp, createdBy: Auth::user(), reason: filled($data['reason']) ? trim((string) $data['reason']) : null);
+        app(RecordNakanoTransaction::class)->handle($user, $data['direction'] === 'remove' ? -(int) $data['amount'] : (int) $data['amount'], NakanoTransactionKind::TopUp, createdBy: Auth::user(), reason: filled($data['reason']) ? trim((string) $data['reason']) : null);
 
         $this->dispatch('users::changed');
         Flux::modal('users-adjust-nakanos')->close();

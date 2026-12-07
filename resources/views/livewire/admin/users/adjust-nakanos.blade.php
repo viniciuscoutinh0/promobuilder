@@ -7,9 +7,13 @@
             @endif
         </div>
 
-        <div x-data="{ get after() { const n = Number(String($wire.amount).replace(/[\s.]/g, '')); return Number.isInteger(n) && n !== 0 ? {{ (int) $this->user?->nakanos }} + n : null } }">
-            <flux:input inputmode="numeric" wire:model="amount" label="Quantidade" placeholder="1.000"
-                description="Positivo adiciona, negativo remove." />
+        <flux:radio.group wire:model="direction" variant="segmented" label="Ajuste">
+            <flux:radio value="add" icon="plus" icon:variant="mini" label="Adicionar" />
+            <flux:radio value="remove" icon="minus" icon:variant="mini" label="Remover" />
+        </flux:radio.group>
+
+        <div x-data="{ get after() { const n = Number(String($wire.amount).replace(/[\s.]/g, '')); return Number.isInteger(n) && n > 0 ? {{ (int) $this->user?->nakanos }} + ($wire.direction === 'remove' ? -n : n) : null } }">
+            <flux:input inputmode="numeric" wire:model="amount" label="Quantidade" placeholder="1.000" />
             {{-- The balance after the change, so the admin needn't add it up (Working Memory). --}}
             <flux:text size="sm" class="mt-2 tabular-nums" x-show="after !== null" x-cloak>
                 Fica com <span class="font-medium text-zinc-800 dark:text-white" x-text="after?.toLocaleString('pt-BR')"></span> nakanos.
