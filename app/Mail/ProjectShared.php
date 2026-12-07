@@ -33,18 +33,38 @@ final class ProjectShared extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->invitation
-            ? "{$this->sharedBy->name} convidou você para \"{$this->project->name}\""
-            : "{$this->sharedBy->name} compartilhou \"{$this->project->name}\" com você");
+        return new Envelope(subject: $this->copy()['subject']);
     }
 
     public function content(): Content
     {
+        $copy = $this->copy();
+
         return new Content(markdown: 'mail.projects.shared', text: 'mail.projects.shared-text', with: [
             'url' => route('projects.show', $this->project),
-            'projectName' => self::plain($this->project->name),
-            'sharedByName' => self::plain($this->sharedBy->name),
+            'headline' => $copy['headline'],
+            'markdownHeadline' => self::plain($copy['headline']),
+            'intro' => $copy['intro'],
         ]);
+    }
+
+    /**
+     * @return array{subject: string, headline: string, intro: string}
+     */
+    private function copy(): array
+    {
+        $by = $this->sharedBy->name;
+        $project = $this->project->name;
+
+        return $this->invitation ? [
+            'subject' => "{$by} convidou você para \"{$project}\"",
+            'headline' => "{$by} convidou você para o projeto {$project}",
+            'intro' => 'Entre no PromoBuilder com a sua conta da empresa para começar. O projeto já vai estar lá.',
+        ] : [
+            'subject' => "{$by} compartilhou \"{$project}\" com você",
+            'headline' => "{$by} compartilhou o projeto {$project}",
+            'intro' => 'O projeto já aparece na sua lista no PromoBuilder.',
+        ];
     }
 
     /**

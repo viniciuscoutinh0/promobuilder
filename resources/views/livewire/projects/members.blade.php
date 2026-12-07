@@ -35,7 +35,7 @@
                         <flux:text size="sm" class="mt-1">Para quem ainda não entrou no PromoBuilder: recebe um e-mail e entra com a conta da empresa.</flux:text>
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row">
-                        <flux:input id="invite-email" type="email" wire:model="inviteEmail" placeholder="nome@promofarma.com.br" class="min-w-0 flex-1" />
+                        <flux:input id="invite-email" type="email" wire:model="inviteEmail" :placeholder="'nome@'.$inviteDomain" class="min-w-0 flex-1" />
                         <flux:select variant="listbox" wire:model="inviteRole" aria-label="Papel do convite" class="sm:w-40!">
                             @foreach ($roles as $option)
                                 <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
@@ -66,23 +66,11 @@
                         </div>
 
                         @if ($this->canManage)
-                            <flux:dropdown position="bottom" align="end">
-                                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down" class="shrink-0">{{ $member->role->label() }}</flux:button>
-                                <flux:menu>
-                                    @foreach ($roles as $option)
-                                        <flux:menu.item wire:click="changeRole({{ $member->id }}, '{{ $option->value }}')" :disabled="$option === $member->role">
-                                            <div>
-                                                <div>{{ $option->label() }}</div>
-                                                <div class="text-xs text-zinc-500">{{ $option->description() }}</div>
-                                            </div>
-                                        </flux:menu.item>
-                                    @endforeach
-                                    <flux:menu.separator />
-                                    <flux:menu.item variant="danger" icon="trash"
-                                        wire:click="remove({{ $member->id }})"
-                                        wire:confirm="Remover {{ $member->user->name }} do projeto?">Remover</flux:menu.item>
-                                </flux:menu>
-                            </flux:dropdown>
+                            <x-projects.role-menu :current="$member->role" :roles="$roles" action="changeRole" :id="$member->id">
+                                <flux:menu.item variant="danger" icon="trash"
+                                    wire:click="remove({{ $member->id }})"
+                                    wire:confirm="Remover {{ $member->user->name }} do projeto?">Remover</flux:menu.item>
+                            </x-projects.role-menu>
                         @else
                             <flux:badge size="sm" color="zinc">{{ $member->role->label() }}</flux:badge>
                         @endif
@@ -98,24 +86,12 @@
                         </div>
 
                         @if ($this->canManage)
-                            <flux:dropdown position="bottom" align="end">
-                                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down" class="shrink-0">{{ $invitation->role->label() }}</flux:button>
-                                <flux:menu>
-                                    @foreach ($roles as $option)
-                                        <flux:menu.item wire:click="changeInvitationRole({{ $invitation->id }}, '{{ $option->value }}')" :disabled="$option === $invitation->role">
-                                            <div>
-                                                <div>{{ $option->label() }}</div>
-                                                <div class="text-xs text-zinc-500">{{ $option->description() }}</div>
-                                            </div>
-                                        </flux:menu.item>
-                                    @endforeach
-                                    <flux:menu.separator />
-                                    <flux:menu.item icon="arrow-path" icon:variant="mini" wire:click="resendInvitation({{ $invitation->id }})">Reenviar convite</flux:menu.item>
-                                    <flux:menu.item variant="danger" icon="trash"
-                                        wire:click="cancelInvitation({{ $invitation->id }})"
-                                        wire:confirm="Cancelar o convite para {{ $invitation->email }}?">Cancelar convite</flux:menu.item>
-                                </flux:menu>
-                            </flux:dropdown>
+                            <x-projects.role-menu :current="$invitation->role" :roles="$roles" action="changeInvitationRole" :id="$invitation->id">
+                                <flux:menu.item icon="arrow-path" icon:variant="mini" wire:click="resendInvitation({{ $invitation->id }})">Reenviar convite</flux:menu.item>
+                                <flux:menu.item variant="danger" icon="trash"
+                                    wire:click="cancelInvitation({{ $invitation->id }})"
+                                    wire:confirm="Cancelar o convite para {{ $invitation->email }}?">Cancelar convite</flux:menu.item>
+                            </x-projects.role-menu>
                         @else
                             <flux:badge size="sm" color="zinc">{{ $invitation->role->label() }}</flux:badge>
                         @endif

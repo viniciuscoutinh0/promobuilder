@@ -26,8 +26,8 @@ final readonly class InviteToProject
     public function __construct(private ShareProject $share) {}
 
     /**
-     * @throws InvalidProjectInvitation When the email is outside the company domains.
-     * @throws InvalidProjectMember When the role is not one a project is shared as, or the email is the owner's.
+     * @throws InvalidProjectInvitation When the email is outside the company domains, or is the owner's.
+     * @throws InvalidProjectMember When the role is not one a project is shared as.
      */
     public function handle(Project $project, string $email, ProjectRole $role, User $invitedBy): ProjectMember|ProjectInvitation
     {
@@ -38,11 +38,15 @@ final readonly class InviteToProject
             throw InvalidProjectInvitation::domain($domains);
         }
 
-        if (! in_array($role, ProjectRole::shareable(), true)) {
+        if (! $role->isShareable()) {
             throw InvalidProjectMember::role($role);
         }
 
-        $user = User::query()->whereRaw('lower(email) = ?', [$email])->first();
+        $user = User::query()->withEmail($email)->first();
+
+        if ($user?->id === $project->owner_id) {
+            throw InvalidProjectInvitation::owner();
+        }
 
         if ($user !== null) {
             return DB::transaction(function () use ($project, $user, $role, $invitedBy, $email): ProjectMember {

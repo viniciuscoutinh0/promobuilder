@@ -11,7 +11,6 @@ use App\Actions\Projects\ShareProject;
 use App\Actions\Projects\StopSharingProject;
 use App\Enums\ProjectRole;
 use App\Exceptions\Projects\InvalidProjectInvitation;
-use App\Exceptions\Projects\InvalidProjectMember;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
 use App\Models\ProjectInvitation;
@@ -125,7 +124,7 @@ final class Members extends Component
 
         $this->validate([
             'userId' => ['required', 'integer', Rule::exists('users', 'id'), Rule::notIn([$this->project->owner_id])],
-            'role' => ['required', Rule::in(array_map(fn (ProjectRole $role): string => $role->value, ProjectRole::shareable()))],
+            'role' => ['required', Rule::in(ProjectRole::shareableValues())],
         ], [
             'userId.required' => 'Escolha uma pessoa.',
             'userId.not_in' => 'O dono já tem o projeto.',
@@ -147,7 +146,7 @@ final class Members extends Component
 
         $this->validate([
             'inviteEmail' => ['required', 'email', 'max:255'],
-            'inviteRole' => ['required', Rule::in(array_map(fn (ProjectRole $role): string => $role->value, ProjectRole::shareable()))],
+            'inviteRole' => ['required', Rule::in(ProjectRole::shareableValues())],
         ], [
             'inviteEmail.required' => 'Digite o e-mail.',
             'inviteEmail.email' => 'Digite um e-mail válido.',
@@ -155,8 +154,8 @@ final class Members extends Component
 
         try {
             $result = $invite->handle($this->project, $this->inviteEmail, ProjectRole::from($this->inviteRole), Auth::user());
-        } catch (InvalidProjectInvitation|InvalidProjectMember $exception) {
-            $this->addError('inviteEmail', $exception instanceof InvalidProjectInvitation ? $exception->getMessage() : 'O dono já tem o projeto.');
+        } catch (InvalidProjectInvitation $exception) {
+            $this->addError('inviteEmail', $exception->getMessage());
 
             return;
         }
@@ -172,7 +171,7 @@ final class Members extends Component
     {
         $newRole = ProjectRole::tryFrom($role);
 
-        if (! $this->allowed('manageMembers', self::ONLY_OWNER) || $newRole === null || ! in_array($newRole, ProjectRole::shareable(), true)) {
+        if (! $this->allowed('manageMembers', self::ONLY_OWNER) || $newRole?->isShareable() !== true) {
             return;
         }
 
@@ -217,7 +216,7 @@ final class Members extends Component
         $member = $this->project->members()->with('user')->findOrFail($memberId);
         $newRole = ProjectRole::tryFrom($role);
 
-        if ($newRole === null || ! in_array($newRole, ProjectRole::shareable(), true)) {
+        if ($newRole?->isShareable() !== true) {
             return;
         }
 
@@ -242,6 +241,9 @@ final class Members extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.members', ['roles' => ProjectRole::shareable()]);
+        return view('livewire.projects.members', [
+            'roles' => ProjectRole::shareable(),
+            'inviteDomain' => config('promobuilder.invite_domains')[0],
+        ]);
     }
 }

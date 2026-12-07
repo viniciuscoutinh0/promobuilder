@@ -20,6 +20,19 @@ enum ProjectRole: string
         return [self::Editor, self::Viewer];
     }
 
+    public function isShareable(): bool
+    {
+        return in_array($this, self::shareable(), true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function shareableValues(): array
+    {
+        return array_map(fn (self $role): string => $role->value, self::shareable());
+    }
+
     public function canEdit(): bool
     {
         return $this !== self::Viewer;

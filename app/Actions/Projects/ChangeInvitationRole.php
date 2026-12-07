@@ -18,7 +18,7 @@ final readonly class ChangeInvitationRole
      */
     public function handle(ProjectInvitation $invitation, ProjectRole $role): void
     {
-        if (! in_array($role, ProjectRole::shareable(), true)) {
+        if (! $role->isShareable()) {
             throw InvalidProjectMember::role($role);
         }
 

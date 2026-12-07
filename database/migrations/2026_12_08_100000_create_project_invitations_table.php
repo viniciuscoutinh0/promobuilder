@@ -10,7 +10,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // A project shared with an email that never signed in; it becomes a member at the first login (ADR 0011).
         Schema::create('project_invitations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('project_id')->constrained()->cascadeOnDelete();

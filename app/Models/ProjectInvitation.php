@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ProjectRole;
+use App\Models\Concerns\MatchesEmail;
 use Database\Factories\ProjectInvitationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,20 +19,14 @@ final class ProjectInvitation extends Model
     /** @use HasFactory<ProjectInvitationFactory> */
     use HasFactory;
 
+    use MatchesEmail;
+
     /**
      * @return BelongsTo<Project, $this>
      */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
-    }
-
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function inviter(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'invited_by');
     }
 
     /**

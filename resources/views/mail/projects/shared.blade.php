@@ -1,13 +1,7 @@
 <x-mail::message>
-@if ($invitation)
-# {{ $sharedByName }} convidou você para o projeto {{ $projectName }}
+# {{ $markdownHeadline }}
 
-Entre no PromoBuilder com a sua conta da empresa para começar. O projeto já vai estar lá.
-@else
-# {{ $sharedByName }} compartilhou o projeto {{ $projectName }}
-
-O projeto já aparece na sua lista no PromoBuilder.
-@endif
+{{ $intro }}
 
 **Seu papel: {{ $role->label() }}.** {{ $role->description() }}
 

@@ -79,3 +79,10 @@ it('drops a pending invitation once its email belongs to someone the project is 
     expect($ana->can('view', $project))->toBeTrue()
         ->and($project->invitations()->exists())->toBeFalse();
 });
+
+it('tells the owner they already have the project when they invite their own email', function (): void {
+    $owner = User::factory()->create(['email' => 'dono@promofarma.com.br']);
+    $project = Project::factory()->for($owner, 'owner')->create();
+
+    app(InviteToProject::class)->handle($project, 'Dono@promofarma.com.br', ProjectRole::Editor, $owner);
+})->throws(InvalidProjectInvitation::class, 'O dono já tem o projeto.');

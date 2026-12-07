@@ -23,7 +23,7 @@ final readonly class ShareProject
             throw InvalidProjectMember::owner();
         }
 
-        if (! in_array($role, ProjectRole::shareable(), true)) {
+        if (! $role->isShareable()) {
             throw InvalidProjectMember::role($role);
         }
 
