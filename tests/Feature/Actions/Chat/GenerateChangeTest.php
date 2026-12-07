@@ -16,6 +16,8 @@ use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Jobs\BuildVersionJob;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
+use App\Models\AiModel;
+use App\Models\AiSettings;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -25,9 +27,13 @@ use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\Data\ToolCall;
+use Laravel\Ai\Responses\TextResponse;
 
 usesTemporaryWorkspaces();
+usesConfiguredAi();
 
 beforeEach(function (): void {
     Queue::fake([BuildVersionJob::class]);
@@ -183,6 +189,36 @@ it('records the token usage for the user and the answer', function (): void {
         ->and($this->answer->refresh()->model)->not->toBeNull();
 });
 
+it('stores the provider and every kind of token the answer spent', function (): void {
+    CodeAgent::fake([new TextResponse('Pronto.', new TextUsage(1200, 300, cacheReadInputTokens: 900, cacheWriteInputTokens: 100, reasoningTokens: 40), new Meta)]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh())
+        ->ai_provider_id->toBe($this->aiSettings->codeModel->ai_provider_id)
+        ->input_tokens->toBe(1200)
+        ->output_tokens->toBe(300)
+        ->cached_input_tokens->toBe(900)
+        ->cache_write_tokens->toBe(100)
+        ->reasoning_tokens->toBe(40);
+});
+
+it('keeps what a failed answer did and spent before the failure', function (): void {
+    CodeAgent::fake([
+        new ToolCall('call_1', 'list_files', []),
+        fn () => throw new RuntimeException('provider down'),
+    ]);
+
+    expect(fn () => app(GenerateChange::class)->handle($this->prompt, $this->answer))->toThrow(RuntimeException::class);
+
+    $this->answer->refresh();
+    expect($this->answer)->status->toBe(MessageStatus::Failed)
+        ->ai_provider_id->toBe($this->aiSettings->codeModel->ai_provider_id)
+        ->model->toBe($this->aiSettings->codeModel->name)
+        ->and(collect($this->answer->activity)->pluck('type')->all())->toBe(['tool', 'step'])
+        ->and(TokenUsage::query()->where('user_id', $this->project->owner_id)->exists())->toBeTrue();
+});
+
 it('marks the answer as failed and discards half-made edits when the agent fails', function (): void {
     CodeAgent::fake(function (): never {
         app(ProjectWorkspace::class)->writeFile(test()->project, 'src/half.tsx', 'broken');
@@ -251,7 +287,8 @@ it('tells the agent which files were edited by hand since its last answer', func
 ]);
 
 it('records an autofix run as an autofix version and escalates the model on the second attempt', function (int $attempt, string $model): void {
-    config()->set('promobuilder.models', ['code' => 'code-model', 'smart' => 'smart-model', 'cheap' => 'cheap-model']);
+    $this->aiSettings->codeModel->update(['name' => 'code-model']);
+    $this->aiSettings->update(['autofix_model_id' => AiModel::factory()->create(['name' => 'smart-model'])->id]);
     $this->prompt->update(['kind' => MessageKind::Autofix, 'autofix_attempt' => $attempt]);
     CodeAgent::fake([
         new ToolCall('call_1', 'write_file', ['path' => 'src/fix.ts', 'content' => 'export {};']),
@@ -265,6 +302,27 @@ it('records an autofix run as an autofix version and escalates the model on the 
         ->and($version->autofix_attempt)->toBe($attempt)
         ->and($this->answer->refresh()->model)->toBe($model);
 })->with([[1, 'code-model'], [2, 'smart-model']]);
+
+it('runs on the provider and model configured in the database', function (): void {
+    $settings = AiSettings::query()->sole();
+    CodeAgent::fake(['Ok.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    CodeAgent::assertPrompted(fn ($agentPrompt): bool => $agentPrompt->provider->name() === $settings->codeModel->provider->sdkName()
+        && $agentPrompt->model === $settings->codeModel->name);
+});
+
+it('fails the answer without calling the agent when no model is configured', function (): void {
+    AiSettings::query()->delete();
+    CodeAgent::fake(['Ok.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh())->status->toBe(MessageStatus::Failed)
+        ->error->toContain('No AI model is configured');
+    CodeAgent::assertNeverPrompted();
+});
 
 it('names a version built from interview answers after the request that started the interview', function (): void {
     $answers = Message::factory()->for($this->project)->create([
@@ -291,17 +349,27 @@ it('keeps the tool calls and the text of the answer, in order, for the activity 
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    $activity = $this->answer->refresh()->activity;
-    expect($activity[0])->toMatchArray(['type' => 'tool', 'name' => 'write_file', 'ok' => true])
-        ->and(collect($activity)->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
+    $activity = collect($this->answer->refresh()->activity);
+    expect($activity[0])->toMatchArray(['type' => 'tool', 'name' => 'write_file', 'ok' => true, 'arguments' => '{"path":"src/pages/About.tsx","content":"export default () => null;"}'])
+        ->and($activity->where('type', 'step'))->toHaveCount(2)
+        ->and($activity->where('type', 'text')->last())->toBe(['type' => 'text', 'text' => 'Criei a página Sobre.']);
 });
 
-it('keeps no activity for an answer without tool calls', function (): void {
+it('keeps the activity of an answer without tool calls, for its model call', function (): void {
     CodeAgent::fake(['Só uma resposta.']);
 
     app(GenerateChange::class)->handle($this->prompt, $this->answer);
 
-    expect($this->answer->refresh()->activity)->toBeNull();
+    expect(collect($this->answer->refresh()->activity)->pluck('type')->all())->toBe(['text', 'step']);
+});
+
+it('records when the answer finished', function (): void {
+    $this->travelTo(now()->startOfSecond());
+    CodeAgent::fake(['Pronto.']);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    expect($this->answer->refresh()->finished_at?->toDateTimeString())->toBe(now()->toDateTimeString());
 });
 
 it('does nothing for an answer cancelled while it waited in the queue', function (): void {

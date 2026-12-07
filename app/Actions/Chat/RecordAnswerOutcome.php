@@ -76,16 +76,11 @@ final readonly class RecordAnswerOutcome
                 'spec_draft' => $outcome->specDraft,
                 'spec_state' => $outcome->specDraft !== null ? SpecDraftState::Pending : null,
                 'status' => MessageStatus::Completed,
+                'finished_at' => now(),
                 'content' => $run->text !== '' ? $run->text : ($run->questions !== null ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $run->questions,
-                'activity' => $run->activity,
                 'plan_mode' => $run->planning,
-                'model' => $run->model,
-                'input_tokens' => $run->usage->inputTokens,
-                'output_tokens' => $run->usage->outputTokens,
-                'steps' => $run->steps,
-                'tool_calls' => $run->toolCalls,
-                'cached_input_tokens' => $run->cachedInputTokens,
+                ...$run->spent,
             ]);
 
             return true;

@@ -19,6 +19,7 @@ use App\Actions\Feedback\RemoveAnswerRating;
 use App\Data\Chat\ChatRequestData;
 use App\Data\Chat\ConversationData;
 use App\Data\Chat\GenerationUpdateData;
+use App\Enums\AgentModelRole;
 use App\Enums\FeedbackRating;
 use App\Enums\FeedbackReason;
 use App\Enums\MessageRole;
@@ -43,6 +44,7 @@ use App\Models\Version;
 use App\Queries\Chat\ConversationQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Rules\ProjectFileUpload;
+use App\Services\Ai\AgentModels;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -113,6 +115,15 @@ final class Chat extends Component
         $this->project = $project;
         // The first request of a new project starts with an interview (docs/design.md, "Entrevista e spec").
         $this->planMode = ! $project->messages()->where('role', MessageRole::User->value)->exists();
+    }
+
+    /**
+     * Without a code model every answer fails: the person is told before sending (ADR 0009).
+     */
+    #[Computed]
+    public function aiConfigured(): bool
+    {
+        return app(AgentModels::class)->configured(AgentModelRole::Code);
     }
 
     #[Computed]

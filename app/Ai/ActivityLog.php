@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace App\Ai;
 
 use App\Enums\ActivityEntryType;
+use Laravel\Ai\Responses\Data\TextUsage;
 
 /**
  * What the agent did while answering, in order: thoughts (reasoning summaries, when the provider
- * sends them), text and tool calls with their outcome. Shown as "N ações executadas" in the chat.
+ * sends them), text, tool calls with their arguments and outcome, and the end of each model call
+ * with its tokens. Shown as "N ações executadas" in the chat, and in full on the admin's analysis.
  */
 final class ActivityLog
 {
+    /** Longest stored arguments of a tool call: a written file's content is not worth keeping whole. */
+    public const int ARGUMENTS_LIMIT = 2000;
+
     /**
-     * @var list<array{type: 'thought'|'text', text: string}|array{type: 'tool', name: string, label: string, ok: ?bool}>
+     * @var list<array{type: 'thought'|'text', text: string}|array{type: 'tool', name: string, label: string, ok: ?bool, arguments?: string}|array{type: 'step', input: int, output: int, cache_read: ?int, cache_write: ?int, reasoning: ?int}>
      */
     private array $entries = [];
 
@@ -32,11 +37,27 @@ final class ActivityLog
         $this->append(ActivityEntryType::Text, $delta);
     }
 
-    public function toolCall(string $id, string $name, string $label): void
+    /**
+     * @param  array<string, mixed>  $arguments
+     */
+    public function toolCall(string $id, string $name, string $label, array $arguments = []): void
     {
         $this->trimLast();
-        $this->entries[] = ['type' => ActivityEntryType::Tool->value, 'name' => $name, 'label' => $label, 'ok' => null];
+        $this->entries[] = ['type' => ActivityEntryType::Tool->value, 'name' => $name, 'label' => $label, 'ok' => null, 'arguments' => self::clip($arguments)];
         $this->calls[$id] = array_key_last($this->entries);
+    }
+
+    public function step(TextUsage $usage): void
+    {
+        $this->trimLast();
+        $this->entries[] = [
+            'type' => ActivityEntryType::Step->value,
+            'input' => $usage->inputTokens,
+            'output' => $usage->outputTokens,
+            'cache_read' => $usage->cacheReadInputTokens,
+            'cache_write' => $usage->cacheWriteInputTokens,
+            'reasoning' => $usage->reasoningTokens,
+        ];
     }
 
     public function toolResult(string $id, bool $successful): void
@@ -44,11 +65,6 @@ final class ActivityLog
         if (isset($this->calls[$id])) {
             $this->entries[$this->calls[$id]]['ok'] = $successful;
         }
-    }
-
-    public function toolCount(): int
-    {
-        return count(self::tools($this->entries));
     }
 
     /**
@@ -61,6 +77,27 @@ final class ActivityLog
     }
 
     /**
+     * Calls per tool, most used first.
+     *
+     * @param  list<array<string, mixed>>  $entries
+     * @return list<array{name: string, calls: int, failed: int}>
+     */
+    public static function toolCounts(array $entries): array
+    {
+        $counts = [];
+
+        foreach (self::tools($entries) as $tool) {
+            $counts[$tool['name']] ??= ['name' => $tool['name'], 'calls' => 0, 'failed' => 0];
+            $counts[$tool['name']]['calls']++;
+            $counts[$tool['name']]['failed'] += $tool['ok'] === false ? 1 : 0;
+        }
+
+        usort($counts, fn (array $a, array $b): int => $b['calls'] <=> $a['calls']);
+
+        return $counts;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function entries(): array
@@ -68,6 +105,16 @@ final class ActivityLog
         $this->trimLast();
 
         return array_values($this->entries);
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     */
+    private static function clip(array $arguments): string
+    {
+        $json = $arguments === [] ? '{}' : (string) json_encode($arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        return mb_strlen($json) > self::ARGUMENTS_LIMIT ? mb_substr($json, 0, self::ARGUMENTS_LIMIT).'…' : $json;
     }
 
     private function append(ActivityEntryType $type, string $delta): void
@@ -88,7 +135,7 @@ final class ActivityLog
     {
         $last = array_key_last($this->entries);
 
-        if ($last === null || $this->entries[$last]['type'] === ActivityEntryType::Tool->value) {
+        if ($last === null || ! in_array($this->entries[$last]['type'], [ActivityEntryType::Text->value, ActivityEntryType::Thought->value], true)) {
             return;
         }
 

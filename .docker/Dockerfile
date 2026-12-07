@@ -9,6 +9,9 @@ FROM ${BASE_IMAGE}:${BASE_TAG}-dev AS dev
 ARG APP_UID=1000
 ARG APP_GID=1000
 USER root
+# Alpine's ICU carries only a handful of locales: without the full data, intl formats pt-BR numbers
+# and amounts the American way (1,284 and $2.00 instead of 1.284 and US$ 2,00).
+RUN apk add --no-cache icu-data-full
 RUN if [ "$APP_UID" != 1000 ] || [ "$APP_GID" != 1000 ]; then \
         sed -i "s/^developer:x:1000:1000:/developer:x:${APP_UID}:${APP_GID}:/" /etc/passwd \
         && sed -i "s/^developer:x:1000:/developer:x:${APP_GID}:/" /etc/group \
@@ -50,8 +53,9 @@ ARG APP_UID=1000
 ARG APP_GID=1000
 USER root
 # A imagem base de produção não traz o que a imagem -dev já tem: git (um repositório por projeto,
-# app/Services/Workspace) e pdo_sqlite (o banco próprio de cada app, app/Services/AppData).
-RUN apk add --no-cache git php84-pdo_sqlite
+# app/Services/Workspace), pdo_sqlite (o banco próprio de cada app, app/Services/AppData) e os
+# dados completos do ICU (números e valores no formato pt-BR).
+RUN apk add --no-cache git php84-pdo_sqlite icu-data-full
 RUN if [ "$APP_UID" != 1000 ] || [ "$APP_GID" != 1000 ]; then \
         sed -i "s/^developer:x:1000:1000:/developer:x:${APP_UID}:${APP_GID}:/" /etc/passwd \
         && sed -i "s/^developer:x:1000:/developer:x:${APP_GID}:/" /etc/group \

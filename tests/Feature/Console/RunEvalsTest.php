@@ -14,6 +14,7 @@ use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 usesTemporaryWorkspaces();
+usesConfiguredAi();
 
 beforeEach(function (): void {
     $this->root = temporaryDirectory('promobuilder-evals-');
@@ -56,7 +57,7 @@ it('runs the chosen cases as the eval user and saves a report', function (): voi
     expect(Project::query()->sole()->owner_id)->toBe($user->id)
         ->and($user->daily_token_limit)->toBeGreaterThan(config('promobuilder.default_daily_token_limit'))
         ->and($reports)->toHaveCount(1)
-        ->and($report['models']['code'])->toBe(config('promobuilder.models.code'))
+        ->and($report['models']['code'])->toBe($this->aiSettings->codeModel->name)
         ->and($report['results'])->toHaveCount(1)
         ->and($report['results'][0]['slug'])->toBe('01-produtos');
 });

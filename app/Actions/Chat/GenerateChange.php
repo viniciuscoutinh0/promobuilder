@@ -11,14 +11,17 @@ use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
 use App\Ai\Prompts\RequestPrompt;
 use App\Data\Chat\AnswerOutcomeData;
+use App\Enums\AgentModelRole;
 use App\Enums\MessageStatus;
 use App\Events\GenerationUpdated;
+use App\Exceptions\Ai\AiNotConfigured;
 use App\Models\Message;
 use App\Models\Project;
 use App\Queries\Chat\InterviewForRequestQuery;
 use App\Queries\Chat\PendingSpecDraftQuery;
 use App\Queries\Files\ProjectFilesByIdsQuery;
 use App\Queries\Skills\MessageSkillsQuery;
+use App\Services\Ai\AgentModels;
 use App\Services\Chat\CancellationSignal;
 use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
@@ -41,6 +44,7 @@ final readonly class GenerateChange
         private PendingSpecDraftQuery $pendingDraft,
         private MessageSkillsQuery $messageSkills,
         private ProjectFilesByIdsQuery $filesByIds,
+        private AgentModels $agentModels,
     ) {}
 
     public function handle(Message $prompt, Message $answer): void
@@ -65,6 +69,16 @@ final readonly class GenerateChange
     private function run(Message $prompt, Message $answer): void
     {
         $project = $prompt->project()->firstOrFail();
+        // The last repair attempt: the code model already failed, escalate.
+        $role = $prompt->autofixAttempt() >= StartAutofix::MAX_ATTEMPTS ? AgentModelRole::Autofix : AgentModelRole::Code;
+
+        try {
+            $agentModel = $this->agentModels->for($role);
+        } catch (AiNotConfigured $exception) {
+            $this->failGeneration->handle($answer, $exception->getMessage());
+
+            return;
+        }
 
         // A crashed earlier run may have left edits behind; never commit them under this prompt.
         $this->workspace->discardChanges($project);
@@ -78,9 +92,7 @@ final readonly class GenerateChange
         // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
         $answer->skillsUsed()->sync($requestSkills->modelKeys());
         $agent = new CodeAgent($project, $this->workspace, $this->requestPrompt->history($prompt), $interview, $requestSkills);
-        // The last repair attempt: the code model already failed, escalate.
-        $model = (string) config($prompt->autofixAttempt() >= StartAutofix::MAX_ATTEMPTS ? 'promobuilder.models.smart' : 'promobuilder.models.code');
-        $run = new AgentRun($answer, $agent, $model);
+        $run = new AgentRun($answer, $agent, $agentModel);
 
         // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e aprovar a spec").
         $stopIfRequested = function () use ($project, $prompt, $answer, $run): bool {
@@ -88,7 +100,7 @@ final readonly class GenerateChange
                 return false;
             }
 
-            $this->stop($project, $prompt, $answer, $run, $run->completedUsage());
+            $this->stop($project, $prompt, $answer, $run);
 
             return true;
         };
@@ -98,7 +110,8 @@ final readonly class GenerateChange
             $response = $agent->stream(
                 $this->requestPrompt->text($project, $prompt, $attached, $requestSkills),
                 attachments: $this->requestPrompt->attachments($attached),
-                model: $model,
+                provider: $agentModel->provider,
+                model: $agentModel->model,
             );
 
             foreach ($response as $event) {
@@ -109,7 +122,7 @@ final readonly class GenerateChange
                 $run->record($event);
             }
 
-            $run->finish($response->text, $response->usage);
+            $run->finish($response->text);
 
             if ($stopIfRequested()) {
                 return;
@@ -130,20 +143,23 @@ final readonly class GenerateChange
             }
 
             // A stop that landed meanwhile keeps the answer cancelled, but this run's edits still go.
-            if (! $this->failGeneration->handle($answer, Str::limit($exception->getMessage(), 2000), $run->text)) {
+            // The finished steps were billed all the same: they count on the answer and in the quota.
+            if (! $this->failGeneration->handle($answer, Str::limit($exception->getMessage(), 2000), $run->text, $run->spent())) {
                 $this->workspace->discardChanges($project);
             }
+
+            $this->recordUsage($prompt, $run->usage());
 
             throw $exception;
         }
 
         if (! $recorded) {
-            $this->stop($project, $prompt, $answer, $run, $run->usage);
+            $this->stop($project, $prompt, $answer, $run);
 
             return;
         }
 
-        $this->recordUsage($prompt, $run->usage);
+        $this->recordUsage($prompt, $run->usage());
         GenerationUpdated::send($answer, $answer->content);
     }
 
@@ -151,19 +167,18 @@ final readonly class GenerateChange
      * The person stopped the answer: nothing of this run reaches the project. The text so far stays,
      * shown as cancelled.
      */
-    private function stop(Project $project, Message $prompt, Message $answer, AgentRun $run, TextUsage $usage): void
+    private function stop(Project $project, Message $prompt, Message $answer, AgentRun $run): void
     {
         $this->workspace->discardChanges($project);
         $answer->update([
             'status' => MessageStatus::Cancelled,
+            'finished_at' => now(),
             'content' => trim($run->text),
-            'activity' => $run->storedActivity(),
-            'input_tokens' => $usage->inputTokens,
-            'output_tokens' => $usage->outputTokens,
+            ...$run->spent(),
         ]);
 
         // What the finished steps spent counts in the quota; the step in flight is not known.
-        $this->recordUsage($prompt, $usage);
+        $this->recordUsage($prompt, $run->usage());
         GenerationUpdated::send($answer, $answer->content);
     }
 

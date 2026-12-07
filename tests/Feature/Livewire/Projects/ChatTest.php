@@ -18,6 +18,7 @@ use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Chat;
 use App\Models\AgentSkill;
+use App\Models\AiSettings;
 use App\Models\Group;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -34,6 +35,18 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 usesTemporaryWorkspaces();
+
+it('warns the editors when no AI model is configured', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSee('A IA ainda não foi configurada.');
+
+    AiSettings::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertDontSee('A IA ainda não foi configurada.');
+});
 
 it('sends a prompt and clears the input', function (): void {
     Queue::fake([GenerateChangeJob::class]);
@@ -490,7 +503,10 @@ it('lists the actions the agent took in a collapsible line, with the whole seque
 
 it('shows no actions line for answers without tool calls', function (): void {
     $project = Project::factory()->create();
-    Message::factory()->for($project)->assistant()->create(['content' => 'Oi.']);
+    Message::factory()->for($project)->assistant()->create(['content' => 'Oi.', 'activity' => [
+        ['type' => 'text', 'text' => 'Oi.'],
+        ['type' => 'step', 'input' => 10, 'output' => 2, 'cache_read' => null, 'cache_write' => null, 'reasoning' => null],
+    ]]);
 
     Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
         ->assertDontSee('ações executadas')

@@ -27,6 +27,7 @@ use Laravel\Ai\Exceptions\InsufficientCreditsException;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 usesTemporaryWorkspaces();
+usesConfiguredAi();
 
 beforeEach(function (): void {
     config()->set('services.builder.url', 'http://builder.test');

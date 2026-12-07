@@ -23,6 +23,15 @@ enum MessageStatus: string
         };
     }
 
+    public function color(): string
+    {
+        return match ($this) {
+            self::Completed => 'green',
+            self::Failed => 'red',
+            default => 'zinc',
+        };
+    }
+
     /**
      * @return list<string>
      */
