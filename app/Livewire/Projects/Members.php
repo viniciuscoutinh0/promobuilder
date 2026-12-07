@@ -111,7 +111,7 @@ final class Members extends Component
         ]);
 
         $user = User::query()->findOrFail($this->userId);
-        $share->handle($this->project, $user, ProjectRole::from($this->role));
+        $share->handle($this->project, $user, ProjectRole::from($this->role), Auth::user());
 
         $this->reset('userId', 'role');
         unset($this->members, $this->candidates);
@@ -131,7 +131,7 @@ final class Members extends Component
             return;
         }
 
-        $share->handle($this->project, $member->user, $newRole);
+        $share->handle($this->project, $member->user, $newRole, Auth::user());
 
         unset($this->members);
         Flux::toast("{$member->user->name} agora é {$newRole->label()}.");
