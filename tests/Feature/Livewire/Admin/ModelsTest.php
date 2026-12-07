@@ -105,6 +105,30 @@ it('requires a code model', function (): void {
         ->assertHasErrors(['usage.code']);
 });
 
+it('lets the autofix role fall back to the code model again', function (): void {
+    $settings = AiSettings::factory()->create(['autofix_model_id' => AiModel::factory()]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Models::class)
+        ->set('usage.autofix', '')
+        ->call('assign', 'autofix')
+        ->assertHasNoErrors();
+
+    expect($settings->refresh()->autofix_model_id)->toBeNull();
+});
+
+it('keeps an in-use model unchanged when its new name fails the check', function (): void {
+    $settings = AiSettings::factory()->create();
+    ModelCheckAgent::fake(['OK']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Models::class)
+        ->call('editModel', $settings->code_model_id)
+        ->set('modelForm.name', 'nome-errado')
+        ->call('saveModel')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_starts_with($params['slots']['text'], 'Um modelo em uso não passou no teste'));
+
+    expect($settings->codeModel->refresh()->name)->not->toBe('nome-errado');
+});
+
 it('tells why a model in use cannot be deleted', function (): void {
     $settings = AiSettings::factory()->create();
 

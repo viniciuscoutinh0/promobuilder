@@ -78,17 +78,8 @@ final readonly class RecordAnswerOutcome
                 'status' => MessageStatus::Completed,
                 'content' => $run->text !== '' ? $run->text : ($run->questions !== null ? 'Antes de começar, preciso de algumas respostas.' : 'Pronto.'),
                 'questions' => $run->questions,
-                'activity' => $run->activity,
                 'plan_mode' => $run->planning,
-                'model' => $run->model,
-                'ai_provider_id' => $run->aiProviderId,
-                'input_tokens' => $run->usage->inputTokens,
-                'output_tokens' => $run->usage->outputTokens,
-                'cache_write_tokens' => $run->usage->cacheWriteInputTokens,
-                'reasoning_tokens' => $run->usage->reasoningTokens,
-                'steps' => $run->steps,
-                'tool_calls' => $run->toolCalls,
-                'cached_input_tokens' => $run->cachedInputTokens,
+                ...$run->spent,
             ]);
 
             return true;

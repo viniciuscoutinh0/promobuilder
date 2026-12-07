@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Livewire\Admin\Chats\Show;
+use App\Models\AiModel;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
@@ -24,7 +25,7 @@ it('shows the request, the steps with their tokens, the tool arguments and the c
     Message::factory()->for($project)->create(['user_id' => $project->owner_id, 'content' => 'Mude a cor do botão']);
     Message::factory()->for($project)->assistant()->create();
 
-    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer->id])
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSee('Crie a tela de reposição')
         ->assertSee('Preciso ver os arquivos.')
         ->assertSee('Chamada 1 ao modelo')
@@ -39,7 +40,7 @@ it('shows the request, the steps with their tokens, the tool arguments and the c
 it('shows the error of a failed answer', function (): void {
     $answer = Message::factory()->assistant()->create(['status' => 'failed', 'error' => 'provider down']);
 
-    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer->id])
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSee('provider down');
 });
 
@@ -52,4 +53,16 @@ it('is a 404 for a request or an unknown id, and only reachable by admins', func
     $this->actingAs($admin)->get(route('admin.chats.show', 999_999))->assertNotFound();
     $this->actingAs($admin)->get(route('admin.chats.show', $answer->id))->assertOk();
     $this->actingAs(User::factory()->create())->get(route('admin.chats.show', $answer->id))->assertForbidden();
+});
+
+it('totals the cost of every turn of the project', function (): void {
+    $model = AiModel::factory()->create(['input_price' => '1', 'output_price' => '1']);
+    $project = Project::factory()->create();
+    $priced = ['ai_provider_id' => $model->ai_provider_id, 'model' => $model->name, 'input_tokens' => 1_000_000, 'output_tokens' => 0];
+    $answer = Message::factory()->for($project)->assistant()->create($priced);
+    Message::factory()->for($project)->assistant()->create([...$priced, 'created_at' => now()->subYear()]);
+    Message::factory()->assistant()->create($priced);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSet('projectCost', 2.0);
 });

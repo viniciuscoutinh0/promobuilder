@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin\Chats;
 
+use App\Data\Admin\ChatTurnData;
 use App\Data\Admin\ChatTurnFiltersData;
 use App\Data\Admin\ChatTurnTotalsData;
 use App\Enums\MessageRole;
@@ -14,7 +15,7 @@ use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
-use App\Queries\Admin\Chats\ChatTurnsQuery;
+use App\Queries\Admin\Chats\ChatTurns;
 use App\Queries\Admin\Chats\ChatTurnTotalsQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
@@ -37,11 +38,9 @@ final class Index extends Component
 
     public const array PERIODS = [1 => 'Últimas 24 horas', 7 => 'Últimos 7 dias', 30 => 'Últimos 30 dias', 90 => 'Últimos 90 dias'];
 
-    private const array DEFAULT_FILTERS = ['days' => '30', 'user' => '', 'project' => '', 'model' => '', 'skill' => '', 'kind' => '', 'problems' => false, 'sort' => 'recent'];
-
     /** @var array{days: string, user: string, project: string, model: string, skill: string, kind: string, problems: bool, sort: string} */
     #[Url]
-    public array $filters = self::DEFAULT_FILTERS;
+    public array $filters = ChatTurnFiltersData::DEFAULTS;
 
     public function updated(string $property): void
     {
@@ -52,17 +51,17 @@ final class Index extends Component
 
     public function clearFilters(): void
     {
-        $this->filters = [...self::DEFAULT_FILTERS, 'days' => $this->filters['days'], 'sort' => $this->filters['sort']];
+        $this->filters = ChatTurnFiltersData::cleared($this->filters);
         $this->resetPage();
     }
 
     /**
-     * @return LengthAwarePaginator<int, Message>
+     * @return LengthAwarePaginator<int, ChatTurnData>
      */
     #[Computed]
     public function turns(): LengthAwarePaginator
     {
-        return app(ChatTurnsQuery::class)->handle($this->filterData());
+        return app(ChatTurns::class)->page($this->filterData());
     }
 
     #[Computed]
@@ -120,7 +119,7 @@ final class Index extends Component
             'periods' => self::PERIODS,
             'kinds' => TurnKind::cases(),
             'sorts' => TurnSort::cases(),
-            'filtered' => array_diff_key(self::DEFAULT_FILTERS, ['days' => 0, 'sort' => 0]) != array_diff_key($this->filters, ['days' => 0, 'sort' => 0]),
+            'filtered' => ChatTurnFiltersData::narrows($this->filters),
         ]);
     }
 

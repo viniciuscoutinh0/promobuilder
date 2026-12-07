@@ -1,9 +1,8 @@
 @php
     $turn = $this->turn;
-    $kind = \App\Enums\TurnKind::fromRequest(\App\Enums\MessageKind::tryFrom((string) $turn->request_kind));
-    $entries = $turn->activity ?? [];
+    $entries = $answer->activity ?? [];
     $stepNumber = 0;
-    $seconds = $turn->status->isFinal() ? $turn->created_at->diffInSeconds($turn->updated_at) : null;
+    $seconds = $answer->status->isFinal() ? $answer->created_at->diffInSeconds($answer->updated_at) : null;
 @endphp
 
 <div class="mx-auto max-w-7xl space-y-6 p-6">
@@ -13,13 +12,13 @@
             <flux:breadcrumbs.item>Turno #{{ $turn->id }}</flux:breadcrumbs.item>
         </flux:breadcrumbs>
         <div class="flex flex-wrap items-center gap-2">
-            <flux:heading size="xl" class="min-w-0 wrap-anywhere">{{ $turn->project_name }}</flux:heading>
-            <flux:badge size="sm" :color="$kind->color()">{{ $kind->label() }}{{ $kind === \App\Enums\TurnKind::Fix && $turn->request_autofix_attempt ? ' '.$turn->request_autofix_attempt : '' }}</flux:badge>
-            <flux:badge size="sm" :color="match ($turn->status) { \App\Enums\MessageStatus::Completed => 'green', \App\Enums\MessageStatus::Failed => 'red', default => 'zinc' }">{{ $turn->status->label() }}</flux:badge>
+            <flux:heading size="xl" class="min-w-0 wrap-anywhere">{{ $turn->projectName }}</flux:heading>
+            <flux:badge size="sm" :color="$turn->kind->color()">{{ $turn->kindLabel() }}</flux:badge>
+            <flux:badge size="sm" :color="$turn->status->color()">{{ $turn->status->label() }}</flux:badge>
         </div>
         <flux:text>
-            {{ $turn->user_name ?? 'Plataforma' }} · <x-datetime :value="$turn->created_at" />
-            · <flux:link :href="route('projects.show', $turn->project_slug)" wire:navigate>Abrir o projeto</flux:link>
+            {{ $turn->userName ?? 'Plataforma' }} · <x-datetime :value="$turn->createdAt" />
+            · <flux:link :href="route('projects.show', $turn->projectSlug)" wire:navigate>Abrir o projeto</flux:link>
         </flux:text>
     </div>
 
@@ -28,16 +27,16 @@
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Custo</flux:text>
-                    <flux:heading size="xl"><x-usd :value="$turn->cost_usd" /></flux:heading>
+                    <flux:heading size="xl"><x-usd :value="$turn->cost" /></flux:heading>
                 </flux:card>
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Modelo</flux:text>
                     <div class="truncate font-mono text-sm" title="{{ $turn->model }}">{{ $turn->model ?? '—' }}</div>
-                    <flux:text size="sm">{{ $turn->provider_name ?? '—' }}</flux:text>
+                    <flux:text size="sm">{{ $turn->providerName ?? '—' }}</flux:text>
                 </flux:card>
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Passos e ferramentas</flux:text>
-                    <flux:heading size="xl" class="tabular-nums">{{ $turn->steps ?? '—' }} <span class="text-base font-normal text-zinc-500">/ {{ $turn->tool_calls ?? '—' }}</span></flux:heading>
+                    <flux:heading size="xl" class="tabular-nums">{{ $turn->steps ?? '—' }} <span class="text-base font-normal text-zinc-500">/ {{ $turn->toolCalls ?? '—' }}</span></flux:heading>
                 </flux:card>
                 <flux:card size="sm" class="space-y-1">
                     <flux:text>Duração</flux:text>
@@ -47,21 +46,21 @@
 
             <flux:card size="sm">
                 <dl class="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
-                    <div><dt class="text-zinc-500">Input</dt><dd><x-tokens :n="$turn->input_tokens" /></dd></div>
-                    <div><dt class="text-zinc-500">Cache lido</dt><dd><x-tokens :n="$turn->cached_input_tokens ?? 0" /></dd></div>
-                    <div><dt class="text-zinc-500">Cache escrito</dt><dd><x-tokens :n="$turn->cache_write_tokens ?? 0" /></dd></div>
-                    <div><dt class="text-zinc-500">Output</dt><dd><x-tokens :n="$turn->output_tokens" /></dd></div>
-                    <div><dt class="text-zinc-500">Raciocínio</dt><dd>@if ($turn->reasoning_tokens === null) <span class="text-zinc-400">—</span> @else <x-tokens :n="$turn->reasoning_tokens" /> @endif</dd></div>
+                    <div><dt class="text-zinc-500">Input</dt><dd><x-tokens :n="$turn->inputTokens" /></dd></div>
+                    <div><dt class="text-zinc-500">Cache lido</dt><dd><x-tokens :n="$turn->cacheReadTokens ?? 0" /></dd></div>
+                    <div><dt class="text-zinc-500">Cache escrito</dt><dd><x-tokens :n="$turn->cacheWriteTokens ?? 0" /></dd></div>
+                    <div><dt class="text-zinc-500">Output</dt><dd><x-tokens :n="$turn->outputTokens" /></dd></div>
+                    <div><dt class="text-zinc-500">Raciocínio</dt><dd>@if ($turn->reasoningTokens === null) <span class="text-zinc-400">—</span> @else <x-tokens :n="$turn->reasoningTokens" /> @endif</dd></div>
                 </dl>
             </flux:card>
 
             <section class="space-y-2">
                 <flux:heading>Pedido</flux:heading>
                 <flux:card size="sm" class="space-y-3">
-                    <div class="text-sm whitespace-pre-line wrap-anywhere">{{ $turn->request_content ?? 'Sem pedido antes desta resposta.' }}</div>
-                    @if ($this->attachments->isNotEmpty() || $turn->skillsUsed->isNotEmpty())
+                    <div class="text-sm whitespace-pre-line wrap-anywhere">{{ $turn->request ?? 'Sem pedido antes desta resposta.' }}</div>
+                    @if ($this->attachments->isNotEmpty() || $answer->skillsUsed->isNotEmpty())
                         <div class="flex flex-wrap gap-1">
-                            @foreach ($turn->skillsUsed as $skill)
+                            @foreach ($answer->skillsUsed as $skill)
                                 <flux:badge size="sm" color="accent" icon="sparkles" icon:variant="micro" wire:key="skill-{{ $skill->id }}">{{ $skill->title }}</flux:badge>
                             @endforeach
                             @foreach ($this->attachments as $file)
@@ -148,14 +147,14 @@
 
             <section class="space-y-2">
                 <flux:heading>Resposta</flux:heading>
-                @if ($turn->error)
+                @if ($answer->error)
                     <flux:callout variant="danger" icon="exclamation-triangle" heading="Erro">
-                        <flux:callout.text><span class="font-mono text-xs wrap-anywhere">{{ $turn->error }}</span></flux:callout.text>
+                        <flux:callout.text><span class="font-mono text-xs wrap-anywhere">{{ $answer->error }}</span></flux:callout.text>
                     </flux:callout>
                 @endif
                 <flux:card size="sm">
-                    @if (filled($turn->content))
-                        <x-chat.markdown :text="$turn->content" />
+                    @if (filled($answer->content))
+                        <x-chat.markdown :text="$answer->content" />
                     @else
                         <flux:text>Sem texto.</flux:text>
                     @endif
@@ -168,11 +167,9 @@
                 <flux:heading>Histórico do chat</flux:heading>
                 <flux:text size="sm"><x-count :n="$this->history->count()" one="turno" many="turnos" /></flux:text>
             </div>
-            @php($priced = $this->history->whereNotNull('cost_usd'))
-            <flux:text size="sm">Total do projeto: <x-usd :value="$priced->isEmpty() ? null : $priced->sum(fn ($t) => (float) $t->cost_usd)" class="font-medium text-zinc-800 dark:text-white" /></flux:text>
+            <flux:text size="sm">Total do projeto: <x-usd :value="$this->projectCost" class="font-medium text-zinc-800 dark:text-white" /></flux:text>
             <ol class="max-h-[70dvh] space-y-1 overflow-y-auto overscroll-contain pe-1">
                 @foreach ($this->history as $item)
-                    @php($itemKind = \App\Enums\TurnKind::fromRequest(\App\Enums\MessageKind::tryFrom((string) $item->request_kind)))
                     <li wire:key="history-{{ $item->id }}">
                         <a href="{{ route('admin.chats.show', $item->id) }}" wire:navigate
                             @class([
@@ -184,11 +181,11 @@
                             <div class="flex items-center justify-between gap-2 text-xs text-zinc-500">
                                 <span class="flex min-w-0 items-center gap-1">
                                     <span @class(['size-1.5 shrink-0 rounded-full', 'bg-red-500' => $item->status === \App\Enums\MessageStatus::Failed, 'bg-zinc-300 dark:bg-zinc-600' => $item->status !== \App\Enums\MessageStatus::Failed])></span>
-                                    {{ $itemKind->label() }} · <x-datetime :value="$item->created_at" />
+                                    {{ $item->kindLabel() }} · <x-datetime :value="$item->createdAt" />
                                 </span>
-                                <x-usd :value="$item->cost_usd" class="shrink-0" />
+                                <x-usd :value="$item->cost" class="shrink-0" />
                             </div>
-                            <div class="line-clamp-2 wrap-anywhere text-zinc-700 dark:text-zinc-200">{{ \Illuminate\Support\Str::limit((string) $item->request_content, 140) }}</div>
+                            <div class="line-clamp-2 wrap-anywhere text-zinc-700 dark:text-zinc-200">{{ \Illuminate\Support\Str::limit((string) $item->request, 140) }}</div>
                         </a>
                     </li>
                 @endforeach

@@ -21,7 +21,7 @@ final readonly class AiProviders
 
         Ai::build($this->config($provider));
 
-        return new AgentModelData($provider->sdkName(), $model->name, $provider->id, $model->id);
+        return new AgentModelData($provider->sdkName(), $model->name, $provider->id);
     }
 
     /**
@@ -35,7 +35,7 @@ final readonly class AiProviders
             // The SDK reads the key unconditionally; a keyless local endpoint gets an empty one.
             'key' => (string) $provider->api_key,
             'url' => $provider->url,
-            'api_version' => $provider->driver->hasApiVersion() ? $provider->api_version : null,
+            'api_version' => $provider->api_version,
             'store' => $provider->driver->hasStore() ? $provider->store : null,
         ], fn (mixed $value): bool => $value !== null);
     }

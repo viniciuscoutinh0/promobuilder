@@ -75,9 +75,6 @@ final class AiModelForm extends Form
         ];
     }
 
-    /**
-     * The stored decimal without trailing zeros: 1.2500 reads 1.25.
-     */
     private static function price(?string $value): string
     {
         return $value === null ? '' : rtrim(rtrim($value, '0'), '.');

@@ -24,11 +24,12 @@ it('puts a model that passes the check in use', function (): void {
 
 it('keeps the previous model when the new one fails the check', function (): void {
     $settings = AiSettings::factory()->create();
+    $previous = $settings->code_model_id;
     ModelCheckAgent::fake(['OK']);
 
     expect(fn () => app(AssignAgentModel::class)->handle(AgentModelRole::Code, AiModel::factory()->create(), User::factory()->admin()->create()))
         ->toThrow(AiModelCheckFailed::class)
-        ->and($settings->refresh()->code_model_id)->toBe($settings->getOriginal('code_model_id'));
+        ->and($settings->refresh()->code_model_id)->toBe($previous);
 });
 
 it('clears the autofix model without a check', function (): void {

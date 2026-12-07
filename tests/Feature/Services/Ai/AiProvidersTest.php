@@ -13,7 +13,7 @@ it('registers the stored provider with its key and options', function (): void {
     $data = app(AiProviders::class)->register($model);
     $provider = Ai::textProvider($data->provider);
 
-    expect($data)->model->toBe('gpt-deploy')->aiProviderId->toBe($model->ai_provider_id)->aiModelId->toBe($model->id)
+    expect($data)->model->toBe('gpt-deploy')->aiProviderId->toBe($model->ai_provider_id)
         ->and($provider->driver())->toBe('azure')
         ->and($provider->providerCredentials())->toBe(['key' => 'az-key'])
         ->and($provider->additionalConfiguration())->toMatchArray(['url' => 'https://promofarma.openai.azure.com', 'api_version' => '2025-04-01-preview']);

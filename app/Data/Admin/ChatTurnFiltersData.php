@@ -6,14 +6,21 @@ namespace App\Data\Admin;
 
 use App\Enums\TurnKind;
 use App\Enums\TurnSort;
+use Illuminate\Support\Arr;
 
 /**
  * The filters of the admin's chat analysis. Null means "all".
  */
 final readonly class ChatTurnFiltersData
 {
+    /** The filters as the page keeps them in its URL, before anything is chosen. */
+    public const array DEFAULTS = ['days' => '30', 'user' => '', 'project' => '', 'model' => '', 'skill' => '', 'kind' => '', 'problems' => false, 'sort' => TurnSort::Recent->value];
+
+    /** Kept when the filters are cleared: they frame the list instead of narrowing it. */
+    private const array FRAMING = ['days', 'sort'];
+
     public function __construct(
-        public ?int $days = 30,
+        public ?int $days = null,
         public ?int $userId = null,
         public ?int $projectId = null,
         public ?string $model = null,
@@ -24,7 +31,24 @@ final readonly class ChatTurnFiltersData
     ) {}
 
     /**
-     * @param  array<string, mixed>  $filters  The component's URL filters, as strings.
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public static function cleared(array $filters): array
+    {
+        return [...self::DEFAULTS, ...Arr::only($filters, self::FRAMING)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public static function narrows(array $filters): bool
+    {
+        return Arr::except($filters, self::FRAMING) != Arr::except(self::DEFAULTS, self::FRAMING);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters  The URL filters, as strings (see DEFAULTS).
      */
     public static function fromFilters(array $filters): self
     {

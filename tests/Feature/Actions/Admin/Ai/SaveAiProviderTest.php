@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use App\Actions\Admin\Ai\SaveAiProvider;
+use App\Ai\Agents\ModelCheckAgent;
+use App\Ai\Tools\ReportCheck;
 use App\Data\Ai\AiProviderData;
 use App\Enums\AiDriver;
+use App\Exceptions\Ai\AiModelCheckFailed;
 use App\Models\AiProvider;
+use App\Models\AiSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Laravel\Ai\Responses\Data\ToolCall;
 
 function aiProviderData(array $overrides = []): AiProviderData
 {
@@ -61,4 +66,20 @@ it('keeps the api version of an Azure provider', function (): void {
     );
 
     expect($provider->refresh()->api_version)->toBe('2025-04-01-preview');
+});
+
+it('checks the models in use again when the connection changes, and keeps the old one if they fail', function (): void {
+    $settings = AiSettings::factory()->create();
+    $provider = $settings->codeModel->provider;
+    $admin = User::factory()->admin()->create();
+
+    ModelCheckAgent::fake(['OK']);
+    expect(fn () => app(SaveAiProvider::class)->handle($provider, aiProviderData(['name' => $provider->name, 'apiKey' => 'sk-new-key-9999']), $admin))
+        ->toThrow(AiModelCheckFailed::class)
+        ->and($provider->fresh()->api_key)->not->toBe('sk-new-key-9999');
+
+    ModelCheckAgent::fake([new ToolCall('call_1', ReportCheck::NAME, ['status' => 'ok']), 'OK']);
+    app(SaveAiProvider::class)->handle($provider->fresh(), aiProviderData(['name' => $provider->name, 'apiKey' => 'sk-new-key-9999']), $admin);
+
+    expect($provider->fresh()->api_key)->toBe('sk-new-key-9999');
 });

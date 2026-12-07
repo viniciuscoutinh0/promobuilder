@@ -25,14 +25,6 @@ final class AiModel extends Model
         return $this->belongsTo(AiProvider::class, 'ai_provider_id');
     }
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function updatedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'updated_by');
-    }
-
     protected function casts(): array
     {
         return [

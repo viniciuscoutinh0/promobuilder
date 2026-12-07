@@ -9,16 +9,19 @@ use App\Models\AiModel;
 use App\Models\AiSettings;
 
 /**
- * The model configured for a role, with its provider (ADR 0009). Without an autofix model of its
- * own, the last repair attempt runs on the code model. Null when nothing is configured.
+ * The model configured for a role, or for its fallback role, with its provider (ADR 0009). Null
+ * when nothing is configured.
  */
 final readonly class AgentModelQuery
 {
     public function handle(AgentModelRole $role): ?AiModel
     {
-        $settings = AiSettings::query()->first();
-        $id = $settings?->modelIdFor($role) ?? $settings?->modelIdFor(AgentModelRole::Code);
+        $id = AiSettings::current()->modelIdFor($role);
 
-        return $id === null ? null : AiModel::query()->with('provider')->find($id);
+        if ($id === null) {
+            return $role->fallback() === null ? null : $this->handle($role->fallback());
+        }
+
+        return AiModel::query()->with('provider')->find($id);
     }
 }

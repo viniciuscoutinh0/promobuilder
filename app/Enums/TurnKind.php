@@ -36,11 +36,10 @@ enum TurnKind: string
      */
     public function requestKinds(): array
     {
-        return array_map(fn (MessageKind $kind): string => $kind->value, match ($this) {
-            self::Request => [MessageKind::Prompt, MessageKind::BuildSpec],
-            self::Interview => [MessageKind::Answers],
-            self::Fix => [MessageKind::Autofix, MessageKind::RuntimeFix],
-        });
+        return array_values(array_map(
+            fn (MessageKind $kind): string => $kind->value,
+            array_filter(MessageKind::cases(), fn (MessageKind $kind): bool => self::fromRequest($kind) === $this),
+        ));
     }
 
     public static function fromRequest(?MessageKind $kind): self

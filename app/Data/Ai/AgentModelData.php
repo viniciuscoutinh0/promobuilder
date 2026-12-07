@@ -13,6 +13,5 @@ final readonly class AgentModelData
         public string $provider,
         public string $model,
         public int $aiProviderId,
-        public int $aiModelId,
     ) {}
 }

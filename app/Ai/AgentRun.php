@@ -10,12 +10,10 @@ use App\Data\Ai\AgentModelData;
 use App\Data\Chat\AgentRunResultData;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
-use Laravel\Ai\Responses\Data\Step;
+use Laravel\Ai\Gateway\StepResponse;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Streaming\Events\ReasoningDelta;
-use Laravel\Ai\Streaming\Events\StreamEnd;
 use Laravel\Ai\Streaming\Events\StreamEvent;
-use Laravel\Ai\Streaming\Events\StreamStart;
 use Laravel\Ai\Streaming\Events\TextDelta;
 use Laravel\Ai\Streaming\Events\ToolCall;
 use Laravel\Ai\Streaming\Events\ToolResult;
@@ -30,41 +28,40 @@ final class AgentRun
 
     public string $text = '';
 
-    public int $steps = 0;
-
-    public int $toolCalls = 0;
-
-    public int $cachedInputTokens = 0;
-
-    public TextUsage $usage;
-
-    public readonly ActivityLog $activity;
+    private readonly ActivityLog $activity;
 
     private int $broadcastLength = 0;
 
-    public string $model;
+    /** Each model call sends the whole context again: the cost driver of an answer. */
+    private int $steps = 0;
+
+    private int $toolCalls = 0;
+
+    /**
+     * Token usage of the model calls finished so far, counted as each ends: the stream reports usage
+     * only at its end, so this is also what a stopped or failed answer spent (docs/design.md,
+     * "Cancelar respostas e aprovar a spec").
+     */
+    private TextUsage $usage;
 
     public function __construct(
         private readonly Message $answer,
         private readonly CodeAgent $agent,
-        public readonly AgentModelData $agentModel,
+        private readonly AgentModelData $agentModel,
     ) {
-        $this->model = $agentModel->model;
         $this->activity = new ActivityLog;
         $this->usage = new TextUsage;
-        $agent->onStep(fn (TextUsage $usage) => $this->activity->step($usage));
+        $agent->onStep(function (StepResponse $step): void {
+            $this->steps++;
+            $this->toolCalls += count($step->toolCalls);
+            $this->usage = $this->usage->add($step->usage);
+            $this->activity->step($step->usage);
+        });
     }
 
     public function record(StreamEvent $event): void
     {
-        if ($event instanceof StreamEnd) {
-            // Each step sends the whole context again: the cost driver of an answer.
-            $this->steps += $event->steps->count();
-            $this->toolCalls += $event->steps->sum(fn (Step $step): int => count($step->toolCalls));
-            $this->cachedInputTokens += $event->usage->cacheReadInputTokens ?? 0;
-        } elseif ($event instanceof StreamStart) {
-            $this->model = $event->model;
-        } elseif ($event instanceof ReasoningDelta) {
+        if ($event instanceof ReasoningDelta) {
             $this->activity->thought($event->delta);
         } elseif ($event instanceof ToolResult) {
             $this->activity->toolResult($event->toolResult->id, $event->successful);
@@ -83,10 +80,9 @@ final class AgentRun
         }
     }
 
-    public function finish(?string $text, ?TextUsage $usage): void
+    public function finish(?string $text): void
     {
         $this->text = trim($text ?? $this->text);
-        $this->usage = $usage ?? new TextUsage;
     }
 
     /**
@@ -96,28 +92,38 @@ final class AgentRun
     {
         return new AgentRunResultData(
             text: $this->text,
-            activity: $this->storedActivity(),
-            model: $this->model,
-            aiProviderId: $this->agentModel->aiProviderId,
-            usage: $this->usage,
-            steps: $this->steps,
-            toolCalls: $this->toolCalls,
-            cachedInputTokens: $this->cachedInputTokens,
+            spent: $this->spent(),
             planning: $interview->policy->planning,
             questions: $interview->questions(),
         );
     }
 
-    public function completedUsage(): TextUsage
+    public function usage(): TextUsage
     {
-        return $this->agent->completedUsage();
+        return $this->usage;
     }
 
     /**
-     * @return list<array<string, mixed>>|null
+     * What the run did and spent, as its answer's columns.
+     *
+     * @return array<string, mixed>
      */
-    public function storedActivity(): ?array
+    public function spent(): array
     {
-        return $this->activity->toolCount() > 0 ? $this->activity->entries() : null;
+        $usage = $this->usage;
+
+        return [
+            'activity' => $this->activity->toolCount() > 0 ? $this->activity->entries() : null,
+            // The configured name, which prices it: providers report dated snapshot names.
+            'model' => $this->agentModel->model,
+            'ai_provider_id' => $this->agentModel->aiProviderId,
+            'input_tokens' => $usage->inputTokens,
+            'output_tokens' => $usage->outputTokens,
+            'cached_input_tokens' => $usage->cacheReadInputTokens,
+            'cache_write_tokens' => $usage->cacheWriteInputTokens,
+            'reasoning_tokens' => $usage->reasoningTokens,
+            'steps' => $this->steps,
+            'tool_calls' => $this->toolCalls,
+        ];
     }
 }

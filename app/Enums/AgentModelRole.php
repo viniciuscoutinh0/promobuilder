@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * What a configured model is used for (ADR 0009). The value names its column in ai_settings.
+ * What a configured model is used for (ADR 0009).
  */
 enum AgentModelRole: string
 {
@@ -25,6 +25,17 @@ enum AgentModelRole: string
         return match ($this) {
             self::Code => 'Responde a todos os pedidos do chat.',
             self::Autofix => 'Entra só na última tentativa de corrigir um build que falhou.',
+        };
+    }
+
+    /**
+     * The role whose model this one uses when it has none of its own; null when it needs its own.
+     */
+    public function fallback(): ?self
+    {
+        return match ($this) {
+            self::Code => null,
+            self::Autofix => self::Code,
         };
     }
 

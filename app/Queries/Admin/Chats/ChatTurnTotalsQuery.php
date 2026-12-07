@@ -20,12 +20,12 @@ final readonly class ChatTurnTotalsQuery
     public function handle(ChatTurnFiltersData $filters): ChatTurnTotalsData
     {
         $cost = ChatTurns::COST_SQL;
-        // Token sums go past an int over months of answers on SQL Server.
-        $spent = '(answers.input_tokens + answers.output_tokens) > 0';
+        $spent = ChatTurns::SPENT_SQL;
 
         $row = $this->turns->filtered($filters)->toBase()
             ->selectRaw('count(*) as answers')
             ->selectRaw('sum(CASE WHEN answers.status = ? THEN 1 ELSE 0 END) as failed', [MessageStatus::Failed->value])
+            // Token sums go past an int over months of answers on SQL Server.
             ->selectRaw('sum(CAST(answers.input_tokens AS BIGINT)) as input_tokens')
             ->selectRaw('sum(CAST(COALESCE(answers.cached_input_tokens, 0) AS BIGINT)) as cache_read_tokens')
             ->selectRaw('sum(CAST(COALESCE(answers.cache_write_tokens, 0) AS BIGINT)) as cache_write_tokens')

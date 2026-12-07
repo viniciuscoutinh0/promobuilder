@@ -28,7 +28,6 @@ final readonly class AssignAgentModel
             $this->check->check($model);
         }
 
-        $settings = AiSettings::query()->first() ?? new AiSettings;
-        $settings->fill([$role->column() => $model?->id, 'updated_by' => $by->id])->save();
+        AiSettings::current()->fill([$role->column() => $model?->id, 'updated_by' => $by->id])->save();
     }
 }

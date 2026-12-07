@@ -68,6 +68,6 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/skills', AdminSkills::class)->name('skills');
         Route::livewire('/models', AdminModels::class)->name('models');
         Route::livewire('/chats', AdminChatsIndex::class)->name('chats.index');
-        Route::livewire('/chats/{answer}', AdminChatsShow::class)->whereNumber('answer')->name('chats.show');
+        Route::livewire('/chats/{answer}', AdminChatsShow::class)->name('chats.show');
     });
 });

@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace App\Livewire\Admin\Chats;
 
 use App\Ai\ActivityLog;
+use App\Data\Admin\ChatTurnData;
+use App\Data\Admin\ChatTurnFiltersData;
+use App\Enums\MessageRole;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Message;
 use App\Models\ProjectFile;
-use App\Queries\Admin\Chats\ChatTurnQuery;
-use App\Queries\Admin\Chats\ProjectTurnsQuery;
+use App\Queries\Admin\Chats\ChatTurns;
+use App\Queries\Admin\Chats\ChatTurnTotalsQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -24,50 +27,43 @@ final class Show extends Component
 {
     use AuthorizesAdmin;
 
-    #[Locked]
-    public int $answerId;
+    public Message $answer;
 
-    public function mount(int $answer): void
+    public function mount(Message $answer): void
     {
-        $this->answerId = $answer;
-        // An unknown id, or a request instead of an answer, is a 404 before anything renders.
-        unset($this->turn);
-        $this->turn;
+        abort_unless($answer->role === MessageRole::Assistant, 404);
+
+        $this->answer = $answer->load('skillsUsed:id,title');
     }
 
     #[Computed]
-    public function turn(): Message
+    public function turn(): ChatTurnData
     {
-        return app(ChatTurnQuery::class)->handle($this->answerId);
+        return app(ChatTurns::class)->find($this->answer->id);
     }
 
     /**
-     * @return Collection<int, Message>
+     * @return BaseCollection<int, ChatTurnData>
      */
     #[Computed]
-    public function history(): Collection
+    public function history(): BaseCollection
     {
-        return app(ProjectTurnsQuery::class)->handle($this->turn->project_id);
+        return app(ChatTurns::class)->forProject($this->answer->project_id);
+    }
+
+    #[Computed]
+    public function projectCost(): ?float
+    {
+        return app(ChatTurnTotalsQuery::class)->handle(new ChatTurnFiltersData(projectId: $this->answer->project_id))->knownCost();
     }
 
     /**
-     * Calls per tool, most used first.
-     *
      * @return list<array{name: string, calls: int, failed: int}>
      */
     #[Computed]
     public function toolCounts(): array
     {
-        return collect(ActivityLog::tools($this->turn->activity ?? []))
-            ->groupBy('name')
-            ->map(fn ($calls, string $name): array => [
-                'name' => $name,
-                'calls' => $calls->count(),
-                'failed' => $calls->where('ok', false)->count(),
-            ])
-            ->sortByDesc('calls')
-            ->values()
-            ->all();
+        return ActivityLog::toolCounts($this->answer->activity ?? []);
     }
 
     /**
@@ -76,15 +72,15 @@ final class Show extends Component
     #[Computed]
     public function attachments(): Collection
     {
-        $ids = json_decode((string) $this->turn->request_attachments, true);
+        $ids = $this->turn->requestId === null ? [] : (Message::query()->find($this->turn->requestId, ['id', 'attachments'])?->attachments ?? []);
 
-        return is_array($ids) && $ids !== []
-            ? ProjectFile::query()->where('project_id', $this->turn->project_id)->whereKey($ids)->get(['id', 'name'])
-            : new Collection;
+        return $ids === []
+            ? new Collection
+            : ProjectFile::query()->where('project_id', $this->answer->project_id)->whereKey($ids)->get(['id', 'name']);
     }
 
     public function render(): View
     {
-        return view('livewire.admin.chats.show')->title('Turno #'.$this->answerId.' · Análise dos chats');
+        return view('livewire.admin.chats.show')->title('Turno #'.$this->answer->id.' · Análise dos chats');
     }
 }

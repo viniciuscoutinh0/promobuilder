@@ -23,6 +23,6 @@ it('refuses to delete a provider whose model is in use', function (): void {
     $provider = $settings->codeModel->provider;
 
     expect(fn () => app(DeleteAiProvider::class)->handle($provider))->toThrow(AiProviderInUse::class)
-        ->and($provider->exists)->toBeTrue()
+        ->and(AiProvider::query()->whereKey($provider->id)->exists())->toBeTrue()
         ->and(AiModel::query()->whereKey($settings->code_model_id)->exists())->toBeTrue();
 });

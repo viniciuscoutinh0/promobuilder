@@ -45,7 +45,6 @@ use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Middleware\Stop;
 use Laravel\Ai\PendingStep;
 use Laravel\Ai\Promptable;
-use Laravel\Ai\Responses\Data\TextUsage;
 
 #[MaxSteps(60)]
 #[Timeout(180)]
@@ -63,35 +62,22 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         private readonly array $history,
         private readonly Interview $interview,
         private readonly Collection $requestSkills,
-    ) {
-        $this->completedUsage = new TextUsage;
-    }
-
-    /**
-     * Token usage of the steps finished so far. The stream reports usage only at its end, so this
-     * is what a stopped answer spent (docs/design.md, "Cancelar respostas e aprovar a spec").
-     */
-    private TextUsage $completedUsage;
+    ) {}
 
     /** @var Collection<int, AgentSkill>|null */
     private ?Collection $catalogSkills = null;
 
-    /** @var list<Closure(TextUsage): void> */
+    /** @var list<Closure(StepResponse): void> */
     private array $stepListeners = [];
 
     /**
-     * Called with each model call's usage as it ends, in the order of the stream.
+     * Called with each model call as it ends, in the order of the stream.
      *
-     * @param  Closure(TextUsage): void  $listener
+     * @param  Closure(StepResponse): void  $listener
      */
     public function onStep(Closure $listener): void
     {
         $this->stepListeners[] = $listener;
-    }
-
-    public function completedUsage(): TextUsage
-    {
-        return $this->completedUsage;
     }
 
     private const int MAX_DESIGN_CHARS = 6000;
@@ -160,10 +146,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         return [
             Stop::when(fn (): bool => $this->interview->asked()),
             fn (PendingStep $step, Closure $next): StepResult => $next($step)->then(function (StepResponse $response): void {
-                $this->completedUsage = $this->completedUsage->add($response->usage);
-
                 foreach ($this->stepListeners as $listener) {
-                    $listener($response->usage);
+                    $listener($response);
                 }
             }),
         ];

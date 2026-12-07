@@ -12,7 +12,8 @@ use App\Models\AiModel;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
-use App\Queries\Admin\Chats\ChatTurnsQuery;
+use App\Queries\Admin\Chats\ChatTurns;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * A request and the answer of the agent to it, in a project.
@@ -26,7 +27,7 @@ function chatTurn(Project $project, array $answer = [], array $request = []): Me
 
 function turnIds(ChatTurnFiltersData $filters): array
 {
-    return app(ChatTurnsQuery::class)->handle($filters)->pluck('id')->all();
+    return app(ChatTurns::class)->page($filters)->pluck('id')->all();
 }
 
 it('pairs each answer with the last request sent before it, newest first', function (): void {
@@ -34,13 +35,13 @@ it('pairs each answer with the last request sent before it, newest first', funct
     $first = chatTurn($project, request: ['content' => 'Crie a tela de estoque']);
     $second = chatTurn($project, request: ['content' => 'Adicione um filtro']);
 
-    $turns = app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData);
+    $turns = app(ChatTurns::class)->page(new ChatTurnFiltersData);
 
     expect($turns->pluck('id')->all())->toBe([$second->id, $first->id])
         ->and($turns->first())
-        ->request_content->toBe('Adicione um filtro')
-        ->user_name->toBe($project->owner->name)
-        ->project_name->toBe('Estoque');
+        ->request->toBe('Adicione um filtro')
+        ->userName->toBe($project->owner->name)
+        ->projectName->toBe('Estoque');
 });
 
 it('prices an answer at the current price of its model, cache at its own price or as input', function (): void {
@@ -55,8 +56,8 @@ it('prices an answer at the current price of its model, cache at its own price o
     ]);
 
     // 500k uncached × $2 + 400k cache read × $0.50 + 100k cache write × $2 (input) + 50k output × $10, per million.
-    expect((float) app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData)->sole()->cost_usd)->toEqualWithDelta(1.0 + 0.2 + 0.2 + 0.5, 0.000001)
-        ->and($turn->id)->toBe(app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData)->sole()->id);
+    expect(app(ChatTurns::class)->page(new ChatTurnFiltersData)->sole()->cost)->toEqualWithDelta(1.0 + 0.2 + 0.2 + 0.5, 0.000001)
+        ->and($turn->id)->toBe(app(ChatTurns::class)->page(new ChatTurnFiltersData)->sole()->id);
 });
 
 it('has no cost for a model without price, or under another provider', function (): void {
@@ -65,7 +66,7 @@ it('has no cost for a model without price, or under another provider', function 
     chatTurn(Project::factory()->create(), ['ai_provider_id' => $unpriced->ai_provider_id, 'model' => $unpriced->name, 'input_tokens' => 10]);
     chatTurn(Project::factory()->create(), ['ai_provider_id' => $unpriced->ai_provider_id, 'model' => $priced->name, 'input_tokens' => 10]);
 
-    expect(app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData)->pluck('cost_usd')->all())->toBe([null, null]);
+    expect(app(ChatTurns::class)->page(new ChatTurnFiltersData)->pluck('cost')->all())->toBe([null, null]);
 });
 
 it('filters by period, user, project, model, skill and kind', function (): void {
@@ -87,7 +88,7 @@ it('filters by period, user, project, model, skill and kind', function (): void 
         ->and(turnIds(new ChatTurnFiltersData(skillId: $skill->id)))->toBe([$mine->id])
         ->and(turnIds(new ChatTurnFiltersData(kind: TurnKind::Fix)))->toBe([$fix->id])
         ->and(turnIds(new ChatTurnFiltersData(kind: TurnKind::Interview)))->toBe([$interview->id])
-        ->and(turnIds(new ChatTurnFiltersData(kind: TurnKind::Request)))->toBe([$theirs->id, $mine->id]);
+        ->and(turnIds(new ChatTurnFiltersData(days: 30, kind: TurnKind::Request)))->toBe([$theirs->id, $mine->id]);
 });
 
 it('keeps only failed answers and fixes when asked for problems', function (): void {
@@ -112,10 +113,10 @@ it('sorts by cost, unpriced answers last', function (): void {
 it('lists an answer with no request before it', function (): void {
     $answer = Message::factory()->assistant()->create();
 
-    expect(app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData)->sole())
+    expect(app(ChatTurns::class)->page(new ChatTurnFiltersData)->sole())
         ->id->toBe($answer->id)
-        ->request_id->toBeNull()
-        ->user_name->toBeNull();
+        ->requestId->toBeNull()
+        ->userName->toBeNull();
 });
 
 it('lists the answers of people who left with the request but no user', function (): void {
@@ -124,5 +125,31 @@ it('lists the answers of people who left with the request but no user', function
     $turn = chatTurn($project, request: ['user_id' => $user->id]);
     $user->delete();
 
-    expect(app(ChatTurnsQuery::class)->handle(new ChatTurnFiltersData)->sole())->id->toBe($turn->id)->user_name->toBeNull();
+    expect(app(ChatTurns::class)->page(new ChatTurnFiltersData)->sole())->id->toBe($turn->id)->userName->toBeNull();
+});
+
+it('finds the turn of an answer, with the request it answers', function (): void {
+    $project = Project::factory()->create();
+    $request = Message::factory()->for($project)->create(['content' => 'Crie a tela', 'user_id' => $project->owner_id]);
+    $answer = Message::factory()->for($project)->assistant()->create();
+
+    expect(app(ChatTurns::class)->find($answer->id))
+        ->id->toBe($answer->id)
+        ->requestId->toBe($request->id)
+        ->request->toBe('Crie a tela');
+});
+
+it('finds no turn for a request', function (): void {
+    $request = Message::factory()->create();
+
+    expect(fn () => app(ChatTurns::class)->find($request->id))->toThrow(ModelNotFoundException::class);
+});
+
+it('lists the turns of one project, oldest first', function (): void {
+    $project = Project::factory()->create();
+    $first = Message::factory()->for($project)->assistant()->create();
+    Message::factory()->assistant()->create();
+    $second = Message::factory()->for($project)->assistant()->create();
+
+    expect(app(ChatTurns::class)->forProject($project->id)->pluck('id')->all())->toBe([$first->id, $second->id]);
 });

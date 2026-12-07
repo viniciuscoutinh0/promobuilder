@@ -82,6 +82,27 @@ final class ActivityLog
     }
 
     /**
+     * Calls per tool, most used first.
+     *
+     * @param  list<array<string, mixed>>  $entries
+     * @return list<array{name: string, calls: int, failed: int}>
+     */
+    public static function toolCounts(array $entries): array
+    {
+        $counts = [];
+
+        foreach (self::tools($entries) as $tool) {
+            $counts[$tool['name']] ??= ['name' => $tool['name'], 'calls' => 0, 'failed' => 0];
+            $counts[$tool['name']]['calls']++;
+            $counts[$tool['name']]['failed'] += $tool['ok'] === false ? 1 : 0;
+        }
+
+        usort($counts, fn (array $a, array $b): int => $b['calls'] <=> $a['calls']);
+
+        return $counts;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function entries(): array

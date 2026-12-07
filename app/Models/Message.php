@@ -165,6 +165,8 @@ final class Message extends Model
             'steps' => 'int',
             'tool_calls' => 'int',
             'cached_input_tokens' => 'int',
+            'cache_write_tokens' => 'int',
+            'reasoning_tokens' => 'int',
             'activity' => 'array',
             'attachments' => 'array',
             'spec_state' => SpecDraftState::class,

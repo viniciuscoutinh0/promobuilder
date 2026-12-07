@@ -37,11 +37,11 @@ final class AiSettings extends Model
     }
 
     /**
-     * @return BelongsTo<User, $this>
+     * The settings row, or a new one before anything was configured.
      */
-    public function updatedBy(): BelongsTo
+    public static function current(): self
     {
-        return $this->belongsTo(User::class, 'updated_by');
+        return self::query()->first() ?? new self;
     }
 
     public function modelIdFor(AgentModelRole $role): ?int
@@ -49,5 +49,18 @@ final class AiSettings extends Model
         $id = $this->getAttribute($role->column());
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Ids of the models some role points at, each once.
+     *
+     * @return list<int>
+     */
+    public function modelIds(): array
+    {
+        return array_values(array_unique(array_filter(array_map(
+            fn (AgentModelRole $role): ?int => $this->modelIdFor($role),
+            AgentModelRole::cases(),
+        ))));
     }
 }

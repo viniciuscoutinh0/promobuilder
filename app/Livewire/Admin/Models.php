@@ -20,7 +20,6 @@ use App\Livewire\Forms\AiProviderForm;
 use App\Models\AiModel;
 use App\Models\AiProvider;
 use App\Models\AiSettings;
-use App\Queries\Ai\ModelsInUseQuery;
 use App\Services\Ai\ModelCheck;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -75,7 +74,7 @@ final class Models extends Component
     #[Computed]
     public function inUse(): array
     {
-        return app(ModelsInUseQuery::class)->handle();
+        return AiSettings::current()->modelIds();
     }
 
     public function createProvider(): void
@@ -103,7 +102,13 @@ final class Models extends Component
             $this->providerForm->api_key = '';
         }
 
-        $save->handle($provider, $data, Auth::user());
+        try {
+            $save->handle($provider, $data, Auth::user());
+        } catch (AiModelCheckFailed $exception) {
+            $this->checkFailed($exception, $data->name);
+
+            return;
+        }
 
         $this->providerForm->reset();
         unset($this->providers, $this->models);
@@ -146,7 +151,15 @@ final class Models extends Component
     {
         $model = $this->modelForm->modelId === null ? null : AiModel::query()->findOrFail($this->modelForm->modelId);
 
-        $save->handle($model, $this->modelForm->toData(), Auth::user());
+        $data = $this->modelForm->toData();
+
+        try {
+            $save->handle($model, $data, Auth::user());
+        } catch (AiModelCheckFailed $exception) {
+            $this->checkFailed($exception, $data->name);
+
+            return;
+        }
 
         $this->modelForm->reset();
         unset($this->providers, $this->models);
@@ -190,11 +203,12 @@ final class Models extends Component
     {
         $role = AgentModelRole::from($role);
         $this->validate([
-            "usage.{$role->value}" => [$role === AgentModelRole::Code ? 'required' : 'nullable', 'integer', Rule::exists('ai_models', 'id')],
+            "usage.{$role->value}" => [$role->fallback() === null ? 'required' : 'nullable', 'integer', Rule::exists('ai_models', 'id')],
         ], attributes: ["usage.{$role->value}" => $role->label()]);
 
+        // Livewire keeps the empty option as "": the role falls back.
         $id = $this->usage[$role->value] ?? null;
-        $model = $id === null ? null : AiModel::query()->with('provider')->findOrFail($id);
+        $model = blank($id) ? null : AiModel::query()->with('provider')->findOrFail($id);
 
         try {
             $assign->handle($role, $model, Auth::user());
@@ -220,10 +234,19 @@ final class Models extends Component
 
     private function fillUsage(): void
     {
-        $settings = AiSettings::query()->first();
+        $settings = AiSettings::current();
 
         foreach (AgentModelRole::cases() as $role) {
-            $this->usage[$role->value] = $settings?->modelIdFor($role);
+            $this->usage[$role->value] = $settings->modelIdFor($role);
         }
+    }
+
+    /**
+     * The change was not saved: a model in use would stop answering.
+     */
+    private function checkFailed(AiModelCheckFailed $exception, string $heading): void
+    {
+        report($exception);
+        Flux::toast('Um modelo em uso não passou no teste com essa mudança, que não foi salva. Veja o log para os detalhes.', heading: $heading, variant: 'danger');
     }
 }

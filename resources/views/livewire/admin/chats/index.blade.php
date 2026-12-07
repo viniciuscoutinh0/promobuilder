@@ -49,6 +49,9 @@
                     <dt class="text-zinc-500">Cache escrito</dt><dd class="text-end"><x-tokens :n="$totals->cacheWriteTokens" /></dd>
                 @endif
                 <dt class="text-zinc-500">Output</dt><dd class="text-end"><x-tokens :n="$totals->outputTokens" /></dd>
+                @if ($totals->reasoningTokens > 0)
+                    <dt class="text-zinc-500">Raciocínio</dt><dd class="text-end"><x-tokens :n="$totals->reasoningTokens" /></dd>
+                @endif
             </dl>
         </flux:card>
     </div>
@@ -132,42 +135,41 @@
 
                 <flux:table.rows>
                     @forelse ($this->turns as $turn)
-                        @php($kind = \App\Enums\TurnKind::fromRequest(\App\Enums\MessageKind::tryFrom((string) $turn->request_kind)))
                         <flux:table.row :key="$turn->id">
                             <flux:table.cell class="align-top">
-                                <div class="whitespace-nowrap tabular-nums"><x-datetime :value="$turn->created_at" /></div>
-                                <div class="max-w-40 truncate text-xs text-zinc-500" title="{{ $turn->user_name }}">{{ $turn->user_name ?? '—' }}</div>
+                                <div class="whitespace-nowrap tabular-nums"><x-datetime :value="$turn->createdAt" /></div>
+                                <div class="max-w-40 truncate text-xs text-zinc-500" title="{{ $turn->userName }}">{{ $turn->userName ?? '—' }}</div>
                             </flux:table.cell>
                             <flux:table.cell class="max-w-md align-top whitespace-normal">
                                 <div class="flex min-w-0 items-center gap-1.5">
-                                    <flux:badge size="sm" :color="$kind->color()" class="shrink-0">{{ $kind->label() }}{{ $kind === \App\Enums\TurnKind::Fix && $turn->request_autofix_attempt ? ' '.$turn->request_autofix_attempt : '' }}</flux:badge>
+                                    <flux:badge size="sm" :color="$turn->kind->color()" class="shrink-0">{{ $turn->kindLabel() }}</flux:badge>
                                     @if ($turn->status !== \App\Enums\MessageStatus::Completed)
-                                        <flux:badge size="sm" :color="$turn->status === \App\Enums\MessageStatus::Failed ? 'red' : 'zinc'" class="shrink-0">{{ $turn->status->label() }}</flux:badge>
+                                        <flux:badge size="sm" :color="$turn->status->color()" class="shrink-0">{{ $turn->status->label() }}</flux:badge>
                                     @endif
-                                    <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->project_name }}">{{ $turn->project_name }}</span>
+                                    <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->projectName }}">{{ $turn->projectName }}</span>
                                 </div>
-                                <a href="{{ route('admin.chats.show', $turn->id) }}" wire:navigate class="mt-1 line-clamp-2 wrap-anywhere text-zinc-800 hover:underline dark:text-white">{{ filled($turn->request_content) ? \Illuminate\Support\Str::limit((string) $turn->request_content, 200) : 'Ver o turno' }}</a>
+                                <a href="{{ route('admin.chats.show', $turn->id) }}" wire:navigate class="mt-1 line-clamp-2 wrap-anywhere text-zinc-800 hover:underline dark:text-white">{{ filled($turn->request) ? \Illuminate\Support\Str::limit((string) $turn->request, 200) : 'Ver o turno' }}</a>
                             </flux:table.cell>
                             <flux:table.cell class="align-top">
                                 <div class="font-mono text-xs">{{ $turn->model ?? '—' }}</div>
-                                @if ($turn->provider_name)
-                                    <div class="text-xs text-zinc-500">{{ $turn->provider_name }}</div>
+                                @if ($turn->providerName)
+                                    <div class="text-xs text-zinc-500">{{ $turn->providerName }}</div>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell align="end" class="align-top tabular-nums">
                                 {{ $turn->steps ?? '—' }}
-                                @if ($turn->tool_calls)
-                                    <div class="text-xs text-zinc-500"><x-count :n="$turn->tool_calls" one="ferramenta" many="ferramentas" /></div>
+                                @if ($turn->toolCalls)
+                                    <div class="text-xs text-zinc-500"><x-count :n="$turn->toolCalls" one="ferramenta" many="ferramentas" /></div>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell align="end" class="align-top">
-                                <x-tokens :n="$turn->input_tokens + $turn->output_tokens" />
-                                @if ($turn->cached_input_tokens)
-                                    <div class="text-xs text-zinc-500"><x-tokens :n="$turn->cached_input_tokens" /> em cache</div>
+                                <x-tokens :n="$turn->inputTokens + $turn->outputTokens" />
+                                @if ($turn->cacheReadTokens)
+                                    <div class="text-xs text-zinc-500"><x-tokens :n="$turn->cacheReadTokens" /> em cache</div>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell align="end" class="align-top font-medium">
-                                <x-usd :value="$turn->cost_usd" />
+                                <x-usd :value="$turn->cost" />
                             </flux:table.cell>
                         </flux:table.row>
                     @empty

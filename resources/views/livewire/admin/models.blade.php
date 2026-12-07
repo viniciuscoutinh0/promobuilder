@@ -20,9 +20,9 @@
                 <form wire:submit="assign('{{ $role->value }}')" class="flex min-w-0 items-end gap-2" wire:key="role-{{ $role->value }}">
                     <div class="min-w-0 flex-1">
                         <flux:select wire:model="usage.{{ $role->value }}" :label="$role->label()" :description="$role->description()"
-                            :placeholder="$role === \App\Enums\AgentModelRole::Code ? 'Escolha um modelo' : 'Mesmo do agente de código'">
-                            @if ($role !== \App\Enums\AgentModelRole::Code)
-                                <flux:select.option value="">Mesmo do agente de código</flux:select.option>
+                            :placeholder="$role->fallback() === null ? 'Escolha um modelo' : 'Mesmo do '.mb_lcfirst($role->fallback()->label())">
+                            @if ($role->fallback() !== null)
+                                <flux:select.option value="">Mesmo do {{ mb_lcfirst($role->fallback()->label()) }}</flux:select.option>
                             @endif
                             @foreach ($this->models as $model)
                                 <flux:select.option :value="$model->id" wire:key="role-{{ $role->value }}-{{ $model->id }}">{{ $model->provider->name }} · {{ $model->name }}</flux:select.option>

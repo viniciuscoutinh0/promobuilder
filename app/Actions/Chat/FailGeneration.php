@@ -8,6 +8,7 @@ use App\Enums\MessageStatus;
 use App\Events\GenerationUpdated;
 use App\Models\Message;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Arr;
 
 /**
  * Closes an answer whose run failed or died (an agent error, a timeout, a crash) and cleans its edits.
@@ -21,12 +22,15 @@ final readonly class FailGeneration
      * @param  string|null  $content  The text streamed so far, for the watchers; defaults to the stored one.
      * @return bool Whether the answer was failed.
      */
-    public function handle(Message $answer, string $reason, ?string $content = null): bool
+    /**
+     * @param  array<string, mixed>  $columns  More of the answer to store with the failure.
+     */
+    public function handle(Message $answer, string $reason, ?string $content = null, array $columns = []): bool
     {
         $failed = Message::query()
             ->whereKey($answer->id)
             ->whereIn('status', MessageStatus::activeValues())
-            ->update(['status' => MessageStatus::Failed->value, 'error' => $reason]);
+            ->update([...$this->stored($columns), 'status' => MessageStatus::Failed->value, 'error' => $reason]);
 
         if ($failed === 0) {
             return false;
@@ -38,5 +42,16 @@ final readonly class FailGeneration
         GenerationUpdated::send($answer, $content);
 
         return true;
+    }
+
+    /**
+     * The columns as the database keeps them: a query update skips the model's casts.
+     *
+     * @param  array<string, mixed>  $columns
+     * @return array<string, mixed>
+     */
+    private function stored(array $columns): array
+    {
+        return Arr::only((new Message)->forceFill($columns)->getAttributes(), array_keys($columns));
     }
 }
