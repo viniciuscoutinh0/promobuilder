@@ -40,7 +40,7 @@ final class ProjectShared extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        return new Content(markdown: 'mail.projects.shared', with: [
+        return new Content(markdown: 'mail.projects.shared', text: 'mail.projects.shared-text', with: [
             'url' => route('projects.show', $this->project),
             'projectName' => self::plain($this->project->name),
             'sharedByName' => self::plain($this->sharedBy->name),
