@@ -24,14 +24,14 @@
                 <flux:button size="sm" variant="ghost" icon="clock" aria-label="Versões" />
             </flux:tooltip>
 
-            <flux:menu class="max-h-96 max-w-md overflow-y-auto">
+            <flux:menu class="max-h-96 w-md max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain">
                 @foreach ($this->versions as $version)
                     <flux:menu.item wire:key="version-{{ $version->id }}"
                         :disabled="! $this->canEdit || $version->id === $project->current_version_id"
                         wire:click="restore({{ $version->id }})"
                         wire:confirm="Restaurar a versão {{ $version->number }}? O código atual continua no histórico.">
                         <div class="flex w-full items-center justify-between gap-3">
-                            <span class="truncate">v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}</span>
+                            <span class="truncate" title="{{ $version->summary ?? $version->source->label() }}">v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}</span>
                             <span class="flex shrink-0 gap-1">
                                 @if ($version->id === $project->current_version_id)
                                     <flux:badge size="sm" color="zinc" icon="check" icon:variant="micro">Atual</flux:badge>

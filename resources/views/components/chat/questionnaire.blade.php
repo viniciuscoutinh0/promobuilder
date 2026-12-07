@@ -93,7 +93,7 @@
 
                 <template x-for="option in q.options" :key="option.id">
                     <button type="button" x-on:click="choose(option.id)"
-                        class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-(--duration-quick) ease-(--ease-smooth-out)"
+                        class="t-press flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left"
                         :class="isChosen(option.id) ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-600 dark:hover:border-zinc-500'"
                         :aria-pressed="isChosen(option.id)">
                         <span class="min-w-0 flex-1">
@@ -111,7 +111,7 @@
                     </button>
                 </template>
 
-                <div class="rounded-xl border px-3 py-2.5 transition-colors duration-(--duration-quick) ease-(--ease-smooth-out)"
+                <div class="rounded-xl border px-3 py-2.5 transition-colors duration-(--duration-quick) ease-[ease]"
                     :class="answers[q.id].otherOn ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-700' : 'border-zinc-200 dark:border-zinc-600'">
                     <button type="button" x-on:click="toggleOther()" class="flex w-full items-center gap-3 text-left" :aria-pressed="answers[q.id].otherOn">
                         <span class="min-w-0 flex-1">

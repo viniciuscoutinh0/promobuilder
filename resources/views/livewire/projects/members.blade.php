@@ -11,7 +11,7 @@
             </div>
 
             @if ($this->canManage)
-                <form wire:submit="share" class="flex items-end gap-2">
+                <form wire:submit="share" class="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div class="min-w-0 flex-1">
                         <flux:select variant="combobox" wire:model="userId" label="Pessoa" placeholder="Buscar pelo nome">
                             @foreach ($this->candidates as $candidate)
@@ -19,7 +19,7 @@
                             @endforeach
                         </flux:select>
                     </div>
-                    <flux:select variant="listbox" wire:model="role" label="Papel" class="w-40!">
+                    <flux:select variant="listbox" wire:model="role" label="Papel" class="sm:w-40!">
                         @foreach ($roles as $option)
                             <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
                         @endforeach
@@ -32,25 +32,25 @@
 
             <ul class="divide-y divide-zinc-200 dark:divide-zinc-700">
                 <li class="flex items-center gap-3 py-2">
-                    <flux:avatar size="sm" circle :name="$project->owner->name" />
+                    <flux:avatar size="sm" circle :name="$project->owner->name" :initials="$project->owner->initials" />
                     <div class="min-w-0 flex-1">
-                        <flux:text class="truncate font-medium text-zinc-800! dark:text-white!">{{ $project->owner->name }}</flux:text>
-                        <flux:text class="truncate text-xs">{{ $project->owner->email }}</flux:text>
+                        <flux:text class="truncate font-medium text-zinc-800! dark:text-white!" title="{{ $project->owner->name }}">{{ $project->owner->name }}</flux:text>
+                        <flux:text class="truncate text-xs" title="{{ $project->owner->email }}">{{ $project->owner->email }}</flux:text>
                     </div>
                     <flux:badge size="sm" color="zinc">{{ App\Enums\ProjectRole::Owner->label() }}</flux:badge>
                 </li>
 
                 @foreach ($this->members as $member)
                     <li class="flex items-center gap-3 py-2" wire:key="member-{{ $member->id }}">
-                        <flux:avatar size="sm" circle :name="$member->user->name" />
+                        <flux:avatar size="sm" circle :name="$member->user->name" :initials="$member->user->initials" />
                         <div class="min-w-0 flex-1">
-                            <flux:text class="truncate font-medium text-zinc-800! dark:text-white!">{{ $member->user->name }}</flux:text>
-                            <flux:text class="truncate text-xs">{{ $member->user->email }}</flux:text>
+                            <flux:text class="truncate font-medium text-zinc-800! dark:text-white!" title="{{ $member->user->name }}">{{ $member->user->name }}</flux:text>
+                            <flux:text class="truncate text-xs" title="{{ $member->user->email }}">{{ $member->user->email }}</flux:text>
                         </div>
 
                         @if ($this->canManage)
                             <flux:dropdown position="bottom" align="end">
-                                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down">{{ $member->role->label() }}</flux:button>
+                                <flux:button size="sm" variant="ghost" icon:trailing="chevron-down" class="shrink-0">{{ $member->role->label() }}</flux:button>
                                 <flux:menu>
                                     @foreach ($roles as $option)
                                         <flux:menu.item wire:click="changeRole({{ $member->id }}, '{{ $option->value }}')" :disabled="$option === $member->role">

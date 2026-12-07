@@ -15,7 +15,7 @@
                     <flux:callout icon="globe-alt" color="green">
                         <flux:callout.heading>No ar com a versão {{ $this->publishedVersion->number }}</flux:callout.heading>
                         <flux:callout.text>
-                            <flux:link :href="$this->appUrl" target="_blank" rel="noopener">{{ $this->appUrl }}</flux:link>
+                            <flux:link :href="$this->appUrl" target="_blank" rel="noopener" class="wrap-anywhere">{{ $this->appUrl }}</flux:link>
                         </flux:callout.text>
                     </flux:callout>
                 @else
@@ -29,14 +29,16 @@
                         <flux:text>Nenhuma versão tem build concluído ainda.</flux:text>
                     @else
                         <div class="flex items-end gap-2">
-                            <flux:select variant="listbox" wire:model="versionId" label="Versão" class="flex-1">
+                            <div class="min-w-0 flex-1">
+                            <flux:select variant="listbox" wire:model="versionId" label="Versão">
                                 @foreach ($this->publishableVersions as $version)
                                     <flux:select.option :value="$version->id" wire:key="publishable-{{ $version->id }}">
                                         v{{ $version->number }} · {{ $version->summary ?? $version->source->label() }}
                                     </flux:select.option>
                                 @endforeach
                             </flux:select>
-                            <flux:button variant="primary" wire:click="publish">Publicar</flux:button>
+                            </div>
+                            <flux:button variant="primary" wire:click="publish" class="shrink-0">Publicar</flux:button>
                         </div>
                     @endif
 
@@ -62,7 +64,7 @@
                     <flux:callout.heading>Esta publicação apaga dados de produção</flux:callout.heading>
                     <flux:callout.text>
                         As migrations abaixo removem tabelas ou colunas. Os dados delas não voltam com rollback.
-                        <ul class="mt-2 list-disc ps-5 font-mono text-xs">
+                        <ul class="mt-2 list-disc ps-5 font-mono text-xs wrap-anywhere">
                             @foreach ($pendingDrops as $statement)
                                 <li wire:key="drop-{{ $loop->index }}">{{ $statement }}</li>
                             @endforeach

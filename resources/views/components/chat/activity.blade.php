@@ -29,15 +29,14 @@
 
         <flux:modal :name="$modal" class="w-full max-w-lg">
             <flux:heading size="lg">Detalhes</flux:heading>
-            <div class="mt-4 max-h-[70vh] space-y-3 overflow-y-auto pe-1">
+            <div class="mt-4 max-h-[70dvh] space-y-3 overflow-y-auto overscroll-contain pe-1">
                 @foreach ($entries as $entry)
                     @if ($entry['type'] === \App\Enums\ActivityEntryType::Tool->value)
-                        <div class="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-                            <flux:icon.wrench variant="mini" @class(['size-4 shrink-0', 'text-red-500 dark:text-red-400' => $entry['ok'] === false]) />
-                            <span>{{ $entry['label'] }}</span>
-                            <code class="text-xs text-zinc-400 dark:text-zinc-500">{{ $entry['name'] }}</code>
+                        <div class="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+                            <flux:icon.wrench variant="mini" @class(['mt-0.5 size-4 shrink-0', 'text-red-500 dark:text-red-400' => $entry['ok'] === false]) />
+                            <span class="min-w-0 wrap-anywhere">{{ $entry['label'] }} <code class="text-xs text-zinc-400 dark:text-zinc-500">{{ $entry['name'] }}</code></span>
                             @if ($entry['ok'] === false)
-                                <flux:badge size="sm" color="red">falhou</flux:badge>
+                                <flux:badge size="sm" color="red" class="shrink-0">falhou</flux:badge>
                             @endif
                         </div>
                     @elseif ($entry['type'] === \App\Enums\ActivityEntryType::Thought->value)

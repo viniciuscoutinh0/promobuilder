@@ -119,7 +119,7 @@
                 </flux:tabs>
 
                 <flux:tab.panel name="general" class="space-y-5">
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <flux:input wire:model="form.title" label="Título" placeholder="Tom de voz" description:trailing="Como aparece para as pessoas." />
                         <flux:input wire:model="form.name" label="Nome" placeholder="tom-de-voz" class:input="font-mono"
                             description:trailing="Usado pelo agente. Minúsculas, números e hífens." />

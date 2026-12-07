@@ -32,7 +32,7 @@
                         <flux:item.media>
                             <flux:avatar size="sm" :icon="$file->kind->icon()" />
                         </flux:item.media>
-                        <flux:item.heading level="3" class="truncate">{{ $file->name }}</flux:item.heading>
+                        <flux:item.heading level="3" class="truncate" title="{{ $file->name }}">{{ $file->name }}</flux:item.heading>
                         <flux:item.subheading>
                             {{ $file->status->isFailed()
                                 ? 'Não foi possível ler este arquivo. Apague e envie de novo, ou em outro formato.'

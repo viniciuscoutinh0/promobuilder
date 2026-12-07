@@ -1,8 +1,11 @@
 {{-- display: contents keeps the sidebar, the mobile header and the search modal direct grid items of
      the Flux body layout. --}}
 <div class="contents">
+    {{-- Compact pages render the sidebar collapsed from the server, so the first paint already has the final
+         width; Flux's boot resets it to open and the script below collapses it again before the next paint. --}}
     <flux:sidebar sticky collapsible :persist="$compact ? 'false' : null"
-        class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+        :data-flux-sidebar-collapsed-desktop="$compact ? '' : null"
+        class="border-e border-zinc-200 bg-zinc-50 max-lg:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-lg:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.header>
             <flux:sidebar.brand :href="route('home')" name="PromoBuilder" wire:navigate>
                 <x-slot name="logo">
@@ -29,7 +32,7 @@
         @if ($this->projects->isNotEmpty())
             <flux:sidebar.group heading="Recentes" class="in-data-flux-sidebar-collapsed-desktop:hidden">
                 @foreach ($this->projects->take(5) as $recent)
-                    <flux:sidebar.item :href="route('projects.show', $recent)" :current="request()->route('project')?->is($recent)" wire:navigate>
+                    <flux:sidebar.item :href="route('projects.show', $recent)" :title="$recent->name" :current="request()->route('project')?->is($recent)" wire:navigate>
                         {{ $recent->name }}
                     </flux:sidebar.item>
                 @endforeach
@@ -56,7 +59,7 @@
         <flux:sidebar.spacer />
 
         <flux:dropdown position="top" align="start">
-            <flux:sidebar.profile :name="auth()->user()->name" :initials="str(auth()->user()->name)->explode(' ')->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('')" />
+            <flux:sidebar.profile :name="auth()->user()->name" :initials="auth()->user()->initials" />
 
             <flux:menu>
                 <flux:menu.item disabled>{{ auth()->user()->email }}</flux:menu.item>
@@ -70,11 +73,22 @@
     </flux:sidebar>
 
     @if ($compact)
-        {{-- The project page needs the room: start with the sidebar collapsed, for this page only. --}}
-        <div hidden x-init="$nextTick(() => document.querySelector('ui-sidebar')?.observable?.notify('desktopCollapsed'))"></div>
+        {{-- The project page needs the room: the sidebar stays collapsed, for this page only. Flux's boot opens
+             it (persist off), so collapse it in the mutation microtask right after boot, before the next paint;
+             a later Alpine x-init would let the open sidebar paint and shift the page twice. --}}
+        <script>
+            (() => {
+                const sidebar = document.querySelector('ui-sidebar');
+                const collapse = () => sidebar?.observable ? (sidebar.observable.notify('desktopCollapsed'), true) : false;
+                if (sidebar && ! collapse()) {
+                    const observer = new MutationObserver(() => collapse() && observer.disconnect());
+                    observer.observe(sidebar, { attributes: true });
+                }
+            })();
+        </script>
     @endif
 
-    <flux:header class="border-b border-zinc-200 bg-white lg:hidden dark:border-zinc-700 dark:bg-zinc-900">
+    <flux:header class="border-b border-zinc-200 bg-white min-h-[calc(3.5rem+env(safe-area-inset-top,0px))]! pt-[env(safe-area-inset-top,0px)] lg:hidden dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.toggle icon="bars-2" inset="left" aria-label="Abrir menu" />
         <flux:spacer />
         <flux:brand :href="route('home')" name="PromoBuilder" wire:navigate>

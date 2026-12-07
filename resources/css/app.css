@@ -35,6 +35,56 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Phones (mobile-native). The app shell scrolls inside its own panels, so the page must not rubber-band
+   or pull-to-refresh (a reload drops the chat state). Taps fire at once (no double-tap-zoom wait), without
+   the browser's gray flash, and holding a control does not select its label. */
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        overscroll-behavior: none;
+    }
+    :where(button, a, label, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+        touch-action: manipulation;
+    }
+    :where(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"]) {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+
+/* Press feedback (review-animations): a Flux button gives under the finger or the click, so the press
+   reads before the release. Transform only, not when disabled, none with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    [data-flux-button] { transition: scale 160ms var(--ease-out); }
+    [data-flux-button]:not([disabled]):active { scale: var(--scale-medium); }
+    /* Hand-built pressables (a project card, a questionnaire option): the same press, a little subtler for a
+       large surface. The color swap of a hover or a pick eases plainly; the press eases out. */
+    .t-press {
+        transition:
+            scale 160ms var(--ease-out),
+            border-color var(--duration-quick) ease,
+            background-color var(--duration-quick) ease;
+    }
+    .t-press:active { scale: var(--scale-small); }
+}
+
+/* iOS zooms into any field under 16px and never zooms back. Small fields (size="sm", text-xs code fields)
+   stay small on desktop and read at 16px under a finger. Unlayered, so it wins over the text utilities. */
+@media (pointer: coarse) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select) {
+        font-size: max(16px, 1em);
+    }
+}
+
+/* Flux sizes the composer's textarea from its `rows` in JS, after the page shows: a textarea without
+   `rows` paints at the browser's 2 lines first and grows when the script boots. Reserve the final
+   height from the first paint (lines + the textarea's py-1.5). The default of 2 rows needs nothing. */
+@layer components {
+    ui-composer[rows="3"] textarea { min-height: calc(3lh + 0.75rem); }
+}
+
 /* Markdown of the agent answers in the chat (components/chat/markdown). */
 @layer components {
     .chat-markdown { overflow-wrap: anywhere; }

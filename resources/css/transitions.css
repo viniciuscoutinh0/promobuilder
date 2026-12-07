@@ -12,8 +12,9 @@
     --duration-very-slow: 500ms;
     /* Easings */
     --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-in-out: ease-in-out;
-    --ease-out: ease-out;
+    /* Strong curves (review-animations): the built-in ease-out/ease-in-out are too weak for UI. */
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-linear: linear;
     --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
     --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1);
@@ -44,7 +45,7 @@
     --think-shimmer: 2000ms;
     --think-base: var(--color-zinc-500);
     --think-highlight: var(--color-zinc-950);
-    --think-ease: ease-in-out;
+    --think-ease: var(--ease-out);
     /* Matrix dot loader (31) */
     --matrix-cycle: 1200ms;
     --matrix-base: var(--color-zinc-300);
@@ -52,11 +53,11 @@
     --matrix-ease: ease-in-out;
     /* Streaming text (30) */
     --stream-gap: 60ms;
-    --stream-fade: 350ms;
+    --stream-fade: 200ms;
     --stream-blur: 1px;
     --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
     /* Texts reveal (18), as a one-shot entrance */
-    --stagger-dur: 500ms;
+    --stagger-dur: 300ms;
     --stagger-distance: 12px;
     --stagger-blur: 3px;
     --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -140,7 +141,7 @@
     grid-auto-rows: 2px;
     gap: 2px;
     opacity: 0;
-    animation: t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards;
+    animation: t-wait-in var(--duration-fast) var(--ease-out) var(--wait-indicator) forwards;
 }
 .t-matrix i {
     display: block;
@@ -180,6 +181,9 @@
         filter: blur(var(--stagger-blur));
     }
 }
+@keyframes t-fade {
+    from { opacity: 0; }
+}
 
 /* Border beam (libraries-dev, rebuilt in CSS): a light runs around the border
    while the agent works, from --wait-beam on. */
@@ -205,7 +209,7 @@
 }
 .t-beam[data-beam-active]::before {
     animation:
-        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-beam) forwards,
+        t-wait-in var(--duration-fast) var(--ease-out) var(--wait-beam) forwards,
         t-beam-spin var(--beam-cycle) linear var(--wait-beam) infinite;
 }
 @keyframes t-beam-spin {
@@ -219,7 +223,8 @@
     .t-matrix { animation: t-wait-in 1ms steps(1, end) var(--wait-indicator) forwards !important; }
     .t-matrix i { animation: none !important; }
     .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
-    .t-enter { animation: none !important; }
+    /* Reduced motion keeps the fade, drops the rise and the blur. */
+    .t-enter { animation: t-fade var(--duration-fast) var(--ease-out) both !important; }
     .t-beam::before { display: none !important; }
     /* Alpine's x-collapse animates height through inline styles; reduced motion opens and closes at once. */
     [x-collapse] { transition: none !important; }
@@ -237,7 +242,7 @@
     --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
     /* Checkbox check (25) */
     --check-box: 150ms;
-    --check-draw: 350ms;
+    --check-draw: 250ms;
     --check-delay: 0ms;
     --check-uncheck: 150ms;
     --check-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -302,7 +307,7 @@
     --pulse-min: 0.5;
     --reveal-dur: 400ms;
     --reveal-blur: 2px;
-    --reveal-ease: ease-in-out;
+    --reveal-ease: var(--ease-in-out);
     /* Shimmer text (15), as a band on a bar */
     --shimmer-dur: 2000ms;
     --build-bar-base: var(--color-zinc-200);
@@ -396,7 +401,7 @@
     opacity: 0;
     pointer-events: none;
     animation:
-        t-wait-in var(--duration-slow) var(--ease-in-out) var(--wait-indicator) forwards,
+        t-wait-in var(--duration-fast) var(--ease-out) var(--wait-indicator) forwards,
         t-build-bar var(--shimmer-dur) linear infinite;
 }
 @keyframes t-build-bar {
