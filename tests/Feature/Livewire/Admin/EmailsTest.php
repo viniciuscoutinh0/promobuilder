@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Enums\MailDriver;
 use App\Livewire\Admin\Emails;
+use App\Models\EmailSend;
 use App\Models\MailProvider;
 use App\Models\MailSettings;
+use App\Models\Project;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -103,4 +105,22 @@ it('saves the extra domains and the limits, refusing what is not a domain', func
 it('is only for admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.emails'))->assertForbidden();
     Livewire::actingAs(User::factory()->create())->test(Emails::class)->assertForbidden();
+});
+
+it('lists the emails of every app, by project and by status', function (): void {
+    $trocas = Project::factory()->create(['name' => 'Trocas']);
+    $vendas = Project::factory()->create(['name' => 'Vendas']);
+    EmailSend::factory()->for($trocas)->sent()->create(['recipients' => ['to' => ['ana@promofarma.com.br'], 'cc' => [], 'bcc' => []]]);
+    EmailSend::factory()->for($vendas)->failed()->create(['recipients' => ['to' => ['joao@promofarma.com.br'], 'cc' => [], 'bcc' => []]]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Emails::class)
+        ->assertSee('ana@promofarma.com.br')
+        ->assertSee('joao@promofarma.com.br')
+        ->set('project', (string) $trocas->id)
+        ->assertSee('ana@promofarma.com.br')
+        ->assertDontSee('joao@promofarma.com.br')
+        ->set('project', '')
+        ->set('status', 'failed')
+        ->assertSee('joao@promofarma.com.br')
+        ->assertDontSee('ana@promofarma.com.br');
 });

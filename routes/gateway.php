@@ -24,6 +24,7 @@ Route::post('/queries/{query}', [HouseDataController::class, 'query'])
 
 // The app's emails, from the templates its version froze (ADR 0012).
 Route::post('/emails', [AppEmailController::class, 'send'])->name('emails.send');
+Route::get('/emails/{email}', [AppEmailController::class, 'status'])->where('email', '[0-9A-Za-z]{26}')->name('emails.status');
 
 // The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").
 Route::prefix('db')->name('db.')->group(function (): void {

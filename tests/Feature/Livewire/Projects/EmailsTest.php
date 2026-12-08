@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Enums\ProjectSection;
 use App\Livewire\Projects\Canvas;
 use App\Livewire\Projects\Emails;
+use App\Models\EmailSend;
 use App\Models\MailProvider;
 use App\Models\MailSettings;
 use App\Models\Project;
 use App\Models\ProjectMember;
+use App\Models\Version;
 use Livewire\Livewire;
 
 function useMailProvider(): void
@@ -76,4 +78,26 @@ it('is a section of Mais and hidden from people outside the project', function (
     Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
         ->assertSeeHtml('data-section="'.ProjectSection::Emails->value.'"');
     Livewire::actingAs(ProjectMember::factory()->create()->user)->test(Emails::class, ['project' => $project])->assertForbidden();
+});
+
+it('shows the templates of the newest build and the emails the app sent, by status', function (): void {
+    useMailProvider();
+    $project = Project::factory()->create(['emails_enabled_at' => now()]);
+    Version::factory()->for($project)->create(['email_templates' => [
+        'troca-aprovada' => ['subject' => 'Troca {{numero}} aprovada', 'variables' => ['numero' => 'number'], 'html' => '<p>{{numero}}</p>'],
+    ]]);
+    EmailSend::factory()->for($project)->sent()->create(['recipients' => ['to' => ['ana@promofarma.com.br'], 'cc' => [], 'bcc' => []]]);
+    EmailSend::factory()->for($project)->failed()->preview()->create(['recipients' => ['to' => ['joao@promofarma.com.br'], 'cc' => [], 'bcc' => []]]);
+    EmailSend::factory()->create(['recipients' => ['to' => ['outro@promofarma.com.br'], 'cc' => [], 'bcc' => []]]);
+
+    Livewire::actingAs($project->owner)->test(Emails::class, ['project' => $project])
+        ->assertSee('troca-aprovada')
+        ->assertSee('Troca {{numero}} aprovada')
+        ->assertSeeInOrder(['Enviados hoje', '2'])
+        ->assertSee('ana@promofarma.com.br')
+        ->assertSee('joao@promofarma.com.br')
+        ->assertDontSee('outro@promofarma.com.br')
+        ->set('status', 'failed')
+        ->assertSee('joao@promofarma.com.br')
+        ->assertDontSee('ana@promofarma.com.br');
 });

@@ -124,3 +124,17 @@ it('refuses attachments that are too many, too large or not what they say', func
     'program as pdf' => [[['filename' => 'nota.pdf', 'content' => base64_encode("MZ\x90\x00")]], 'is not a .pdf'],
     'not base64' => [[['filename' => 'nota.pdf', 'content' => '%%%']], 'base64'],
 ]);
+
+it('tells the app where an email it sent stands, and nothing about another project\'s', function (): void {
+    $project = projectSendingEmails();
+    $send = EmailSend::factory()->for($project)->sent()->create();
+    $other = EmailSend::factory()->create();
+
+    asApp($project)->getJson(apiUrl($project, "/emails/{$send->id}"))
+        ->assertOk()
+        ->assertJson(['id' => $send->id, 'status' => 'sent', 'sentAt' => $send->sent_at->toIso8601String()]);
+
+    asApp($project)->getJson(apiUrl($project, "/emails/{$other->id}"))
+        ->assertNotFound()
+        ->assertJsonPath('error.code', 'not_found');
+});

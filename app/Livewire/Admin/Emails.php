@@ -9,6 +9,7 @@ use App\Actions\Admin\Mail\SaveMailProvider;
 use App\Actions\Admin\Mail\SaveMailSettings;
 use App\Actions\Admin\Mail\TestMailProvider;
 use App\Actions\Admin\Mail\UseMailProvider;
+use App\Enums\EmailSendStatus;
 use App\Enums\MailDriver;
 use App\Exceptions\Mail\MailProviderFailed;
 use App\Exceptions\Mail\MailProviderInUse;
@@ -16,16 +17,21 @@ use App\Exceptions\Mail\MailProviderNotTested;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Forms\MailProviderForm;
 use App\Livewire\Forms\MailSettingsForm;
+use App\Models\EmailSend;
 use App\Models\MailProvider;
 use App\Models\MailSettings;
+use App\Models\Project;
 use App\Models\User;
+use App\Queries\Emails\EmailSendsQuery;
 use Flux\Flux;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 /**
  * Providers the apps' emails go out through, the one in use, and the rules every app follows (ADR 0012).
@@ -34,10 +40,17 @@ use Livewire\Component;
 final class Emails extends Component
 {
     use AuthorizesAdmin;
+    use WithPagination;
 
     public MailProviderForm $providerForm;
 
     public MailSettingsForm $settingsForm;
+
+    /** EmailSendStatus value, or '' for every status. */
+    public string $status = '';
+
+    /** Project id, or '' for every project. */
+    public string $project = '';
 
     public function mount(): void
     {
@@ -66,6 +79,41 @@ final class Emails extends Component
     public function companyDomains(): array
     {
         return config('promobuilder.invite_domains');
+    }
+
+    public function updatedStatus(): void
+    {
+        $this->resetPage('envios');
+    }
+
+    public function updatedProject(): void
+    {
+        $this->resetPage('envios');
+    }
+
+    /**
+     * Projects that sent something, to filter the log by.
+     *
+     * @return Collection<int, Project>
+     */
+    #[Computed]
+    public function sendingProjects(): Collection
+    {
+        return Project::query()
+            ->whereIn('id', EmailSend::query()->select('project_id'))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /**
+     * @return LengthAwarePaginator<int, EmailSend>
+     */
+    #[Computed]
+    public function sends(): LengthAwarePaginator
+    {
+        $projectId = ctype_digit($this->project) ? (int) $this->project : null;
+
+        return app(EmailSendsQuery::class)->handle($projectId, EmailSendStatus::tryFrom($this->status), 20, 'envios');
     }
 
     public function createProvider(): void
@@ -170,7 +218,7 @@ final class Emails extends Component
 
     public function render(): View
     {
-        return view('livewire.admin.emails', ['drivers' => MailDriver::cases()]);
+        return view('livewire.admin.emails', ['drivers' => MailDriver::cases(), 'statuses' => EmailSendStatus::cases()]);
     }
 
     private function admin(): User

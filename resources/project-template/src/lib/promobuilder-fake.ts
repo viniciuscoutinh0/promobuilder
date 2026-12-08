@@ -187,6 +187,12 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         return json(202, { id: email.id, status: "queued" });
       }
 
+      match = path.match(/^\/emails\/([^/]+)$/);
+      if (match && method === "GET") {
+        const email = emails.find((sent) => sent.id === decodeURIComponent(match![1]));
+        return email ? json(200, { id: email.id, status: "sent", sentAt: now() }) : error(404, "not_found", `E-mail ${match[1]} não existe.`);
+      }
+
       match = path.match(/^\/queries\/([^/]+)$/);
       if (match && method === "POST") {
         return runQuery(seed.companyQueries, decodeURIComponent(match[1]), body) ?? error(403, "not_granted", `Query ${match[1]} não aprovada para este projeto.`);

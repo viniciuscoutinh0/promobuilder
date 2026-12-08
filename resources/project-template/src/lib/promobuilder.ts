@@ -86,6 +86,8 @@ export type EmailAttachment = { filename: string; content: Blob | string };
 
 export type EmailSend = { id: string; status: EmailStatus };
 
+export type EmailSendStatus = EmailSend & { sentAt: string | null };
+
 export class PromoBuilderError extends Error {
   readonly status: number;
   readonly code: string;
@@ -207,5 +209,9 @@ export const pb = {
   },
   db: { table, query: appQuery },
   api: { dataset, query },
-  email: { send: sendEmail },
+  email: {
+    send: sendEmail,
+    /** Where an email sent by this app is; "failed" and "canceled" are final, like "sent". */
+    status: (id: string): Promise<EmailSendStatus> => request<EmailSendStatus>("GET", `/emails/${encodeURIComponent(id)}`),
+  },
 };

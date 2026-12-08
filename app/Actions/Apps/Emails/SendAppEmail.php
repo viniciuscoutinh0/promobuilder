@@ -17,6 +17,7 @@ use App\Jobs\SendAppEmailJob;
 use App\Models\EmailSend;
 use App\Models\MailSettings;
 use App\Models\Version;
+use App\Queries\Emails\EmailSendsQuery;
 use App\Services\Emails\EmailAttachments;
 use App\Services\Emails\EmailTemplateRenderer;
 use Illuminate\Support\Facades\RateLimiter;
@@ -27,7 +28,11 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final readonly class SendAppEmail
 {
-    public function __construct(private EmailTemplateRenderer $renderer, private EmailAttachments $attachments) {}
+    public function __construct(
+        private EmailTemplateRenderer $renderer,
+        private EmailAttachments $attachments,
+        private EmailSendsQuery $sends,
+    ) {}
 
     /**
      * @throws AppEmailsUnavailable|AppEmailNotFound|AppEmailLimitReached|InvalidEmailVariables
@@ -82,8 +87,7 @@ final readonly class SendAppEmail
 
     private function checkLimits(AppContextData $context, MailSettings $settings): void
     {
-        $today = EmailSend::query()->where('project_id', $context->project->id)->where('created_at', '>=', now()->startOfDay())->count();
-        if ($today >= $settings->daily_limit) {
+        if ($this->sends->countToday($context->project->id) >= $settings->daily_limit) {
             throw AppEmailLimitReached::daily($settings->daily_limit);
         }
 
