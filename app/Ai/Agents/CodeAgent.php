@@ -18,6 +18,7 @@ use App\Ai\Tools\RunChecks;
 use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
 use App\Data\Chat\InterviewData;
+use App\Data\Skills\SkillMarkdownData;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
@@ -91,6 +92,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         $knowledge = trim((string) $this->project->knowledge);
 
         $catalog = app(ProjectDataCatalogQuery::class)->handle($this->project);
+        $emails = $this->project->emailsEnabled();
 
         return view('ai.code-agent', [
             'projectName' => $this->project->name,
@@ -101,7 +103,13 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
             'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
-            'skills' => app(PlatformSkills::class)->all(),
+            // While the emails are off the agent never hears of them: a screen it built could not send.
+            'skills' => array_values(array_filter(
+                app(PlatformSkills::class)->all(),
+                fn (SkillMarkdownData $skill): bool => $emails || $skill->name !== PlatformSkill::Email->value,
+            )),
+            'emails' => $emails,
+            'emailSkill' => PlatformSkill::Email->value,
             'catalogSkills' => $this->catalogSkills(),
             'canAsk' => $this->interview->policy->allowed,
             'planning' => $this->interview->policy->planning,

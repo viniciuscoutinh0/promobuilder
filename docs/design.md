@@ -174,7 +174,7 @@ Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promo
 - **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
 - **Tela "Novo"** (`/new`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
 - **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
-- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa, que abre a seção no Mais); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Arquivos como ícones à esquerda, mais o botão **Mais** (lista lateral com Habilidades, Dados da empresa e Banco; `?tab=mais&section=<seção>` abre direto uma seção, ADR 0012), o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
+- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa, que abre a seção no Mais); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Arquivos como ícones à esquerda, mais o botão **Mais** (lista lateral com Habilidades, Dados da empresa, Banco e E-mails; `?tab=mais&section=<seção>` abre direto uma seção, ADR 0012), o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
 
 ### Cancelar respostas e aprovar a spec (fatia 12)
 
@@ -219,7 +219,8 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 
 ### Backend dos apps gerados
 
-- **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
+- **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)`, `api.query(...)` e `email.send(...)`/`email.status(...)`. O app gerado nunca implementa login próprio.
+- **E-mails do app (ADR 0012):** o dono liga em Mais → E-mails; o app envia templates `emails/<nome>.html` + `.json` congelados na versão, só para domínios da empresa e extras do admin, pelo provedor em uso (Admin → Apps → E-mail dos apps). Fila com retry, log sem corpo por 90 dias, avisos de falha ao dono e aos admins pelo mailer da plataforma.
 - **Dados próprios (decidido em 2026-11-14, substitui `app_records`):** um SQLite por projeto e ambiente, em `storage/app/databases/{public_id}/{preview|production}.sqlite`. Supabase foi descartado (dados fora da rede, RLS escrito pela IA, pilha pesada). Postgres com um database por projeto fica como evolução se a plataforma precisar de mais de um host.
   - Modo WAL e `busy_timeout`. Restrição aceita: um único host.
   - **Schema:** migrations SQL em `db/migrations/*.sql`, escritas pela IA e só para frente (tabela `_migrations` com nome e hash; editar migration aplicada falha o build). Comandos permitidos: `CREATE TABLE` (sempre `STRICT`), `ALTER TABLE ADD COLUMN`, `CREATE INDEX`, `DROP INDEX`, `INSERT ... VALUES` de dados iniciais (sem `INSERT ... SELECT` e sem `OR REPLACE`, que apagaria linhas sem aviso). `DROP TABLE`/`DROP COLUMN` só em migration explícita, com aviso na publicação. Bloqueados: `ATTACH`, `PRAGMA`, `VACUUM INTO`, extensões, triggers e views.
@@ -288,6 +289,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
+- `mail_providers`, `mail_settings` e `email_sends` (o log dos e-mails dos apps, sem corpo; ADR 0012). `projects.emails_enabled_at` liga os e-mails do app.
 - `nakano_transactions`: user, quantidade, tipo, resposta, admin, motivo (o extrato de nakanos; ADR 0010). `token_usages` e a cota diária saíram com ele.
 
 ## Fatias de entrega
@@ -307,6 +309,7 @@ Cada fatia é utilizável sozinha.
 11. **Layout inspirado no Lovable.** 11a: sidebar. 11b: tela "Novo". 11c: grade de projetos. 11d: tela do projeto. Detalhe na seção "Layout inspirado no Lovable".
 12. **Cancelar respostas e aprovar a spec.** 12a: Parar e status "Cancelada". 12b: spec como rascunho. 12c: cancelar a entrevista e eval. Detalhe na seção "Cancelar respostas e aprovar a spec".
 13. **Arquivos do projeto.** 13a: upload, armazenamento, painel Arquivos e anexo no chat (com Ctrl+V). 13b: extração e ferramentas de leitura do agente. 13c: Excel como seed. 13d: arquivo copiado para o app. 13e: eval. Detalhe na seção "Arquivos do projeto".
+15. **E-mails do app.** 15a: menu Mais. 15b: provedores no admin. 15c: ligar no projeto. 15d: templates congelados no build. 15e: envio pelo gateway. 15f: anexos. 15g: log, status e limpeza. 15h: avisos de falha. 15i: skill do agente e eval. ADR 0012.
 
 ### Fatia 1 em detalhe
 

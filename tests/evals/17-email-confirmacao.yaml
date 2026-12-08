@@ -1,0 +1,8 @@
+name: Formulário que manda confirmação por e-mail
+# The project starts with its emails on; the agent should load the email skill.
+emails: true
+prompts:
+  - 'Crie um formulário de solicitação de troca com loja, produto e quantidade. Ao enviar, salve no banco do app e mande um e-mail de confirmação para quem enviou, com o número da troca e o produto.'
+expect:
+  files: ['emails/*.html', 'emails/*.json', 'db/migrations/*.sql']
+  contains: [pb.email.send]

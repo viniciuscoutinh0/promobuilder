@@ -194,7 +194,7 @@ it('leaves the reported problems out when nobody disliked an answer', function (
 });
 
 it('lists the skills and gives the agent the tool that loads them', function (): void {
-    $project = Project::factory()->create();
+    $project = Project::factory()->create(['emails_enabled_at' => now()]);
     app(ProjectWorkspace::class)->initialize($project);
     $agent = codeAgent($project);
 
@@ -205,6 +205,22 @@ it('lists the skills and gives the agent the tool that loads them', function ():
         expect($instructions)->toContain("- {$name}: ");
     }
     expect($tools)->toContain(LoadSkill::NAME);
+});
+
+it('tells the agent about the app emails only while they are on', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect((codeAgent($project))->instructions())
+        ->not->toContain('## App emails')
+        ->not->toContain('- email: ');
+
+    $project->update(['emails_enabled_at' => now()]);
+
+    expect((codeAgent($project))->instructions())
+        ->toContain('## App emails')
+        ->toContain('Load `email` before making the app send one.')
+        ->toContain('- email: ');
 });
 
 it('lists the catalog skills turned on in the project, and only those', function (): void {
@@ -248,7 +264,7 @@ it('lists the uploaded files and offers the tools that read them, also when plan
 });
 
 it('names in its instructions only tools it has and platform skills that ship', function (bool $planning): void {
-    $project = Project::factory()->create();
+    $project = Project::factory()->create(['emails_enabled_at' => now()]);
     app(ProjectWorkspace::class)->initialize($project);
     $agent = codeAgent($project, new Interview(new InterviewData(allowed: true, planning: $planning)));
 

@@ -107,6 +107,11 @@ final readonly class RunEvalCase
 
         $project->agentSkills()->attach($skills, ['activated_by' => $user->id]);
 
+        if ($case->emails) {
+            // Directly, not through EnableAppEmails: the eval only builds, it needs no provider to send through.
+            $project->update(['emails_enabled_at' => now(), 'emails_enabled_by' => $user->id]);
+        }
+
         $error = null;
         try {
             $attachments = $this->uploadFiles($case, $project, $user);

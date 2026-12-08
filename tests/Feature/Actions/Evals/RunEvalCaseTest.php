@@ -261,6 +261,15 @@ it('turns on the catalog skills of the case in the project', function (): void {
     expect(Project::query()->sole()->agentSkills()->pluck('agent_skills.id')->all())->toBe([$skill->id]);
 });
 
+it('turns the project emails on when the case asks for them', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'ok']);
+
+    app(RunEvalCase::class)->handle(evalCase(['emails' => true]), User::factory()->create());
+
+    expect(Project::query()->sole()->emailsEnabled())->toBeTrue();
+});
+
 it('refuses a case that names an unknown or turned off catalog skill before creating anything', function (): void {
     Http::fake();
 
