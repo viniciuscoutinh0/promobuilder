@@ -38,7 +38,7 @@ final class AppRolesQuery
 
         $grants = [];
 
-        foreach ($this->names($manifest) as $role) {
+        foreach ($manifest->roleNames() as $role) {
             if ($scopes->has($role)) {
                 $grants[$role] = $scopes->get($role);
             }
@@ -58,8 +58,8 @@ final class AppRolesQuery
      */
     public function holders(Project $project, AppEnvironment $environment, AppManifestData $manifest): array
     {
-        /** @var Collection<string, Collection<int, AppRoleAssignment>> $byRole */
         $assignments = $this->assignments($project, $environment)->with('group:id,name')->orderBy('id')->get();
+        /** @var Collection<string, Collection<int, AppRoleAssignment>> $byRole */
         $byRole = $assignments->groupBy('role');
         $descriptions = [AppManifestData::ADMIN_ROLE => 'Atribui os papéis do app.', ...$manifest->roles()];
         $owner = $project->owner;
@@ -81,7 +81,7 @@ final class AppRolesQuery
                     'canOpen' => $openers($assignment),
                 ])->values()->all(),
             ],
-        ], $this->names($manifest));
+        ], $manifest->roleNames());
     }
 
     /**
@@ -91,7 +91,7 @@ final class AppRolesQuery
      */
     public function inactive(Project $project, AppEnvironment $environment, AppManifestData $manifest): Collection
     {
-        return $this->assignments($project, $environment)->whereNotIn('role', $this->names($manifest))
+        return $this->assignments($project, $environment)->whereNotIn('role', $manifest->roleNames())
             ->with('group:id,name')->orderBy('role')->orderBy('id')->get();
     }
 
@@ -112,14 +112,6 @@ final class AppRolesQuery
         return $assignments->where(fn (Builder $holder) => $holder
             ->where('email', mb_strtolower($user->email))
             ->orWhereIn('group_id', $user->groups()->select('groups.id')));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function names(AppManifestData $manifest): array
-    {
-        return [AppManifestData::ADMIN_ROLE, ...array_keys($manifest->roles())];
     }
 
     /**

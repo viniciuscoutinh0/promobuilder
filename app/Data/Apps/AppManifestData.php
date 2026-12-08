@@ -106,9 +106,17 @@ final readonly class AppManifestData
         return $this->roles;
     }
 
+    /**
+     * @return list<string> admin, then the roles the app declares in order
+     */
+    public function roleNames(): array
+    {
+        return [self::ADMIN_ROLE, ...array_keys($this->roles)];
+    }
+
     public function hasRole(string $role): bool
     {
-        return $role === self::ADMIN_ROLE || array_key_exists($role, $this->roles);
+        return in_array($role, $this->roleNames(), true);
     }
 
     public function table(string $table): ?AppTableRulesData

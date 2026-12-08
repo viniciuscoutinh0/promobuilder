@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AppEnvironment;
+use App\Enums\AppRoleRefusal;
 use App\Enums\ProjectSection;
 use App\Livewire\Projects\Canvas;
 use App\Livewire\Projects\Roles;
@@ -122,6 +123,21 @@ it('says the app is not published instead of listing production roles as dropped
         ->set('environment', AppEnvironment::Production->value)
         ->assertSee('Nenhuma versão em Produção ainda.')
         ->assertDontSee('Fora do app.config.json');
+});
+
+it('refuses a scope that is not a column name', function (): void {
+    $project = projectWithRoles();
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->set('role', 'aprovador')
+        ->set('email', 'ana@promofarma.com.br')
+        ->set('scopeKey', 'Setor!')
+        ->set('scopeValue', 'Compras')
+        ->call('assign')
+        ->assertHasErrors(['scope'])
+        ->assertSee(AppRoleRefusal::InvalidScope->label());
+
+    expect(AppRoleAssignment::query()->count())->toBe(0);
 });
 
 it('limits a role to a scope and shows it', function (): void {

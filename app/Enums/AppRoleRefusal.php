@@ -19,11 +19,6 @@ enum AppRoleRefusal: string
     case UnknownGroup = 'groupId';
     case InvalidScope = 'scope';
 
-    public function field(): string
-    {
-        return $this->value;
-    }
-
     public function message(): string
     {
         return match ($this) {

@@ -75,7 +75,7 @@ function contractShape(int $status, mixed $body, int $userId): mixed
 
 /**
  * A project whose build declares the seeded roles and tables (shared, with the seeded rules) and
- * that holds the seeded datasets. Its owner, the signed-in user, owns every seeded row.
+ * that holds the seeded datasets. Its owner, the signed-in user, owns every seeded row without an owner_id.
  */
 function contractProject(array $seed): Project
 {
@@ -96,7 +96,7 @@ function contractProject(array $seed): Project
 
     foreach ($seed['tables'] as $table => $rows) {
         foreach ($rows as $row) {
-            $row = [...$row, 'owner_id' => $project->owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01'];
+            $row = ['owner_id' => $project->owner->id, ...$row, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01'];
             $db->prepare(sprintf('INSERT INTO %s (%s) VALUES (%s)', $table, implode(', ', array_keys($row)), implode(', ', array_fill(0, count($row), '?'))))
                 ->execute(array_values($row));
         }

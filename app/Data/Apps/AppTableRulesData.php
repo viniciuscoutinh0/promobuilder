@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Data\Apps;
 
 use App\Enums\TableAccess;
-use App\Models\User;
 
 /**
  * A table of app.config.json: its access, who manages it (and the columns only they write) and,
@@ -36,35 +35,11 @@ final readonly class AppTableRulesData
     }
 
     /**
-     * Other people's rows these entries reach for the person: the roles they hold here (role => the
-     * scopes of its assignments, null for none) and their profile. A value the person lacks never matches.
-     *
-     * @param  list<AppTableManagerData>  $entries
-     * @param  array<string, list<array<string, string>|null>>  $grants
+     * A role manages the table: the platform keeps who changed each row.
      */
-    public function reach(array $entries, array $grants, User $user): AppRowReachData
+    public function isManaged(): bool
     {
-        $conditions = [];
-
-        foreach ($entries as $entry) {
-            if ($entry->role !== null && ! array_key_exists($entry->role, $grants)) {
-                continue;
-            }
-
-            if ($entry->match === []) {
-                return new AppRowReachData(everyRow: true);
-            }
-
-            foreach ($entry->role === null ? [null] : $grants[$entry->role] as $scope) {
-                $condition = $entry->conditionFor($user, $scope);
-
-                if ($condition !== null) {
-                    $conditions[] = $condition;
-                }
-            }
-        }
-
-        return new AppRowReachData(conditions: array_values(array_unique($conditions, SORT_REGULAR)));
+        return $this->managedBy !== [];
     }
 
     /**

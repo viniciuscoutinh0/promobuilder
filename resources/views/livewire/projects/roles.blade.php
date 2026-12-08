@@ -100,6 +100,7 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <flux:input wire:model="scopeKey" label="Limitar ao campo" badge="Opcional" placeholder="setor" description="Para regras com scope.<campo> no app.config.json." />
                     <flux:input wire:model="scopeValue" label="Valor" badge="Opcional" placeholder="Compras" />
+                    <flux:error name="scope" class="sm:col-span-2" />
                 </div>
                 <div class="flex justify-end">
                     <flux:button type="submit" variant="primary">Atribuir</flux:button>

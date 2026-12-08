@@ -10,7 +10,6 @@ use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
 use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
-use App\Enums\AppRoleRefusal;
 use App\Exceptions\Apps\InvalidAppRoleAssignment;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppRoleAssignment;
@@ -83,7 +82,7 @@ final class Roles extends Component
     }
 
     /**
-     * @return list<array{name: string, description: string, holders: list<array{email: ?string, groupId: ?int, groupName: ?string, owner: bool, canOpen: bool}>}>
+     * @return list<array{name: string, description: string, holders: list<array{email: ?string, groupId: ?int, groupName: ?string, scope: ?array<string, string>, owner: bool, canOpen: bool}>}>
      */
     #[Computed]
     public function roles(): array
@@ -129,8 +128,7 @@ final class Roles extends Component
             $scope = $this->scopeKey === '' ? null : AppRoleScopeData::fromInput([$this->scopeKey => $this->scopeValue]);
             $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder, $scope);
         } catch (InvalidAppRoleAssignment $refused) {
-            $field = $refused->refusal === AppRoleRefusal::InvalidScope ? 'scopeKey' : $refused->refusal->field();
-            $this->addError($field, $refused->refusal->label());
+            $this->addError($refused->refusal->value, $refused->refusal->label());
 
             return;
         }

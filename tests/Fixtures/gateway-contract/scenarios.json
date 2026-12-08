@@ -1,5 +1,5 @@
 {
-    "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id and updated_by \"me\" are the signed-in user, who holds only admin. Errors compare only the code.",
+    "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id and updated_by \"me\" are the signed-in user, who holds only admin and owns every seeded row without an owner_id. Errors compare only the code.",
     "seed": {
         "roles": { "gerente": "Decide os pedidos" },
         "tableRules": { "requests": { "managedBy": ["gerente"], "managerColumns": ["status"] } },
@@ -10,7 +10,8 @@
                 { "id": 1, "name": "Dipirona", "price": 990, "active": 1, "tags": null, "note": "y" }
             ],
             "requests": [
-                { "id": 1, "title": "Notebook", "status": "open" }
+                { "id": 1, "title": "Notebook", "status": "open" },
+                { "id": 5, "owner_id": 999999, "title": "Cadeira", "status": "open" }
             ]
         },
         "datasets": {
@@ -171,7 +172,7 @@
             "name": "files a row of a managed table without its manager column, and keeps who changed it",
             "request": { "method": "POST", "path": "/db/tables/requests", "body": { "data": { "title": "Monitor", "updated_by": 999 } } },
             "status": 201,
-            "body": { "id": 2, "owner_id": "me", "updated_by": "me", "title": "Monitor", "status": null }
+            "body": { "id": 6, "owner_id": "me", "updated_by": "me", "title": "Monitor", "status": null }
         },
         {
             "name": "refuses a manager column on create without the role",
@@ -190,6 +191,42 @@
             "request": { "method": "PATCH", "path": "/db/tables/requests/1", "body": { "data": { "title": "Notebook Pro", "status": "open" } } },
             "status": 200,
             "body": { "id": 1, "owner_id": "me", "updated_by": "me", "title": "Notebook Pro", "status": "open" }
+        },
+        {
+            "name": "refuses deleting someone else's row of a managed shared table without the role",
+            "request": { "method": "DELETE", "path": "/db/tables/requests/5" },
+            "status": 404,
+            "code": "not_found"
+        },
+        {
+            "name": "deletes a row of a managed shared table the person created",
+            "request": { "method": "DELETE", "path": "/db/tables/requests/1" },
+            "status": 204,
+            "body": null
+        },
+        {
+            "name": "assigns a declared role to a company email with a scope",
+            "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "Ana@promofarma.com.br", "scope": { "setor": "Compras" } } },
+            "status": 201,
+            "body": { "role": "gerente", "email": "ana@promofarma.com.br", "groupId": null, "scope": { "setor": "Compras" } }
+        },
+        {
+            "name": "refuses a role the app does not declare",
+            "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "chefe", "email": "ana@promofarma.com.br" } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "refuses a role for an email outside the company",
+            "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "ana@gmail.com" } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "refuses a scope with an empty value",
+            "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "ana@promofarma.com.br", "scope": { "setor": " " } } },
+            "status": 422,
+            "code": "invalid"
         }
     ]
 }

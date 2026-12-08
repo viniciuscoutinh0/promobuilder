@@ -92,6 +92,20 @@ type Source = {
 
 class Invalid extends Error {}
 
+// As the gateway: a scope is a few column names, each with a short text; undefined when it is not one.
+function scopeOf(input: unknown): Record<string, string> | null | undefined {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== "object") return undefined;
+  const entries = Object.entries(input as Record<string, unknown>);
+  if (Array.isArray(input)) return entries.length === 0 ? null : undefined;
+  if (entries.length === 0) return null;
+  if (entries.length > 5) return undefined;
+  const valid = entries.every(([key, value]) =>
+    /^[a-z][a-z0-9_]{0,62}$/.test(key) && typeof value === "string" && value.trim() !== "" && [...value].length <= 100);
+  if (!valid) return undefined;
+  return Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, (value as string).trim()]));
+}
+
 let active: FakeBackend | null = null;
 
 export function installFakePb(seed: FakeSeed = {}): FakeBackend {
@@ -214,9 +228,8 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
         const groupId = typeof body?.groupId === "number" ? body.groupId : null;
-        const scope = body?.scope && typeof body.scope === "object" && Object.keys(body.scope).length > 0
-          ? Object.fromEntries(Object.entries(body.scope as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)))
-          : null;
+        const scope = scopeOf(body?.scope);
+        if (scope === undefined) throw new Invalid("scope must map up to 5 column names to texts of up to 100 characters.");
         const same = (holder: RoleHolder) =>
           !holder.owner && holder.email === email && holder.groupId === groupId && JSON.stringify(holder.scope) === JSON.stringify(scope);
         const role = roles.find((candidate) => candidate.name === body?.role);
@@ -251,6 +264,10 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
           return json(200, rows[index]);
         }
         if (method === "DELETE") {
+          // As the gateway: in a managed table only the creator or a manager of every row deletes.
+          if (managed(name) && !managesEveryRow(name) && rows[index].owner_id !== user.id) {
+            return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
+          }
           rows.splice(index, 1);
           return new Response(null, { status: 204 });
         }

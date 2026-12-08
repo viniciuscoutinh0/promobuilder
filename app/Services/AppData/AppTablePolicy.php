@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\AppData;
 
 use App\Data\Apps\AppRowReachData;
+use App\Data\Apps\AppTableManagerData;
 use App\Data\Apps\AppTableRulesData;
 use App\Enums\TableAccess;
 use App\Models\User;
@@ -60,7 +61,7 @@ final class AppTablePolicy
             return $own;
         }
 
-        return $this->rules->managedBy !== [] && ! $this->managed()->everyRow ? $own : null;
+        return $this->rules->isManaged() && ! $this->managed()->everyRow ? $own : null;
     }
 
     /**
@@ -103,23 +104,24 @@ final class AppTablePolicy
     }
 
     /**
-     * The manager columns of rows the person does not manage, and the matched columns unless they
-     * manage every row: nobody moves a row into or out of someone's reach.
+     * The manager columns, and the matched columns unless the person manages every row: nobody moves
+     * a row into or out of someone's reach.
      *
      * @return list<string>
      */
-    public function lockedOnUpdate(bool $managesRow): array
+    public function lockedOnUpdate(): array
     {
-        if ($this->managed()->everyRow) {
-            return [];
-        }
-
-        return array_values(array_unique([...($managesRow ? [] : $this->rules->managerColumns), ...$this->rules->matchedColumns()]));
+        return $this->managed()->everyRow ? [] : array_values(array_unique([...$this->rules->managerColumns, ...$this->rules->matchedColumns()]));
     }
 
-    public function stampsChanges(): bool
+    /**
+     * What stays locked in a row the person manages through a condition: only the matched columns.
+     *
+     * @return list<string>
+     */
+    public function lockedOnManagedRow(): array
     {
-        return $this->rules->managedBy !== [];
+        return $this->managed()->everyRow ? [] : $this->rules->matchedColumns();
     }
 
     private function perUser(): bool
@@ -139,13 +141,47 @@ final class AppTablePolicy
 
     private function managed(): AppRowReachData
     {
-        return $this->managed ??= $this->rules->managedBy === [] ? new AppRowReachData : $this->rules->reach($this->rules->managedBy, ($this->grants)(), $this->user);
+        return $this->managed ??= $this->reach($this->rules->managedBy);
     }
 
     private function read(): AppRowReachData
     {
-        $entries = [...$this->rules->managedBy, ...$this->rules->viewedBy];
+        return $this->read ??= $this->reach([...$this->rules->managedBy, ...$this->rules->viewedBy]);
+    }
 
-        return $this->read ??= $entries === [] ? new AppRowReachData : $this->rules->reach($entries, ($this->grants)(), $this->user);
+    /**
+     * Other people's rows these entries reach for the person, through the roles they hold here and
+     * their profile. A value the person lacks never matches.
+     *
+     * @param  list<AppTableManagerData>  $entries
+     */
+    private function reach(array $entries): AppRowReachData
+    {
+        if ($entries === []) {
+            return new AppRowReachData;
+        }
+
+        $grants = ($this->grants)();
+        $conditions = [];
+
+        foreach ($entries as $entry) {
+            if ($entry->role !== null && ! array_key_exists($entry->role, $grants)) {
+                continue;
+            }
+
+            if ($entry->match === []) {
+                return new AppRowReachData(everyRow: true);
+            }
+
+            foreach ($entry->role === null ? [null] : $grants[$entry->role] as $scope) {
+                $condition = $entry->conditionFor($this->user, $scope);
+
+                if ($condition !== null) {
+                    $conditions[] = $condition;
+                }
+            }
+        }
+
+        return new AppRowReachData(conditions: array_values(array_unique($conditions, SORT_REGULAR)));
     }
 }

@@ -232,7 +232,7 @@ final class AppTableStore
      */
     private function changedBy(AppTableData $table): array
     {
-        return $table->policy->stampsChanges() ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
+        return $table->rules->isManaged() ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
     }
 
     /**

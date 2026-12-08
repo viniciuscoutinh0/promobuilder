@@ -37,7 +37,7 @@ final class InvalidAppRoleAssignment extends AppException
         return response()->json(['error' => [
             'code' => $this->errorCode(),
             'message' => $this->getMessage(),
-            'fields' => [$this->refusal->field() => [$this->getMessage()]],
+            'fields' => [$this->refusal->value => [$this->getMessage()]],
         ]], $this->status());
     }
 }

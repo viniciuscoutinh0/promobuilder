@@ -75,7 +75,7 @@ final readonly class PreparePreviewDatabase
         foreach ($manifest->tables() as $name => $rules) {
             $columns = array_column($schema[$name]->columns, 'type', 'name');
 
-            if ($rules->managedBy !== [] && ($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {
+            if ($rules->isManaged() && ($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {
                 throw InvalidAppSql::because("Table \"{$name}\" is managed by a role, so it needs the column \"".AppSchemaRules::UPDATED_BY.' INTEGER" (the platform fills it with who changed the row).');
             }
 
