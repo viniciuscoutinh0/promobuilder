@@ -18,7 +18,11 @@ function projectWithRoles(): Project
 {
     config()->set('promobuilder.invite_domains', ['promofarma.com.br']);
     $project = Project::factory()->create();
-    $version = Version::factory()->for($project)->create(['number' => 1, 'app_config' => ['tables' => [], 'queries' => [], 'roles' => ['aprovador' => 'Aprova as solicitações']]]);
+    $version = Version::factory()->for($project)->create(['number' => 1, 'app_config' => [
+        'tables' => ['pedidos' => ['access' => 'per-user', 'managedBy' => [['role' => 'aprovador', 'match' => ['setor' => 'scope.setor']]]]],
+        'queries' => [],
+        'roles' => ['aprovador' => 'Aprova as solicitações'],
+    ]]);
     $project->update(['published_version_id' => $version->id]);
 
     return $project;
@@ -122,22 +126,47 @@ it('says the app is not published instead of listing production roles as dropped
     Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
         ->set('environment', AppEnvironment::Production->value)
         ->assertSee('Nenhuma versão em Produção ainda.')
+        ->assertDontSee('Atribuir um papel')
         ->assertDontSee('Fora do app.config.json');
 });
 
-it('refuses a scope that is not a column name', function (): void {
+it('limits a scope only to the keys the table rules read', function (): void {
+    $project = projectWithRoles();
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->assertSee('Limitar ao campo')
+        ->set('role', 'aprovador')
+        ->set('email', 'ana@promofarma.com.br')
+        ->set('scopeKey', 'regiao')
+        ->set('scopeValue', 'Sul')
+        ->call('assign')
+        ->assertHasErrors(['scopeKey']);
+
+    expect(AppRoleAssignment::query()->count())->toBe(0);
+});
+
+it('refuses a scope value too long to store', function (): void {
     $project = projectWithRoles();
 
     Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
         ->set('role', 'aprovador')
         ->set('email', 'ana@promofarma.com.br')
-        ->set('scopeKey', 'Setor!')
-        ->set('scopeValue', 'Compras')
+        ->set('scopeKey', 'setor')
+        ->set('scopeValue', str_repeat('x', 101))
         ->call('assign')
         ->assertHasErrors(['scope'])
         ->assertSee(AppRoleRefusal::InvalidScope->label());
 
     expect(AppRoleAssignment::query()->count())->toBe(0);
+});
+
+it('hides the scope fields when no table rule reads a scope', function (): void {
+    $project = projectWithRoles();
+    $project->versions()->sole()->update(['app_config' => ['tables' => [], 'queries' => [], 'roles' => ['aprovador' => 'Aprova']]]);
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->assertSee('Atribuir um papel')
+        ->assertDontSee('Limitar ao campo');
 });
 
 it('limits a role to a scope and shows it', function (): void {

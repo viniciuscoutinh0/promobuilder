@@ -133,6 +133,31 @@ final readonly class AppManifestData
     }
 
     /**
+     * Keys the table rules read from an assignment's scope (scope.<key>): the only ones a scope may limit.
+     *
+     * @return list<string>
+     */
+    public function scopeKeys(): array
+    {
+        $keys = [];
+
+        foreach ($this->tables as $rules) {
+            foreach ([...$rules->managedBy, ...$rules->viewedBy] as $entry) {
+                foreach ($entry->match as $source) {
+                    if (str_starts_with($source, 'scope.')) {
+                        $keys[] = substr($source, 6);
+                    }
+                }
+            }
+        }
+
+        $keys = array_values(array_unique($keys));
+        sort($keys);
+
+        return $keys;
+    }
+
+    /**
      * @return list<string>
      */
     public function tableNames(): array

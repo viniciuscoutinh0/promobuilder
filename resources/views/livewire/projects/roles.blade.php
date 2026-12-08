@@ -55,6 +55,7 @@
                                                 @endif
                                                 @unless ($roleHolder['owner'])
                                                     <flux:badge.close wire:click="revoke('{{ $item['name'] }}', @js($roleHolder['email']), @js($roleHolder['groupId']), @js($roleHolder['scope']))"
+                                                        wire:confirm="Tirar o papel {{ $item['name'] }} de {{ $roleHolder['groupName'] ? 'Grupo '.$roleHolder['groupName'] : $roleHolder['email'] }}?"
                                                         aria-label="Tirar o papel {{ $item['name'] }} de {{ $roleHolder['groupName'] ?? $roleHolder['email'] }}" />
                                                 @endunless
                                             </flux:badge>
@@ -70,43 +71,52 @@
             </flux:card.body>
         </flux:card>
 
-        <flux:card variant="soft">
-            <form wire:submit="assign" class="space-y-4">
-                <flux:heading size="sm" level="3">Atribuir um papel</flux:heading>
-                <div class="grid gap-4 sm:grid-cols-[12rem_1fr]">
-                    <flux:select variant="listbox" wire:model="role" label="Papel" placeholder="Escolha">
-                        @foreach ($this->roles as $item)
-                            <flux:select.option :value="$item['name']">{{ $item['name'] }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                    <div class="space-y-2">
-                        <flux:radio.group wire:model.live="holder" variant="segmented" size="sm" label="Para">
-                            <flux:radio value="email" label="Pessoa" />
-                            <flux:radio value="group" label="Grupo" />
-                        </flux:radio.group>
-                        @if ($holder === 'group')
-                            <flux:select variant="listbox" searchable wire:model="groupId" placeholder="Escolha o grupo" aria-label="Grupo">
-                                @foreach ($this->groups as $group)
-                                    <flux:select.option :value="$group->id">{{ $group->name }}</flux:select.option>
+        @if ($this->servedVersion !== null)
+            <flux:card variant="soft">
+                <form wire:submit="assign" class="space-y-4">
+                    <flux:heading size="sm" level="3">Atribuir um papel</flux:heading>
+                    <div class="grid gap-4 sm:grid-cols-[12rem_1fr]">
+                        <flux:select variant="listbox" wire:model="role" label="Papel" placeholder="Escolha">
+                            @foreach ($this->roles as $item)
+                                <flux:select.option :value="$item['name']">{{ $item['name'] }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <div class="space-y-2">
+                            <flux:radio.group wire:model.live="holder" variant="segmented" size="sm" label="Para">
+                                <flux:radio value="email" label="Pessoa" />
+                                <flux:radio value="group" label="Grupo" />
+                            </flux:radio.group>
+                            @if ($holder === 'group')
+                                <flux:select variant="listbox" searchable wire:model="groupId" placeholder="Escolha o grupo" aria-label="Grupo">
+                                    @foreach ($this->groups as $group)
+                                        <flux:select.option :value="$group->id">{{ $group->name }}</flux:select.option>
+                                    @endforeach
+                                </flux:select>
+                                <flux:error name="groupId" />
+                            @else
+                                <flux:input wire:model="email" type="email" placeholder="pessoa@promofarma.com.br" aria-label="E-mail" />
+                                <flux:error name="email" />
+                            @endif
+                        </div>
+                    </div>
+                    @if ($this->manifest->scopeKeys() !== [])
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <flux:select variant="listbox" clearable wire:model="scopeKey" label="Limitar ao campo" badge="Opcional" placeholder="Todas as linhas"
+                                description="Sem limite, o papel vale para todas as linhas que as regras dele alcançam.">
+                                @foreach ($this->manifest->scopeKeys() as $key)
+                                    <flux:select.option :value="$key">{{ $key }}</flux:select.option>
                                 @endforeach
                             </flux:select>
-                            <flux:error name="groupId" />
-                        @else
-                            <flux:input wire:model="email" type="email" placeholder="pessoa@promofarma.com.br" aria-label="E-mail" />
-                            <flux:error name="email" />
-                        @endif
+                            <flux:input wire:model="scopeValue" label="Valor" badge="Opcional" placeholder="Compras" />
+                            <flux:error name="scope" class="sm:col-span-2" />
+                        </div>
+                    @endif
+                    <div class="flex justify-end">
+                        <flux:button type="submit" variant="primary">Atribuir</flux:button>
                     </div>
-                </div>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <flux:input wire:model="scopeKey" label="Limitar ao campo" badge="Opcional" placeholder="setor" description="Para regras com scope.<campo> no app.config.json." />
-                    <flux:input wire:model="scopeValue" label="Valor" badge="Opcional" placeholder="Compras" />
-                    <flux:error name="scope" class="sm:col-span-2" />
-                </div>
-                <div class="flex justify-end">
-                    <flux:button type="submit" variant="primary">Atribuir</flux:button>
-                </div>
-            </form>
-        </flux:card>
+                </form>
+            </flux:card>
+        @endif
 
         @if ($this->servedVersion !== null && $this->inactive->isNotEmpty())
             <flux:card variant="soft" class="space-y-2">
@@ -116,7 +126,8 @@
                     @foreach ($this->inactive as $assignment)
                         <li wire:key="inactive-{{ $assignment->id }}" class="flex items-center justify-between gap-2">
                             <span><span class="font-mono text-xs">{{ $assignment->role }}</span> · {{ $assignment->group ? 'Grupo '.$assignment->group->name : $assignment->email }}</span>
-                            <flux:button size="xs" variant="ghost" wire:click="revoke('{{ $assignment->role }}', @js($assignment->email), @js($assignment->group_id), @js($assignment->scopeValues()))">Apagar</flux:button>
+                            <flux:button size="xs" variant="ghost" wire:click="revoke('{{ $assignment->role }}', @js($assignment->email), @js($assignment->group_id), @js($assignment->scopeValues()))"
+                                wire:confirm="Apagar a atribuição de {{ $assignment->role }}? Ela não volta se o papel voltar.">Apagar</flux:button>
                         </li>
                     @endforeach
                 </ul>

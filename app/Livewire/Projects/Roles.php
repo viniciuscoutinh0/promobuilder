@@ -22,6 +22,7 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -47,7 +48,7 @@ final class Roles extends Component
 
     public ?int $groupId = null;
 
-    /** Optional scope of the assignment: one key and its value ("setor" = "Compras"). */
+    /** Optional scope of the assignment: one of the manifest's scope keys and its value ("setor" = "Compras"). */
     public string $scopeKey = '';
 
     public string $scopeValue = '';
@@ -61,7 +62,7 @@ final class Roles extends Component
     public function updatedEnvironment(): void
     {
         $this->environment = $this->selectedEnvironment()->value;
-        $this->reset('role');
+        $this->reset('role', 'scopeKey', 'scopeValue');
         $this->resetErrorBag();
         unset($this->servedVersion, $this->manifest, $this->roles, $this->inactive);
     }
@@ -119,8 +120,9 @@ final class Roles extends Component
             'holder' => ['required', 'in:email,group'],
             'email' => ['required_if:holder,email', 'nullable', 'string', 'max:255'],
             'groupId' => ['required_if:holder,group', 'nullable', 'integer'],
+            'scopeKey' => ['nullable', Rule::in($this->manifest->scopeKeys())],
             'scopeValue' => ['required_with:scopeKey', 'nullable', 'string'],
-        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo', 'scopeValue' => 'valor']);
+        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo', 'scopeKey' => 'campo', 'scopeValue' => 'valor']);
 
         $holder = $this->holder === 'group' ? AppRoleHolderData::group((int) $this->groupId) : AppRoleHolderData::email($this->email);
 
