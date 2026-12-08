@@ -29,6 +29,8 @@ export type FakeSeed = {
   groups?: Group[];
   /** Domains roles may go to by email, as PROMOBUILDER_INVITE_DOMAINS (default promofarma.com.br). */
   companyDomains?: string[];
+  /** Rules of app.config.json for tables a role manages: only its holders write managerColumns. */
+  tableRules?: Record<string, { managedBy: string[]; managerColumns?: string[] }>;
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -64,8 +66,7 @@ const DEFAULT_USER: User = {
   roles: ["admin"],
 };
 const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
-/** Filled by the platform, never taken from the app; updated_by only exists in some tables. */
-const PLATFORM_COLUMNS = [...SYSTEM_COLUMNS, "updated_by"];
+
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGE = 1000;
@@ -116,8 +117,15 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     table: true,
   });
 
-  // Filled like the gateway: only in tables that have the column.
-  const changedBy = (name: string): Data => ((columns.get(name) ?? []).includes("updated_by") ? { updated_by: user.id } : {});
+  // Kept like the gateway: in the tables a role manages, which have the column.
+  const managed = (name: string): boolean => seed.tableRules?.[name] !== undefined;
+  const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
+  const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
+  const lockedColumns = (name: string): string[] => {
+    const rules = seed.tableRules?.[name];
+    return rules && !rules.managedBy.some((role) => user.roles.includes(role)) ? (rules.managerColumns ?? []) : [];
+  };
+  class Locked extends Error {}
 
   const insert = (name: string, data: Data, id: number): StoredRow => {
     const known = Object.fromEntries((columns.get(name) ?? []).map((column) => [column, null]));
@@ -142,13 +150,18 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const error = (status: number, code: string, message: string): Response => json(status, { error: { code, message } });
 
   // Writable data: an object of the table's own columns; the platform's are ignored, as the gateway does.
-  const writable = (name: string, body: Data | null): Data => {
+  // A manager column sent back unchanged (current) is no write, as in the gateway.
+  const writable = (name: string, body: Data | null, current?: StoredRow): Data => {
     const data = body?.data;
     if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Invalid("data must be an object of column: value.");
-    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !PLATFORM_COLUMNS.includes(column)));
+    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !platformColumns(name).includes(column)));
     const known = columns.get(name);
     const unknown = known ? Object.keys(own).filter((column) => !known.includes(column)) : [];
     if (unknown.length > 0) throw new Invalid(`Unknown columns: ${unknown.join(", ")}.`);
+    const stored = (value: unknown) => storable({ value } as Data).value;
+    const locked = lockedColumns(name).filter((column) => column in own && (current === undefined || stored(own[column]) !== (current[column] ?? null)));
+    if (locked.length > 0) throw new Locked(`Only the roles that manage "${name}" write ${locked.join(", ")}. Leave them out for everyone else.`);
+    for (const column of lockedColumns(name)) delete own[column];
     return own;
   };
 
@@ -200,7 +213,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         if (index === -1) return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
         if (method === "GET") return json(200, rows[index]);
         if (method === "PATCH") {
-          const changes = writable(name, body);
+          const changes = writable(name, body, rows[index]);
           if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now(), ...changedBy(name) };
           return json(200, rows[index]);
         }
@@ -245,6 +258,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
       }
     } catch (exception) {
       if (exception instanceof Invalid) return error(422, "invalid", exception.message);
+      if (exception instanceof Locked) return error(403, "forbidden", exception.message);
       throw exception;
     }
 

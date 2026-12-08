@@ -20,11 +20,12 @@ final readonly class UpdateAppRow
      */
     public function handle(AppTableData $table, int $id, array $data): array
     {
-        if (! $table->access->allowsWrites()) {
+        if (! $table->access()->allowsWrites()) {
             throw AppTableReadOnly::named($table->name);
         }
 
-        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns));
+        $data = $this->withoutUnchangedLockedColumns($table, $id, $data);
+        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns()));
 
         if ($locked !== []) {
             throw AppForbidden::managerColumns($table->name, $locked);
@@ -35,5 +36,31 @@ final readonly class UpdateAppRow
         }
 
         return $this->store->update($table, $id, $data) ?? throw AppRowNotFound::in($table->name, $id);
+    }
+
+    /**
+     * A form that sends the whole row back repeats the manager columns as they are: that is no
+     * write, so it is not refused.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withoutUnchangedLockedColumns(AppTableData $table, int $id, array $data): array
+    {
+        $locked = array_intersect(array_keys($data), $table->lockedColumns());
+
+        if ($locked === []) {
+            return $data;
+        }
+
+        $stored = $this->store->find($table, $id) ?? throw AppRowNotFound::in($table->name, $id);
+
+        foreach ($locked as $column) {
+            if ($this->store->sameValue($stored[$column] ?? null, $data[$column])) {
+                unset($data[$column]);
+            }
+        }
+
+        return $data;
     }
 }

@@ -124,3 +124,14 @@ it('refuses a role name too long to be assigned', function (): void {
     expect(fn () => AppManifestData::fromJson('{"roles": {"'.str_repeat('a', 41).'": "x"}}'))
         ->toThrow(InvalidAppManifest::class, 'up to 40');
 });
+
+it('lets the built-in admin role manage a table', function (): void {
+    $manifest = AppManifestData::fromJson('{"tables": {"t": {"access": "per-user", "managedBy": "admin", "managerColumns": ["status"]}}}');
+
+    expect($manifest->table('t')->managedBy)->toBe(['admin']);
+});
+
+it('keeps updated_by out of the manager columns', function (): void {
+    expect(fn () => AppManifestData::fromJson('{"roles": {"ti": "TI"}, "tables": {"t": {"access": "per-user", "managedBy": "ti", "managerColumns": ["updated_by"]}}}'))
+        ->toThrow(InvalidAppManifest::class, '"updated_by" is filled by the platform');
+});

@@ -22,11 +22,11 @@ A plataforma diz quem a pessoa é; o app diz o que cada um pode; o gateway aplic
   - Cada atribuição guarda quem atribuiu e quando.
 - **`pb.roles`.** `list()`, `assign(titular, papel, escopo?)`, `revoke(...)` e `groups()`. Só quem tem `admin` no app atribui ou revoga; os outros recebem 403. `pb.user.me()` devolve `roles`, contando os vindos por grupo. Ter papel não dá acesso ao app (isso continua sendo o "Acesso ao app" do projeto); quando o titular não pode abrir o app, a resposta avisa com `canOpen: false`.
 - **Regras por tabela, aplicadas no gateway.** O gateway aplica as regras nas operações da tabela e nas views temporárias das queries, os mesmos pontos onde já filtra `owner_id`.
-  - `managedBy` numa tabela `per-user`: quem tem o papel lê e altera todas as linhas, mas não apaga nem cria em nome de outro.
-  - `managerColumns`: só quem tem o papel escreve nessas colunas, também ao criar a linha (as outras pessoas ficam com o valor padrão da migration). Mandar um valor nelas sem o papel dá 403.
+  - `managedBy` numa tabela `per-user`: quem tem o papel (um declarado ou o `admin`) lê e altera todas as linhas, mas não apaga nem cria em nome de outro.
+  - `managerColumns`: só quem tem o papel escreve nessas colunas, também ao criar a linha (as outras pessoas ficam com o valor padrão da migration). Mandar um valor diferente do atual sem o papel dá 403; repetir o valor que já está lá (um formulário que reenvia a linha inteira) não é escrita e passa.
   - Em tabela `shared`, `managerColumns` só reserva colunas, porque todos já leem e escrevem todas as linhas.
   - Entradas de `managedBy` com condição: `match` compara uma coluna da linha com `user.<campo>` (perfil) ou `scope.<campo>` (escopo da atribuição). É JSON fixo, sem linguagem de expressão. Uma entrada só com `match`, sem papel, atende "o gestor direto aprova" (`{"match": {"gestor_email": "user.email"}}`). Uma pessoa pode ter o mesmo papel com vários escopos.
-- **Rastro.** A coluna `updated_by INTEGER` é preenchida pela plataforma em toda tabela que a tem, e é obrigatória nas tabelas com `managedBy` (o build recusa sem ela). Não é obrigatória nas outras, para não quebrar o build dos apps que já existem.
+- **Rastro.** Nas tabelas com `managedBy`, a coluna `updated_by INTEGER` é obrigatória (o build recusa sem ela) e é a plataforma que a preenche com quem alterou a linha; o app não escreve nela. Nas outras tabelas, `updated_by` é uma coluna comum do app: a plataforma não mexe, para não sobrescrever o que um app que já existe guarda nela.
 - **Saída de emergência.** Em Mais → Papéis, o dono do projeto vê e muda as atribuições de cada ambiente sem depender da tela do app.
 - **Agente.** Uma skill `permissions`, sempre disponível, ensina papéis, regras e a tela de permissões do app. O front pode esconder telas pelo `me.roles`, mas a segurança vem das regras.
 - **Fases.** 0: perfil. 1: papéis, atribuições, `managedBy` e `managerColumns` em `per-user`, `updated_by`, Mais → Papéis, skill e eval. 2: `managerColumns` em `shared`. 3: `match`, entradas sem papel, escopo e eval.
@@ -37,4 +37,4 @@ A plataforma diz quem a pessoa é; o app diz o que cada um pode; o gateway aplic
 - As regras com `match` só funcionam se os valores baterem exatamente: o app deve gravar o setor vindo do perfil ou de uma lista fixa, nunca de texto livre.
 - O perfil vale a partir do próximo login: uma mudança no Entra não chega antes disso, e o perfil é tão bom quanto o cadastro do Entra.
 - Cada leitura e escrita do gateway resolve os papéis da pessoa (diretos e por grupo) antes de aplicar as regras.
-- Tabelas sem `updated_by` não guardam quem alterou a linha; o app que quiser o rastro só precisa criar a coluna.
+- Só as tabelas gerenciadas guardam quem alterou a linha.

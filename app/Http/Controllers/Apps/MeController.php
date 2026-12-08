@@ -23,7 +23,7 @@ final class MeController
             'jobTitle' => $context->user->job_title,
             'office' => $context->user->office_location,
             'managerEmail' => $context->user->manager_email,
-            'roles' => $context->roles,
+            'roles' => $context->roles(),
         ]);
     }
 }

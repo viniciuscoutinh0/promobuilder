@@ -16,25 +16,46 @@ use App\Models\Project;
 final readonly class AppTableData
 {
     /**
-     * @param  bool  $managed  the user holds a role that manages this per-user table: reads and changes every row (ADR 0013)
-     * @param  list<string>  $lockedColumns  columns this user may not write, kept for the managers
+     * @param  bool  $managed  the user holds a role that manages this table: reads and changes every row (ADR 0013)
      */
     public function __construct(
         public Project $project,
         public AppEnvironment $environment,
         public string $name,
-        public TableAccess $access,
+        public AppTableRulesData $rules,
         public int $userId,
         public AppTableSchemaData $schema,
         public bool $managed = false,
-        public array $lockedColumns = [],
     ) {}
+
+    public function access(): TableAccess
+    {
+        return $this->rules->access;
+    }
 
     /**
      * Whether reads and changes are limited to the user's own rows.
      */
     public function onlyOwnRows(): bool
     {
-        return $this->access === TableAccess::PerUser && ! $this->managed;
+        return $this->access() === TableAccess::PerUser && ! $this->managed;
+    }
+
+    /**
+     * Columns this user may not write: the managers keep them.
+     *
+     * @return list<string>
+     */
+    public function lockedColumns(): array
+    {
+        return $this->managed ? [] : $this->rules->managerColumns;
+    }
+
+    /**
+     * Whether the platform keeps who changed each row in updated_by: tables a role manages.
+     */
+    public function tracksChanges(): bool
+    {
+        return $this->rules->managedBy !== [];
     }
 }

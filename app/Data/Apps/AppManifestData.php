@@ -281,7 +281,7 @@ final readonly class AppManifestData
         }
 
         foreach ($managedBy as $role) {
-            if (! is_string($role) || ! array_key_exists($role, $roles)) {
+            if (! is_string($role) || ($role !== self::ADMIN_ROLE && ! array_key_exists($role, $roles))) {
                 throw InvalidAppManifest::because("Table \"{$table}\" is managed by \"".(is_string($role) ? $role : json_encode($role)).'", a role the app does not declare under "roles".');
             }
         }
@@ -291,7 +291,7 @@ final readonly class AppManifestData
                 throw InvalidAppManifest::because("Table \"{$table}\": Invalid column name \"".(is_string($column) ? $column : json_encode($column)).'" in "managerColumns".');
             }
 
-            if (AppSchemaRules::isSystemColumn($column)) {
+            if (AppSchemaRules::isSystemColumn($column) || $column === AppSchemaRules::UPDATED_BY) {
                 throw InvalidAppManifest::because("Table \"{$table}\": \"{$column}\" is filled by the platform and cannot be in \"managerColumns\".");
             }
         }

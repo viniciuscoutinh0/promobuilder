@@ -9,6 +9,7 @@ use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\CompiledQueryData;
 use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppTableData;
+use App\Data\Apps\AppTableRulesData;
 use App\Data\Apps\RowsPageData;
 use App\Enums\AppEnvironment;
 use App\Enums\TableAccess;
@@ -47,9 +48,8 @@ final class AppTableStore
     public function appTable(AppContextData $context, string $name): AppTableData
     {
         $rules = $context->manifest->table($name) ?? throw AppTableNotDeclared::named($name);
-        $managed = $rules->isManagedBy($context->roles);
 
-        return $this->table($context->project, $context->environment, $name, $rules->access, $context->user->id, $managed, $managed ? [] : $rules->managerColumns);
+        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id, $rules->isManagedBy($context->roles()));
     }
 
     /**
@@ -57,7 +57,7 @@ final class AppTableStore
      */
     public function panelTable(Project $project, AppEnvironment $environment, string $name, User $user): AppTableData
     {
-        return $this->table($project, $environment, $name, TableAccess::Shared, $user->id);
+        return $this->table($project, $environment, $name, new AppTableRulesData(TableAccess::Shared), $user->id);
     }
 
     public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
@@ -139,7 +139,7 @@ final class AppTableStore
     public function delete(AppTableData $table, int $id): bool
     {
         // Managing a table is reading and changing every row, never deleting someone else's.
-        [$conditions, $bindings] = $table->access === TableAccess::PerUser ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
+        [$conditions, $bindings] = $table->access() === TableAccess::PerUser ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
         $conditions[] = '"id" = ?';
 
         return $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): bool {
@@ -170,7 +170,7 @@ final class AppTableStore
 
             $ownRowsOnly = array_filter(
                 $context->manifest->perUserTables(),
-                fn (string $table): bool => ! ($context->manifest->table($table)?->isManagedBy($context->roles) ?? false),
+                fn (string $table): bool => ! ($context->manifest->table($table)?->isManagedBy($context->roles()) ?? false),
             );
 
             foreach (array_intersect($ownRowsOnly, $existing) as $table) {
@@ -210,16 +210,13 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    /**
-     * @param  list<string>  $lockedColumns
-     */
-    private function table(Project $project, AppEnvironment $environment, string $name, TableAccess $access, int $userId, bool $managed = false, array $lockedColumns = []): AppTableData
+    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, bool $managed = false): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $access, $userId, $schema, $managed, $lockedColumns);
+        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $managed);
     }
 
     /**
@@ -227,7 +224,7 @@ final class AppTableStore
      */
     private function changedBy(AppTableData $table): array
     {
-        return in_array(AppSchemaRules::UPDATED_BY, $table->schema->columnNames(), true) ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
+        return $table->tracksChanges() ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
     }
 
     /**
@@ -252,6 +249,16 @@ final class AppTableStore
     private function whereClause(array $conditions): string
     {
         return RowConditions::where($conditions);
+    }
+
+    /**
+     * Whether a value the app sends is what the column already holds, once stored the same way.
+     */
+    public function sameValue(mixed $stored, mixed $sent): bool
+    {
+        $sent = $this->storable(['value' => $sent])['value'];
+
+        return $stored === null || $sent === null ? $stored === $sent : (string) $stored === (string) $sent;
     }
 
     /**

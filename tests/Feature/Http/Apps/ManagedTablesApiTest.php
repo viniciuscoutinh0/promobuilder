@@ -26,13 +26,17 @@ function licenceRequestsApp(): array
     $project = Project::factory()->create();
     Version::factory()->for($project)->create(['number' => 1, 'app_config' => [
         'roles' => ['aprovador' => 'TI'],
-        'tables' => ['solicitacoes' => ['access' => 'per-user', 'managedBy' => ['aprovador'], 'managerColumns' => ['status', 'parecer']]],
+        'tables' => [
+            'solicitacoes' => ['access' => 'per-user', 'managedBy' => ['aprovador'], 'managerColumns' => ['status', 'parecer']],
+            'notas' => ['access' => 'per-user'],
+        ],
         'queries' => ['todas' => ['sql' => 'SELECT id, titulo FROM solicitacoes ORDER BY id', 'params' => []]],
     ]]);
     $db = app(AppDatabase::class)->connect($project, AppEnvironment::Preview);
     app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_solicitacoes.sql', <<<'SQL'
         CREATE TABLE solicitacoes (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, titulo TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'enviada', parecer TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+        CREATE TABLE notas (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by TEXT, texto TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
         SQL)]);
 
     $requester = User::factory()->create(['email' => 'ana@promofarma.com.br']);
@@ -102,4 +106,23 @@ it('ignores an updated_by the app sends', function (): void {
     asApp($project, $requester)->postJson(apiUrl($project, '/db/tables/solicitacoes'), ['data' => ['titulo' => 'Claude', 'updated_by' => 999]])
         ->assertCreated()
         ->assertJsonPath('updated_by', $requester->id);
+});
+
+it('lets the requester send back the decision columns unchanged', function (): void {
+    [$project, $requester] = licenceRequestsApp();
+    $row = asApp($project, $requester)->postJson(apiUrl($project, '/db/tables/solicitacoes'), ['data' => ['titulo' => 'Claude']])->json();
+
+    asApp($project, $requester)->patchJson(apiUrl($project, "/db/tables/solicitacoes/{$row['id']}"), ['data' => ['titulo' => 'Claude Pro', 'status' => 'enviada', 'parecer' => null]])
+        ->assertOk()
+        ->assertJsonPath('titulo', 'Claude Pro');
+    asApp($project, $requester)->patchJson(apiUrl($project, "/db/tables/solicitacoes/{$row['id']}"), ['data' => ['status' => 'aprovada']])
+        ->assertForbidden();
+});
+
+it('leaves updated_by to the app in tables no role manages', function (): void {
+    [$project, $requester] = licenceRequestsApp();
+
+    asApp($project, $requester)->postJson(apiUrl($project, '/db/tables/notas'), ['data' => ['texto' => 'x', 'updated_by' => 'Ana']])
+        ->assertCreated()
+        ->assertJsonPath('updated_by', 'Ana');
 });

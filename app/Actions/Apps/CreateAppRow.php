@@ -19,11 +19,11 @@ final readonly class CreateAppRow
      */
     public function handle(AppTableData $table, array $data): array
     {
-        if (! $table->access->allowsWrites()) {
+        if (! $table->access()->allowsWrites()) {
             throw AppTableReadOnly::named($table->name);
         }
 
-        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns));
+        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns()));
 
         if ($locked !== []) {
             throw AppForbidden::managerColumns($table->name, $locked);
