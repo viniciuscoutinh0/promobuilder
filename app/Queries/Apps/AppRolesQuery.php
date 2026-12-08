@@ -11,6 +11,7 @@ use App\Models\AppRoleAssignment;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 /**
@@ -20,24 +21,13 @@ use Illuminate\Support\Collection;
 final class AppRolesQuery
 {
     /**
-     * @return list<string> the roles the person holds, admin first, then in the order the app declares them
-     */
-    public function held(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user): array
-    {
-        return array_keys($this->grants($project, $environment, $manifest, $user));
-    }
-
-    /**
      * The roles the person holds, each with the scopes of its assignments (null: the whole table).
      *
      * @return array<string, list<array<string, string>|null>> admin first, then in the order the app declares them
      */
     public function grants(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user): array
     {
-        $scopes = $this->assignments($project, $environment)
-            ->where(fn (Builder $holder) => $holder
-                ->where('email', mb_strtolower($user->email))
-                ->orWhereIn('group_id', $user->groups()->select('groups.id')))
+        $scopes = $this->heldBy($this->assignments($project, $environment), $user)
             ->get(['role', 'scope'])
             ->groupBy('role')
             ->map(fn (Collection $assignments): array => $assignments->map(fn (AppRoleAssignment $assignment): ?array => $assignment->scopeValues())->unique()->values()->all());
@@ -57,9 +47,10 @@ final class AppRolesQuery
         return $grants;
     }
 
-    public function holds(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user, string $role): bool
+    public function isAdmin(Project $project, AppEnvironment $environment, User $user): bool
     {
-        return in_array($role, $this->held($project, $environment, $manifest, $user), true);
+        return $user->id === $project->owner_id
+            || $this->heldBy($this->assignments($project, $environment), $user)->where('role', AppManifestData::ADMIN_ROLE)->exists();
     }
 
     /**
@@ -105,11 +96,22 @@ final class AppRolesQuery
     }
 
     /**
-     * @return Builder<AppRoleAssignment>
+     * @return HasMany<AppRoleAssignment, Project>
      */
-    public function assignments(Project $project, AppEnvironment $environment): Builder
+    public function assignments(Project $project, AppEnvironment $environment): HasMany
     {
-        return AppRoleAssignment::query()->whereBelongsTo($project)->where('environment', $environment);
+        return $project->appRoleAssignments()->where('environment', $environment);
+    }
+
+    /**
+     * @param  HasMany<AppRoleAssignment, Project>  $assignments
+     * @return HasMany<AppRoleAssignment, Project>
+     */
+    private function heldBy(HasMany $assignments, User $user): HasMany
+    {
+        return $assignments->where(fn (Builder $holder) => $holder
+            ->where('email', mb_strtolower($user->email))
+            ->orWhereIn('group_id', $user->groups()->select('groups.id')));
     }
 
     /**

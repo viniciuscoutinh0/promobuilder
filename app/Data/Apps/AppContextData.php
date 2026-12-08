@@ -23,8 +23,6 @@ final readonly class AppContextData
     ) {}
 
     /**
-     * The app's roles the user holds here (ADR 0013).
-     *
      * @return list<string>
      */
     public function roles(): array

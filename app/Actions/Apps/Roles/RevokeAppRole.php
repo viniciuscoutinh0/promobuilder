@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps\Roles;
 
-use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
 use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
@@ -21,9 +20,9 @@ final readonly class RevokeAppRole
 {
     public function __construct(private AppRolesQuery $roles) {}
 
-    public function handle(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $actor, string $role, AppRoleHolderData $holder, ?AppRoleScopeData $scope = null): void
+    public function handle(Project $project, AppEnvironment $environment, User $actor, string $role, AppRoleHolderData $holder, ?AppRoleScopeData $scope = null): void
     {
-        if (! $this->roles->holds($project, $environment, $manifest, $actor, AppManifestData::ADMIN_ROLE)) {
+        if (! $this->roles->isAdmin($project, $environment, $actor)) {
             throw AppForbidden::notAppAdmin();
         }
 

@@ -252,9 +252,6 @@ final class AppTableStore
         return [$conditions, $bindings];
     }
 
-    /**
-     * Whether the user manages this row through a condition of the table's rules.
-     */
     public function managesRow(AppTableData $table, int $id): bool
     {
         $filter = $table->policy->managedRowsFilter();

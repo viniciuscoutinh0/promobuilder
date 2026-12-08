@@ -1,11 +1,16 @@
 {
-    "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id \"me\" is the signed-in user. Errors compare only the code.",
+    "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id and updated_by \"me\" are the signed-in user, who holds only admin. Errors compare only the code.",
     "seed": {
+        "roles": { "gerente": "Decide os pedidos" },
+        "tableRules": { "requests": { "managedBy": ["gerente"], "managerColumns": ["status"] } },
         "tables": {
             "products": [
                 { "id": 2, "name": "Vitamina C", "price": 2550, "active": 1, "tags": null, "note": null },
                 { "id": 3, "name": "Protetor", "price": 5990, "active": 0, "tags": "[\"sol\"]", "note": "x" },
                 { "id": 1, "name": "Dipirona", "price": 990, "active": 1, "tags": null, "note": "y" }
+            ],
+            "requests": [
+                { "id": 1, "title": "Notebook", "status": "open" }
             ]
         },
         "datasets": {
@@ -161,6 +166,30 @@
             "request": { "method": "POST", "path": "/queries/nada", "body": { "params": {} } },
             "status": 403,
             "code": "not_granted"
+        },
+        {
+            "name": "files a row of a managed table without its manager column, and keeps who changed it",
+            "request": { "method": "POST", "path": "/db/tables/requests", "body": { "data": { "title": "Monitor", "updated_by": 999 } } },
+            "status": 201,
+            "body": { "id": 2, "owner_id": "me", "updated_by": "me", "title": "Monitor", "status": null }
+        },
+        {
+            "name": "refuses a manager column on create without the role",
+            "request": { "method": "POST", "path": "/db/tables/requests", "body": { "data": { "title": "Monitor", "status": "done" } } },
+            "status": 403,
+            "code": "forbidden"
+        },
+        {
+            "name": "refuses changing a manager column without the role",
+            "request": { "method": "PATCH", "path": "/db/tables/requests/1", "body": { "data": { "status": "done" } } },
+            "status": 403,
+            "code": "forbidden"
+        },
+        {
+            "name": "accepts a manager column sent back unchanged",
+            "request": { "method": "PATCH", "path": "/db/tables/requests/1", "body": { "data": { "title": "Notebook Pro", "status": "open" } } },
+            "status": 200,
+            "body": { "id": 1, "owner_id": "me", "updated_by": "me", "title": "Notebook Pro", "status": "open" }
         }
     ]
 }

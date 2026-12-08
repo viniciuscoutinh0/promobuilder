@@ -45,7 +45,7 @@ final class AppRoleController
     public function revoke(AppRoleRequest $request, RevokeAppRole $revoke): Response
     {
         $context = $this->context($request);
-        $revoke->handle($context->project, $context->environment, $context->manifest, $context->user, $request->role(), $request->holder(), $request->scope());
+        $revoke->handle($context->project, $context->environment, $context->user, $request->role(), $request->holder(), $request->scope());
 
         return response()->noContent();
     }

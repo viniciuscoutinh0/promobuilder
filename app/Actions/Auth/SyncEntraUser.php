@@ -15,8 +15,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Finds or creates the platform user for an Entra ID login. A new person may create projects
  * and gets the initial nakanos; later logins keep what the admin set. The profile follows Entra
- * on every login. Pending invitations to
- * the person's email become memberships.
+ * on every login. Pending invitations to the person's email become memberships.
  */
 final readonly class SyncEntraUser
 {

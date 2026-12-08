@@ -26,7 +26,7 @@ The platform signs people in; the app says what each one may do, and the gateway
 
 - Role names: lowercase letters, digits and `_`, up to 40 characters, with a description of who holds it. `admin` is built in (never declare it): its holders give and take the app's roles, and the project owner always holds it. `admin` may also be used in `managedBy`.
 - `managedBy` (a role or a list of roles) on a `per-user` table: everyone else still sees and changes only the rows they created; holders of the role read and change every row. Nobody deletes or creates rows in someone else's name.
-- On a `shared` table (everyone already reads and changes every row), `managedBy` comes with `managerColumns` and only reserves those columns: everyone edits a product, only `gerente` changes its price. `read-only` tables cannot be managed.
+- On a `shared` table (everyone already reads and changes every row), `managedBy` comes with `managerColumns` and only reserves those columns: everyone edits a product, only `gerente` changes its price. Only the row's creator or a manager of every row deletes it. `read-only` tables cannot be managed.
 - `managerColumns`: only holders of the role write them, also when the row is created. For everyone else the column keeps the migration's DEFAULT, so give each one a DEFAULT (`status TEXT NOT NULL DEFAULT 'enviada'`). Sending a different value without the role answers 403; sending the value already stored passes.
 - A table with `managedBy` must have `updated_by INTEGER` in its migration: the platform fills it with who changed the row last. Never write it from the app.
 
@@ -96,7 +96,7 @@ const isAdmin = me.roles.includes("admin");
 Every app with roles has a "Pessoas e permissões" screen, shown only to holders of `admin`:
 
 ```ts
-const roles = await pb.roles.list();   // [{ name, description, holders: [{ email, groupId, groupName, owner, canOpen }] }]
+const roles = await pb.roles.list();   // [{ name, description, holders: [{ email, groupId, groupName, scope, owner, canOpen }] }]
 const groups = await pb.roles.groups(); // [{ id, name }] groups of the company
 await pb.roles.assign({ email: "ana@promofarma.com.br" }, "aprovador");
 await pb.roles.assign({ groupId: groups[0].id }, "aprovador"); // everyone in the group

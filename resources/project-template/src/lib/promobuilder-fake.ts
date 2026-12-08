@@ -11,7 +11,8 @@
 // It answers like the platform's gateway (the platform checks it against the real one): the same
 // page sizes and order, booleans stored as 0/1 and lists or objects as JSON text, id/owner_id/dates filled
 // by the platform, the same filter operators and the same error codes. The columns of a table or
-// dataset are those of its seeded rows; tables seeded with no rows accept any column.
+// dataset are those of its seeded rows; tables seeded with no rows accept any column. The migrations'
+// DEFAULTs are not known here: a column left out of a new row is null.
 //
 // The test setup restores fetch after each test.
 import type { AppRole, DatasetOperator, Group, ListPage, Operator, RoleHolder, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";

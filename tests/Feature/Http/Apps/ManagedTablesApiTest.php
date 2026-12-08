@@ -6,6 +6,7 @@ use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
 use App\Models\AppRoleAssignment;
+use App\Models\Group;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
@@ -145,10 +146,12 @@ it('lets everyone change a shared table but keeps its manager columns for the ro
     }
     AppRoleAssignment::factory()->for($project)->create(['role' => 'gerente', 'email' => 'bia@promofarma.com.br']);
 
+    asApp($project, $ana)->postJson(apiUrl($project, '/db/tables/precos'), ['data' => ['produto' => 'Dorflex', 'preco' => 990]])->assertForbidden();
     $id = asApp($project, $ana)->postJson(apiUrl($project, '/db/tables/precos'), ['data' => ['produto' => 'Dipirona']])->assertCreated()->json('id');
 
     asApp($project, $bia)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['produto' => 'Dipirona 1g']])->assertOk();
     asApp($project, $ana)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['preco' => 990]])->assertForbidden();
+    asApp($project, $ana)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['produto' => 'Dipirona 500mg', 'preco' => 0]])->assertOk();
     asApp($project, $bia)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['preco' => 990]])
         ->assertOk()->assertJsonPath('preco', 990)->assertJsonPath('updated_by', $bia->id);
 });
@@ -230,11 +233,41 @@ it('gives nothing to a manager whose profile lacks the value', function (): void
     asApp($project, $bia)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(0, 'data');
 });
 
-it('still shows the requester only their own requests', function (): void {
+it('gives a condition of a role nothing to someone of the same department without it', function (): void {
     [$project, $requester] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'user.department']]]);
+    $bruno = memberWith($project, ['email' => 'bruno@promofarma.com.br', 'department' => 'Compras']);
+    $id = asApp($project, $bruno)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['setor' => 'Compras']])->json('id');
 
     asApp($project, $requester)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(3, 'data');
+    asApp($project, $requester)->getJson(apiUrl($project, "/db/tables/pedidos/{$id}"))->assertNotFound();
     asApp($project, $requester)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertForbidden();
+});
+
+it('gives the role to the members of a group it is assigned to', function (): void {
+    [$project] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'user.department']]]);
+    $bia = memberWith($project, ['email' => 'bia@promofarma.com.br', 'department' => 'Compras']);
+    $group = Group::factory()->create();
+    $bia->groups()->attach($group);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => null, 'group_id' => $group->id]);
+
+    asApp($project, $bia)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(1, 'data');
+    asApp($project, $bia)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertOk();
+});
+
+it('lets the project owner manage a table the built-in admin role manages', function (): void {
+    [$project] = departmentRequestsApp(['admin']);
+
+    asApp($project, $project->owner)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(3, 'data');
+    asApp($project, $project->owner)->patchJson(apiUrl($project, '/db/tables/pedidos/2'), ['data' => ['status' => 'aprovado']])->assertOk();
+});
+
+it('keeps a quote in a scope value from reaching other rows in queries', function (): void {
+    [$project, $requester] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'scope.setor']]]);
+    asApp($project, $requester)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['setor' => "D'Ávila"]])->assertCreated();
+    $bia = memberWith($project, ['email' => 'bia@promofarma.com.br']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => 'bia@promofarma.com.br', 'scope' => json_encode(['setor' => "D'Ávila"], JSON_UNESCAPED_UNICODE)]);
+
+    asApp($project, $bia)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonPath('data', [['setor' => "D'Ávila"]]);
 });
 
 it('never lets a person manage their own rows through a condition', function (): void {
@@ -302,4 +335,17 @@ it('lets a viewer read every row, or the rows they match, and change none', func
     asApp($project, $ti)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonCount(3, 'data');
     asApp($project, $ti)->patchJson(apiUrl($project, '/db/tables/pedidos/2'), ['data' => ['status' => 'aprovado']])->assertNotFound();
     asApp($project, $ti)->deleteJson(apiUrl($project, '/db/tables/pedidos/2'))->assertNotFound();
+});
+
+it('lets a viewer through a condition read only the rows they match', function (): void {
+    [$project] = departmentRequestsApp(['gestor']);
+    $version = $project->versions()->sole();
+    $config = $version->app_config;
+    $config['tables']['pedidos']['viewedBy'] = [['match' => ['setor' => 'user.department']]];
+    $version->update(['app_config' => $config]);
+    $carla = memberWith($project, ['email' => 'carla@promofarma.com.br', 'department' => 'Logística']);
+
+    asApp($project, $carla)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.setor', 'Logística');
+    asApp($project, $carla)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonPath('data', [['setor' => 'Logística']]);
+    asApp($project, $carla)->patchJson(apiUrl($project, '/db/tables/pedidos/3'), ['data' => ['status' => 'aprovado']])->assertNotFound();
 });

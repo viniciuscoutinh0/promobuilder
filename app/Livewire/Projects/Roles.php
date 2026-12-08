@@ -42,7 +42,6 @@ final class Roles extends Component
 
     public string $role = '';
 
-    /** "email" or "group". */
     public string $holder = 'email';
 
     public string $email = '';
@@ -151,7 +150,7 @@ final class Roles extends Component
         }
 
         $holder = $groupId !== null ? AppRoleHolderData::group($groupId) : AppRoleHolderData::email((string) $email);
-        $revoke->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $role, $holder, AppRoleScopeData::fromInput($scope));
+        $revoke->handle($this->project, $this->selectedEnvironment(), $this->owner(), $role, $holder, AppRoleScopeData::fromInput($scope));
 
         unset($this->roles, $this->inactive);
         Flux::toast('Papel retirado.');

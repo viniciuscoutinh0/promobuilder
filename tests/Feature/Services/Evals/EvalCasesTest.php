@@ -65,6 +65,7 @@ it('rejects a case file that is not a valid case', function (string $contents): 
     'no prompts' => ["name: Vendas\nprompts: []\n"],
     'prompt not text' => ["name: Vendas\nprompts: [{a: b}]\n"],
     'expectation not a list' => ["name: Vendas\nprompts: [Crie]\nexpect:\n  contains: Vendas\n"],
+    'absent not a regex' => ["name: Vendas\nprompts: [Crie]\nexpect:\n  absent: ['/[unclosed/']\n"],
 ]);
 
 it('ships only valid cases', function (): void {

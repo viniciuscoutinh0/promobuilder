@@ -140,6 +140,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<AppRoleAssignment, $this>
+     */
+    public function appRoleAssignments(): HasMany
+    {
+        return $this->hasMany(AppRoleAssignment::class);
+    }
+
+    /**
      * @return BelongsToMany<Group, $this>
      */
     public function appGroups(): BelongsToMany
