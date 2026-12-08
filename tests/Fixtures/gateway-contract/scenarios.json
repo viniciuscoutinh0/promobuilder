@@ -2,7 +2,10 @@
     "_comment": "Requests of the template SDK and the answers the real gateway gives them. tests/Feature/Http/Apps/GatewayContractTest.php runs every scenario against the gateway and against resources/project-template/src/lib/promobuilder-fake.ts (through run-fake.mjs): both must answer as written here. Rows leave out created_at and updated_at; owner_id and updated_by \"me\" are the signed-in user, who holds only admin and owns every seeded row without an owner_id. Errors compare only the code.",
     "seed": {
         "roles": { "gerente": "Decide os pedidos" },
-        "tableRules": { "requests": { "managedBy": ["gerente"], "managerColumns": ["status"] } },
+        "tableRules": {
+            "requests": { "managedBy": ["gerente"], "managerColumns": ["status"] },
+            "tickets": { "access": "per-user", "managedBy": ["admin"] }
+        },
         "tables": {
             "products": [
                 { "id": 2, "name": "Vitamina C", "price": 2550, "active": 1, "tags": null, "note": null },
@@ -12,6 +15,9 @@
             "requests": [
                 { "id": 1, "title": "Notebook", "status": "open" },
                 { "id": 5, "owner_id": 999999, "title": "Cadeira", "status": "open" }
+            ],
+            "tickets": [
+                { "id": 1, "owner_id": 999999, "title": "Impressora" }
             ]
         },
         "datasets": {
@@ -199,6 +205,12 @@
             "code": "not_found"
         },
         {
+            "name": "refuses deleting someone else's row of a per-user table even to a manager of every row",
+            "request": { "method": "DELETE", "path": "/db/tables/tickets/1" },
+            "status": 404,
+            "code": "not_found"
+        },
+        {
             "name": "deletes a row of a managed shared table the person created",
             "request": { "method": "DELETE", "path": "/db/tables/requests/1" },
             "status": 204,
@@ -219,6 +231,12 @@
         {
             "name": "refuses a role for an email outside the company",
             "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "ana@gmail.com" } },
+            "status": 422,
+            "code": "invalid"
+        },
+        {
+            "name": "refuses a scope longer than its column",
+            "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "ana@promofarma.com.br", "scope": { "a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "b": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "c": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" } } },
             "status": 422,
             "code": "invalid"
         },

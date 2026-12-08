@@ -32,6 +32,8 @@ export type FakeSeed = {
   companyDomains?: string[];
   /** Rules of app.config.json for tables a role manages: only its holders write managerColumns. */
   tableRules?: Record<string, {
+    /** As in app.config.json; "shared" when left out. Only deletes follow it here. */
+    access?: "shared" | "per-user";
     managedBy?: (string | { role?: string; match?: Record<string, string> })[];
     /** Read-only reach is not modeled: seed the rows the screen shows. */
     viewedBy?: (string | { role?: string; match?: Record<string, string> })[];
@@ -103,7 +105,8 @@ function scopeOf(input: unknown): Record<string, string> | null | undefined {
   const valid = entries.every(([key, value]) =>
     /^[a-z][a-z0-9_]{0,62}$/.test(key) && typeof value === "string" && value.trim() !== "" && [...value].length <= 100);
   if (!valid) return undefined;
-  return Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => [key, (value as string).trim()]));
+  const scope = Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => [key, (value as string).trim()]));
+  return JSON.stringify(scope).length > 255 ? undefined : scope;
 }
 
 let active: FakeBackend | null = null;
@@ -229,7 +232,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
         const groupId = typeof body?.groupId === "number" ? body.groupId : null;
         const scope = scopeOf(body?.scope);
-        if (scope === undefined) throw new Invalid("scope must map up to 5 column names to texts of up to 100 characters.");
+        if (scope === undefined) throw new Invalid("scope must map up to 5 column names to texts of up to 100 characters, 255 in all.");
         const same = (holder: RoleHolder) =>
           !holder.owner && holder.email === email && holder.groupId === groupId && JSON.stringify(holder.scope) === JSON.stringify(scope);
         const role = roles.find((candidate) => candidate.name === body?.role);
@@ -264,8 +267,10 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
           return json(200, rows[index]);
         }
         if (method === "DELETE") {
-          // As the gateway: in a managed table only the creator or a manager of every row deletes.
-          if (managed(name) && !managesEveryRow(name) && rows[index].owner_id !== user.id) {
+          // As the gateway: nobody deletes someone else's row in a per-user table, and in a managed
+          // shared table only the creator or a manager of every row does.
+          const perUser = seed.tableRules?.[name]?.access === "per-user";
+          if ((perUser || (managed(name) && !managesEveryRow(name))) && rows[index].owner_id !== user.id) {
             return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
           }
           rows.splice(index, 1);

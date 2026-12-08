@@ -74,7 +74,7 @@ function contractShape(int $status, mixed $body, int $userId): mixed
 }
 
 /**
- * A project whose build declares the seeded roles and tables (shared, with the seeded rules) and
+ * A project whose build declares the seeded roles and tables (shared unless their rules say otherwise) and
  * that holds the seeded datasets. Its owner, the signed-in user, owns every seeded row without an owner_id.
  */
 function contractProject(array $seed): Project
@@ -92,7 +92,8 @@ function contractProject(array $seed): Project
     app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_tables.sql', 'CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, '
         .'name TEXT NOT NULL, price INTEGER, active INTEGER, tags TEXT, note TEXT, created_at TEXT, updated_at TEXT) STRICT; '
         .'CREATE TABLE requests (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, title TEXT NOT NULL, status TEXT, '
-        .'created_at TEXT, updated_at TEXT) STRICT;')]);
+        .'created_at TEXT, updated_at TEXT) STRICT; '
+        .'CREATE TABLE tickets (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, title TEXT NOT NULL, created_at TEXT, updated_at TEXT) STRICT;')]);
 
     foreach ($seed['tables'] as $table => $rows) {
         foreach ($rows as $row) {
