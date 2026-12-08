@@ -64,13 +64,14 @@ it('tests a provider, then puts it in use', function (): void {
         ->and(MailSettings::current()->mail_provider_id)->toBe($provider->id);
 });
 
-it('says when the test fails', function (): void {
-    fakeProviderMailer(new RuntimeException('Connection refused'));
+it('says when the test fails, with the reply of the provider', function (): void {
+    fakeProviderMailer(new RuntimeException('Sender address rejected: not owned by user'));
     $provider = MailProvider::factory()->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Emails::class)
         ->call('testProvider', $provider->id)
-        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['dataset']['variant'] === 'danger');
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['dataset']['variant'] === 'danger'
+            && str_contains($params['slots']['text'], 'Sender address rejected: not owned by user'));
 
     expect($provider->refresh()->tested_at)->toBeNull();
 });

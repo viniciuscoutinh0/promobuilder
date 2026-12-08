@@ -183,13 +183,13 @@
                 <flux:text class="mt-1">Seu retorno ajuda a IA a não repetir o problema neste projeto.</flux:text>
             </div>
 
-            <flux:radio.group wire:model="feedback.reason" label="Motivo">
+            <flux:radio.group wire:model="feedback.reason" label="Motivo" badge="Opcional">
                 @foreach ($feedbackReasons as $reason)
                     <flux:radio :value="$reason->value" :label="$reason->label()" />
                 @endforeach
             </flux:radio.group>
 
-            <flux:textarea wire:model="feedback.comment" label="Comentário (opcional)" rows="3"
+            <flux:textarea wire:model="feedback.comment" label="Comentário" badge="Opcional" rows="3"
                 placeholder="Ex.: o botão salvar não funciona no celular" maxlength="1000" />
 
             <div class="flex justify-end gap-2">

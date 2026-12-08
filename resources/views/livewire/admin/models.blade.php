@@ -148,10 +148,10 @@
 
             @php($driver = $providerForm->selectedDriver())
 
-            <flux:input wire:model="providerForm.api_key" type="password" :label="$driver->requiresKey() ? 'Chave da API' : 'Chave da API (opcional)'"
-                autocomplete="new-password" viewable :placeholder="$providerForm->providerId ? 'Manter a atual' : ''" />
+            <flux:input wire:model="providerForm.api_key" type="password" label="Chave da API" :badge="$providerForm->providerId || ! $driver->requiresKey() ? 'Opcional' : null"
+                :description="$providerForm->providerId ? 'Deixe vazio para manter a atual.' : null" autocomplete="new-password" viewable />
 
-            <flux:input wire:model="providerForm.url" type="url" :label="$driver->requiresUrl() ? 'URL' : 'URL (opcional)'" :placeholder="$driver->urlPlaceholder()" />
+            <flux:input wire:model="providerForm.url" type="url" label="URL" :badge="$driver->requiresUrl() ? null : 'Opcional'" :placeholder="$driver->urlPlaceholder()" />
 
             @if ($driver->hasApiVersion())
                 <flux:input wire:model="providerForm.api_version" label="Versão da API" placeholder="2025-04-01-preview" />

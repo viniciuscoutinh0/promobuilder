@@ -97,7 +97,7 @@ final class Emails extends Component
             $save->handle($provider, $data, $this->admin());
         } catch (MailProviderFailed $exception) {
             report($exception);
-            Flux::toast('Este provedor está em uso e não enviou o teste com essa mudança, que não foi salva. Veja o log para os detalhes.', heading: $data->name, variant: 'danger');
+            Flux::toast("Está em uso e não enviou o teste com essa mudança, que não foi salva. O provedor respondeu: {$exception->reply()}", heading: $data->name, variant: 'danger', duration: 15000);
 
             return;
         }
@@ -116,7 +116,7 @@ final class Emails extends Component
             $test->handle($provider, $this->admin());
         } catch (MailProviderFailed $exception) {
             report($exception);
-            Flux::toast('O teste não foi enviado. Veja o log para os detalhes.', heading: $provider->name, variant: 'danger');
+            Flux::toast("O teste não foi enviado. O provedor respondeu: {$exception->reply()}", heading: $provider->name, variant: 'danger', duration: 15000);
 
             return;
         }

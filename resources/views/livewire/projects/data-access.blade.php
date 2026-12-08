@@ -48,7 +48,7 @@
     <flux:modal name="data-request" class="w-full max-w-md">
         <form wire:submit="request" class="space-y-5">
             <flux:heading size="lg">Pedir acesso</flux:heading>
-            <flux:textarea wire:model="reason" label="Para que o app vai usar?" rows="3" placeholder="Listar os produtos ativos na tela de pedidos." />
+            <flux:textarea wire:model="reason" label="Para que o app vai usar?" badge="Opcional" rows="3" placeholder="Listar os produtos ativos na tela de pedidos." />
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost">Cancelar</flux:button>

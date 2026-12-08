@@ -78,7 +78,7 @@
         </flux:card.header>
         <flux:card.body class="p-4">
             <form wire:submit="saveSettings" class="space-y-4">
-                <flux:textarea wire:model="settingsForm.extra_domains" label="Domínios extras" rows="2" placeholder="fornecedor.com.br, parceiro.com"
+                <flux:textarea wire:model="settingsForm.extra_domains" label="Domínios extras" badge="Opcional" rows="2" placeholder="fornecedor.com.br, parceiro.com"
                     description="Separados por vírgula ou um por linha." />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <flux:input wire:model="settingsForm.daily_limit" type="number" min="1" label="Limite por dia, por projeto" />
@@ -97,36 +97,45 @@
         <form wire:submit="saveProvider" class="space-y-5">
             <flux:heading size="lg">{{ $providerForm->providerId ? 'Editar provedor' : 'Novo provedor' }}</flux:heading>
 
-            <flux:input wire:model="providerForm.name" label="Nome" placeholder="SMTP da casa" />
-
-            <flux:select variant="listbox" wire:model.live="providerForm.driver" label="Tipo">
-                @foreach ($drivers as $driver)
-                    <flux:select.option :value="$driver->value">{{ $driver->label() }}</flux:select.option>
-                @endforeach
-            </flux:select>
+            <div class="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                <flux:input wire:model="providerForm.name" label="Nome" placeholder="SMTP da casa" />
+                <flux:select variant="listbox" wire:model.live="providerForm.driver" label="Tipo">
+                    @foreach ($drivers as $driver)
+                        <flux:select.option :value="$driver->value">{{ $driver->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
 
             @php($driver = $providerForm->selectedDriver())
+            @php($editing = $providerForm->providerId !== null)
+
+            <flux:fieldset>
+                <flux:legend>Conta</flux:legend>
+                <div class="space-y-4">
+                    @if ($driver->usesHost())
+                        <div class="grid grid-cols-[1fr_7rem] gap-3">
+                            <flux:input wire:model="providerForm.host" label="Servidor" placeholder="smtp.promofarma.int" />
+                            <flux:input wire:model="providerForm.port" type="number" label="Porta" />
+                        </div>
+                        <flux:input wire:model="providerForm.username" label="Usuário" badge="Opcional" autocomplete="off" />
+                    @endif
+
+                    @if ($driver->usesAccessKey())
+                        <div class="grid grid-cols-[1fr_9rem] gap-3">
+                            <flux:input wire:model="providerForm.access_key_id" label="Access key id" autocomplete="off" />
+                            <flux:input wire:model="providerForm.region" label="Região" placeholder="sa-east-1" />
+                        </div>
+                    @endif
+
+                    <flux:input wire:model="providerForm.secret" type="password" :label="$driver->secretLabel()"
+                        :badge="$editing || ! $driver->requiresSecret() ? 'Opcional' : null"
+                        :description="$editing ? 'Deixe vazio para manter a atual.' : null"
+                        autocomplete="new-password" viewable />
+                </div>
+            </flux:fieldset>
 
             <flux:input wire:model="providerForm.from_address" type="email" label="Remetente" placeholder="noreply@promofarma.com.br"
-                description="Endereço de onde saem os e-mails de todos os apps. O nome que aparece é o do app." />
-
-            @if ($driver->usesHost())
-                <div class="grid grid-cols-[1fr_7rem] gap-3">
-                    <flux:input wire:model="providerForm.host" label="Servidor" placeholder="smtp.promofarma.int" />
-                    <flux:input wire:model="providerForm.port" type="number" label="Porta" />
-                </div>
-                <flux:input wire:model="providerForm.username" label="Usuário (opcional)" autocomplete="off" />
-            @endif
-
-            @if ($driver->usesAccessKey())
-                <div class="grid grid-cols-[1fr_9rem] gap-3">
-                    <flux:input wire:model="providerForm.access_key_id" label="Access key id" autocomplete="off" />
-                    <flux:input wire:model="providerForm.region" label="Região" placeholder="sa-east-1" />
-                </div>
-            @endif
-
-            <flux:input wire:model="providerForm.secret" type="password" :label="$driver->secretLabel().($driver->requiresSecret() ? '' : ' (opcional)')"
-                autocomplete="new-password" viewable :placeholder="$providerForm->providerId ? 'Manter a atual' : ''" />
+                description="De onde saem os e-mails de todos os apps. Precisa ser um endereço que a conta acima pode usar como remetente. O nome que aparece é o do app." />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

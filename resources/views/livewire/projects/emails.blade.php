@@ -42,28 +42,22 @@
                 </flux:callout>
             @endif
 
-            <div class="grid gap-4 sm:grid-cols-2">
-                <flux:card body="inset" variant="soft" size="sm">
-                    <flux:card.header>
-                        <flux:card.heading>Enviados hoje</flux:card.heading>
-                    </flux:card.header>
-                    <flux:card.body class="p-4 text-2xl font-semibold tabular-nums">
-                        {{ Illuminate\Support\Number::format($this->sentToday, locale: app()->getLocale()) }}
-                        <span class="text-sm font-normal text-zinc-500">de {{ Illuminate\Support\Number::format($this->settings->daily_limit, locale: app()->getLocale()) }}</span>
-                    </flux:card.body>
-                </flux:card>
-                <flux:card body="inset" variant="soft" size="sm">
-                    <flux:card.header>
-                        <flux:card.heading>Modelos</flux:card.heading>
-                    </flux:card.header>
-                    <flux:card.body class="p-4 text-2xl font-semibold tabular-nums">{{ count($this->templates) }}</flux:card.body>
-                </flux:card>
-            </div>
+            <flux:card body="inset" variant="soft" size="sm">
+                <flux:card.header>
+                    <flux:card.heading>Enviados hoje</flux:card.heading>
+                </flux:card.header>
+                <flux:card.body class="p-4 text-2xl font-semibold tabular-nums">
+                    {{ Illuminate\Support\Number::format($this->sentToday, locale: app()->getLocale()) }}
+                    <span class="text-sm font-normal text-zinc-500">de {{ Illuminate\Support\Number::format($this->settings->daily_limit, locale: app()->getLocale()) }} por dia</span>
+                </flux:card.body>
+            </flux:card>
+
+            <livewire:emails.send-log :project="$project" />
 
             <flux:card body="inset" variant="soft">
                 <flux:card.header>
                     <flux:card.heading>Modelos da última versão</flux:card.heading>
-                    <flux:card.subheading>Da pasta <code>emails/</code>. O app escolhe o modelo e preenche os campos.</flux:card.subheading>
+                    <flux:card.subheading><x-count :n="count($this->templates)" one="modelo" many="modelos" /> na pasta <code>emails/</code>. O app escolhe o modelo e preenche os campos.</flux:card.subheading>
                 </flux:card.header>
                 <flux:card.body>
                     <flux:table bleed>
@@ -86,8 +80,6 @@
                     </flux:table>
                 </flux:card.body>
             </flux:card>
-
-            <livewire:emails.send-log :project="$project" />
 
             <x-emails.rules :settings="$this->settings" />
         </div>

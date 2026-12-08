@@ -52,9 +52,10 @@
                         </flux:table.cell>
                         <flux:table.cell class="max-w-64 truncate" :title="implode(', ', $send->allRecipients())">{{ implode(', ', $send->allRecipients()) }}</flux:table.cell>
                         <flux:table.cell>
-                            <flux:tooltip :content="$send->error">
-                                <flux:badge size="sm" :color="$send->status->color()">{{ $send->status->label() }}</flux:badge>
-                            </flux:tooltip>
+                            <flux:badge size="sm" :color="$send->status->color()">{{ $send->status->label() }}</flux:badge>
+                            @if ($send->error)
+                                <flux:text size="sm" class="mt-1 max-w-64 truncate" :title="$send->error">{{ $send->error }}</flux:text>
+                            @endif
                         </flux:table.cell>
                     </flux:table.row>
                 @empty
