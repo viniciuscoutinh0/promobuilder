@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Apps;
 
+use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -18,7 +19,7 @@ final class AppRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => ['required', 'string', 'max:40'],
+            'role' => ['required', 'string', 'max:'.AppManifestData::MAX_ROLE_NAME],
             'email' => ['nullable', 'required_without:groupId', 'prohibits:groupId', 'string', 'max:255'],
             'groupId' => ['nullable', 'integer'],
         ];

@@ -42,6 +42,7 @@ final readonly class AssignAppRole
             throw ValidationException::withMessages(['groupId' => "There is no group {$holder->groupId}."]);
         }
 
+        // firstOrCreate falls back to createOrFirst: two admins assigning at once meet at the unique index.
         return $this->roles->assignments($project, $environment)->firstOrCreate(
             ['role' => $role, 'email' => $holder->email, 'group_id' => $holder->groupId],
             ['project_id' => $project->id, 'environment' => $environment, 'assigned_by' => $actor->id],

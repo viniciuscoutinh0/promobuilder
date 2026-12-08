@@ -25,6 +25,8 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['project_id', 'environment']);
+            // A holder gets a role once; NULL counts as equal on SQL Server, so email-only and group-only rows collide as meant.
+            $table->unique(['project_id', 'environment', 'role', 'email', 'group_id']);
         });
     }
 

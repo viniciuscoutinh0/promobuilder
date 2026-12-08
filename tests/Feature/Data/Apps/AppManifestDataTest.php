@@ -113,3 +113,14 @@ it('rejects table rules that name what the app does not have', function (string 
     'read-only' => ['{"t": {"access": "read-only", "managedBy": "aprovador"}}', '"managedBy" only works on "per-user" tables'],
     'not a list' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": "status"}}', '"managerColumns" must be a list'],
 ]);
+
+it('takes an empty list of roles or tables as none', function (): void {
+    $manifest = AppManifestData::fromJson('{"tables": [], "roles": []}');
+
+    expect($manifest->tableNames())->toBe([])->and($manifest->roles())->toBe([]);
+});
+
+it('refuses a role name too long to be assigned', function (): void {
+    expect(fn () => AppManifestData::fromJson('{"roles": {"'.str_repeat('a', 41).'": "x"}}'))
+        ->toThrow(InvalidAppManifest::class, 'up to 40');
+});

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Auth\SyncEntraUser;
+use App\Data\Auth\EntraManagerData;
 use App\Data\Auth\EntraUserData;
 use App\Enums\NakanoTransactionKind;
 use App\Enums\ProjectRole;
@@ -85,8 +86,8 @@ it('keeps the role of someone already a member and matches the invitation whatev
 it('keeps the profile from Entra up to date on every login', function (): void {
     $sync = app(SyncEntraUser::class);
 
-    $sync->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br', 'Compras', 'Analista', 'Matriz', 'bia@promofarma.com.br'));
-    $user = $sync->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br', 'Financeiro', null, null, null));
+    $sync->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br', 'Compras', 'Analista', 'Matriz', EntraManagerData::known('bia@promofarma.com.br')));
+    $user = $sync->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br', 'Financeiro', null, null, EntraManagerData::known(null)));
 
     expect($user->department)->toBe('Financeiro')
         ->and($user->job_title)->toBeNull()

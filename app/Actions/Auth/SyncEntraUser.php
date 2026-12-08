@@ -45,8 +45,12 @@ final readonly class SyncEntraUser
                 'department' => $data->department,
                 'job_title' => $data->jobTitle,
                 'office_location' => $data->officeLocation,
-                'manager_email' => $data->managerEmail,
             ]);
+
+            // Graph not answering keeps the manager the person already had.
+            if ($data->manager?->isKnown === true) {
+                $user->manager_email = $data->manager->email;
+            }
 
             if ($isNew) {
                 $user->can_create_projects = true;

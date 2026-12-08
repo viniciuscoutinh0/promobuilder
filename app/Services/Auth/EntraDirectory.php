@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Auth;
 
+use App\Exceptions\Auth\EntraDirectoryUnavailable;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -15,17 +17,20 @@ final class EntraDirectory
     private const string MANAGER_URL = 'https://graph.microsoft.com/v1.0/me/manager?$select=mail,userPrincipalName';
 
     /**
-     * Email of the person's direct manager, or null when there is none or Graph does not answer:
-     * the profile is a convenience, never a reason to refuse the login.
+     * Email of the person's direct manager, or null when Entra has none.
+     *
+     * @throws EntraDirectoryUnavailable When Graph does not answer: the caller keeps what it knew.
      */
     public function managerEmail(string $token): ?string
     {
-        try {
-            $response = Http::withToken($token)->acceptJson()->timeout(5)->get(self::MANAGER_URL);
-        } catch (Throwable $exception) {
-            report($exception);
+        $proxy = config('services.azure.proxy');
 
-            return null;
+        try {
+            $response = Http::withToken($token)->acceptJson()->timeout(5)
+                ->withOptions(blank($proxy) ? [] : ['proxy' => $proxy])
+                ->get(self::MANAGER_URL);
+        } catch (Throwable $exception) {
+            throw EntraDirectoryUnavailable::because($exception);
         }
 
         if ($response->notFound()) {
@@ -33,9 +38,7 @@ final class EntraDirectory
         }
 
         if ($response->failed()) {
-            report($response->toException());
-
-            return null;
+            throw EntraDirectoryUnavailable::because($response->toException() ?? new RuntimeException('Graph answered '.$response->status()));
         }
 
         $email = $response->json('mail') ?? $response->json('userPrincipalName');

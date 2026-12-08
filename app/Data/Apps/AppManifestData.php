@@ -18,6 +18,8 @@ final readonly class AppManifestData
 
     public const int MAX_ROLES = 20;
 
+    public const int MAX_ROLE_NAME = 40;
+
     /** Built into every app: who holds it assigns the app's roles. The project owner always does (ADR 0013). */
     public const string ADMIN_ROLE = 'admin';
 
@@ -52,13 +54,14 @@ final readonly class AppManifestData
                 .'and create them in db/migrations.');
         }
 
-        $tables = $decoded->tables ?? new stdClass;
+        // An empty list says "none" as well as an empty object does.
+        $tables = ($decoded->tables ?? []) === [] ? new stdClass : $decoded->tables;
 
         if (! $tables instanceof stdClass) {
             throw InvalidAppManifest::because('"tables" must be an object keyed by table name.');
         }
 
-        $roles = $decoded->roles ?? new stdClass;
+        $roles = ($decoded->roles ?? []) === [] ? new stdClass : $decoded->roles;
 
         if (! $roles instanceof stdClass) {
             throw InvalidAppManifest::because('"roles" must be an object keyed by role name, with a description each.');
@@ -198,8 +201,8 @@ final readonly class AppManifestData
                 throw InvalidAppManifest::because('"admin" is built in: every app has it and the project owner holds it. Do not declare it.');
             }
 
-            if (! AppSchemaRules::isValidName($name)) {
-                throw InvalidAppManifest::because("Invalid role name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
+            if (! AppSchemaRules::isValidName($name) || mb_strlen($name) > self::MAX_ROLE_NAME) {
+                throw InvalidAppManifest::because("Invalid role name \"{$name}\": use up to ".self::MAX_ROLE_NAME.' lowercase letters, digits and underscores, starting with a letter.');
             }
 
             if (! is_string($description) || trim($description) === '' || mb_strlen($description) > self::MAX_ROLE_DESCRIPTION) {

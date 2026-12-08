@@ -52,9 +52,11 @@ final class AppRolesQuery
     public function holders(Project $project, AppEnvironment $environment, AppManifestData $manifest): array
     {
         /** @var Collection<string, Collection<int, AppRoleAssignment>> $byRole */
-        $byRole = $this->assignments($project, $environment)->with('group:id,name')->orderBy('id')->get()->groupBy('role');
+        $assignments = $this->assignments($project, $environment)->with('group:id,name')->orderBy('id')->get();
+        $byRole = $assignments->groupBy('role');
         $descriptions = [AppManifestData::ADMIN_ROLE => 'Atribui os papéis do app.', ...$manifest->roles()];
         $owner = $project->owner;
+        $openers = $this->openers($project, $environment, $assignments);
 
         return array_map(fn (string $role): array => [
             'name' => $role,
@@ -68,7 +70,7 @@ final class AppRolesQuery
                     'groupId' => $assignment->group_id,
                     'groupName' => $assignment->group?->name,
                     'owner' => false,
-                    'canOpen' => $this->canOpen($project, $environment, $assignment),
+                    'canOpen' => $openers($assignment),
                 ])->values()->all(),
             ],
         ], $this->names($manifest));
@@ -91,19 +93,28 @@ final class AppRolesQuery
     }
 
     /**
-     * Whether the holder may open the app at all: a role never grants that by itself.
+     * Whether each holder may open the app at all: a role never grants that by itself. Loads the
+     * people and the app's groups once for the whole list.
+     *
+     * @param  Collection<int, AppRoleAssignment>  $assignments
+     * @return \Closure(AppRoleAssignment): bool
      */
-    private function canOpen(Project $project, AppEnvironment $environment, AppRoleAssignment $assignment): bool
+    private function openers(Project $project, AppEnvironment $environment, Collection $assignments): \Closure
     {
-        $everyone = $environment === AppEnvironment::Production && $project->app_access === AppAccess::Company;
+        $production = $environment === AppEnvironment::Production;
+        $everyone = $production && $project->app_access === AppAccess::Company;
+        $appGroups = $production ? $project->appGroups()->pluck('groups.id')->map(fn (mixed $id): int => (int) $id)->all() : [];
+        $users = User::query()->whereIn('email', $assignments->pluck('email')->filter()->all())->get()
+            ->keyBy(fn (User $user): string => mb_strtolower($user->email));
 
-        if ($assignment->group_id !== null) {
-            return $everyone
-                || ($environment === AppEnvironment::Production && $project->appGroups()->whereKey($assignment->group_id)->exists());
-        }
+        return function (AppRoleAssignment $assignment) use ($project, $environment, $everyone, $appGroups, $users): bool {
+            if ($assignment->group_id !== null) {
+                return $everyone || in_array((int) $assignment->group_id, $appGroups, true);
+            }
 
-        $user = User::query()->withEmail((string) $assignment->email)->first();
+            $user = $users->get((string) $assignment->email);
 
-        return $user === null ? $everyone : $user->can($environment->host()->ability(), $project);
+            return $user === null ? $everyone : $user->can($environment->host()->ability(), $project);
+        };
     }
 }

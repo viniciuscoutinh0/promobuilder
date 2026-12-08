@@ -15,10 +15,11 @@ final readonly class EntraUserData
         public ?string $department = null,
         public ?string $jobTitle = null,
         public ?string $officeLocation = null,
-        public ?string $managerEmail = null,
+        /** Null, like an unknown manager, keeps the one already stored. */
+        public ?EntraManagerData $manager = null,
     ) {}
 
-    public static function fromSocialite(SocialiteUser $user, ?string $managerEmail): self
+    public static function fromSocialite(SocialiteUser $user, EntraManagerData $manager): self
     {
         /** @var array{userPrincipalName?: string, mail?: string, department?: ?string, jobTitle?: ?string, officeLocation?: ?string} $raw */
         $raw = method_exists($user, 'getRaw') ? $user->getRaw() : [];
@@ -31,7 +32,7 @@ final readonly class EntraUserData
             department: self::filled($raw['department'] ?? null),
             jobTitle: self::filled($raw['jobTitle'] ?? null),
             officeLocation: self::filled($raw['officeLocation'] ?? null),
-            managerEmail: $managerEmail,
+            manager: $manager,
         );
     }
 

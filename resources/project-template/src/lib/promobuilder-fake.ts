@@ -27,6 +27,8 @@ export type FakeSeed = {
   roles?: Record<string, string>;
   /** Groups pb.roles.groups() lists. */
   groups?: Group[];
+  /** Domains roles may go to by email, as PROMOBUILDER_INVITE_DOMAINS (default promofarma.com.br). */
+  companyDomains?: string[];
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -168,13 +170,19 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
       if (method === "GET" && path === "/roles/groups") return json(200, { data: seed.groups ?? [] });
       if (method === "POST" && (path === "/roles/assign" || path === "/roles/revoke")) {
         if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
-        const role = roles.find((candidate) => candidate.name === body?.role);
-        if (!role) throw new Invalid(`The app does not declare the role "${String(body?.role)}".`);
-        const email = typeof body?.email === "string" ? body.email.toLowerCase() : null;
+        const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
         const groupId = typeof body?.groupId === "number" ? body.groupId : null;
         const same = (holder: RoleHolder) => !holder.owner && holder.email === email && holder.groupId === groupId;
-        role.holders = role.holders.filter((holder) => !same(holder));
-        if (path === "/roles/revoke") return new Response(null, { status: 204 });
+        const role = roles.find((candidate) => candidate.name === body?.role);
+        if (path === "/roles/revoke") {
+          if (role) role.holders = role.holders.filter((holder) => !same(holder));
+          return new Response(null, { status: 204 });
+        }
+        if (!role) throw new Invalid(`The app does not declare the role "${String(body?.role)}".`);
+        const domains = seed.companyDomains ?? ["promofarma.com.br"];
+        if (email !== null && !domains.includes(email.split("@").pop() ?? "")) throw new Invalid(`Roles go only to emails of ${domains.join(", ")}.`);
+        if (groupId !== null && !(seed.groups ?? []).some((group) => group.id === groupId)) throw new Invalid(`There is no group ${groupId}.`);
+        if (role.holders.some(same)) return json(200, { role: role.name, email, groupId });
         const groupName = (seed.groups ?? []).find((group) => group.id === groupId)?.name ?? null;
         role.holders.push({ email, groupId, groupName, owner: false, canOpen: true });
         return json(201, { role: role.name, email, groupId });

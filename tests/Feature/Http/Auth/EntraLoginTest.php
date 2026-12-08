@@ -99,7 +99,8 @@ it('reads the profile and the manager of the person from Entra', function (): vo
     Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer graph-token'));
 });
 
-it('logs in without a manager when Entra has none or does not answer', function (int $status): void {
+it('clears the manager when Entra has none, and keeps the known one when Graph does not answer', function (int $status, ?string $manager): void {
+    User::factory()->create(['entra_object_id' => 'oid-45', 'manager_email' => 'chefe@promofarma.com.br']);
     $entraUser = (new SocialiteUser)->map(['id' => 'oid-45', 'name' => 'Edu', 'email' => 'edu@promofarma.com.br'])
         ->setRaw(['userPrincipalName' => 'edu@promofarma.com.br'])
         ->setToken('graph-token');
@@ -109,5 +110,8 @@ it('logs in without a manager when Entra has none or does not answer', function 
     $this->get(route('auth.microsoft.callback'))->assertRedirect(route('projects.index'));
 
     $user = User::query()->where('entra_object_id', 'oid-45')->sole();
-    expect($user->manager_email)->toBeNull()->and($user->department)->toBeNull();
-})->with([404, 500]);
+    expect($user->manager_email)->toBe($manager)->and($user->department)->toBeNull();
+})->with([
+    'no manager' => [404, null],
+    'Graph down' => [500, 'chefe@promofarma.com.br'],
+]);
