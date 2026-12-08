@@ -11,18 +11,34 @@
 // It answers like the platform's gateway (the platform checks it against the real one): the same
 // page sizes and order, booleans stored as 0/1 and lists or objects as JSON text, id/owner_id/dates filled
 // by the platform, the same filter operators and the same error codes. The columns of a table or
-// dataset are those of its seeded rows; tables seeded with no rows accept any column.
+// dataset are those of its seeded rows; tables seeded with no rows accept any column. The migrations'
+// DEFAULTs are not known here: a column left out of a new row is null.
 //
 // The test setup restores fetch after each test.
-import type { DatasetOperator, ListPage, Operator, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";
+import type { AppRole, DatasetOperator, Group, ListPage, Operator, RoleHolder, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";
 
 type Data = Record<string, unknown>;
 type StoredRow = Data & RowMeta;
 type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 
 export type FakeSeed = {
-  /** Signed-in user returned by pb.user.me(). */
-  user?: User;
+  /** Signed-in user returned by pb.user.me(); profile fields left out are null, roles default to ["admin"]. */
+  user?: Pick<User, "id" | "name" | "email"> & Partial<User>;
+  /** Roles the app declares (name => description), as in app.config.json. */
+  roles?: Record<string, string>;
+  /** Groups pb.roles.groups() lists. */
+  groups?: Group[];
+  /** Domains roles may go to by email, as PROMOBUILDER_INVITE_DOMAINS (default promofarma.com.br). */
+  companyDomains?: string[];
+  /** Rules of app.config.json for tables a role manages: only its holders write managerColumns. */
+  tableRules?: Record<string, {
+    /** As in app.config.json; "shared" when left out. Only deletes follow it here. */
+    access?: "shared" | "per-user";
+    managedBy?: (string | { role?: string; match?: Record<string, string> })[];
+    /** Read-only reach is not modeled: seed the rows the screen shows. */
+    viewedBy?: (string | { role?: string; match?: Record<string, string> })[];
+    managerColumns?: string[];
+  }>;
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -47,8 +63,18 @@ export type FakeBackend = {
   restore(): void;
 };
 
-const DEFAULT_USER: User = { id: 1, name: "Pessoa de Teste", email: "teste@promofarma.com.br" };
+const DEFAULT_USER: User = {
+  id: 1,
+  name: "Pessoa de Teste",
+  email: "teste@promofarma.com.br",
+  department: null,
+  jobTitle: null,
+  office: null,
+  managerEmail: null,
+  roles: ["admin"],
+};
 const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
+
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGE = 1000;
@@ -68,17 +94,37 @@ type Source = {
 
 class Invalid extends Error {}
 
+// As the gateway: a scope is a few column names, each with a short text; undefined when it is not one.
+function scopeOf(input: unknown): Record<string, string> | null | undefined {
+  if (input === null || input === undefined) return null;
+  if (typeof input !== "object") return undefined;
+  const entries = Object.entries(input as Record<string, unknown>);
+  if (Array.isArray(input)) return entries.length === 0 ? null : undefined;
+  if (entries.length === 0) return null;
+  if (entries.length > 5) return undefined;
+  const valid = entries.every(([key, value]) =>
+    /^[a-z][a-z0-9_]{0,62}$/.test(key) && typeof value === "string" && value.trim() !== "" && [...value].length <= 100);
+  if (!valid) return undefined;
+  const scope = Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => [key, (value as string).trim()]));
+  return JSON.stringify(scope).length > 255 ? undefined : scope;
+}
+
 let active: FakeBackend | null = null;
 
 export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   active?.restore();
 
-  const user = seed.user ?? DEFAULT_USER;
+  const user: User = { ...DEFAULT_USER, ...seed.user };
   const tables = new Map<string, StoredRow[]>();
   const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();
   const calls: string[] = [];
   const emails: SentEmail[] = [];
+  const roles: AppRole[] = Object.entries({ admin: "Atribui os papéis do app.", ...seed.roles }).map(([name, description]) => ({
+    name,
+    description,
+    holders: name === "admin" ? [{ email: user.email, groupId: null, groupName: null, scope: null, owner: true, canOpen: true }] : [],
+  }));
   const originalFetch = globalThis.fetch;
   const now = () => new Date().toISOString();
 
@@ -94,9 +140,42 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     table: true,
   });
 
+  // Kept like the gateway: in the tables a role manages, which have the column.
+  const managed = (name: string): boolean => (seed.tableRules?.[name]?.managedBy ?? []).length > 0;
+  const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
+  const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
+  // As the gateway: a held role with no condition manages every row; a condition on the profile
+  // ("user.<field>", compared case-insensitively) manages the rows that meet it, never the person's
+  // own. Scopes ("scope.<key>") and the rows a manager reads in per-user tables are not modeled here.
+  const entries = (name: string) =>
+    (seed.tableRules?.[name]?.managedBy ?? []).map((entry) => (typeof entry === "string" ? { role: entry, match: undefined } : entry));
+  const managesEveryRow = (name: string): boolean =>
+    entries(name).some(({ role, match }) => match === undefined && (role === undefined || user.roles.includes(role)));
+  const managesRow = (name: string, row: StoredRow): boolean =>
+    managesEveryRow(name) ||
+    (row.owner_id !== user.id &&
+      entries(name).some(({ role, match }) =>
+        match !== undefined && (role === undefined || user.roles.includes(role)) &&
+        Object.entries(match).every(([column, source]) => {
+          const [from, key] = source.split(".");
+          const value = from === "user" ? (user as Record<string, unknown>)[key] : null;
+          return typeof value === "string" && String(row[column] ?? "").toLowerCase() === value.toLowerCase();
+        })));
+  // Filing a row: the manager columns are locked. Changing one: the manager columns of rows the person
+  // does not manage, and the matched columns unless they manage every row.
+  const lockedColumns = (name: string, row?: StoredRow): string[] => {
+    const rules = seed.tableRules?.[name];
+    if (!rules || managesEveryRow(name)) return [];
+    const managerColumns = row !== undefined && managesRow(name, row) ? [] : (rules.managerColumns ?? []);
+    const viewers = (rules.viewedBy ?? []).map((entry) => (typeof entry === "string" ? { match: undefined } : entry));
+    const matched = row === undefined ? [] : [...entries(name), ...viewers].flatMap(({ match }) => Object.keys(match ?? {}));
+    return [...new Set([...managerColumns, ...matched])];
+  };
+  class Locked extends Error {}
+
   const insert = (name: string, data: Data, id: number): StoredRow => {
     const known = Object.fromEntries((columns.get(name) ?? []).map((column) => [column, null]));
-    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...storable(data), id };
+    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...changedBy(name), ...storable(data), id };
     tableRows(name).push(row);
     return row;
   };
@@ -117,13 +196,18 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const error = (status: number, code: string, message: string): Response => json(status, { error: { code, message } });
 
   // Writable data: an object of the table's own columns; the platform's are ignored, as the gateway does.
-  const writable = (name: string, body: Data | null): Data => {
+  // A manager column sent back unchanged (current) is no write, as in the gateway.
+  const writable = (name: string, body: Data | null, current?: StoredRow): Data => {
     const data = body?.data;
     if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Invalid("data must be an object of column: value.");
-    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !SYSTEM_COLUMNS.includes(column)));
+    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !platformColumns(name).includes(column)));
     const known = columns.get(name);
     const unknown = known ? Object.keys(own).filter((column) => !known.includes(column)) : [];
     if (unknown.length > 0) throw new Invalid(`Unknown columns: ${unknown.join(", ")}.`);
+    const stored = (value: unknown) => storable({ value } as Data).value;
+    const locked = lockedColumns(name, current).filter((column) => column in own && (current === undefined || stored(own[column]) !== (current[column] ?? null)));
+    if (locked.length > 0) throw new Locked(`Only the roles that manage "${name}" write ${locked.join(", ")}. Leave them out for everyone else.`);
+    for (const column of lockedColumns(name, current)) delete own[column];
     return own;
   };
 
@@ -141,6 +225,30 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
     try {
       if (method === "GET" && path === "/me") return json(200, user);
+      if (method === "GET" && path === "/roles") return json(200, { data: roles });
+      if (method === "GET" && path === "/roles/groups") return json(200, { data: seed.groups ?? [] });
+      if (method === "POST" && (path === "/roles/assign" || path === "/roles/revoke")) {
+        if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
+        const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
+        const groupId = typeof body?.groupId === "number" ? body.groupId : null;
+        const scope = scopeOf(body?.scope);
+        if (scope === undefined) throw new Invalid("scope must map up to 5 column names to texts of up to 100 characters, 255 in all.");
+        const same = (holder: RoleHolder) =>
+          !holder.owner && holder.email === email && holder.groupId === groupId && JSON.stringify(holder.scope) === JSON.stringify(scope);
+        const role = roles.find((candidate) => candidate.name === body?.role);
+        if (path === "/roles/revoke") {
+          if (role) role.holders = role.holders.filter((holder) => !same(holder));
+          return new Response(null, { status: 204 });
+        }
+        if (!role) throw new Invalid(`The app does not declare the role "${String(body?.role)}".`);
+        const domains = seed.companyDomains ?? ["promofarma.com.br"];
+        if (email !== null && !domains.includes(email.split("@").pop() ?? "")) throw new Invalid(`Roles go only to emails of ${domains.join(", ")}.`);
+        if (groupId !== null && !(seed.groups ?? []).some((group) => group.id === groupId)) throw new Invalid(`There is no group ${groupId}.`);
+        if (role.holders.some(same)) return json(200, { role: role.name, email, groupId, scope });
+        const groupName = (seed.groups ?? []).find((group) => group.id === groupId)?.name ?? null;
+        role.holders.push({ email, groupId, groupName, scope, owner: false, canOpen: true });
+        return json(201, { role: role.name, email, groupId, scope });
+      }
 
       let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
       if (match) {
@@ -154,11 +262,17 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         if (index === -1) return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
         if (method === "GET") return json(200, rows[index]);
         if (method === "PATCH") {
-          const changes = writable(name, body);
-          if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now() };
+          const changes = writable(name, body, rows[index]);
+          if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now(), ...changedBy(name) };
           return json(200, rows[index]);
         }
         if (method === "DELETE") {
+          // As the gateway: nobody deletes someone else's row in a per-user table, and in a managed
+          // shared table only the creator or a manager of every row does.
+          const perUser = seed.tableRules?.[name]?.access === "per-user";
+          if ((perUser || (managed(name) && !managesEveryRow(name))) && rows[index].owner_id !== user.id) {
+            return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
+          }
           rows.splice(index, 1);
           return new Response(null, { status: 204 });
         }
@@ -199,6 +313,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
       }
     } catch (exception) {
       if (exception instanceof Invalid) return error(422, "invalid", exception.message);
+      if (exception instanceof Locked) return error(403, "forbidden", exception.message);
       throw exception;
     }
 

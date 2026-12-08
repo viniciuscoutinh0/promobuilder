@@ -47,12 +47,23 @@ function tablesUrl(Project $project, string $path): string
     return apiUrl($project, '/db/tables'.$path);
 }
 
-it('returns the signed in user', function (): void {
+it('returns the signed in user with the profile from Entra', function (): void {
     $project = appWithTables();
+    $owner = $project->owner;
+    $owner->update(['department' => 'Compras', 'job_title' => 'Analista', 'office_location' => null, 'manager_email' => 'bia@promofarma.com.br']);
 
     asApp($project)->getJson(apiUrl($project, '/me'))
         ->assertOk()
-        ->assertExactJson(['id' => $project->owner->id, 'name' => $project->owner->name, 'email' => $project->owner->email]);
+        ->assertExactJson([
+            'id' => $owner->id,
+            'name' => $owner->name,
+            'email' => $owner->email,
+            'department' => 'Compras',
+            'jobTitle' => 'Analista',
+            'office' => null,
+            'managerEmail' => 'bia@promofarma.com.br',
+            'roles' => ['admin'],
+        ]);
 });
 
 it('rejects requests without a valid preview session', function (): void {

@@ -12,6 +12,11 @@ enum AppEnvironment: string
     case Preview = 'preview';
     case Production = 'production';
 
+    public function host(): HostKind
+    {
+        return array_find(HostKind::cases(), fn (HostKind $host): bool => $host->environment() === $this);
+    }
+
     public function label(): string
     {
         return match ($this) {

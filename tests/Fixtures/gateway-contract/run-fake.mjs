@@ -14,7 +14,7 @@ const user = { id: 1, name: "Pessoa de Teste", email: "teste@example.com" };
 function normalizeRow(row) {
   if (row === null || typeof row !== "object" || Array.isArray(row)) return row;
   const { created_at, updated_at, ...rest } = row;
-  if ("owner_id" in rest && rest.owner_id === user.id) rest.owner_id = "me";
+  for (const column of ["owner_id", "updated_by"]) if (column in rest && rest[column] === user.id) rest[column] = "me";
   return rest;
 }
 
@@ -28,7 +28,7 @@ function normalize(status, body) {
 const results = {};
 
 for (const scenario of scenarios) {
-  fake.installFakePb({ user, tables: structuredClone(seed.tables), datasets: structuredClone(seed.datasets) });
+  fake.installFakePb({ ...structuredClone(seed), user });
   const { method, path: route, query = {}, body } = scenario.request;
   const search = new URLSearchParams(
     Object.entries(query).map(([key, value]) => [key, typeof value === "object" ? JSON.stringify(value) : String(value)]),

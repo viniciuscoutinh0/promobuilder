@@ -6,8 +6,8 @@ namespace App\Data\Apps;
 
 use App\Data\AppData\AppTableSchemaData;
 use App\Enums\AppEnvironment;
-use App\Enums\TableAccess;
 use App\Models\Project;
+use App\Services\AppData\AppTablePolicy;
 
 /**
  * A table of an app's database as one user reaches it. Built by AppTableStore, which checks that
@@ -19,8 +19,9 @@ final readonly class AppTableData
         public Project $project,
         public AppEnvironment $environment,
         public string $name,
-        public TableAccess $access,
+        public AppTableRulesData $rules,
         public int $userId,
         public AppTableSchemaData $schema,
+        public AppTablePolicy $policy,
     ) {}
 }

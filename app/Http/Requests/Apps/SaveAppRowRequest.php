@@ -90,6 +90,7 @@ final class SaveAppRowRequest extends FormRequest
             return [];
         }
 
-        return array_diff_key($data, AppSchemaRules::SYSTEM_COLUMNS);
+        // updated_by needs no stripping: where the platform keeps it, the store writes it last.
+        return array_filter($data, fn (string|int $column): bool => ! AppSchemaRules::isSystemColumn((string) $column), ARRAY_FILTER_USE_KEY);
     }
 }

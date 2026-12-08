@@ -42,7 +42,7 @@ final readonly class AppSchemaSummaryQuery
         foreach ($this->schema->tables($db) as $table) {
             $tables[] = [
                 'name' => $table->name,
-                'access' => $manifest->access($table->name)?->value,
+                'access' => $manifest->table($table->name)?->access->value,
                 'rows' => $counts[$table->name] ?? 0,
                 'columns' => array_map(fn (array $column): string => trim("{$column['name']} {$column['type']}"
                     .($column['primaryKey'] ? ' PRIMARY KEY' : '').($column['notNull'] ? ' NOT NULL' : '')

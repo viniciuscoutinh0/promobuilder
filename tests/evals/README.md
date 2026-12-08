@@ -25,6 +25,8 @@ emails: true                        # optional: the project starts with its emai
 expect:                             # optional
   files: ['db/migrations/*.sql']    # fnmatch patterns that must match some file
   contains: [EAN]                   # case-sensitive texts that must appear under src/ (shadcn components excluded)
+  config: ['"managedBy"']           # texts that must appear in app.config.json
+  absent: ['/===\s*"[^"]+@/']       # regular expressions no file under src/ may match
 ```
 
 A case passes when the agent changed the code, every answer finished, the last build succeeded and

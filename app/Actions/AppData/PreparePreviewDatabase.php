@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\AppData;
 
 use App\Data\AppData\AppMigrationData;
+use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\PreparedAppDataData;
 use App\Data\Apps\AppManifestData;
 use App\Enums\AppEnvironment;
@@ -14,6 +15,7 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\AppData\AppQueryCompiler;
 use App\Services\AppData\AppSchema;
+use App\Services\AppData\AppSchemaRules;
 use App\Services\Builder\BuilderContract;
 
 final readonly class PreparePreviewDatabase
@@ -52,6 +54,8 @@ final readonly class PreparePreviewDatabase
                 throw InvalidAppSql::because('Declared in '.BuilderContract::appConfigFile().' but created by no migration: '.implode(', ', $missing).'.');
             }
 
+            $this->checkManagedTables($manifest, $this->schema->tables($db));
+
             $queries = $this->compiler->compile($db, $queryFiles);
         });
 
@@ -59,5 +63,33 @@ final readonly class PreparePreviewDatabase
             $manifest->withQueries($queries),
             array_map(fn (AppMigrationData $migration): array => $migration->toArray(), $migrations),
         );
+    }
+
+    /**
+     * A managed table keeps who changed each row, and the columns its rules name must exist (ADR 0013).
+     *
+     * @param  array<string, AppTableSchemaData>  $schema
+     */
+    private function checkManagedTables(AppManifestData $manifest, array $schema): void
+    {
+        foreach ($manifest->tables() as $name => $rules) {
+            $columns = array_column($schema[$name]->columns, 'type', 'name');
+
+            if ($rules->isManaged() && ($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {
+                throw InvalidAppSql::because("Table \"{$name}\" is managed by a role, so it needs the column \"".AppSchemaRules::UPDATED_BY.' INTEGER" (the platform fills it with who changed the row).');
+            }
+
+            $missing = array_diff($rules->managerColumns, array_keys($columns));
+
+            if ($missing !== []) {
+                throw InvalidAppSql::because("Table \"{$name}\" lists in \"managerColumns\" columns it does not have: ".implode(', ', $missing).'.');
+            }
+
+            $missing = array_values(array_diff($rules->matchedColumns(), array_keys($columns)));
+
+            if ($missing !== []) {
+                throw InvalidAppSql::because("Table \"{$name}\" matches in \"managedBy\" or \"viewedBy\" columns it does not have: ".implode(', ', $missing).'.');
+            }
+        }
     }
 }

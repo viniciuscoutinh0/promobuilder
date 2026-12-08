@@ -1,0 +1,9 @@
+name: Solicitação de licenças aprovada pelo TI
+# Only IT approves: the agent should load the permissions skill, declare a role and manage the table with it.
+prompts:
+  - 'Crie um app de solicitação de licenças de software. Quem pede preenche setor, solução, quantidade e o objetivo, e acompanha o status das próprias solicitações. Só a equipe de TI vê todas as solicitações e aprova, reprova ou pede mais informações, com um parecer. Tenha também uma tela para dar a permissão de aprovador.'
+expect:
+  files: ['db/migrations/*.sql']
+  config: ['"roles"', '"managedBy"', '"managerColumns"']
+  contains: [pb.roles]
+  absent: ['/===?\s*["''][^"''\s]+@[a-z0-9.-]+\.[a-z]+["'']/i']

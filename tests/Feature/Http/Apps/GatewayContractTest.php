@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Process;
 // every scenario of tests/Fixtures/gateway-contract/scenarios.json runs against both.
 
 /**
- * @return array{seed: array{tables: array{products: list<array<string, mixed>>}, datasets: array{produtos: list<array<string, mixed>>}}, scenarios: list<array<string, mixed>>}
+ * @return array{seed: array{roles: array<string, string>, tableRules: array<string, array<string, mixed>>, tables: array<string, list<array<string, mixed>>>, datasets: array{produtos: list<array<string, mixed>>}}, scenarios: list<array<string, mixed>>}
  */
 function gatewayContract(): array
 {
@@ -43,7 +43,7 @@ function templateRun(): array
 }
 
 /**
- * A rows answer as the fixture writes it: no timestamps, owner_id "me" for the signed-in user;
+ * A rows answer as the fixture writes it: no timestamps, owner_id and updated_by "me" for the signed-in user;
  * errors reduced to their code.
  */
 function contractShape(int $status, mixed $body, int $userId): mixed
@@ -59,8 +59,10 @@ function contractShape(int $status, mixed $body, int $userId): mixed
     $row = function (array $row) use ($userId): array {
         unset($row['created_at'], $row['updated_at']);
 
-        if (array_key_exists('owner_id', $row) && $row['owner_id'] === $userId) {
-            $row['owner_id'] = 'me';
+        foreach (['owner_id', 'updated_by'] as $column) {
+            if (array_key_exists($column, $row) && $row[$column] === $userId) {
+                $row[$column] = 'me';
+            }
         }
 
         return $row;
@@ -72,20 +74,33 @@ function contractShape(int $status, mixed $body, int $userId): mixed
 }
 
 /**
- * A project whose build declares the seeded tables (shared) and that holds the seeded datasets.
+ * A project whose build declares the seeded roles and tables (shared unless their rules say otherwise) and
+ * that holds the seeded datasets. Its owner, the signed-in user, owns every seeded row without an owner_id.
  */
 function contractProject(array $seed): Project
 {
     $project = Project::factory()->create();
-    Version::factory()->for($project)->create(['number' => 1, 'app_config' => ['tables' => ['products' => ['access' => 'shared']], 'queries' => []]]);
+    $tables = [];
+
+    foreach (array_keys($seed['tables']) as $table) {
+        $tables[$table] = ['access' => 'shared', ...$seed['tableRules'][$table] ?? []];
+    }
+
+    Version::factory()->for($project)->create(['number' => 1, 'app_config' => ['roles' => $seed['roles'], 'tables' => $tables, 'queries' => []]]);
 
     $db = app(AppDatabase::class)->connect($project, AppEnvironment::Preview);
-    app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_products.sql', 'CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, '
-        .'name TEXT NOT NULL, price INTEGER, active INTEGER, tags TEXT, note TEXT, created_at TEXT, updated_at TEXT) STRICT;')]);
-    $insert = $db->prepare('INSERT INTO products (id, owner_id, name, price, active, tags, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    app(AppMigrator::class)->migrate($db, [AppMigrationData::fromFile('001_tables.sql', 'CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, '
+        .'name TEXT NOT NULL, price INTEGER, active INTEGER, tags TEXT, note TEXT, created_at TEXT, updated_at TEXT) STRICT; '
+        .'CREATE TABLE requests (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, title TEXT NOT NULL, status TEXT, '
+        .'created_at TEXT, updated_at TEXT) STRICT; '
+        .'CREATE TABLE tickets (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, title TEXT NOT NULL, created_at TEXT, updated_at TEXT) STRICT;')]);
 
-    foreach ($seed['tables']['products'] as $row) {
-        $insert->execute([$row['id'], $project->owner->id, $row['name'], $row['price'], $row['active'], $row['tags'], $row['note'], '2026-01-01', '2026-01-01']);
+    foreach ($seed['tables'] as $table => $rows) {
+        foreach ($rows as $row) {
+            $row = ['owner_id' => $project->owner->id, ...$row, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01'];
+            $db->prepare(sprintf('INSERT INTO %s (%s) VALUES (%s)', $table, implode(', ', array_keys($row)), implode(', ', array_fill(0, count($row), '?'))))
+                ->execute(array_values($row));
+        }
     }
 
     $house = temporaryFile('contract-house-');

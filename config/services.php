@@ -38,6 +38,8 @@ return [
         // No default: "common" would accept any Microsoft account, not only Promofarma's tenant.
         'tenant' => env('AZURE_TENANT_ID'),
         'proxy' => env('PROXY'),
+        // The default /me answer has no department: ask for the profile fields the apps get (ADR 0013).
+        'graph_url' => 'https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName,department,jobTitle,officeLocation',
     ],
 
     'builder' => [

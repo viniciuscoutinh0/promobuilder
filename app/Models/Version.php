@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Apps\AppManifestData;
 use App\Data\Emails\EmailTemplateData;
 use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
@@ -55,6 +56,17 @@ final class Version extends Model
         $stored = $this->email_templates[$name] ?? null;
 
         return is_array($stored) ? EmailTemplateData::fromStored($name, $stored) : null;
+    }
+
+    /**
+     * The app.config.json the build froze in this version.
+     */
+    public function manifest(): AppManifestData
+    {
+        /** @var array<string, mixed>|null $config */
+        $config = $this->app_config;
+
+        return AppManifestData::fromArray($config);
     }
 
     /**

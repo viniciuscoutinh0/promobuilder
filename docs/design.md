@@ -310,6 +310,7 @@ Cada fatia é utilizável sozinha.
 12. **Cancelar respostas e aprovar a spec.** 12a: Parar e status "Cancelada". 12b: spec como rascunho. 12c: cancelar a entrevista e eval. Detalhe na seção "Cancelar respostas e aprovar a spec".
 13. **Arquivos do projeto.** 13a: upload, armazenamento, painel Arquivos e anexo no chat (com Ctrl+V). 13b: extração e ferramentas de leitura do agente. 13c: Excel como seed. 13d: arquivo copiado para o app. 13e: eval. Detalhe na seção "Arquivos do projeto".
 15. **E-mails do app.** 15a: menu Mais. 15b: provedores no admin. 15c: ligar no projeto. 15d: templates congelados no build. 15e: envio pelo gateway. 15f: anexos. 15g: log, status e limpeza. 15h: avisos de falha. 15i: skill do agente e eval. ADR 0012.
+16. **Papéis e regras de acesso dos apps.** 16a: perfil do Entra. 16b: papéis e atribuições. 16c: regras `managedBy` e `managerColumns` em `per-user`. 16d: Mais → Papéis. 16e: skill `permissions` e eval. 16f: `managerColumns` em `shared`. 16g: regras com `match`, sem papel e com escopo. 16h: eval do gestor do setor. ADR 0013.
 
 ### Fatia 1 em detalhe
 

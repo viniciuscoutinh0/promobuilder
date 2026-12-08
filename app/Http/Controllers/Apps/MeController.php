@@ -18,7 +18,8 @@ final class MeController
         return response()->json([
             'id' => $context->user->id,
             'name' => $context->user->name,
-            'email' => $context->user->email,
+            ...$context->user->appProfile(),
+            'roles' => $context->roles(),
         ]);
     }
 }
