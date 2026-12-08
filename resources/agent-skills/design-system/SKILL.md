@@ -26,12 +26,12 @@ Status boxes and badges use a tinted background, a stronger border and the text 
 - Radius comes from the components (`rounded-md` controls, `rounded-xl` cards). Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
 
 ## Themes
-Light (`claro`) is the default; dark (`escuro`) follows the system unless the person chose a theme. The `dark:` variant works. Never hard-code a color that only works on light backgrounds.
-Only add a theme switch when asked. It sets the choice on `<html>` and remembers it under the `tema` key, which index.html reads before the page paints:
-```ts
-document.documentElement.setAttribute("data-tema", tema); // "claro" | "escuro"
-localStorage.setItem("tema", tema); // remove the attribute and the key to follow the system again
+Apps are light (`claro`), whatever the system prefers. Never add a dark theme unless the person asks for one. Even then, never follow the system: dark (`escuro`) applies only when the person picks it, so always ship it with `ThemeToggle`, usually in the header:
+```tsx
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+<ThemeToggle />
 ```
+It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant and the `pf-*` colors follow it. `useTheme()` from `@/lib/theme` reads the current theme. Never add a theme provider or a library that follows the system. Never hard-code a color that only works on light backgrounds.
 
 ## Logo
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.

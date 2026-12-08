@@ -12,7 +12,7 @@ Apps gerados usam shadcn/ui com tokens padrão (Inter, paleta neutra), e o estil
 - O comando `php artisan promobuilder:sync-design-tokens` gera o CSS do template. Atualizar o DS é copiar o novo snapshot e rodar o comando de novo.
 - shadcn continua como camada de componentes. Suas variáveis CSS apontam para os tokens do DS (`--primary` = `marca`, `--primary-foreground` = `sobre-fill`, etc.).
 - Tokens sem equivalente no shadcn viram cores Tailwind.
-- Dark mode por `data-tema` via `@custom-variant dark`, com fallback `prefers-color-scheme` e script anti-flash.
+- Dark mode só por `data-tema` via `@custom-variant dark`, com script anti-flash. Os apps são claros: o tema escuro só entra quando a pessoa pede, sempre com o `ThemeToggle` do template, e nunca segue o `prefers-color-scheme` do sistema (revisto em 2026-12-08).
 - Escala tipográfica: a do Tailwind, até o time de design definir uma.
 - A mudança vale só para projetos novos. Projetos existentes não têm arquivos sobrescritos.
 

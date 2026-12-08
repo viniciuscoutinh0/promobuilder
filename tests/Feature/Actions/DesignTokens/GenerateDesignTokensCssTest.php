@@ -41,13 +41,12 @@ it('writes the light theme as the default variables, prefixed so they never clas
         ->toContain("--pf-font-display: 'Space Grotesk',sans-serif;");
 });
 
-it('switches to the dark theme by data-tema, or by the system when no theme was chosen', function (): void {
+it('stays light unless data-tema chooses the dark theme, whatever the system prefers', function (): void {
     $css = app(GenerateDesignTokensCss::class)->handle(tokens());
 
     expect($css)
         ->toContain(':root[data-tema="escuro"] {')
-        ->toContain('@media (prefers-color-scheme: dark)')
-        ->toContain(':root:not([data-tema="claro"]) {')
+        ->not->toContain('prefers-color-scheme')
         ->toContain('--pf-ink: #E6EDF3;')
         ->toContain('--pf-faint-3: var(--pf-dash);')
         ->toContain('--pf-shadow: 0 3px 14px rgba(0,0,0,.55);')
