@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\GrantableKind;
 use App\Http\Controllers\Apps\AppEmailController;
+use App\Http\Controllers\Apps\AppRoleController;
 use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
@@ -14,6 +15,14 @@ use Illuminate\Support\Facades\Route;
 // /_api of the preview host and of the published app host.
 
 Route::get('/me', MeController::class)->name('me');
+
+// The app's roles and who holds them (ADR 0013).
+Route::prefix('roles')->name('roles.')->group(function (): void {
+    Route::get('/', [AppRoleController::class, 'index'])->name('index');
+    Route::get('/groups', [AppRoleController::class, 'groups'])->name('groups');
+    Route::post('/assign', [AppRoleController::class, 'assign'])->name('assign');
+    Route::post('/revoke', [AppRoleController::class, 'revoke'])->name('revoke');
+});
 
 Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
     ->where('dataset', GrantableKind::NAME)

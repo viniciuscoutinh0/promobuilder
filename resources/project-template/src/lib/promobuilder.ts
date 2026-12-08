@@ -21,7 +21,19 @@ export type User = {
   jobTitle: string | null;
   office: string | null;
   managerEmail: string | null;
+  /** Roles of this app the person holds here: "admin" plus those app.config.json declares. Only hides screens; the tables' rules enforce access. */
+  roles: string[];
 };
+
+/** Who holds a role: an email of the company or a group. The project owner always holds "admin". */
+export type RoleHolder = { email: string | null; groupId: number | null; groupName: string | null; owner: boolean; canOpen: boolean };
+
+export type AppRole = { name: string; description: string; holders: RoleHolder[] };
+
+/** Who to give a role to, or take it from. */
+export type RoleTarget = { email: string } | { groupId: number };
+
+export type Group = { id: number; name: string };
 
 /** Columns the platform fills in every table row. */
 export type RowMeta = { id: number; owner_id: number | null; created_at: string; updated_at: string };
@@ -215,6 +227,17 @@ async function base64(blob: Blob): Promise<string> {
 export const pb = {
   user: {
     me: (): Promise<User> => request<User>("GET", "/me"),
+  },
+  /** The app's roles; only holders of "admin" assign and take them back. */
+  roles: {
+    list: async (): Promise<AppRole[]> => (await request<{ data: AppRole[] }>("GET", "/roles")).data,
+    groups: async (): Promise<Group[]> => (await request<{ data: Group[] }>("GET", "/roles/groups")).data,
+    assign: async (target: RoleTarget, role: string): Promise<void> => {
+      await request("POST", "/roles/assign", { role, ...target });
+    },
+    revoke: async (target: RoleTarget, role: string): Promise<void> => {
+      await request("POST", "/roles/revoke", { role, ...target });
+    },
   },
   db: { table, query: appQuery },
   api: { dataset, query },

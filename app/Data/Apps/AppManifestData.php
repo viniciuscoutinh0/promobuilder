@@ -16,11 +16,19 @@ final readonly class AppManifestData
 {
     public const int MAX_TABLES = 50;
 
+    public const int MAX_ROLES = 20;
+
+    /** Built into every app: who holds it assigns the app's roles. The project owner always does (ADR 0013). */
+    public const string ADMIN_ROLE = 'admin';
+
+    private const int MAX_ROLE_DESCRIPTION = 200;
+
     /**
      * @param  array<string, TableAccess>  $tables
      * @param  array<string, CompiledQueryData>  $queries
+     * @param  array<string, string>  $roles  name => description
      */
-    private function __construct(private array $tables, private array $queries = []) {}
+    private function __construct(private array $tables, private array $queries = [], private array $roles = []) {}
 
     public static function fromJson(?string $json): self
     {
@@ -50,10 +58,13 @@ final readonly class AppManifestData
             throw InvalidAppManifest::because('"tables" must be an object keyed by table name.');
         }
 
-        /** @var array<string, mixed> $asArray */
-        $asArray = json_decode((string) json_encode($tables), true);
+        $roles = $decoded->roles ?? new stdClass;
 
-        return new self(self::parseTables($asArray));
+        if (! $roles instanceof stdClass) {
+            throw InvalidAppManifest::because('"roles" must be an object keyed by role name, with a description each.');
+        }
+
+        return new self(self::parseTables(self::toArrayOf($tables)), roles: self::parseRoles(self::toArrayOf($roles)));
     }
 
     /**
@@ -68,8 +79,9 @@ final readonly class AppManifestData
         $tables = is_array($stored['tables'] ?? null) ? $stored['tables'] : [];
         /** @var array<string, array{sql: string, params: list<string>}> $queries */
         $queries = is_array($stored['queries'] ?? null) ? $stored['queries'] : [];
+        $roles = is_array($stored['roles'] ?? null) ? $stored['roles'] : [];
 
-        return new self(self::parseTables($tables), array_map(CompiledQueryData::fromArray(...), $queries));
+        return new self(self::parseTables($tables), array_map(CompiledQueryData::fromArray(...), $queries), self::parseRoles($roles));
     }
 
     /**
@@ -77,7 +89,20 @@ final readonly class AppManifestData
      */
     public function withQueries(array $queries): self
     {
-        return new self($this->tables, $queries);
+        return new self($this->tables, $queries, $this->roles);
+    }
+
+    /**
+     * @return array<string, string> the roles the app declares, name => description (admin is not among them)
+     */
+    public function roles(): array
+    {
+        return $this->roles;
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $role === self::ADMIN_ROLE || array_key_exists($role, $this->roles);
     }
 
     public function access(string $table): ?TableAccess
@@ -115,14 +140,61 @@ final readonly class AppManifestData
     }
 
     /**
-     * @return array{tables: array<string, array{access: string}>, queries: array<string, array{sql: string, params: list<string>}>}
+     * @return array{tables: array<string, array{access: string}>, queries: array<string, array{sql: string, params: list<string>}>, roles: array<string, string>}
      */
     public function toArray(): array
     {
         return [
             'tables' => array_map(fn (TableAccess $access): array => ['access' => $access->value], $this->tables),
             'queries' => array_map(fn (CompiledQueryData $query): array => $query->toArray(), $this->queries),
+            'roles' => $this->roles,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function toArrayOf(stdClass $object): array
+    {
+        /** @var array<string, mixed> */
+        return json_decode((string) json_encode($object), true);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $roles
+     * @return array<string, string>
+     */
+    private static function parseRoles(array $roles): array
+    {
+        if ($roles !== [] && array_is_list($roles)) {
+            throw InvalidAppManifest::because('"roles" must be an object keyed by role name, with a description each.');
+        }
+
+        if (count($roles) > self::MAX_ROLES) {
+            throw InvalidAppManifest::because('An app may declare at most '.self::MAX_ROLES.' roles.');
+        }
+
+        $parsed = [];
+
+        foreach ($roles as $name => $description) {
+            $name = (string) $name;
+
+            if ($name === self::ADMIN_ROLE) {
+                throw InvalidAppManifest::because('"admin" is built in: every app has it and the project owner holds it. Do not declare it.');
+            }
+
+            if (! AppSchemaRules::isValidName($name)) {
+                throw InvalidAppManifest::because("Invalid role name \"{$name}\": use lowercase letters, digits and underscores, starting with a letter.");
+            }
+
+            if (! is_string($description) || trim($description) === '' || mb_strlen($description) > self::MAX_ROLE_DESCRIPTION) {
+                throw InvalidAppManifest::because("Role \"{$name}\" needs a description of up to ".self::MAX_ROLE_DESCRIPTION.' characters: who holds it and what for.');
+            }
+
+            $parsed[$name] = trim($description);
+        }
+
+        return $parsed;
     }
 
     /**

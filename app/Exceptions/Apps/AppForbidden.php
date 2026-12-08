@@ -16,6 +16,11 @@ final class AppForbidden extends AppException
         return new self('This user no longer has access to the app.');
     }
 
+    public static function notAppAdmin(): self
+    {
+        return new self('Only the admins of the app assign and take back its roles.');
+    }
+
     public static function notPublished(): self
     {
         return new self('This app is not published.');

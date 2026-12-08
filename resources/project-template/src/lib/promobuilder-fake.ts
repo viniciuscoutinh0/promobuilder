@@ -14,15 +14,19 @@
 // dataset are those of its seeded rows; tables seeded with no rows accept any column.
 //
 // The test setup restores fetch after each test.
-import type { DatasetOperator, ListPage, Operator, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";
+import type { AppRole, DatasetOperator, Group, ListPage, Operator, RoleHolder, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";
 
 type Data = Record<string, unknown>;
 type StoredRow = Data & RowMeta;
 type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 
 export type FakeSeed = {
-  /** Signed-in user returned by pb.user.me(); profile fields left out are null. */
+  /** Signed-in user returned by pb.user.me(); profile fields left out are null, roles default to ["admin"]. */
   user?: Pick<User, "id" | "name" | "email"> & Partial<User>;
+  /** Roles the app declares (name => description), as in app.config.json. */
+  roles?: Record<string, string>;
+  /** Groups pb.roles.groups() lists. */
+  groups?: Group[];
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -55,6 +59,7 @@ const DEFAULT_USER: User = {
   jobTitle: null,
   office: null,
   managerEmail: null,
+  roles: ["admin"],
 };
 const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
 const DEFAULT_PAGE_SIZE = 50;
@@ -87,6 +92,11 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const failures = new Map<string, { status: number; message: string }>();
   const calls: string[] = [];
   const emails: SentEmail[] = [];
+  const roles: AppRole[] = Object.entries({ admin: "Atribui os papéis do app.", ...seed.roles }).map(([name, description]) => ({
+    name,
+    description,
+    holders: name === "admin" ? [{ email: user.email, groupId: null, groupName: null, owner: true, canOpen: true }] : [],
+  }));
   const originalFetch = globalThis.fetch;
   const now = () => new Date().toISOString();
 
@@ -149,6 +159,21 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
     try {
       if (method === "GET" && path === "/me") return json(200, user);
+      if (method === "GET" && path === "/roles") return json(200, { data: roles });
+      if (method === "GET" && path === "/roles/groups") return json(200, { data: seed.groups ?? [] });
+      if (method === "POST" && (path === "/roles/assign" || path === "/roles/revoke")) {
+        if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
+        const role = roles.find((candidate) => candidate.name === body?.role);
+        if (!role) throw new Invalid(`The app does not declare the role "${String(body?.role)}".`);
+        const email = typeof body?.email === "string" ? body.email.toLowerCase() : null;
+        const groupId = typeof body?.groupId === "number" ? body.groupId : null;
+        const same = (holder: RoleHolder) => !holder.owner && holder.email === email && holder.groupId === groupId;
+        role.holders = role.holders.filter((holder) => !same(holder));
+        if (path === "/roles/revoke") return new Response(null, { status: 204 });
+        const groupName = (seed.groups ?? []).find((group) => group.id === groupId)?.name ?? null;
+        role.holders.push({ email, groupId, groupName, owner: false, canOpen: true });
+        return json(201, { role: role.name, email, groupId });
+      }
 
       let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
       if (match) {

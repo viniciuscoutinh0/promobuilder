@@ -85,7 +85,7 @@ it('stores the app manifest of a successful build', function (): void {
     app(BuildVersion::class)->handle($version);
 
     expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded)
-        ->and($version->app_config)->toBe(['tables' => [], 'queries' => []]);
+        ->and($version->app_config)->toBe(['tables' => [], 'queries' => [], 'roles' => []]);
 });
 
 it('fails the build as a code failure when the app manifest is invalid, so the agent fixes it', function (): void {

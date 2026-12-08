@@ -12,9 +12,9 @@ use App\Models\Project;
 use App\Models\ProjectInvitation;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Rules\CompanyEmail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 
 /**
  * Shares a project by email (ADR 0011): with the person, when they already signed in, or as an
@@ -32,10 +32,9 @@ final readonly class InviteToProject
     public function handle(Project $project, string $email, ProjectRole $role, User $invitedBy): ProjectMember|ProjectInvitation
     {
         $email = mb_strtolower(trim($email));
-        $domains = config('promobuilder.invite_domains');
 
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || ! in_array(Str::afterLast($email, '@'), $domains, true)) {
-            throw InvalidProjectInvitation::domain($domains);
+        if (! CompanyEmail::matches($email)) {
+            throw InvalidProjectInvitation::domain(CompanyEmail::domains());
         }
 
         if (! $role->isShareable()) {

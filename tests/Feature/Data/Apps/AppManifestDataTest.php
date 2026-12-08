@@ -15,7 +15,7 @@ it('reads the tables and their access rules', function (): void {
         ->and($manifest->access('ufs'))->toBe(TableAccess::ReadOnly)
         ->and($manifest->access('missing'))->toBeNull()
         ->and($manifest->perUserTables())->toBe(['tasks'])
-        ->and($manifest->toArray())->toBe(['tables' => ['tasks' => ['access' => 'per-user'], 'products' => ['access' => 'shared'], 'ufs' => ['access' => 'read-only']], 'queries' => []]);
+        ->and($manifest->toArray())->toBe(['tables' => ['tasks' => ['access' => 'per-user'], 'products' => ['access' => 'shared'], 'ufs' => ['access' => 'read-only']], 'queries' => [], 'roles' => []]);
 });
 
 it('carries the compiled project queries', function (): void {
@@ -32,7 +32,7 @@ it('points a "collections" key to "tables"', function (): void {
 });
 
 it('treats a project without a manifest as having no tables', function (): void {
-    expect(AppManifestData::fromJson(null)->toArray())->toBe(['tables' => [], 'queries' => []])
+    expect(AppManifestData::fromJson(null)->toArray())->toBe(['tables' => [], 'queries' => [], 'roles' => []])
         ->and(AppManifestData::fromArray(null)->access('tasks'))->toBeNull();
 });
 
@@ -58,4 +58,31 @@ it('limits the number of tables', function (): void {
 it('rejects a table name with a trailing newline', function (): void {
     expect(fn () => AppManifestData::fromJson('{"tables": {"tasks\n": {"access": "shared"}}}'))
         ->toThrow(InvalidAppManifest::class, 'Invalid table name');
+});
+
+it('reads the roles the app declares and keeps them through the version', function (): void {
+    $manifest = AppManifestData::fromJson('{"tables": {}, "roles": {"aprovador": "Aprova as solicitações", "gestor_setor": "Gestor do setor"}}');
+
+    expect($manifest->roles())->toBe(['aprovador' => 'Aprova as solicitações', 'gestor_setor' => 'Gestor do setor'])
+        ->and($manifest->hasRole('aprovador'))->toBeTrue()
+        ->and($manifest->hasRole('admin'))->toBeTrue()
+        ->and($manifest->hasRole('gestor'))->toBeFalse()
+        ->and(AppManifestData::fromArray($manifest->toArray())->roles())->toBe($manifest->roles());
+});
+
+it('rejects invalid roles with a message for the agent', function (string $json, string $message): void {
+    expect(fn () => AppManifestData::fromJson($json))->toThrow(InvalidAppManifest::class, $message);
+})->with([
+    'roles not an object' => ['{"roles": ["aprovador"]}', '"roles" must be an object'],
+    'bad name' => ['{"roles": {"Aprovador": "x"}}', 'Invalid role name "Aprovador"'],
+    'reserved admin' => ['{"roles": {"admin": "x"}}', '"admin" is built in'],
+    'no description' => ['{"roles": {"aprovador": ""}}', 'Role "aprovador" needs a description'],
+    'too long description' => ['{"roles": {"aprovador": "'.str_repeat('x', 201).'"}}', 'Role "aprovador" needs a description'],
+]);
+
+it('limits the number of roles', function (): void {
+    $roles = collect(range(1, 21))->mapWithKeys(fn (int $i): array => ["r{$i}" => 'Papel']);
+
+    expect(fn () => AppManifestData::fromJson(json_encode(['roles' => $roles])))
+        ->toThrow(InvalidAppManifest::class, 'at most 20 roles');
 });

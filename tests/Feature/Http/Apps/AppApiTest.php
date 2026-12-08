@@ -62,6 +62,7 @@ it('returns the signed in user with the profile from Entra', function (): void {
             'jobTitle' => 'Analista',
             'office' => null,
             'managerEmail' => 'bia@promofarma.com.br',
+            'roles' => ['admin'],
         ]);
 });
 
