@@ -272,8 +272,12 @@ final readonly class AppManifestData
             throw InvalidAppManifest::because("Table \"{$table}\": \"managerColumns\" must be a list of column names.");
         }
 
-        if ($managedBy !== [] && $access !== TableAccess::PerUser) {
-            throw InvalidAppManifest::because("Table \"{$table}\": \"managedBy\" only works on \"per-user\" tables.");
+        if ($managedBy !== [] && $access === TableAccess::ReadOnly) {
+            throw InvalidAppManifest::because("Table \"{$table}\": a \"read-only\" table cannot be managed: its rows come from the migrations.");
+        }
+
+        if ($managedBy !== [] && $access === TableAccess::Shared && $managerColumns === []) {
+            throw InvalidAppManifest::because("Table \"{$table}\": a \"shared\" table already lets everyone change every row; with \"managedBy\" it needs \"managerColumns\", the columns only the role writes.");
         }
 
         if ($managerColumns !== [] && $managedBy === []) {

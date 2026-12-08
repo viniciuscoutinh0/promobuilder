@@ -126,3 +126,29 @@ it('leaves updated_by to the app in tables no role manages', function (): void {
         ->assertCreated()
         ->assertJsonPath('updated_by', 'Ana');
 });
+
+it('lets everyone change a shared table but keeps its manager columns for the role', function (): void {
+    $project = Project::factory()->create();
+    Version::factory()->for($project)->create(['number' => 1, 'app_config' => [
+        'roles' => ['gerente' => 'Gerente'],
+        'tables' => ['precos' => ['access' => 'shared', 'managedBy' => ['gerente'], 'managerColumns' => ['preco']]],
+        'queries' => [],
+    ]]);
+    app(AppMigrator::class)->migrate(app(AppDatabase::class)->connect($project, AppEnvironment::Preview), [AppMigrationData::fromFile('001_precos.sql', <<<'SQL'
+        CREATE TABLE precos (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, produto TEXT NOT NULL, preco INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+        SQL)]);
+    $ana = User::factory()->create(['email' => 'ana@promofarma.com.br']);
+    $bia = User::factory()->create(['email' => 'bia@promofarma.com.br']);
+    foreach ([$ana, $bia] as $user) {
+        ProjectMember::factory()->for($project)->for($user)->create(['role' => ProjectRole::Viewer]);
+    }
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gerente', 'email' => 'bia@promofarma.com.br']);
+
+    $id = asApp($project, $ana)->postJson(apiUrl($project, '/db/tables/precos'), ['data' => ['produto' => 'Dipirona']])->assertCreated()->json('id');
+
+    asApp($project, $bia)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['produto' => 'Dipirona 1g']])->assertOk();
+    asApp($project, $ana)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['preco' => 990]])->assertForbidden();
+    asApp($project, $bia)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['preco' => 990]])
+        ->assertOk()->assertJsonPath('preco', 990)->assertJsonPath('updated_by', $bia->id);
+});

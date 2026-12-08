@@ -7,8 +7,9 @@ namespace App\Data\Apps;
 use App\Enums\TableAccess;
 
 /**
- * How a table of app.config.json is reached: its access, the roles that manage a per-user table
- * (read and change every row) and the columns only they write (ADR 0013).
+ * How a table of app.config.json is reached: its access, the roles that manage it and the columns
+ * only they write (ADR 0013). Managing a per-user table also means reading and changing every row;
+ * a shared table already lets everyone do that, so there it only reserves columns.
  */
 final readonly class AppTableRulesData
 {

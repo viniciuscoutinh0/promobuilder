@@ -109,8 +109,8 @@ it('rejects table rules that name what the app does not have', function (string 
     'columns without managers' => ['{"t": {"access": "per-user", "managerColumns": ["status"]}}', 'Table "t" has "managerColumns" but no "managedBy"'],
     'system column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["owner_id"]}}', '"owner_id" is filled by the platform'],
     'bad column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["Status"]}}', 'Invalid column name "Status"'],
-    'shared' => ['{"t": {"access": "shared", "managedBy": "aprovador"}}', '"managedBy" only works on "per-user" tables'],
-    'read-only' => ['{"t": {"access": "read-only", "managedBy": "aprovador"}}', '"managedBy" only works on "per-user" tables'],
+    'shared without columns' => ['{"t": {"access": "shared", "managedBy": "aprovador"}}', 'a "shared" table already lets everyone change every row'],
+    'read-only' => ['{"t": {"access": "read-only", "managedBy": "aprovador"}}', '"read-only" table cannot be managed'],
     'not a list' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": "status"}}', '"managerColumns" must be a list'],
 ]);
 
@@ -134,4 +134,10 @@ it('lets the built-in admin role manage a table', function (): void {
 it('keeps updated_by out of the manager columns', function (): void {
     expect(fn () => AppManifestData::fromJson('{"roles": {"ti": "TI"}, "tables": {"t": {"access": "per-user", "managedBy": "ti", "managerColumns": ["updated_by"]}}}'))
         ->toThrow(InvalidAppManifest::class, '"updated_by" is filled by the platform');
+});
+
+it('reserves columns of a shared table for a role', function (): void {
+    $manifest = AppManifestData::fromJson('{"roles": {"gerente": "Gerente"}, "tables": {"precos": {"access": "shared", "managedBy": "gerente", "managerColumns": ["preco"]}}}');
+
+    expect($manifest->table('precos')->managerColumns)->toBe(['preco']);
 });

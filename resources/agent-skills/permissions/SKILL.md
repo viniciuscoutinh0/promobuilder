@@ -25,7 +25,8 @@ The platform signs people in; the app says what each one may do, and the gateway
 ```
 
 - Role names: lowercase letters, digits and `_`, up to 40 characters, with a description of who holds it. `admin` is built in (never declare it): its holders give and take the app's roles, and the project owner always holds it. `admin` may also be used in `managedBy`.
-- `managedBy` (a role or a list of roles) only goes on `per-user` tables: everyone else still sees and changes only the rows they created; holders of the role read and change every row. Nobody deletes or creates rows in someone else's name.
+- `managedBy` (a role or a list of roles) on a `per-user` table: everyone else still sees and changes only the rows they created; holders of the role read and change every row. Nobody deletes or creates rows in someone else's name.
+- On a `shared` table (everyone already reads and changes every row), `managedBy` comes with `managerColumns` and only reserves those columns: everyone edits a product, only `gerente` changes its price. `read-only` tables cannot be managed.
 - `managerColumns`: only holders of the role write them, also when the row is created. For everyone else the column keeps the migration's DEFAULT, so give each one a DEFAULT (`status TEXT NOT NULL DEFAULT 'enviada'`). Sending a different value without the role answers 403; sending the value already stored passes.
 - A table with `managedBy` must have `updated_by INTEGER` in its migration: the platform fills it with who changed the row last. Never write it from the app.
 
