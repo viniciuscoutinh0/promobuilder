@@ -6,6 +6,7 @@ namespace App\Queries\Evals;
 
 use App\Data\Evals\EvalCaseData;
 use App\Models\Project;
+use App\Services\Builder\BuilderContract;
 use App\Services\Evals\AppCodePaths;
 use App\Services\Workspace\ProjectWorkspace;
 
@@ -14,7 +15,8 @@ final readonly class UnmetEvalExpectationsQuery
     public function __construct(private ProjectWorkspace $workspace) {}
 
     /**
-     * @return list<string> One line per unmet expectation: `file <pattern>` or `text "<text>"`.
+     * @return list<string> One line per unmet expectation: `file <pattern>`, `text "<text>"`,
+     *                      `config "<text>"` or `absent <pattern>`.
      */
     public function handle(Project $project, EvalCaseData $case): array
     {
@@ -27,7 +29,15 @@ final readonly class UnmetEvalExpectationsQuery
             }
         }
 
-        if ($case->expectContains === []) {
+        $config = in_array(BuilderContract::appConfigFile(), $files, true) ? $this->workspace->readFile($project, BuilderContract::appConfigFile()) : '';
+
+        foreach ($case->expectConfig as $text) {
+            if (! str_contains($config, $text)) {
+                $unmet[] = "config \"{$text}\"";
+            }
+        }
+
+        if ($case->expectContains === [] && $case->expectAbsent === []) {
             return $unmet;
         }
 
@@ -39,6 +49,12 @@ final readonly class UnmetEvalExpectationsQuery
         foreach ($case->expectContains as $text) {
             if (! str_contains($source, $text)) {
                 $unmet[] = "text \"{$text}\"";
+            }
+        }
+
+        foreach ($case->expectAbsent as $pattern) {
+            if (preg_match($pattern, $source) === 1) {
+                $unmet[] = "absent {$pattern}";
             }
         }
 

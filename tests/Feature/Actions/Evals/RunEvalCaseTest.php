@@ -210,6 +210,22 @@ it('lists the expectations the generated code does not meet', function (): void 
         ->and($result->passed())->toBeFalse();
 });
 
+it('checks app.config.json and code that must not be there', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'app.config.json', 'content' => '{"roles": {"aprovador": "TI"}}']),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/lib/acesso.ts', 'content' => 'export const ti = (email: string) => email === "ti@promofarma.com.br";']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(
+        evalCase(['expectConfig' => ['roles', 'managedBy'], 'expectAbsent' => ['/===\\s*["\'][^"\'\\s]+@/']]),
+        User::factory()->create(),
+    );
+
+    expect($result->failedExpectations)->toBe(['config "managedBy"', 'absent /===\\s*["\'][^"\'\\s]+@/']);
+});
+
 it('fails a case where the agent changes nothing', function (): void {
     builderAnswers(['ok' => true, 'log' => '']);
     CodeAgent::fake(['Não entendi o pedido.']);

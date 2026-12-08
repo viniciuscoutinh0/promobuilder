@@ -128,6 +128,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'testingSkill' => PlatformSkill::Testing->value,
             'sqliteSkill' => PlatformSkill::SqliteData->value,
             'datasetsSkill' => PlatformSkill::CompanyDatasets->value,
+            'permissionsSkill' => PlatformSkill::Permissions->value,
             'spec' => $this->excerpt(app(ProjectSpec::class)->read($this->project), self::MAX_SPEC_CHARS),
             'design' => $this->excerpt($this->workspace->readIfExists($this->project, 'DESIGN.md'), self::MAX_DESIGN_CHARS),
         ])->render();

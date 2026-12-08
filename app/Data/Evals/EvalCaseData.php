@@ -18,6 +18,8 @@ final readonly class EvalCaseData
      * @param  list<string>  $expectContains  Texts that must appear in some file under src/.
      * @param  list<string>  $files
      * @param  list<string>  $skills  Names of catalog skills turned on in the project.
+     * @param  list<string>  $expectConfig  Texts that must appear in app.config.json.
+     * @param  list<string>  $expectAbsent  Regular expressions no file under src/ may match.
      */
     public function __construct(
         public string $slug,
@@ -33,6 +35,8 @@ final readonly class EvalCaseData
         public array $skills = [],
         /** The project starts with its emails on (ADR 0012). */
         public bool $emails = false,
+        public array $expectConfig = [],
+        public array $expectAbsent = [],
     ) {}
 
     public static function fromArray(string $slug, mixed $data): self
@@ -67,7 +71,24 @@ final readonly class EvalCaseData
             self::texts($slug, 'files', $data['files'] ?? []),
             self::texts($slug, 'skills', $data['skills'] ?? []),
             ($data['emails'] ?? false) === true,
+            self::texts($slug, 'expect.config', $expect['config'] ?? []),
+            self::patterns($slug, self::texts($slug, 'expect.absent', $expect['absent'] ?? [])),
         );
+    }
+
+    /**
+     * @param  list<string>  $patterns
+     * @return list<string>
+     */
+    private static function patterns(string $slug, array $patterns): array
+    {
+        foreach ($patterns as $pattern) {
+            if (@preg_match($pattern, '') === false) {
+                throw InvalidEvalCase::for($slug, "\"expect.absent\" has an invalid regular expression: {$pattern}.");
+            }
+        }
+
+        return $patterns;
     }
 
     /**
