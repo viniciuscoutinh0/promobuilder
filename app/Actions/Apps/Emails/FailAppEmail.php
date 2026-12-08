@@ -11,11 +11,11 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * An app email whose retries ran out (ADR 0012).
+ * An app email whose retries ran out, which the owner, and the admins when many fail, hear about (ADR 0012).
  */
 final readonly class FailAppEmail
 {
-    public function __construct(private EmailAttachments $attachments) {}
+    public function __construct(private EmailAttachments $attachments, private NotifyEmailFailures $notify) {}
 
     public function handle(string $sendId, Throwable $exception): void
     {
@@ -27,5 +27,6 @@ final readonly class FailAppEmail
         }
 
         $send->update(['status' => EmailSendStatus::Failed, 'error' => Str::limit($exception->getMessage(), 1000)]);
+        $this->notify->handle($send);
     }
 }
