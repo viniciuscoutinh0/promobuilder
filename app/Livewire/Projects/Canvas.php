@@ -8,6 +8,7 @@ use App\Actions\Auth\IssueHostCode;
 use App\Data\Projects\VersionUpdateData;
 use App\Enums\BuildStatus;
 use App\Enums\HostKind;
+use App\Enums\ProjectSection;
 use App\Events\VersionUpdated;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
@@ -48,6 +49,20 @@ final class Canvas extends Component
     public function canSeeData(): bool
     {
         return Auth::user()->appDataEnvironments($this->project) !== [];
+    }
+
+    /**
+     * Sections of the Mais panel this person sees, in order.
+     *
+     * @return list<ProjectSection>
+     */
+    #[Computed]
+    public function sections(): array
+    {
+        return array_values(array_filter(
+            ProjectSection::cases(),
+            fn (ProjectSection $section): bool => $section !== ProjectSection::Database || $this->canSeeData,
+        ));
     }
 
     /**

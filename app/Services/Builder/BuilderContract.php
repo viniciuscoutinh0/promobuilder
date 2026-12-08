@@ -145,6 +145,14 @@ final class BuilderContract
     }
 
     /**
+     * Folder of the app's email templates, read by the builder with every build (ADR 0012).
+     */
+    public static function emailsDirectory(): string
+    {
+        return self::contract()['emails']['dir'];
+    }
+
+    /**
      * Top-level folders the builder leaves out of what the checker gets: the checks never read
      * them, and they can be far larger than the checker accepts (uploads, seeds).
      *

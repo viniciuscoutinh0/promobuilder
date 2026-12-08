@@ -162,7 +162,7 @@
                 <x-chat.composer attachable :skills="$this->skillPicker" class="t-beam" :data-beam-active="$busy" placeholder="Peça uma mudança…"
                     :busy="$busy" :send-disabled="$this->attachmentsPending" :plan-disabled="$openRoundId !== null">
                     <x-slot name="menu">
-                        <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
+                        <flux:menu.item icon="circle-stack" x-on:click="$dispatch('project-section', { section: '{{ App\Enums\ProjectSection::CompanyData->value }}' })">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
                         @if ($pendingDraftId !== null)
                             <flux:menu.item icon="document-text" wire:click="editSpec">Editar spec</flux:menu.item>
                         @endif
@@ -183,13 +183,13 @@
                 <flux:text class="mt-1">Seu retorno ajuda a IA a não repetir o problema neste projeto.</flux:text>
             </div>
 
-            <flux:radio.group wire:model="feedback.reason" label="Motivo">
+            <flux:radio.group wire:model="feedback.reason" label="Motivo" badge="Opcional">
                 @foreach ($feedbackReasons as $reason)
                     <flux:radio :value="$reason->value" :label="$reason->label()" />
                 @endforeach
             </flux:radio.group>
 
-            <flux:textarea wire:model="feedback.comment" label="Comentário (opcional)" rows="3"
+            <flux:textarea wire:model="feedback.comment" label="Comentário" badge="Opcional" rows="3"
                 placeholder="Ex.: o botão salvar não funciona no celular" maxlength="1000" />
 
             <div class="flex justify-end gap-2">

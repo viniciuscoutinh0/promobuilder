@@ -14,6 +14,7 @@ use App\Livewire\Admin\Chats\Show as AdminChatsShow;
 use App\Livewire\Admin\Connections as AdminConnections;
 use App\Livewire\Admin\DataGrants as AdminDataGrants;
 use App\Livewire\Admin\Datasets as AdminDatasets;
+use App\Livewire\Admin\Emails as AdminEmails;
 use App\Livewire\Admin\Feedback as AdminFeedback;
 use App\Livewire\Admin\Groups as AdminGroups;
 use App\Livewire\Admin\Models as AdminModels;
@@ -69,6 +70,7 @@ Route::middleware('auth')->group(function (): void {
         Route::livewire('/skills', AdminSkills::class)->name('skills');
         Route::livewire('/models', AdminModels::class)->name('models');
         Route::livewire('/nakanos', AdminNakanos::class)->name('nakanos');
+        Route::livewire('/emails', AdminEmails::class)->name('emails');
         Route::livewire('/chats', AdminChatsIndex::class)->name('chats.index');
         Route::livewire('/chats/{answer}', AdminChatsShow::class)->name('chats.show');
     });

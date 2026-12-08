@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mail;
 
 use App\Enums\ProjectRole;
+use App\Mail\Concerns\EscapesMarkdown;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -20,7 +21,7 @@ use Illuminate\Queue\SerializesModels;
  */
 final class ProjectShared extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use EscapesMarkdown, Queueable, SerializesModels;
 
     public function __construct(
         public Project $project,
@@ -65,14 +66,5 @@ final class ProjectShared extends Mailable implements ShouldQueue
             'headline' => "{$by} compartilhou o projeto {$project}",
             'intro' => 'O projeto já aparece na sua lista no PromoBuilder.',
         ];
-    }
-
-    /**
-     * Names are typed by people: escaped so markdown in them stays text and never becomes a link
-     * in a mail from the company sender.
-     */
-    private static function plain(string $text): string
-    {
-        return (string) preg_replace('/([\\\\`*_{}\[\]()#+\-.!|<>~])/', '\\\\$1', $text);
     }
 }

@@ -15,3 +15,9 @@ Schedule::command('promobuilder:snapshot-app-databases')
     ->dailyAt('02:30')
     ->withoutOverlapping()
     ->onOneServer();
+
+// App emails: the log keeps 90 days and nothing of the body; lost attachments go too (ADR 0012).
+Schedule::command('promobuilder:prune-email-sends')
+    ->dailyAt('03:15')
+    ->withoutOverlapping()
+    ->onOneServer();

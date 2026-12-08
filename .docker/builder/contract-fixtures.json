@@ -5,7 +5,8 @@
       "failure": null,
       "log": "vite v7 building for production...",
       "appConfig": "{\"tables\":{}}",
-      "db": { "migrations": { "001_create_tasks.sql": "CREATE TABLE tasks (id INTEGER PRIMARY KEY);" }, "queries": {} }
+      "db": { "migrations": { "001_create_tasks.sql": "CREATE TABLE tasks (id INTEGER PRIMARY KEY);" }, "queries": {} },
+      "emails": { "pedido.html": "<p>Pedido {{numero}}</p>", "pedido.json": "{\"subject\":\"Pedido {{numero}}\",\"variables\":{\"numero\":\"string\"}}" }
     },
     "typecheck": {
       "ok": false,

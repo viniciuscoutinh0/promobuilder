@@ -174,7 +174,7 @@ Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promo
 - **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
 - **Tela "Novo"** (`/new`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
 - **Projetos:** grade de cartões com miniatura, selo "Publicado", avatar do dono, nome e "Editado há X". Busca por nome e filtro "Todos / Meus / Compartilhados comigo". A miniatura por enquanto é a inicial do projeto sobre uma cor derivada dele; a captura de tela do app vira issue própria.
-- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Banco como ícones à esquerda, o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
+- **Tela do projeto:** a sidebar começa recolhida, sem mudar a preferência das outras telas. O chat tem o nome do projeto com um menu (projetos, renomear, dados da empresa, que abre a seção no Mais); Versões fica num ícone ao lado, por ser a ação mais usada do cabeçalho (revisão de UX de 2026-12-01). O canvas é um painel com cantos arredondados e margem. A barra do canvas tem Preview, Código e Arquivos como ícones à esquerda, mais o botão **Mais** (lista lateral com Habilidades, Dados da empresa, Banco e E-mails; `?tab=mais&section=<seção>` abre direto uma seção, ADR 0012), o endereço da página com recarregar e abrir em nova aba no meio, e Publicar à direita.
 
 ### Cancelar respostas e aprovar a spec (fatia 12)
 
@@ -195,7 +195,7 @@ Objetivo: a pessoa interrompe o agente e decide antes de a spec mudar o projeto.
 Objetivo: quem cria o app envia arquivos que o agente usa como referência, como dados do app ou como arquivos que o app mostra. Decisões da sessão de 2026-12-02. ADR 0007 (sem RAG).
 
 - **Finalidades:** (a) um Excel vira tabela no banco do app; (b) Word, PowerPoint, PDF e imagens servem de referência para o agente construir; (c) imagens e PDFs que o app mostra ou deixa baixar. Um app que responde perguntas sobre documentos fica para depois (ADR 0007).
-- **Onde enviar:** pelo **+** do campo de mensagem ("Anexar arquivo"), colando imagens com Ctrl+V no campo, ou no painel **Arquivos** do projeto (aba ao lado de Preview, Código e Banco), que lista, baixa e apaga. O anexo do chat também aparece no painel.
+- **Onde enviar:** pelo **+** do campo de mensagem ("Anexar arquivo"), colando imagens com Ctrl+V no campo, ou no painel **Arquivos** do projeto (aba ao lado de Preview e Código), que lista, baixa e apaga. O anexo do chat também aparece no painel.
 - **Tipos e limites:** `.xlsx`, `.xls`, `.csv`, `.docx`, `.pptx`, `.pdf`, `.png`, `.jpg`, `.webp`, `.gif`, `.svg`. Até 50 MB por arquivo e 200 MB por projeto. `.doc` e `.ppt` não entram, com aviso para salvar no formato novo. O navegador recusa o arquivo acima do limite antes do envio, com aviso: o nginx devolveria um 413 sem explicação. Cada arquivo sobe em uma requisição própria, para a soma de vários não passar do limite do nginx. Na leitura, cada parte interna de um Office passa no máximo 25 MB e uma planilha no máximo 2 milhões de células (contra arquivos feitos para esgotar a memória). Um arquivo recusado diz o motivo: tipo, conteúdo diferente da extensão, projeto cheio ou outro envio em andamento.
 - **Armazenamento:** o original fica no armazenamento do projeto, fora do git, com uma linha em `project_files` (nome, tipo, tamanho, quem enviou, estado e texto extraído).
 - **Extração** (em segundo plano, com o anexo em "Processando…"; o envio do pedido espera os anexos ficarem prontos): Word e PowerPoint viram markdown (PowerPoint por slide); Excel vira abas, cabeçalhos e uma amostra de linhas; PDF vira texto por página; imagens não têm texto.
@@ -219,7 +219,8 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 
 ### Backend dos apps gerados
 
-- **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)` e `api.query(...)`. O app gerado nunca implementa login próprio.
+- **Gateway Laravel:** chamadas de dados vão para `/_api/*` na mesma origem do app. Um SDK JS próprio entrega `user`, `db`, `api.dataset(...)`, `api.query(...)` e `email.send(...)`/`email.status(...)`. O app gerado nunca implementa login próprio.
+- **E-mails do app (ADR 0012):** o dono liga em Mais → E-mails; o app envia templates `emails/<nome>.html` + `.json` congelados na versão, só para domínios da empresa e extras do admin, pelo provedor em uso (Admin → Apps → E-mail dos apps). Fila com retry, log sem corpo por 90 dias, avisos de falha ao dono e aos admins pelo mailer da plataforma.
 - **Dados próprios (decidido em 2026-11-14, substitui `app_records`):** um SQLite por projeto e ambiente, em `storage/app/databases/{public_id}/{preview|production}.sqlite`. Supabase foi descartado (dados fora da rede, RLS escrito pela IA, pilha pesada). Postgres com um database por projeto fica como evolução se a plataforma precisar de mais de um host.
   - Modo WAL e `busy_timeout`. Restrição aceita: um único host.
   - **Schema:** migrations SQL em `db/migrations/*.sql`, escritas pela IA e só para frente (tabela `_migrations` com nome e hash; editar migration aplicada falha o build). Comandos permitidos: `CREATE TABLE` (sempre `STRICT`), `ALTER TABLE ADD COLUMN`, `CREATE INDEX`, `DROP INDEX`, `INSERT ... VALUES` de dados iniciais (sem `INSERT ... SELECT` e sem `OR REPLACE`, que apagaria linhas sem aviso). `DROP TABLE`/`DROP COLUMN` só em migration explícita, com aviso na publicação. Bloqueados: `ATTACH`, `PRAGMA`, `VACUUM INTO`, extensões, triggers e views.
@@ -233,7 +234,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
   - A IA vê schema, modos de acesso e contagem de linhas do preview; nenhuma linha de dados.
   - Preview começa vazio (migrations e dados iniciais), com botão de reset para o dono. Nunca há cópia de produção para o preview.
   - Sem realtime: o app refaz as consultas.
-  - Painel "Banco" (aba ao lado de Preview e Código): ver, filtrar, ordenar, colunas, paginação com total, CSV, schema. Preview visível a dono e editores; produção a dono e admins. Edição (linha nova, inline, excluir): preview por dono e editores, produção só pelo dono e com auditoria. Baixar `.sqlite`: dono e admins.
+  - Painel "Banco" (seção do **Mais** no canvas): ver, filtrar, ordenar, colunas, paginação com total, CSV, schema. Preview visível a dono e editores; produção a dono e admins. Edição (linha nova, inline, excluir): preview por dono e editores, produção só pelo dono e com auditoria. Baixar `.sqlite`: dono e admins.
   - Painel (fatia 6b): um filtro por coluna e condição (o novo substitui o anterior), até 10 filtros. CSV e `.sqlite` saem por rotas próprias em streaming (CSV com link assinado de 5 minutos; células que parecem fórmula vão com apóstrofo); o `.sqlite` é uma cópia `VACUUM INTO`, limitada a 6 downloads por minuto. O reset do preview apaga e recria tudo numa transação. Limites aceitos: `count(*)` a cada página e CSV truncado se o servidor cair no meio do envio. Leituras de produção por admins são registradas a partir da 6c.
   - Edição e backups (fatia 6c): edições de produção gravam o registro de auditoria na mesma transação da plataforma em que a escrita no SQLite termina (edição guarda só a coluna alterada; inclusão e exclusão guardam a linha). Leituras, exports e downloads de produção por admins também são registrados (no máximo um registro de leitura por admin e tabela a cada 10 minutos). Snapshots são gravados com nome temporário e renomeados no fim. A restauração recria tabelas e índices do snapshot numa transação, com nomes validados e colunas explícitas. Limites aceitos: escritas do app entre o snapshot "antes-de-restaurar" e a trava da restauração se perdem; a edição na célula não detecta edição concorrente da mesma célula; o histórico de auditoria não expira; backups de projetos excluídos não são apagados (ainda não existe exclusão de projeto).
   - Backup: snapshot noturno de cada `production.sqlite` com `VACUUM INTO`, mantido 7 dias; o dono restaura pelo painel (o estado atual vira snapshot antes). Arquivos apagados com o projeto.
@@ -254,7 +255,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
   - A credencial nunca chega ao frontend nem ao LLM.
   - MVP: somente leitura.
   - Implementação: o admin cadastra conexões (o botão "Testar" recusa login com permissão de escrita no SQL Server), datasets (colunas e tipos lidos do banco; tipos binários ficam de fora) e queries (uma única leitura, verificada ao salvar; executada em transação sempre desfeita, com parâmetros posicionais).
-  - O dono pede acesso na aba "Dados" do projeto; o admin aprova, recusa ou revoga em "Dados → Acessos". A revogação vale na próxima chamada.
+  - O dono pede acesso na seção "Dados da empresa" do **Mais** do projeto; o admin aprova, recusa ou revoga em "Dados → Acessos". A revogação vale na próxima chamada.
   - Limites: 100 linhas por página de dataset, 1.000 linhas por query, 30 s de timeout, 8 consultas simultâneas por conexão. Erros do banco viram 502 sem detalhes para o app; o log guarda só o erro do driver, sem os valores enviados.
 
 ### Publicação e domínios
@@ -288,6 +289,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
+- `mail_providers`, `mail_settings` e `email_sends` (o log dos e-mails dos apps, sem corpo; ADR 0012). `projects.emails_enabled_at` liga os e-mails do app.
 - `nakano_transactions`: user, quantidade, tipo, resposta, admin, motivo (o extrato de nakanos; ADR 0010). `token_usages` e a cota diária saíram com ele.
 
 ## Fatias de entrega
@@ -307,6 +309,7 @@ Cada fatia é utilizável sozinha.
 11. **Layout inspirado no Lovable.** 11a: sidebar. 11b: tela "Novo". 11c: grade de projetos. 11d: tela do projeto. Detalhe na seção "Layout inspirado no Lovable".
 12. **Cancelar respostas e aprovar a spec.** 12a: Parar e status "Cancelada". 12b: spec como rascunho. 12c: cancelar a entrevista e eval. Detalhe na seção "Cancelar respostas e aprovar a spec".
 13. **Arquivos do projeto.** 13a: upload, armazenamento, painel Arquivos e anexo no chat (com Ctrl+V). 13b: extração e ferramentas de leitura do agente. 13c: Excel como seed. 13d: arquivo copiado para o app. 13e: eval. Detalhe na seção "Arquivos do projeto".
+15. **E-mails do app.** 15a: menu Mais. 15b: provedores no admin. 15c: ligar no projeto. 15d: templates congelados no build. 15e: envio pelo gateway. 15f: anexos. 15g: log, status e limpeza. 15h: avisos de falha. 15i: skill do agente e eval. ADR 0012.
 
 ### Fatia 1 em detalhe
 

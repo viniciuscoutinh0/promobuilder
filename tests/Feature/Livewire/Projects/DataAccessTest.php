@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectSection;
+use App\Livewire\Projects\Chat;
 use App\Livewire\Projects\DataAccess;
-use App\Livewire\Projects\Show;
+use App\Livewire\Projects\Header;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
@@ -70,8 +72,10 @@ it('is hidden from users who cannot view the project', function (): void {
     Livewire::actingAs(ProjectMember::factory()->create()->user)->test(DataAccess::class, ['project' => $project])->assertForbidden();
 });
 
-it('renders inside the project page', function (): void {
+it('opens from the project menu and the chat menu as a section of Mais', function (): void {
     $project = Project::factory()->create();
+    $open = 'project-section\', { section: \''.ProjectSection::CompanyData->value.'\' }';
 
-    Livewire::actingAs($project->owner)->test(Show::class, ['project' => $project])->assertSeeLivewire(DataAccess::class);
+    Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])->assertSeeHtml($open);
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])->assertSeeHtml($open);
 });

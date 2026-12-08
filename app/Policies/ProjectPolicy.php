@@ -43,6 +43,14 @@ final class ProjectPolicy
     }
 
     /**
+     * Turning the app's emails on and off: the owner answers for what the app sends (ADR 0012).
+     */
+    public function manageEmails(User $user, Project $project): bool
+    {
+        return $this->isOwner($user, $project);
+    }
+
+    /**
      * Publishing a version, rolling back and taking the app offline.
      */
     public function publish(User $user, Project $project): bool

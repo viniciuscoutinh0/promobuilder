@@ -7,15 +7,18 @@ namespace App\Actions\Versions;
 use App\Actions\AppData\PreparePreviewDatabase;
 use App\Actions\Autofix\StartAutofix;
 use App\Data\Apps\AppManifestData;
+use App\Data\Emails\EmailTemplateData;
 use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Events\VersionUpdated;
 use App\Exceptions\AppData\InvalidAppManifest;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
+use App\Exceptions\Emails\InvalidEmailTemplate;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 use App\Services\Builder\BuilderContract;
+use App\Services\Emails\EmailTemplateCompiler;
 
 final readonly class BuildVersion
 {
@@ -24,6 +27,7 @@ final readonly class BuildVersion
         private StartAutofix $startAutofix,
         private PreparePreviewDatabase $prepareDatabase,
         private FailBuild $failBuild,
+        private EmailTemplateCompiler $emails,
     ) {}
 
     public function handle(Version $version): Version
@@ -41,13 +45,19 @@ final readonly class BuildVersion
         $log = $result->log;
         $appConfig = null;
         $appMigrations = null;
+        $emailTemplates = null;
 
         if ($failure === null) {
             try {
+                // Before the database: a refused template leaves the preview schema as it was.
+                $emailTemplates = array_map(fn (EmailTemplateData $template): array => $template->toStored(), $this->emails->compile($result->emails));
                 $manifest = AppManifestData::fromJson($result->appConfig);
                 $prepared = $this->prepareDatabase->handle($project, $manifest, $result->migrations, $result->queries);
                 $appConfig = $prepared->manifest->toArray();
                 $appMigrations = $prepared->migrations;
+            } catch (InvalidEmailTemplate $exception) {
+                $failure = BuildFailure::Code;
+                $log = trim($log."\n\nInvalid email template ".$exception->getMessage());
             } catch (InvalidAppManifest $exception) {
                 // The gateway enforces this file, so a broken one fails the build like a compile error.
                 $failure = BuildFailure::Code;
@@ -78,6 +88,7 @@ final readonly class BuildVersion
             'build_failure' => null,
             'app_config' => $appConfig,
             'app_migrations' => $appMigrations,
+            'email_templates' => $emailTemplates === [] ? null : $emailTemplates,
             'built_at' => now(),
         ]);
 

@@ -31,6 +31,8 @@ final readonly class EvalCaseData
         /** Files (relative to the cases folder) uploaded to the project and attached to the first prompt. */
         public array $files = [],
         public array $skills = [],
+        /** The project starts with its emails on (ADR 0012). */
+        public bool $emails = false,
     ) {}
 
     public static function fromArray(string $slug, mixed $data): self
@@ -64,6 +66,7 @@ final readonly class EvalCaseData
             ($data['plan'] ?? false) === true,
             self::texts($slug, 'files', $data['files'] ?? []),
             self::texts($slug, 'skills', $data['skills'] ?? []),
+            ($data['emails'] ?? false) === true,
         );
     }
 

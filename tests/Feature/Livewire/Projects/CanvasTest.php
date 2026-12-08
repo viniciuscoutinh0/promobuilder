@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\BuildStatus;
+use App\Enums\ProjectSection;
 use App\Livewire\Projects\Canvas;
+use App\Livewire\Projects\DataAccess;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Version;
@@ -24,13 +26,28 @@ it('says a new preview is being generated only while a build runs', function ():
         ->assertDontSeeHtml('aria-label="Gerando o preview"');
 });
 
-it('offers the app data tab only to people who may see the data of some environment', function (): void {
+it('lists the app database in Mais only to people who may see the data of some environment', function (): void {
     $project = Project::factory()->create();
     $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
 
     Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
-        ->assertSeeHtml('aria-label="Banco"');
+        ->assertSeeHtml('data-section="'.ProjectSection::Database->value.'"');
 
     Livewire::actingAs($viewer)->test(Canvas::class, ['project' => $project])
-        ->assertDontSeeHtml('aria-label="Banco"');
+        ->assertDontSeeHtml('data-section="'.ProjectSection::Database->value.'"')
+        ->assertSeeHtml('data-section="'.ProjectSection::Skills->value.'"')
+        ->assertSeeHtml('data-section="'.ProjectSection::CompanyData->value.'"');
+});
+
+it('keeps Preview, Código and Arquivos on top and the rest behind Mais', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
+        ->assertSeeHtml('aria-label="Preview"')
+        ->assertSeeHtml('aria-label="Código"')
+        ->assertSeeHtml('aria-label="Arquivos"')
+        ->assertSeeHtml('aria-label="Mais"')
+        ->assertDontSeeHtml('aria-label="Habilidades"')
+        ->assertDontSeeHtml('aria-label="Banco"')
+        ->assertSeeLivewire(DataAccess::class);
 });

@@ -15,5 +15,7 @@ final readonly class AppContextData
         public User $user,
         public AppEnvironment $environment,
         public AppManifestData $manifest,
+        /** The version the host serves; null for a preview not built yet. */
+        public ?int $versionId = null,
     ) {}
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Emails\EmailTemplateData;
 use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
@@ -47,6 +48,31 @@ final class Version extends Model
     }
 
     /**
+     * A template the build froze in this version, or null (ADR 0012).
+     */
+    public function emailTemplate(string $name): ?EmailTemplateData
+    {
+        $stored = $this->email_templates[$name] ?? null;
+
+        return is_array($stored) ? EmailTemplateData::fromStored($name, $stored) : null;
+    }
+
+    /**
+     * Every template the build froze in this version, by name.
+     *
+     * @return array<string, EmailTemplateData>
+     */
+    public function emailTemplates(): array
+    {
+        $templates = [];
+        foreach ($this->email_templates ?? [] as $name => $stored) {
+            $templates[(string) $name] = EmailTemplateData::fromStored((string) $name, $stored);
+        }
+
+        return $templates;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -60,6 +86,7 @@ final class Version extends Model
             'built_at' => 'datetime',
             'app_config' => 'array',
             'app_migrations' => 'array',
+            'email_templates' => 'array',
         ];
     }
 }

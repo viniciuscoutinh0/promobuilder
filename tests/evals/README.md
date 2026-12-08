@@ -21,6 +21,7 @@ prompts:                            # required, sent in order
   - Crie um cadastro de produtos...
 datasets: [produtos]                # optional: approved datasets of the project
 skills: [laws-of-ux]                # optional: catalog skills turned on in the project (import them in Admin → Habilidades first)
+emails: true                        # optional: the project starts with its emails on
 expect:                             # optional
   files: ['db/migrations/*.sql']    # fnmatch patterns that must match some file
   contains: [EAN]                   # case-sensitive texts that must appear under src/ (shadcn components excluded)

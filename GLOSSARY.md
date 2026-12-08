@@ -29,3 +29,7 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Arquivo do projeto**: arquivo enviado pela pessoa (Excel, Word, PowerPoint, PDF, imagem), guardado fora do git em `project_files`, com o texto extraído para o agente (fatia 13). Não confundir com os arquivos do código do app no workspace.
 - **Nakano** (plural **nakanos**): crédito que a pessoa gasta com o agente; 1 nakano = 1.000 tokens. Cada pessoa tem um saldo, e cada movimento (saldo inicial, ajuste do admin, resposta do agente) fica no extrato (ADR 0010). Substitui a antiga cota diária de tokens.
 - **Convite**: projeto compartilhado com um e-mail da empresa que ainda não entrou no PromoBuilder (`project_invitations`). A pessoa recebe um e-mail e vira membro, com o papel do convite, no primeiro login (ADR 0011).
+- **E-mails do app**: recurso que o dono liga no projeto para o app mandar e-mails transacionais pelo gateway, só para domínios permitidos e só a partir de templates (ADR 0012). Não confundir com os e-mails da própria plataforma (convites, compartilhamento, avisos).
+- **Template de e-mail**: par `emails/<nome>.html` e `emails/<nome>.json` no repo do projeto, com o assunto e as variáveis. É congelado na versão pelo build; o app só escolhe o template e passa as variáveis.
+- **Provedor de e-mail**: conta de envio (SMTP, Resend ou SES) cadastrada pelo admin. Um só fica ativo para a empresa toda.
+- **Envio**: um e-mail aceito pelo gateway, com destinatários, template e status (`queued`, `sent`, `failed`, `canceled`). O log guarda só os metadados, nunca o corpo.

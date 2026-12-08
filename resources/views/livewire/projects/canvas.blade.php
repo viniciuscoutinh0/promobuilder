@@ -3,6 +3,30 @@
         base: @js($previewOrigin),
         origin: @js($previewOrigin),
         tab: 'preview',
+        {{-- Mais: its section, and the link that opens it (?tab=mais&section=...). --}}
+        section: @js($this->sections[0]->value),
+        sections: @js(array_map(fn ($section) => $section->value, $this->sections)),
+        init() {
+            const query = new URLSearchParams(location.search);
+            if (query.get('tab') === 'mais') this.openSection(query.get('section'));
+            this.$watch('tab', () => this.syncUrl());
+            this.$watch('section', () => this.syncUrl());
+        },
+        openSection(section) {
+            this.section = this.sections.includes(section) ? section : this.sections[0];
+            this.tab = 'more';
+        },
+        syncUrl() {
+            const url = new URL(location.href);
+            if (this.tab === 'more') {
+                url.searchParams.set('tab', 'mais');
+                url.searchParams.set('section', this.section);
+            } else {
+                url.searchParams.delete('tab');
+                url.searchParams.delete('section');
+            }
+            history.replaceState(history.state, '', url);
+        },
         path: '/',
         go() {
             this.path = '/' + this.path.trim().replace(/^\/+/, '');
@@ -33,6 +57,7 @@
         },
     }"
     x-on:preview-reload.window="load(fresh(path))"
+    x-on:project-section.window="openSection($event.detail.section)"
     x-on:message.window="
         if ($event.origin !== origin || ! [$refs.frame0.contentWindow, $refs.frame1.contentWindow].includes($event.source)) return;
         if ($event.data?.type === 'promobuilder:ready') $event.source.postMessage({ type: 'promobuilder:visual-mode', enabled: visual }, origin);
@@ -49,14 +74,7 @@
             <flux:tooltip content="Arquivos">
                 <flux:button size="sm" square icon="paper-clip" aria-label="Arquivos" variant="subtle" x-bind:class="tab === 'files' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'files'" x-on:click="tab = 'files'" />
             </flux:tooltip>
-            <flux:tooltip content="Habilidades">
-                <flux:button size="sm" square icon="sparkles" aria-label="Habilidades" variant="subtle" x-bind:class="tab === 'skills' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'skills'" x-on:click="tab = 'skills'" />
-            </flux:tooltip>
-            @if ($this->canSeeData)
-                <flux:tooltip content="Banco">
-                    <flux:button size="sm" square icon="circle-stack" aria-label="Banco" variant="subtle" x-bind:class="tab === 'database' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'database'" x-on:click="tab = 'database'" />
-                </flux:tooltip>
-            @endif
+            <flux:button size="sm" icon="square-3-stack-3d" aria-label="Mais" variant="subtle" x-bind:class="tab === 'more' && 'bg-white! text-zinc-900! shadow-xs dark:bg-zinc-600! dark:text-white!'" x-bind:aria-pressed="tab === 'more'" x-on:click="openSection(section)">Mais</flux:button>
         </div>
 
         <div class="mx-auto flex min-w-0 max-w-md flex-1 items-center gap-1" x-show="tab === 'preview'">
@@ -127,13 +145,32 @@
     <div class="min-h-0 flex-1" x-show="tab === 'files'" x-cloak>
         <livewire:projects.files :project="$project" lazy />
     </div>
-    <div class="min-h-0 flex-1" x-show="tab === 'skills'" x-cloak>
-        <livewire:projects.skills :project="$project" lazy />
-    </div>
-    @if ($this->canSeeData)
-        <div class="min-h-0 flex-1" x-show="tab === 'database'" x-cloak>
-            <livewire:projects.database :project="$project" lazy />
+    <div class="flex min-h-0 flex-1" x-show="tab === 'more'" x-cloak>
+        <nav class="w-52 shrink-0 overflow-y-auto border-e border-zinc-200 p-2 dark:border-zinc-700" aria-label="Mais">
+            <flux:navlist>
+                @foreach ($this->sections as $item)
+                    <flux:navlist.item wire:key="section-{{ $item->value }}" :icon="$item->icon()" icon:variant="mini" data-section="{{ $item->value }}"
+                        x-bind:data-current="section === '{{ $item->value }}'" x-bind:aria-current="section === '{{ $item->value }}' ? 'page' : null"
+                        x-on:click="section = '{{ $item->value }}'">{{ $item->label() }}</flux:navlist.item>
+                @endforeach
+            </flux:navlist>
+        </nav>
+        <div class="min-h-0 min-w-0 flex-1">
+            <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Skills->value }}'" x-cloak>
+                <livewire:projects.skills :project="$project" lazy />
+            </div>
+            <div class="h-full overflow-y-auto" x-show="section === '{{ App\Enums\ProjectSection::CompanyData->value }}'" x-cloak>
+                <livewire:projects.data-access :project="$project" lazy />
+            </div>
+            <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
+                <livewire:projects.emails :project="$project" lazy />
+            </div>
+            @if ($this->canSeeData)
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Database->value }}'" x-cloak>
+                    <livewire:projects.database :project="$project" lazy />
+                </div>
+            @endif
         </div>
-    @endif
+    </div>
     </div>
 </section>

@@ -42,6 +42,6 @@ final readonly class ResolveAppSession
         /** @var array<string, mixed>|null $config */
         $config = $version?->app_config;
 
-        return new AppContextData($project, $user, $host->environment(), AppManifestData::fromArray($config));
+        return new AppContextData($project, $user, $host->environment(), AppManifestData::fromArray($config), $version?->id);
     }
 }

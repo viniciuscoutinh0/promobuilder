@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\GrantableKind;
+use App\Http\Controllers\Apps\AppEmailController;
 use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
@@ -20,6 +21,10 @@ Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
 Route::post('/queries/{query}', [HouseDataController::class, 'query'])
     ->where('query', GrantableKind::NAME)
     ->name('queries.run');
+
+// The app's emails, from the templates its version froze (ADR 0012).
+Route::post('/emails', [AppEmailController::class, 'send'])->name('emails.send');
+Route::get('/emails/{email}', [AppEmailController::class, 'status'])->where('email', '[0-9A-Za-z]{26}')->name('emails.status');
 
 // The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").
 Route::prefix('db')->name('db.')->group(function (): void {
