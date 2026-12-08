@@ -90,6 +90,6 @@ final class SaveAppRowRequest extends FormRequest
             return [];
         }
 
-        return array_diff_key($data, AppSchemaRules::SYSTEM_COLUMNS);
+        return array_filter($data, fn (string|int $column): bool => ! AppSchemaRules::isSystemColumn((string) $column), ARRAY_FILTER_USE_KEY);
     }
 }

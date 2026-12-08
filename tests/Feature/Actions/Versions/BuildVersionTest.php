@@ -174,6 +174,8 @@ describe('app database', function (): void {
         'statement not allowed' => [['migrations' => ['001_x.sql' => 'PRAGMA writable_schema = ON;']], '{}', 'not allowed'],
         'table not created' => [['migrations' => []], '{"tables": {"tasks": {"access": "shared"}}}', 'tasks'],
         'query with schema prefix' => [['migrations' => ['001_tasks.sql' => $tasks], 'queries' => ['todas.sql' => 'SELECT * FROM main.tasks']], '{"tables": {"tasks": {"access": "per-user"}}}', 'schema name'],
+        'managed table without updated_by' => [['migrations' => ['001_tasks.sql' => $tasks]], '{"roles": {"ti": "TI"}, "tables": {"tasks": {"access": "per-user", "managedBy": "ti"}}}', 'needs the column "updated_by INTEGER"'],
+        'manager column missing' => [['migrations' => ['001_tasks.sql' => str_replace('title TEXT NOT NULL', 'title TEXT NOT NULL, updated_by INTEGER', $tasks)]], '{"roles": {"ti": "TI"}, "tables": {"tasks": {"access": "per-user", "managedBy": "ti", "managerColumns": ["status"]}}}', 'columns it does not have: status'],
     ]);
 
     it('keeps the preview schema unchanged when the build fails its database checks', function () use ($tasks): void {

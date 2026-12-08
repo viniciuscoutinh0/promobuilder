@@ -86,3 +86,30 @@ it('limits the number of roles', function (): void {
     expect(fn () => AppManifestData::fromJson(json_encode(['roles' => $roles])))
         ->toThrow(InvalidAppManifest::class, 'at most 20 roles');
 });
+
+it('reads which roles manage a per-user table and the columns only they write', function (): void {
+    $manifest = AppManifestData::fromJson('{"roles": {"aprovador": "TI", "gestor": "Gestor"}, "tables": {
+        "solicitacoes": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["status", "parecer"]},
+        "notas": {"access": "per-user", "managedBy": ["aprovador", "gestor"]},
+        "tarefas": {"access": "per-user"}}}');
+
+    expect($manifest->table('solicitacoes')->managedBy)->toBe(['aprovador'])
+        ->and($manifest->table('solicitacoes')->managerColumns)->toBe(['status', 'parecer'])
+        ->and($manifest->table('notas')->managedBy)->toBe(['aprovador', 'gestor'])
+        ->and($manifest->table('tarefas')->managedBy)->toBe([])
+        ->and(AppManifestData::fromArray($manifest->toArray())->table('solicitacoes'))->toEqual($manifest->table('solicitacoes'))
+        ->and($manifest->toArray()['tables']['tarefas'])->toBe(['access' => 'per-user']);
+});
+
+it('rejects table rules that name what the app does not have', function (string $tables, string $message): void {
+    expect(fn () => AppManifestData::fromJson('{"roles": {"aprovador": "TI"}, "tables": '.$tables.'}'))
+        ->toThrow(InvalidAppManifest::class, $message);
+})->with([
+    'undeclared role' => ['{"t": {"access": "per-user", "managedBy": "gestor"}}', 'Table "t" is managed by "gestor"'],
+    'columns without managers' => ['{"t": {"access": "per-user", "managerColumns": ["status"]}}', 'Table "t" has "managerColumns" but no "managedBy"'],
+    'system column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["owner_id"]}}', '"owner_id" is filled by the platform'],
+    'bad column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["Status"]}}', 'Invalid column name "Status"'],
+    'shared' => ['{"t": {"access": "shared", "managedBy": "aprovador"}}', '"managedBy" only works on "per-user" tables'],
+    'read-only' => ['{"t": {"access": "read-only", "managedBy": "aprovador"}}', '"managedBy" only works on "per-user" tables'],
+    'not a list' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": "status"}}', '"managerColumns" must be a list'],
+]);

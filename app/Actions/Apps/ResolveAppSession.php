@@ -13,13 +13,14 @@ use App\Exceptions\Apps\AppUnauthenticated;
 use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
+use App\Queries\Apps\AppRolesQuery;
 
 /**
  * Who calls the gateway from a preview or a published app, and the build the host serves them.
  */
 final readonly class ResolveAppSession
 {
-    public function __construct(private ResolveHostUser $resolveUser) {}
+    public function __construct(private ResolveHostUser $resolveUser, private AppRolesQuery $roles) {}
 
     public function handle(HostKind $host, Project $project, string $token): AppContextData
     {
@@ -42,6 +43,9 @@ final readonly class ResolveAppSession
         /** @var array<string, mixed>|null $config */
         $config = $version?->app_config;
 
-        return new AppContextData($project, $user, $host->environment(), AppManifestData::fromArray($config), $version?->id);
+        $manifest = AppManifestData::fromArray($config);
+        $environment = $host->environment();
+
+        return new AppContextData($project, $user, $environment, $manifest, $version?->id, $this->roles->held($project, $environment, $manifest, $user));
     }
 }

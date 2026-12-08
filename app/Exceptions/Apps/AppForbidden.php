@@ -21,6 +21,14 @@ final class AppForbidden extends AppException
         return new self('Only the admins of the app assign and take back its roles.');
     }
 
+    /**
+     * @param  list<string>  $columns
+     */
+    public static function managerColumns(string $table, array $columns): self
+    {
+        return new self('Only the roles that manage "'.$table.'" write '.implode(', ', $columns).'. Leave them out for everyone else.');
+    }
+
     public static function notPublished(): self
     {
         return new self('This app is not published.');

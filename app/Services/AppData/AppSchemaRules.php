@@ -15,6 +15,9 @@ final class AppSchemaRules
      */
     public const array SYSTEM_COLUMNS = ['id' => 'INTEGER', 'owner_id' => 'INTEGER', 'created_at' => 'TEXT', 'updated_at' => 'TEXT'];
 
+    /** Who changed the row last: filled by the platform when the table has it, required where a role manages the table (ADR 0013). */
+    public const string UPDATED_BY = 'updated_by';
+
     public const string MIGRATIONS_TABLE = '_migrations';
 
     public static function isValidName(string $name): bool
@@ -34,7 +37,7 @@ final class AppSchemaRules
 
     public static function isSystemColumn(string $column): bool
     {
-        return array_key_exists($column, self::SYSTEM_COLUMNS);
+        return array_key_exists($column, self::SYSTEM_COLUMNS) || $column === self::UPDATED_BY;
     }
 
     /**

@@ -24,7 +24,7 @@ final readonly class AppManifestData
     private const int MAX_ROLE_DESCRIPTION = 200;
 
     /**
-     * @param  array<string, TableAccess>  $tables
+     * @param  array<string, AppTableRulesData>  $tables
      * @param  array<string, CompiledQueryData>  $queries
      * @param  array<string, string>  $roles  name => description
      */
@@ -64,7 +64,9 @@ final readonly class AppManifestData
             throw InvalidAppManifest::because('"roles" must be an object keyed by role name, with a description each.');
         }
 
-        return new self(self::parseTables(self::toArrayOf($tables)), roles: self::parseRoles(self::toArrayOf($roles)));
+        $roles = self::parseRoles(self::toArrayOf($roles));
+
+        return new self(self::parseTables(self::toArrayOf($tables), $roles), roles: $roles);
     }
 
     /**
@@ -79,9 +81,9 @@ final readonly class AppManifestData
         $tables = is_array($stored['tables'] ?? null) ? $stored['tables'] : [];
         /** @var array<string, array{sql: string, params: list<string>}> $queries */
         $queries = is_array($stored['queries'] ?? null) ? $stored['queries'] : [];
-        $roles = is_array($stored['roles'] ?? null) ? $stored['roles'] : [];
+        $roles = self::parseRoles(is_array($stored['roles'] ?? null) ? $stored['roles'] : []);
 
-        return new self(self::parseTables($tables), array_map(CompiledQueryData::fromArray(...), $queries), self::parseRoles($roles));
+        return new self(self::parseTables($tables, $roles), array_map(CompiledQueryData::fromArray(...), $queries), $roles);
     }
 
     /**
@@ -105,9 +107,14 @@ final readonly class AppManifestData
         return $role === self::ADMIN_ROLE || array_key_exists($role, $this->roles);
     }
 
-    public function access(string $table): ?TableAccess
+    public function table(string $table): ?AppTableRulesData
     {
         return $this->tables[$table] ?? null;
+    }
+
+    public function access(string $table): ?TableAccess
+    {
+        return $this->table($table)?->access;
     }
 
     /**
@@ -123,7 +130,15 @@ final readonly class AppManifestData
      */
     public function perUserTables(): array
     {
-        return array_keys(array_filter($this->tables, fn (TableAccess $access): bool => $access === TableAccess::PerUser));
+        return array_keys(array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->access === TableAccess::PerUser));
+    }
+
+    /**
+     * @return array<string, AppTableRulesData> name => rules of the tables some role manages
+     */
+    public function managedTables(): array
+    {
+        return array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->managedBy !== []);
     }
 
     public function query(string $name): ?CompiledQueryData
@@ -140,12 +155,12 @@ final readonly class AppManifestData
     }
 
     /**
-     * @return array{tables: array<string, array{access: string}>, queries: array<string, array{sql: string, params: list<string>}>, roles: array<string, string>}
+     * @return array{tables: array<string, array{access: string, managedBy?: list<string>, managerColumns?: list<string>}>, queries: array<string, array{sql: string, params: list<string>}>, roles: array<string, string>}
      */
     public function toArray(): array
     {
         return [
-            'tables' => array_map(fn (TableAccess $access): array => ['access' => $access->value], $this->tables),
+            'tables' => array_map(fn (AppTableRulesData $rules): array => $rules->toArray(), $this->tables),
             'queries' => array_map(fn (CompiledQueryData $query): array => $query->toArray(), $this->queries),
             'roles' => $this->roles,
         ];
@@ -199,9 +214,10 @@ final readonly class AppManifestData
 
     /**
      * @param  array<array-key, mixed>  $tables
-     * @return array<string, TableAccess>
+     * @param  array<string, string>  $roles  the roles the app declares
+     * @return array<string, AppTableRulesData>
      */
-    private static function parseTables(array $tables): array
+    private static function parseTables(array $tables, array $roles): array
     {
         if ($tables !== [] && array_is_list($tables)) {
             throw InvalidAppManifest::because('"tables" must be an object keyed by table name.');
@@ -228,9 +244,57 @@ final readonly class AppManifestData
                 throw InvalidAppManifest::because("Table \"{$name}\" needs \"access\": \"shared\", \"per-user\" or \"read-only\".");
             }
 
-            $parsed[$name] = $access;
+            /** @var array<string, mixed> $definition */
+            $parsed[$name] = self::parseRules($name, $access, $definition, $roles);
         }
 
         return $parsed;
+    }
+
+    /**
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, string>  $roles
+     */
+    private static function parseRules(string $table, TableAccess $access, array $definition, array $roles): AppTableRulesData
+    {
+        $managedBy = $definition['managedBy'] ?? [];
+        $managedBy = is_string($managedBy) ? [$managedBy] : $managedBy;
+        $managerColumns = $definition['managerColumns'] ?? [];
+
+        if (! is_array($managedBy) || ! array_is_list($managedBy)) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"managedBy\" must be a role name or a list of role names.");
+        }
+
+        if (! is_array($managerColumns) || ! array_is_list($managerColumns)) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"managerColumns\" must be a list of column names.");
+        }
+
+        if ($managedBy !== [] && $access !== TableAccess::PerUser) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"managedBy\" only works on \"per-user\" tables.");
+        }
+
+        if ($managerColumns !== [] && $managedBy === []) {
+            throw InvalidAppManifest::because("Table \"{$table}\" has \"managerColumns\" but no \"managedBy\": say which role writes them.");
+        }
+
+        foreach ($managedBy as $role) {
+            if (! is_string($role) || ! array_key_exists($role, $roles)) {
+                throw InvalidAppManifest::because("Table \"{$table}\" is managed by \"".(is_string($role) ? $role : json_encode($role)).'", a role the app does not declare under "roles".');
+            }
+        }
+
+        foreach ($managerColumns as $column) {
+            if (! is_string($column) || ! AppSchemaRules::isValidName($column)) {
+                throw InvalidAppManifest::because("Table \"{$table}\": Invalid column name \"".(is_string($column) ? $column : json_encode($column)).'" in "managerColumns".');
+            }
+
+            if (AppSchemaRules::isSystemColumn($column)) {
+                throw InvalidAppManifest::because("Table \"{$table}\": \"{$column}\" is filled by the platform and cannot be in \"managerColumns\".");
+            }
+        }
+
+        /** @var list<string> $managedBy */
+        /** @var list<string> $managerColumns */
+        return new AppTableRulesData($access, array_values(array_unique($managedBy)), array_values(array_unique($managerColumns)));
     }
 }

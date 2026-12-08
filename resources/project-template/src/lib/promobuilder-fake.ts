@@ -62,6 +62,8 @@ const DEFAULT_USER: User = {
   roles: ["admin"],
 };
 const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
+/** Filled by the platform, never taken from the app; updated_by only exists in some tables. */
+const PLATFORM_COLUMNS = [...SYSTEM_COLUMNS, "updated_by"];
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGE = 1000;
@@ -112,9 +114,12 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     table: true,
   });
 
+  // Filled like the gateway: only in tables that have the column.
+  const changedBy = (name: string): Data => ((columns.get(name) ?? []).includes("updated_by") ? { updated_by: user.id } : {});
+
   const insert = (name: string, data: Data, id: number): StoredRow => {
     const known = Object.fromEntries((columns.get(name) ?? []).map((column) => [column, null]));
-    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...storable(data), id };
+    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...changedBy(name), ...storable(data), id };
     tableRows(name).push(row);
     return row;
   };
@@ -138,7 +143,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const writable = (name: string, body: Data | null): Data => {
     const data = body?.data;
     if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Invalid("data must be an object of column: value.");
-    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !SYSTEM_COLUMNS.includes(column)));
+    const own = Object.fromEntries(Object.entries(data as Data).filter(([column]) => !PLATFORM_COLUMNS.includes(column)));
     const known = columns.get(name);
     const unknown = known ? Object.keys(own).filter((column) => !known.includes(column)) : [];
     if (unknown.length > 0) throw new Invalid(`Unknown columns: ${unknown.join(", ")}.`);
@@ -188,7 +193,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         if (method === "GET") return json(200, rows[index]);
         if (method === "PATCH") {
           const changes = writable(name, body);
-          if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now() };
+          if (Object.keys(changes).length > 0) rows[index] = { ...rows[index], ...storable(changes), updated_at: now(), ...changedBy(name) };
           return json(200, rows[index]);
         }
         if (method === "DELETE") {

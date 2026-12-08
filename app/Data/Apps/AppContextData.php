@@ -17,5 +17,7 @@ final readonly class AppContextData
         public AppManifestData $manifest,
         /** The version the host serves; null for a preview not built yet. */
         public ?int $versionId = null,
+        /** @var list<string> the app's roles the user holds here (ADR 0013) */
+        public array $roles = [],
     ) {}
 }

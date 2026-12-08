@@ -24,8 +24,9 @@ use PDO;
 use PDOException;
 
 /**
- * Reads and writes rows of an app's tables for the gateway. Per-user tables are always filtered by
- * owner_id; the platform columns are filled here and never taken from the app.
+ * Reads and writes rows of an app's tables for the gateway. Per-user tables are filtered by owner_id,
+ * except for the roles that manage them, who read and change every row but still delete only
+ * their own (ADR 0013). The platform columns are filled here and never taken from the app.
  */
 final class AppTableStore
 {
@@ -45,9 +46,10 @@ final class AppTableStore
      */
     public function appTable(AppContextData $context, string $name): AppTableData
     {
-        $access = $context->manifest->access($name) ?? throw AppTableNotDeclared::named($name);
+        $rules = $context->manifest->table($name) ?? throw AppTableNotDeclared::named($name);
+        $managed = $rules->isManagedBy($context->roles);
 
-        return $this->table($context->project, $context->environment, $name, $access, $context->user->id);
+        return $this->table($context->project, $context->environment, $name, $rules->access, $context->user->id, $managed, $managed ? [] : $rules->managerColumns);
     }
 
     /**
@@ -100,7 +102,7 @@ final class AppTableStore
     public function insert(AppTableData $table, array $data): array
     {
         $now = $this->now();
-        $values = [...$this->storable($data), 'owner_id' => $table->userId, 'created_at' => $now, 'updated_at' => $now];
+        $values = [...$this->storable($data), 'owner_id' => $table->userId, 'created_at' => $now, 'updated_at' => $now, ...$this->changedBy($table)];
         $columns = implode(', ', array_map($this->quote(...), array_keys($values)));
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
 
@@ -119,7 +121,7 @@ final class AppTableStore
      */
     public function update(AppTableData $table, int $id, array $data): ?array
     {
-        $values = [...$this->storable($data), 'updated_at' => $this->now()];
+        $values = [...$this->storable($data), 'updated_at' => $this->now(), ...$this->changedBy($table)];
         $assignments = implode(', ', array_map(fn (string $column): string => "{$this->quote($column)} = ?", array_keys($values)));
         [$conditions, $bindings] = $this->conditions($table, []);
         $conditions[] = '"id" = ?';
@@ -136,7 +138,8 @@ final class AppTableStore
 
     public function delete(AppTableData $table, int $id): bool
     {
-        [$conditions, $bindings] = $this->conditions($table, []);
+        // Managing a table is reading and changing every row, never deleting someone else's.
+        [$conditions, $bindings] = $table->access === TableAccess::PerUser ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
         $conditions[] = '"id" = ?';
 
         return $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): bool {
@@ -165,7 +168,12 @@ final class AppTableStore
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
+            $ownRowsOnly = array_filter(
+                $context->manifest->perUserTables(),
+                fn (string $table): bool => ! ($context->manifest->table($table)?->isManagedBy($context->roles) ?? false),
+            );
+
+            foreach (array_intersect($ownRowsOnly, $existing) as $table) {
                 $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE \"owner_id\" = ".(int) $userId);
             }
 
@@ -202,13 +210,24 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    private function table(Project $project, AppEnvironment $environment, string $name, TableAccess $access, int $userId): AppTableData
+    /**
+     * @param  list<string>  $lockedColumns
+     */
+    private function table(Project $project, AppEnvironment $environment, string $name, TableAccess $access, int $userId, bool $managed = false, array $lockedColumns = []): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $access, $userId, $schema);
+        return new AppTableData($project, $environment, $name, $access, $userId, $schema, $managed, $lockedColumns);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function changedBy(AppTableData $table): array
+    {
+        return in_array(AppSchemaRules::UPDATED_BY, $table->schema->columnNames(), true) ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
     }
 
     /**
@@ -219,7 +238,7 @@ final class AppTableStore
     {
         [$conditions, $bindings] = RowConditions::build($where);
 
-        if ($table->access === TableAccess::PerUser) {
+        if ($table->onlyOwnRows()) {
             array_unshift($conditions, '"owner_id" = ?');
             array_unshift($bindings, $table->userId);
         }

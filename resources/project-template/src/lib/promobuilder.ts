@@ -36,7 +36,14 @@ export type RoleTarget = { email: string } | { groupId: number };
 export type Group = { id: number; name: string };
 
 /** Columns the platform fills in every table row. */
-export type RowMeta = { id: number; owner_id: number | null; created_at: string; updated_at: string };
+export type RowMeta = {
+  id: number;
+  owner_id: number | null;
+  created_at: string;
+  updated_at: string;
+  /** Who changed the row last, in tables that have the column (required where a role manages the table). */
+  updated_by?: number | null;
+};
 
 export type Row<T> = T & RowMeta;
 
