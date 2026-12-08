@@ -21,8 +21,8 @@ type StoredRow = Data & RowMeta;
 type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 
 export type FakeSeed = {
-  /** Signed-in user returned by pb.user.me(). */
-  user?: User;
+  /** Signed-in user returned by pb.user.me(); profile fields left out are null. */
+  user?: Pick<User, "id" | "name" | "email"> & Partial<User>;
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -47,7 +47,15 @@ export type FakeBackend = {
   restore(): void;
 };
 
-const DEFAULT_USER: User = { id: 1, name: "Pessoa de Teste", email: "teste@promofarma.com.br" };
+const DEFAULT_USER: User = {
+  id: 1,
+  name: "Pessoa de Teste",
+  email: "teste@promofarma.com.br",
+  department: null,
+  jobTitle: null,
+  office: null,
+  managerEmail: null,
+};
 const SYSTEM_COLUMNS = ["id", "owner_id", "created_at", "updated_at"];
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
@@ -73,7 +81,7 @@ let active: FakeBackend | null = null;
 export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   active?.restore();
 
-  const user = seed.user ?? DEFAULT_USER;
+  const user: User = { ...DEFAULT_USER, ...seed.user };
   const tables = new Map<string, StoredRow[]>();
   const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();

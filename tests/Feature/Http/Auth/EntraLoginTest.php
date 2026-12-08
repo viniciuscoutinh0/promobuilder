@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exceptions\Auth\EntraNotConfigured;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
@@ -80,3 +81,33 @@ it('offers a development login only when enabled in the local environment', func
     $this->get('/dev/login/'.$user->id)->assertNotFound();
     $this->assertGuest();
 });
+
+it('reads the profile and the manager of the person from Entra', function (): void {
+    $entraUser = (new SocialiteUser)->map(['id' => 'oid-44', 'name' => 'Dani', 'email' => 'dani@promofarma.com.br'])
+        ->setRaw(['userPrincipalName' => 'dani@promofarma.com.br', 'department' => 'Compras', 'jobTitle' => 'Analista', 'officeLocation' => 'Matriz'])
+        ->setToken('graph-token');
+    Socialite::shouldReceive('driver->user')->andReturn($entraUser);
+    Http::fake(['graph.microsoft.com/v1.0/me/manager*' => Http::response(['mail' => 'Bia@Promofarma.com.br', 'userPrincipalName' => 'bia@promofarma.com.br'])]);
+
+    $this->get(route('auth.microsoft.callback'))->assertRedirect(route('projects.index'));
+
+    $user = User::query()->where('entra_object_id', 'oid-44')->sole();
+    expect($user->department)->toBe('Compras')
+        ->and($user->job_title)->toBe('Analista')
+        ->and($user->office_location)->toBe('Matriz')
+        ->and($user->manager_email)->toBe('bia@promofarma.com.br');
+    Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer graph-token'));
+});
+
+it('logs in without a manager when Entra has none or does not answer', function (int $status): void {
+    $entraUser = (new SocialiteUser)->map(['id' => 'oid-45', 'name' => 'Edu', 'email' => 'edu@promofarma.com.br'])
+        ->setRaw(['userPrincipalName' => 'edu@promofarma.com.br'])
+        ->setToken('graph-token');
+    Socialite::shouldReceive('driver->user')->andReturn($entraUser);
+    Http::fake(['graph.microsoft.com/*' => Http::response(['error' => ['code' => 'x']], $status)]);
+
+    $this->get(route('auth.microsoft.callback'))->assertRedirect(route('projects.index'));
+
+    $user = User::query()->where('entra_object_id', 'oid-45')->sole();
+    expect($user->manager_email)->toBeNull()->and($user->department)->toBeNull();
+})->with([404, 500]);

@@ -12,7 +12,16 @@
 //   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
 //   await pb.email.send("pedido-confirmado", { to: "ana@promofarma.com.br", vars: { numero: 12 } });
 
-export type User = { id: number; name: string; email: string };
+/** The signed-in person. The profile fields come from Entra and are null when Entra has nothing. */
+export type User = {
+  id: number;
+  name: string;
+  email: string;
+  department: string | null;
+  jobTitle: string | null;
+  office: string | null;
+  managerEmail: string | null;
+};
 
 /** Columns the platform fills in every table row. */
 export type RowMeta = { id: number; owner_id: number | null; created_at: string; updated_at: string };

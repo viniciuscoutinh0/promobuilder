@@ -19,6 +19,10 @@ final class MeController
             'id' => $context->user->id,
             'name' => $context->user->name,
             'email' => $context->user->email,
+            'department' => $context->user->department,
+            'jobTitle' => $context->user->job_title,
+            'office' => $context->user->office_location,
+            'managerEmail' => $context->user->manager_email,
         ]);
     }
 }

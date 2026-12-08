@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Finds or creates the platform user for an Entra ID login. A new person may create projects
- * and gets the initial nakanos; later logins keep what the admin set. Pending invitations to
+ * and gets the initial nakanos; later logins keep what the admin set. The profile follows Entra
+ * on every login. Pending invitations to
  * the person's email become memberships.
  */
 final readonly class SyncEntraUser
@@ -41,6 +42,10 @@ final readonly class SyncEntraUser
                 'entra_object_id' => $data->objectId,
                 'name' => $data->name,
                 'email' => $data->email,
+                'department' => $data->department,
+                'job_title' => $data->jobTitle,
+                'office_location' => $data->officeLocation,
+                'manager_email' => $data->managerEmail,
             ]);
 
             if ($isNew) {
