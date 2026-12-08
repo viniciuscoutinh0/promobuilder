@@ -33,3 +33,8 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Template de e-mail**: par `emails/<nome>.html` e `emails/<nome>.json` no repo do projeto, com o assunto e as variáveis. É congelado na versão pelo build; o app só escolhe o template e passa as variáveis.
 - **Provedor de e-mail**: conta de envio (SMTP, Resend ou SES) cadastrada pelo admin. Um só fica ativo para a empresa toda.
 - **Envio**: um e-mail aceito pelo gateway, com destinatários, template e status (`queued`, `sent`, `failed`, `canceled`). O log guarda só os metadados, nunca o corpo.
+- **Perfil**: setor, cargo, local e e-mail do gestor direto de uma pessoa, copiados do Entra a cada login e entregues aos apps por `pb.user.me()` (ADR 0013).
+- **Papel do app**: nome que um app declara no `app.config.json` (como `aprovador`) para dar a algumas pessoas mais acesso às tabelas dele. Não confundir com o papel do membro do projeto (dono, editor, viewer), que vale no PromoBuilder e não dentro do app.
+- **Admin do app**: papel embutido em todo app; quem o tem atribui e revoga os papéis do app. O dono do projeto sempre o tem.
+- **Atribuição**: um papel do app dado a um e-mail da empresa ou a um grupo, num ambiente (preview ou produção), com escopo opcional.
+- **Escopo**: valores presos a uma atribuição (como `{ setor: "Compras" }`) que limitam as linhas que o papel alcança.
