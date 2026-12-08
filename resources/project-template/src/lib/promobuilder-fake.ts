@@ -14,7 +14,7 @@
 // dataset are those of its seeded rows; tables seeded with no rows accept any column.
 //
 // The test setup restores fetch after each test.
-import type { DatasetOperator, ListPage, Operator, RowMeta, Scalar, User } from "./promobuilder";
+import type { DatasetOperator, ListPage, Operator, RowMeta, Scalar, SendEmailOptions, User } from "./promobuilder";
 
 type Data = Record<string, unknown>;
 type StoredRow = Data & RowMeta;
@@ -33,11 +33,15 @@ export type FakeSeed = {
   companyQueries?: Record<string, QueryHandler>;
 };
 
+export type SentEmail = SendEmailOptions & { id: string; template: string };
+
 export type FakeBackend = {
   /** Current rows of a table, after the calls the app made. */
   rows(table: string): StoredRow[];
   /** Requests the app sent, in order, e.g. "POST /db/tables/products". */
   readonly calls: string[];
+  /** Emails the app asked to send (pb.email.send), in order. */
+  readonly emails: SentEmail[];
   /** The next call to this path fails with the given status and message. */
   failNext(path: string, status: number, message: string): void;
   restore(): void;
@@ -74,6 +78,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();
   const calls: string[] = [];
+  const emails: SentEmail[] = [];
   const originalFetch = globalThis.fetch;
   const now = () => new Date().toISOString();
 
@@ -172,6 +177,16 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         return json(200, list(rows, url, { operators: DATASET_OPERATORS, columns: known, key: known?.[0] ?? "id", table: false }));
       }
 
+      if (method === "POST" && path === "/emails") {
+        const template = body?.template;
+        const to = body?.to;
+        if (typeof template !== "string" || template === "") throw new Invalid("template is required.");
+        if (to === undefined || (Array.isArray(to) && to.length === 0)) throw new Invalid("to is required.");
+        const email = { ...(body as SendEmailOptions), template, id: `email-${emails.length + 1}` };
+        emails.push(email);
+        return json(202, { id: email.id, status: "queued" });
+      }
+
       match = path.match(/^\/queries\/([^/]+)$/);
       if (match && method === "POST") {
         return runQuery(seed.companyQueries, decodeURIComponent(match[1]), body) ?? error(403, "not_granted", `Query ${match[1]} não aprovada para este projeto.`);
@@ -201,6 +216,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const backend: FakeBackend = {
     rows: (table) => [...tableRows(table)],
     calls,
+    emails,
     failNext(path, status, message) {
       failures.set(path, { status, message });
     },

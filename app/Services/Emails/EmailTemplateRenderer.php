@@ -18,21 +18,23 @@ final readonly class EmailTemplateRenderer
 {
     /**
      * @param  array<string, mixed>  $values
+     * @param  string|null  $notice  a note above the content, written by the platform (the preview's)
      *
      * @throws InvalidEmailVariables
      */
-    public function render(EmailTemplateData $template, array $values, string $appName): RenderedEmailData
+    public function render(EmailTemplateData $template, array $values, string $appName, ?string $notice = null): RenderedEmailData
     {
         $this->check($template, $values);
 
-        $text = array_map(fn (mixed $value): string => is_string($value) ? $value : (string) Number::format($value, maxPrecision: 6, locale: 'pt_BR'), $values);
+        $strings = array_map(fn (mixed $value): string => is_string($value) ? $value : (string) Number::format($value, maxPrecision: 6, locale: 'pt_BR'), $values);
 
-        $content = $this->fill($template->html, array_map(fn (string $value): string => e($value), $text));
-        $subject = Str::limit(trim((string) preg_replace('/\s+/', ' ', $this->fill($template->subject, $text))), 250, '…');
+        $content = $this->fill($template->html, array_map(fn (string $value): string => e($value), $strings));
+        $subject = Str::limit(trim((string) preg_replace('/\s+/', ' ', $this->fill($template->subject, $strings))), 250, '…');
 
-        $html = view('mail.apps.layout', ['appName' => $appName, 'content' => $content])->render();
+        $html = view('mail.apps.layout', ['appName' => $appName, 'content' => $content, 'notice' => $notice])->render();
+        $text = $this->plain($content, $appName);
 
-        return new RenderedEmailData($subject, $html, $this->plain($content, $appName));
+        return new RenderedEmailData($subject, $html, $notice === null ? $text : "{$notice}\n\n{$text}");
     }
 
     /**

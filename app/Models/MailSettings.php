@@ -43,6 +43,16 @@ final class MailSettings extends Model
     }
 
     /**
+     * Whether an app may send to this address: its domain is one of the allowed, exactly.
+     */
+    public function allows(string $email): bool
+    {
+        $domain = mb_strtolower((string) mb_strrchr($email, '@'));
+
+        return $domain !== '' && in_array(mb_substr($domain, 1), $this->allowedDomains(), true);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

@@ -10,6 +10,7 @@
 //   const { data: report } = await pb.db.query<Row>("tarefas_por_status", { since: "2026-01-01" });
 //   const produtos = await pb.api.dataset<Produto>("produtos").list({ where: { preco: { gte: 10 } } });
 //   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
+//   await pb.email.send("pedido-confirmado", { to: "ana@promofarma.com.br", vars: { numero: 12 } });
 
 export type User = { id: number; name: string; email: string };
 
@@ -64,6 +65,21 @@ export type DatasetListOptions<T> = {
 };
 
 export type DatasetPage<T> = ListPage<T>;
+
+/** Where an email is: the platform queues it and sends it in the background. */
+export type EmailStatus = "queued" | "sent" | "failed" | "canceled";
+
+export type SendEmailOptions = {
+  /** Company addresses only (the platform refuses other domains); up to 10 with cc and bcc. */
+  to: string | string[];
+  cc?: string[];
+  bcc?: string[];
+  replyTo?: string;
+  /** Values of the variables the template declares in emails/<template>.json, all of them. */
+  vars?: Record<string, string | number>;
+};
+
+export type EmailSend = { id: string; status: EmailStatus };
 
 export class PromoBuilderError extends Error {
   readonly status: number;
@@ -162,10 +178,19 @@ function query<T extends Record<string, unknown>>(name: string, params: Record<s
   return request<{ data: T[] }>("POST", `/queries/${encodeURIComponent(name)}`, { params });
 }
 
+/**
+ * Sends an email from a template of emails/ (the .html and .json pair). The project owner turns the
+ * emails on; in the preview every email goes only to whoever is testing.
+ */
+function sendEmail(template: string, options: SendEmailOptions): Promise<EmailSend> {
+  return request<EmailSend>("POST", "/emails", { template, ...options });
+}
+
 export const pb = {
   user: {
     me: (): Promise<User> => request<User>("GET", "/me"),
   },
   db: { table, query: appQuery },
   api: { dataset, query },
+  email: { send: sendEmail },
 };
