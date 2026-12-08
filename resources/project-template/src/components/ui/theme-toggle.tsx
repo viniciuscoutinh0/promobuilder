@@ -2,9 +2,15 @@ import { useSyncExternalStore } from "react"
 import { MoonIcon, SunIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-// Apps are light. Dark exists only when the person asks for it, and then always with this switch:
-// it sets data-tema on <html> and keeps the choice under "tema", which index.html reads before paint.
-type Tema = "claro" | "escuro"
+// Apps are light. Dark exists only when the person asks for it, and then always with this switch.
+// data-tema on <html> and the "tema" key are also read by index.html (before paint) and by the dark
+// selectors of index.css and design-tokens.css: change them together.
+type Theme = "claro" | "escuro"
+
+const LABELS: Record<Theme, { action: string; title: string }> = {
+  claro: { action: "Usar tema claro", title: "Tema claro" },
+  escuro: { action: "Usar tema escuro", title: "Tema escuro" },
+}
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange)
@@ -12,35 +18,35 @@ function subscribe(onChange: () => void) {
   return () => observer.disconnect()
 }
 
-const currentTema = (): Tema => (document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro")
+const currentTheme = (): Theme => (document.documentElement.getAttribute("data-tema") === "escuro" ? "escuro" : "claro")
 
-export function setTema(tema: Tema) {
-  document.documentElement.setAttribute("data-tema", tema)
+export function setTheme(theme: Theme) {
+  document.documentElement.setAttribute("data-tema", theme)
   try {
-    localStorage.setItem("tema", tema)
+    localStorage.setItem("tema", theme)
   } catch {
     // Private mode: the choice lasts until the page closes.
   }
 }
 
-export function useTema(): Tema {
-  return useSyncExternalStore(subscribe, currentTema, () => "claro" as const)
+export function useTheme(): Theme {
+  return useSyncExternalStore(subscribe, currentTheme, () => "claro" as const)
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
-  const tema = useTema()
-  const next: Tema = tema === "escuro" ? "claro" : "escuro"
+  const theme = useTheme()
+  const next: Theme = theme === "escuro" ? "claro" : "escuro"
 
   return (
     <Button
       variant="ghost"
       size="icon"
       className={className}
-      onClick={() => setTema(next)}
-      aria-label={next === "escuro" ? "Usar tema escuro" : "Usar tema claro"}
-      title={next === "escuro" ? "Tema escuro" : "Tema claro"}
+      onClick={() => setTheme(next)}
+      aria-label={LABELS[next].action}
+      title={LABELS[next].title}
     >
-      {tema === "escuro" ? <SunIcon /> : <MoonIcon />}
+      {theme === "escuro" ? <SunIcon /> : <MoonIcon />}
     </Button>
   )
 }

@@ -31,7 +31,7 @@ Apps are light (`claro`), whatever the system prefers. Never add a dark theme un
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 <ThemeToggle />
 ```
-It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant and the `pf-*` colors follow it. `useTema()` reads the current theme. Never hard-code a color that only works on light backgrounds.
+It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant and the `pf-*` colors follow it. `useTheme()` reads the current theme. Never add a theme provider or a library that follows the system. Never hard-code a color that only works on light backgrounds.
 
 ## Logo
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.

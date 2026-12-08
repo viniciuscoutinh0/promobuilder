@@ -1,9 +1,9 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { useTema } from "@/components/ui/theme-toggle"
+import { useTheme } from "@/components/ui/theme-toggle"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const theme = useTema() === "escuro" ? "dark" : "light"
+  const theme = useTheme() === "escuro" ? "dark" : "light"
 
   return (
     <Sonner
