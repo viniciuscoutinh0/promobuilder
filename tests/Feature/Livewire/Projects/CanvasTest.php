@@ -51,3 +51,23 @@ it('keeps Preview, Código and Arquivos on top and the rest behind Mais', functi
         ->assertDontSeeHtml('aria-label="Banco"')
         ->assertSeeLivewire(DataAccess::class);
 });
+
+it('tells the person watching when a build of the project ends', function (string $status, string $variant, string $text): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
+        ->call('onVersionUpdated', ['version_id' => 1, 'number' => 3, 'build_status' => $status])
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['dataset']['variant'] === $variant
+            && str_contains($params['slots']['text'], $text));
+})->with([
+    'succeeded' => [BuildStatus::Succeeded->value, 'success', 'Versão 3 pronta'],
+    'failed' => [BuildStatus::Failed->value, 'danger', 'build da versão 3 falhou'],
+]);
+
+it('says nothing while a build has not ended', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
+        ->call('onVersionUpdated', ['version_id' => 1, 'number' => 3, 'build_status' => BuildStatus::Building->value])
+        ->assertNotDispatched('toast-show');
+});

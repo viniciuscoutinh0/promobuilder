@@ -12,6 +12,7 @@ use App\Enums\ProjectSection;
 use App\Events\VersionUpdated;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Project;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -91,9 +92,19 @@ final class Canvas extends Component
         $this->project->refresh();
         unset($this->hasBuiltPreview, $this->isBuilding);
 
-        if (VersionUpdateData::fromPayload($payload)->buildStatus === BuildStatus::Succeeded) {
-            $this->dispatch('preview-reload');
-        }
+        $update = VersionUpdateData::fromPayload($payload);
+
+        match ($update->buildStatus) {
+            BuildStatus::Succeeded => $this->builtVersion($update->number),
+            BuildStatus::Failed => Flux::toast("O build da versão {$update->number} falhou. Veja no chat.", variant: 'danger'),
+            default => null,
+        };
+    }
+
+    private function builtVersion(int $number): void
+    {
+        $this->dispatch('preview-reload');
+        Flux::toast("Versão {$number} pronta no preview.", variant: 'success');
     }
 
     public function render(): View

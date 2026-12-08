@@ -11,15 +11,23 @@ use App\Models\ProjectInvitation;
 use App\Models\ProjectMember;
 use App\Models\User;
 
-it('creates a user without permissions on the first login', function (): void {
+it('creates a user who may create projects, but is no admin, on the first login', function (): void {
     $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br'));
 
     expect($user->entra_object_id)->toBe('oid-1')
         ->and($user->name)->toBe('Ana Souza')
         ->and($user->email)->toBe('ana@promofarma.com.br')
         ->and($user->is_admin)->toBeFalse()
-        ->and($user->can_create_projects)->toBeFalse()
+        ->and($user->can_create_projects)->toBeTrue()
         ->and($user->password)->toBeNull();
+});
+
+it('keeps what the admin set for a known user', function (): void {
+    User::factory()->create(['entra_object_id' => 'oid-1', 'can_create_projects' => false]);
+
+    $user = app(SyncEntraUser::class)->handle(new EntraUserData('oid-1', 'Ana Souza', 'ana@promofarma.com.br'));
+
+    expect($user->can_create_projects)->toBeFalse();
 });
 
 it('updates name and email of a known Entra user', function (): void {

@@ -13,9 +13,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Finds or creates the platform user for an Entra ID login. Permissions are never granted here:
- * they live in the PromoBuilder admin. A new person gets the initial nakanos, and
- * pending invitations to the person's email become memberships.
+ * Finds or creates the platform user for an Entra ID login. A new person may create projects
+ * and gets the initial nakanos; later logins keep what the admin set. Pending invitations to
+ * the person's email become memberships.
  */
 final readonly class SyncEntraUser
 {
@@ -39,7 +39,13 @@ final readonly class SyncEntraUser
                 'entra_object_id' => $data->objectId,
                 'name' => $data->name,
                 'email' => $data->email,
-            ])->save();
+            ]);
+
+            if (! $user->exists) {
+                $user->can_create_projects = true;
+            }
+
+            $user->save();
 
             if ($user->wasRecentlyCreated) {
                 $this->recordNakanos->handle($user, NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);

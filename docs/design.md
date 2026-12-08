@@ -209,8 +209,8 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
-- **Controle de acesso:** todo gerenciado no admin do PromoBuilder. Um usuário que loga pela primeira vez entra sem permissão de criar projetos.
-- **Criar projetos:** só usuários ou grupos liberados pelo admin.
+- **Controle de acesso:** todo gerenciado no admin do PromoBuilder. Um usuário que loga pela primeira vez já pode criar projetos, mas não é admin.
+- **Criar projetos:** todo usuário novo pode; o admin tira a permissão de quem não deve, e grupos liberados continuam valendo.
 - **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
 - **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
 - **Compartilhar:** botão no cabeçalho do projeto. Todos com acesso veem o dono, os membros e os convites pendentes; só o dono adiciona pessoas, convida por e-mail quem ainda não entrou, troca o papel (editor ou visualizador) e remove (ADR 0011). Quem recebe o projeto ganha um e-mail. Quem abre o app publicado continua sendo escolhido em Publicar.
