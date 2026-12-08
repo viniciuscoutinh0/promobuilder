@@ -52,16 +52,18 @@ it('keeps Preview, Código and Arquivos on top and the rest behind Mais', functi
         ->assertSeeLivewire(DataAccess::class);
 });
 
-it('tells the person watching when a build of the project ends', function (string $status, string $variant, string $text): void {
+it('tells the person watching when a build of the project ends, and reloads the preview only when it worked', function (string $status, string $variant, string $text, bool $reloads): void {
     $project = Project::factory()->create();
 
-    Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
+    $component = Livewire::actingAs($project->owner)->test(Canvas::class, ['project' => $project])
         ->call('onVersionUpdated', ['version_id' => 1, 'number' => 3, 'build_status' => $status])
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['dataset']['variant'] === $variant
             && str_contains($params['slots']['text'], $text));
+
+    $reloads ? $component->assertDispatched('preview-reload') : $component->assertNotDispatched('preview-reload');
 })->with([
-    'succeeded' => [BuildStatus::Succeeded->value, 'success', 'Versão 3 pronta'],
-    'failed' => [BuildStatus::Failed->value, 'danger', 'build da versão 3 falhou'],
+    'succeeded' => [BuildStatus::Succeeded->value, 'success', 'Versão 3 pronta', true],
+    'failed' => [BuildStatus::Failed->value, 'danger', 'build da versão 3 falhou', false],
 ]);
 
 it('says nothing while a build has not ended', function (): void {

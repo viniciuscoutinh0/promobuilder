@@ -94,17 +94,12 @@ final class Canvas extends Component
 
         $update = VersionUpdateData::fromPayload($payload);
 
-        match ($update->buildStatus) {
-            BuildStatus::Succeeded => $this->builtVersion($update->number),
-            BuildStatus::Failed => Flux::toast("O build da versão {$update->number} falhou. Veja no chat.", variant: 'danger'),
-            default => null,
-        };
-    }
-
-    private function builtVersion(int $number): void
-    {
-        $this->dispatch('preview-reload');
-        Flux::toast("Versão {$number} pronta no preview.", variant: 'success');
+        if ($update->buildStatus === BuildStatus::Succeeded) {
+            $this->dispatch('preview-reload');
+            Flux::toast("Versão {$update->number} pronta no preview.", variant: 'success');
+        } elseif ($update->buildStatus === BuildStatus::Failed) {
+            Flux::toast("O build da versão {$update->number} falhou. Veja no chat.", variant: 'danger');
+        }
     }
 
     public function render(): View

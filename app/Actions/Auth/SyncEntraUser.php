@@ -35,19 +35,21 @@ final readonly class SyncEntraUser
 
         // One transaction: a person created without the initial nakanos would never get them.
         DB::transaction(function () use ($user, $data): void {
+            $isNew = ! $user->exists;
+
             $user->fill([
                 'entra_object_id' => $data->objectId,
                 'name' => $data->name,
                 'email' => $data->email,
             ]);
 
-            if (! $user->exists) {
+            if ($isNew) {
                 $user->can_create_projects = true;
             }
 
             $user->save();
 
-            if ($user->wasRecentlyCreated) {
+            if ($isNew) {
                 $this->recordNakanos->handle($user, NakanoSettings::current()->initial_nakanos, NakanoTransactionKind::Initial);
             }
 
