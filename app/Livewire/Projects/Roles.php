@@ -15,6 +15,7 @@ use App\Models\AppRoleAssignment;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Version;
 use App\Queries\Apps\AppRolesQuery;
 use App\Rules\CompanyEmail;
 use Flux\Flux;
@@ -64,22 +65,22 @@ final class Roles extends Component
         $this->environment = $this->selectedEnvironment()->value;
         $this->reset('role');
         $this->resetErrorBag();
-        unset($this->manifest, $this->roles, $this->inactive, $this->served);
+        unset($this->servedVersion, $this->manifest, $this->roles, $this->inactive);
     }
 
     /**
-     * Whether the environment serves a version yet (a build in the preview, a publish in production).
+     * The version the environment serves: the newest build in the preview, the published one in production.
      */
     #[Computed]
-    public function served(): bool
+    public function servedVersion(): ?Version
     {
-        return $this->selectedEnvironment()->host()->servedVersion($this->project)->exists();
+        return $this->selectedEnvironment()->host()->servedVersion($this->project)->first(['versions.id', 'versions.app_config']);
     }
 
     #[Computed]
     public function manifest(): AppManifestData
     {
-        return app(AppRolesQuery::class)->manifest($this->project, $this->selectedEnvironment());
+        return $this->servedVersion?->manifest() ?? AppManifestData::fromArray(null);
     }
 
     /**

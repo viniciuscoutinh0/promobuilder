@@ -105,18 +105,6 @@ final class AppRolesQuery
     }
 
     /**
-     * The manifest of the version the environment serves: the newest build in the preview, the
-     * published one in production.
-     */
-    public function manifest(Project $project, AppEnvironment $environment): AppManifestData
-    {
-        /** @var array<string, mixed>|null $config */
-        $config = $environment->host()->servedVersion($project)->first(['versions.id', 'versions.app_config'])?->app_config;
-
-        return AppManifestData::fromArray($config);
-    }
-
-    /**
      * @return Builder<AppRoleAssignment>
      */
     public function assignments(Project $project, AppEnvironment $environment): Builder

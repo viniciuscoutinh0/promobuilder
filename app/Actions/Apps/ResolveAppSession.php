@@ -40,10 +40,7 @@ final readonly class ResolveAppSession
             throw AppForbidden::notPublished();
         }
 
-        /** @var array<string, mixed>|null $config */
-        $config = $version?->app_config;
-
-        $manifest = AppManifestData::fromArray($config);
+        $manifest = $version?->manifest() ?? AppManifestData::fromArray(null);
         $environment = $host->environment();
 
         return new AppContextData($project, $user, $environment, $manifest, $version?->id,

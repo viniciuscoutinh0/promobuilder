@@ -17,10 +17,7 @@ enum AppEnvironment: string
      */
     public function host(): HostKind
     {
-        return match ($this) {
-            self::Preview => HostKind::Preview,
-            self::Production => HostKind::App,
-        };
+        return array_find(HostKind::cases(), fn (HostKind $host): bool => $host->environment() === $this);
     }
 
     public function label(): string

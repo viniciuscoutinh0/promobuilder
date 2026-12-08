@@ -40,6 +40,7 @@ it('lists the roles of the app with their holders, per environment', function ()
 
     Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
         ->assertSee('Aprova as solicitações')
+        ->assertDontSee('Nenhuma versão')
         ->assertDontSee('ana@promofarma.com.br')
         ->set('environment', AppEnvironment::Production->value)
         ->assertSee('ana@promofarma.com.br')

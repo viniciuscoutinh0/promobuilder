@@ -12,7 +12,7 @@
             </flux:radio.group>
         </div>
 
-        @if (! $this->served)
+        @if ($this->servedVersion === null)
             <flux:callout icon="information-circle" heading="Nenhuma versão em {{ $this->selectedEnvironment()->label() }} ainda.">
                 <flux:callout.text>Os papéis aparecem aqui depois do primeiro build ou da primeira publicação. As atribuições já feitas continuam guardadas.</flux:callout.text>
             </flux:callout>
@@ -107,7 +107,7 @@
             </form>
         </flux:card>
 
-        @if ($this->served && $this->inactive->isNotEmpty())
+        @if ($this->servedVersion !== null && $this->inactive->isNotEmpty())
             <flux:card variant="soft" class="space-y-2">
                 <flux:heading size="sm" level="3">Fora do app.config.json</flux:heading>
                 <flux:text size="sm">Papéis que a versão atual não declara. As atribuições ficam guardadas e voltam a valer se o papel voltar.</flux:text>
