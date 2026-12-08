@@ -14,6 +14,7 @@ final readonly class AppEmailRequestData
      * @param  list<string>  $cc
      * @param  list<string>  $bcc
      * @param  array<string, mixed>  $vars
+     * @param  list<array{filename: string, contents: string}>  $attachments  decoded files
      */
     public function __construct(
         public string $template,
@@ -22,6 +23,7 @@ final readonly class AppEmailRequestData
         public array $bcc = [],
         public ?string $replyTo = null,
         public array $vars = [],
+        public array $attachments = [],
     ) {}
 
     /**

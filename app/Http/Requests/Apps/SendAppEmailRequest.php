@@ -6,6 +6,7 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Emails\AppEmailRequestData;
 use App\Models\MailSettings;
+use App\Services\Emails\EmailAttachments;
 use App\Services\Emails\EmailTemplateCompiler;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -16,6 +17,9 @@ use Illuminate\Validation\Validator;
 final class SendAppEmailRequest extends FormRequest
 {
     public const int MAX_RECIPIENTS = 10;
+
+    /** @var list<array{filename: string, contents: string}>|null decoded by after() */
+    private ?array $decodedAttachments = null;
 
     /**
      * @return array<string, mixed>
@@ -32,6 +36,9 @@ final class SendAppEmailRequest extends FormRequest
             'bcc.*' => ['string', 'email:strict', 'max:255'],
             'replyTo' => ['nullable', 'string', 'email:strict', 'max:255'],
             'vars' => ['nullable', 'array'],
+            'attachments' => ['nullable', 'array', 'max:'.EmailAttachments::MAX_FILES],
+            'attachments.*.filename' => ['required', 'string', 'max:255'],
+            'attachments.*.content' => ['required', 'string'],
         ];
     }
 
@@ -50,6 +57,8 @@ final class SendAppEmailRequest extends FormRequest
                 if (count($recipients) > self::MAX_RECIPIENTS) {
                     $validator->errors()->add('to', 'Up to '.self::MAX_RECIPIENTS.' recipients per email, to, cc and bcc together.');
                 }
+
+                $this->checkAttachments($validator);
 
                 $settings = MailSettings::current();
                 $refused = array_values(array_filter([...$recipients, $this->input('replyTo')], fn (mixed $email): bool => is_string($email) && ! $settings->allows($email)));
@@ -72,7 +81,45 @@ final class SendAppEmailRequest extends FormRequest
             bcc: $this->list('bcc'),
             replyTo: $this->validated('replyTo') === null ? null : mb_strtolower((string) $this->validated('replyTo')),
             vars: $vars,
+            attachments: $this->decodedAttachments ?? [],
         );
+    }
+
+    /**
+     * Decodes the attachments once, checking their size and their content.
+     */
+    private function checkAttachments(Validator $validator): void
+    {
+        $files = [];
+        $total = 0;
+        $attachments = new EmailAttachments;
+
+        foreach ((array) $this->input('attachments', []) as $attachment) {
+            $contents = base64_decode((string) $attachment['content'], true);
+            if ($contents === false) {
+                $validator->errors()->add('attachments', "{$attachment['filename']}: content must be the file in base64.");
+
+                return;
+            }
+
+            $total += strlen($contents);
+            if ($total > EmailAttachments::MAX_TOTAL_BYTES) {
+                $validator->errors()->add('attachments', 'Attachments may have up to '.(EmailAttachments::MAX_TOTAL_BYTES / 1024 / 1024).' MB together.');
+
+                return;
+            }
+
+            $refusal = $attachments->refusal((string) $attachment['filename'], $contents);
+            if ($refusal !== null) {
+                $validator->errors()->add('attachments', $refusal);
+
+                return;
+            }
+
+            $files[] = ['filename' => (string) $attachment['filename'], 'contents' => $contents];
+        }
+
+        $this->decodedAttachments = $files;
     }
 
     /**

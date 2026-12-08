@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Services\Emails\EmailAttachments;
 
 // The largest project file (promobuilder.files.max_file_kb) must reach Laravel: nginx and PHP cut
 // the request before it with limits of their own, written in their config files.
@@ -29,4 +30,11 @@ it('lets nginx pass the largest project file to the platform', function (): void
     preg_match('/^\s*client_max_body_size\s+(\d+[kmg]);/mi', (string) file_get_contents(base_path('.docker/nginx/default.conf')), $match);
 
     expect(kilobytes($match[1]))->toBeGreaterThan(config('promobuilder.files.max_file_kb'));
+});
+
+it('lets nginx pass an app email with the largest attachments in base64', function (): void {
+    preg_match('/location = \/_api\/emails \{[^}]*client_max_body_size\s+(\d+[kmg]);/s', (string) file_get_contents(base_path('.docker/nginx/default.conf')), $match);
+    $base64 = (int) ceil(EmailAttachments::MAX_TOTAL_BYTES * 4 / 3 / 1024);
+
+    expect(kilobytes($match[1]))->toBeGreaterThan($base64 + 64);
 });

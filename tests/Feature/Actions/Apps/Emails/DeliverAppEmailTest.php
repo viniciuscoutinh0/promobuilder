@@ -11,6 +11,8 @@ use App\Models\MailProvider;
 use App\Models\MailSettings;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Emails\EmailAttachments;
+use Illuminate\Support\Facades\Storage;
 
 function queuedEmail(array $attributes = []): EmailSend
 {
@@ -90,4 +92,24 @@ it('lets the job retry when the provider fails', function (): void {
     expect(fn () => app(DeliverAppEmail::class)->handle($send->id, renderedEmail()))->toThrow(MailProviderFailed::class);
 
     expect($send->refresh()->status)->toBe(EmailSendStatus::Queued);
+});
+
+it('attaches the files kept for the send and deletes them once sent or canceled', function (): void {
+    Storage::fake('local');
+    $sent = fakeProviderMailer();
+    $send = queuedEmail();
+    $files = app(EmailAttachments::class)->store($send->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
+
+    app(DeliverAppEmail::class)->handle($send->id, renderedEmail(), $files);
+
+    $attachment = $sent->messages()->sole()->getOriginalMessage()->getAttachments()[0];
+    expect($attachment->getFilename())->toBe('nota.pdf')
+        ->and($attachment->getBody())->toBe('%PDF-1.4')
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    $canceled = queuedEmail();
+    $canceled->project->update(['emails_enabled_at' => null]);
+    $files = app(EmailAttachments::class)->store($canceled->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
+    app(DeliverAppEmail::class)->handle($canceled->id, renderedEmail(), $files);
+    expect(Storage::disk('local')->allFiles())->toBe([]);
 });

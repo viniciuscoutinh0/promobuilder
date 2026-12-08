@@ -10,6 +10,7 @@ use App\Models\MailSettings;
 use App\Models\Project;
 use App\Models\Version;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 
 function projectSendingEmails(): Project
 {
@@ -88,3 +89,38 @@ it('sends from the published app with the templates of the published version', f
 
     expect(EmailSend::query()->sole())->environment->value->toBe('production')->version_id->toBe($published->id);
 });
+
+it('keeps attachments on disk for the job and only their name and size in the log', function (): void {
+    Queue::fake([SendAppEmailJob::class]);
+    Storage::fake('local');
+    $project = projectSendingEmails();
+    $pdf = "%PDF-1.4\n%%EOF";
+
+    asApp($project)->postJson(apiUrl($project, '/emails'), [
+        'template' => 'aviso', 'to' => ['a@promofarma.com.br'], 'vars' => ['nome' => 'A'],
+        'attachments' => [['filename' => 'nota.pdf', 'content' => base64_encode($pdf)]],
+    ])->assertAccepted();
+
+    expect(EmailSend::query()->sole()->attachments)->toBe([['filename' => 'nota.pdf', 'size' => strlen($pdf)]]);
+    Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => Storage::disk('local')->get($job->attachments[0]['path']) === $pdf
+        && $job->attachments[0]['mime'] === 'application/pdf');
+});
+
+it('refuses attachments that are too many, too large or not what they say', function (array $attachments, string $message): void {
+    Queue::fake([SendAppEmailJob::class]);
+    Storage::fake('local');
+    $project = projectSendingEmails();
+
+    asApp($project)->postJson(apiUrl($project, '/emails'), ['template' => 'aviso', 'to' => ['a@promofarma.com.br'], 'vars' => ['nome' => 'A'], 'attachments' => $attachments])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'invalid')
+        ->assertJson(fn ($json) => $json->where('error.message', fn (string $text): bool => str_contains($text, $message))->etc());
+
+    expect(EmailSend::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'four files' => [array_fill(0, 4, ['filename' => 'a.csv', 'content' => base64_encode('a,b')]), '3'],
+    'over 5 MB' => [[['filename' => 'a.csv', 'content' => base64_encode(str_repeat('a', 5 * 1024 * 1024 + 1))]], 'up to 5 MB'],
+    'program as pdf' => [[['filename' => 'nota.pdf', 'content' => base64_encode("MZ\x90\x00")]], 'is not a .pdf'],
+    'not base64' => [[['filename' => 'nota.pdf', 'content' => '%%%']], 'base64'],
+]);

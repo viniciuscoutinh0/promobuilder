@@ -77,7 +77,12 @@ export type SendEmailOptions = {
   replyTo?: string;
   /** Values of the variables the template declares in emails/<template>.json, all of them. */
   vars?: Record<string, string | number>;
+  /** Up to 3 files, 5 MB together: pdf, png, jpg, csv, xlsx or docx (checked by their content). */
+  attachments?: EmailAttachment[];
 };
+
+/** A file the user picked (File) or the app generated (Blob), or its contents already in base64. */
+export type EmailAttachment = { filename: string; content: Blob | string };
 
 export type EmailSend = { id: string; status: EmailStatus };
 
@@ -182,8 +187,18 @@ function query<T extends Record<string, unknown>>(name: string, params: Record<s
  * Sends an email from a template of emails/ (the .html and .json pair). The project owner turns the
  * emails on; in the preview every email goes only to whoever is testing.
  */
-function sendEmail(template: string, options: SendEmailOptions): Promise<EmailSend> {
-  return request<EmailSend>("POST", "/emails", { template, ...options });
+async function sendEmail(template: string, options: SendEmailOptions): Promise<EmailSend> {
+  const attachments = options.attachments
+    ? await Promise.all(options.attachments.map(async ({ filename, content }) => ({ filename, content: typeof content === "string" ? content : await base64(content) })))
+    : undefined;
+  return request<EmailSend>("POST", "/emails", { template, ...options, attachments });
+}
+
+async function base64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
 }
 
 export const pb = {

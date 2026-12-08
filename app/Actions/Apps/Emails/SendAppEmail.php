@@ -6,6 +6,7 @@ namespace App\Actions\Apps\Emails;
 
 use App\Data\Apps\AppContextData;
 use App\Data\Emails\AppEmailRequestData;
+use App\Data\Emails\EmailAttachmentData;
 use App\Enums\AppEnvironment;
 use App\Enums\EmailSendStatus;
 use App\Exceptions\Apps\AppEmailLimitReached;
@@ -16,6 +17,7 @@ use App\Jobs\SendAppEmailJob;
 use App\Models\EmailSend;
 use App\Models\MailSettings;
 use App\Models\Version;
+use App\Services\Emails\EmailAttachments;
 use App\Services\Emails\EmailTemplateRenderer;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -25,7 +27,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final readonly class SendAppEmail
 {
-    public function __construct(private EmailTemplateRenderer $renderer) {}
+    public function __construct(private EmailTemplateRenderer $renderer, private EmailAttachments $attachments) {}
 
     /**
      * @throws AppEmailsUnavailable|AppEmailNotFound|AppEmailLimitReached|InvalidEmailVariables
@@ -62,7 +64,18 @@ final readonly class SendAppEmail
             'status' => EmailSendStatus::Queued,
         ]);
 
-        SendAppEmailJob::dispatch($send->id, $preview ? "[preview] {$email->subject}" : $email->subject, $email->html, $email->text)->afterCommit();
+        $files = $this->attachments->store($send->id, $data->attachments);
+        if ($files !== []) {
+            $send->update(['attachments' => array_map(fn (EmailAttachmentData $file): array => ['filename' => $file->filename, 'size' => $file->size], $files)]);
+        }
+
+        SendAppEmailJob::dispatch(
+            $send->id,
+            $preview ? "[preview] {$email->subject}" : $email->subject,
+            $email->html,
+            $email->text,
+            array_map(fn (EmailAttachmentData $file): array => $file->toArray(), $files),
+        )->afterCommit();
 
         return $send;
     }
