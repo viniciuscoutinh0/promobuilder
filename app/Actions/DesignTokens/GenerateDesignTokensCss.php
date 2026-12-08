@@ -9,7 +9,7 @@ use App\Exceptions\DesignTokens\InvalidDesignTokens;
 /**
  * Turns the Promofarma design tokens (tokens.json of @promofarma/design-tokens) into the CSS the
  * project template imports: --pf-* variables for the light theme, the dark theme under
- * data-tema="escuro" (only when the app offers a theme switch and the person chose it), and every color as a
+ * data-tema="escuro" (kept in step with src/lib/theme.ts of the template), and every color as a
  * Tailwind color named pf-<token> (ADR 0003).
  */
 final readonly class GenerateDesignTokensCss

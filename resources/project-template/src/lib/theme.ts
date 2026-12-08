@@ -25,5 +25,5 @@ export function setTheme(theme: Theme) {
 }
 
 export function useTheme(): Theme {
-  return useSyncExternalStore(subscribe, currentTheme, () => "claro" as const)
+  return useSyncExternalStore(subscribe, currentTheme)
 }
