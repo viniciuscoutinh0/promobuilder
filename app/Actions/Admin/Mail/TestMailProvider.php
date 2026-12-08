@@ -24,10 +24,6 @@ final readonly class TestMailProvider
     {
         $this->mailer->send($provider, (new MailProviderCheck($provider))->to($admin->email, $admin->name));
 
-        if ($provider->exists) {
-            $provider->forceFill(['tested_at' => now()])->save();
-        } else {
-            $provider->tested_at = now();
-        }
+        $provider->forceFill(['tested_at' => now()])->save();
     }
 }

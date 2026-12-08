@@ -61,9 +61,9 @@ it('records the send without its body and queues it rendered from the served ver
         ->and(json_encode($send->getAttributes()))->not->toContain('registrada');
 
     Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => $job->sendId === $send->id
-        && $job->subject === 'Troca 7'
-        && str_contains($job->html, '<p>Troca 7 registrada.</p>')
-        && str_contains($job->html, 'Enviado pelo app Trocas via PromoBuilder'));
+        && $job->email->subject === 'Troca 7'
+        && str_contains($job->email->html, '<p>Troca 7 registrada.</p>')
+        && str_contains($job->email->html, 'Enviado pelo app Trocas via PromoBuilder'));
 });
 
 it('marks a preview email and says where it would have gone', function (): void {
@@ -72,9 +72,9 @@ it('marks a preview email and says where it would have gone', function (): void 
 
     app(SendAppEmail::class)->handle(emailContext($project, $version, AppEnvironment::Preview), avisoTo());
 
-    Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => $job->subject === '[preview] Troca 7'
-        && str_contains($job->html, 'Para: ana@promofarma.com.br · Cc: gerente@promofarma.com.br')
-        && str_contains($job->text, 'enviado só para você'));
+    Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => $job->email->subject === '[preview] Troca 7'
+        && str_contains($job->email->html, 'Para: ana@promofarma.com.br · Cc: gerente@promofarma.com.br')
+        && str_contains($job->email->text, 'enviado só para você'));
 });
 
 it('refuses while the emails are off or no provider is in use', function (): void {

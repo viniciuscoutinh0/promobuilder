@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Actions\Admin\Mail;
 
 use App\Data\Mail\MailProviderData;
-use App\Enums\MailDriver;
 use App\Exceptions\Mail\MailProviderFailed;
 use App\Models\MailProvider;
 use App\Models\MailSettings;
@@ -35,7 +34,7 @@ final readonly class SaveMailProvider
             'port' => $driver->usesHost() ? $data->port : null,
             'username' => $driver->usesHost() ? $data->username : null,
             'access_key_id' => $driver->usesAccessKey() ? $data->accessKeyId : null,
-            'region' => $driver === MailDriver::Ses ? $data->region : null,
+            'region' => $driver->usesAccessKey() ? $data->region : null,
             'updated_by' => $by->id,
         ]);
 
@@ -46,7 +45,7 @@ final readonly class SaveMailProvider
         if ($provider->isDirty(MailProvider::CONNECTION)) {
             $provider->tested_at = null;
 
-            if ($provider->exists && MailSettings::current()->mail_provider_id === $provider->id) {
+            if ($provider->exists && MailSettings::current()->uses($provider)) {
                 // The apps keep sending through it: the change only counts once it works.
                 $this->test->handle($provider, $by);
             }

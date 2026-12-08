@@ -23,7 +23,7 @@
                         <td style="padding:24px;font-size:15px;line-height:1.6;">{!! $content !!}</td>
                     </tr>
                 </table>
-                <p style="margin:16px 0 0;font-size:12px;color:#71717a;">Enviado pelo app {{ $appName }} via PromoBuilder.</p>
+                <p style="margin:16px 0 0;font-size:12px;color:#71717a;">{{ $footer }}</p>
             </td>
         </tr>
     </table>

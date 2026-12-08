@@ -73,6 +73,11 @@ it('cancels instead of sending when the email is no longer allowed', function (C
     'emails turned off' => [fn (EmailSend $send) => $send->project->update(['emails_enabled_at' => null]), 'turned the emails off'],
     'no provider' => [fn () => MailSettings::current()->update(['mail_provider_id' => null]), 'No mail provider'],
     'domain removed' => [fn () => config()->set('promobuilder.invite_domains', ['outra.com.br']), 'no longer in the allowed domains'],
+    'reply-to domain removed' => [function (EmailSend $send): void {
+        MailSettings::current()->update(['extra_domains' => ['fornecedor.com']]);
+        $send->update(['reply_to' => 'joao@fornecedor.com']);
+        MailSettings::current()->update(['extra_domains' => []]);
+    }, 'no longer in the allowed domains'],
 ]);
 
 it('sends once even when the job runs twice', function (): void {
@@ -98,18 +103,19 @@ it('attaches the files kept for the send and deletes them once sent or canceled'
     Storage::fake('local');
     $sent = fakeProviderMailer();
     $send = queuedEmail();
-    $files = app(EmailAttachments::class)->store($send->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
+    $send->update(['attachments' => app(EmailAttachments::class)->store($send->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']])]);
 
-    app(DeliverAppEmail::class)->handle($send->id, renderedEmail(), $files);
+    app(DeliverAppEmail::class)->handle($send->id, renderedEmail());
 
     $attachment = $sent->messages()->sole()->getOriginalMessage()->getAttachments()[0];
     expect($attachment->getFilename())->toBe('nota.pdf')
         ->and($attachment->getBody())->toBe('%PDF-1.4')
+        ->and($attachment->getContentType())->toBe('application/pdf')
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 
     $canceled = queuedEmail();
     $canceled->project->update(['emails_enabled_at' => null]);
-    $files = app(EmailAttachments::class)->store($canceled->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
-    app(DeliverAppEmail::class)->handle($canceled->id, renderedEmail(), $files);
+    $canceled->update(['attachments' => app(EmailAttachments::class)->store($canceled->id, [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']])]);
+    app(DeliverAppEmail::class)->handle($canceled->id, renderedEmail());
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });

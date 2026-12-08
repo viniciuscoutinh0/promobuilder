@@ -39,8 +39,6 @@ final class EmailSend extends Model
     }
 
     /**
-     * Every address the app sent to: to, cc and bcc.
-     *
      * @return list<string>
      */
     public function allRecipients(): array

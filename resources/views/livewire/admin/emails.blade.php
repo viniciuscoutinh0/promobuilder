@@ -91,44 +91,7 @@
         </flux:card.body>
     </flux:card>
 
-    <flux:card body="inset" variant="soft">
-        <flux:card.header>
-            <flux:card.heading>Envios dos apps</flux:card.heading>
-            <flux:card.subheading><x-count :n="$this->sends->total()" one="envio" many="envios" /> nos últimos 90 dias. O conteúdo dos e-mails não fica guardado.</flux:card.subheading>
-            <flux:card.actions class="flex gap-2">
-                <flux:select variant="listbox" size="sm" searchable wire:model.live="project" class="w-48" aria-label="Projeto">
-                    <flux:select.option value="">Todos os projetos</flux:select.option>
-                    @foreach ($this->sendingProjects as $option)
-                        <flux:select.option :value="(string) $option->id">{{ $option->name }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-                <flux:select variant="listbox" size="sm" wire:model.live="status" class="w-40" aria-label="Status">
-                    <flux:select.option value="">Todos</flux:select.option>
-                    @foreach ($statuses as $option)
-                        <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-            </flux:card.actions>
-        </flux:card.header>
-        <flux:card.body>
-            <flux:table bleed :paginate="$this->sends">
-                <flux:table.columns>
-                    <flux:table.column>Quando</flux:table.column>
-                    <flux:table.column>Projeto</flux:table.column>
-                    <flux:table.column>Modelo</flux:table.column>
-                    <flux:table.column>Para</flux:table.column>
-                    <flux:table.column>Status</flux:table.column>
-                </flux:table.columns>
-                <flux:table.rows>
-                    @forelse ($this->sends as $send)
-                        <x-emails.send-row :send="$send" with-project wire:key="send-{{ $send->id }}" />
-                    @empty
-                        <x-table-empty colspan="5">Nenhum envio.</x-table-empty>
-                    @endforelse
-                </flux:table.rows>
-            </flux:table>
-        </flux:card.body>
-    </flux:card>
+    <livewire:emails.send-log />
 
     <flux:modal name="mail-provider-form" class="w-full max-w-lg">
         <form wire:submit="saveProvider" class="space-y-5">

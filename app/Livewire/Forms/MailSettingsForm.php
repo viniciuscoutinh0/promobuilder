@@ -12,9 +12,9 @@ final class MailSettingsForm extends Form
     /** Comma or line separated, as typed. */
     public string $extra_domains = '';
 
-    public string $daily_limit = '500';
+    public string $daily_limit = '';
 
-    public string $per_minute_limit = '10';
+    public string $per_minute_limit = '';
 
     public function fillFrom(MailSettings $settings): void
     {

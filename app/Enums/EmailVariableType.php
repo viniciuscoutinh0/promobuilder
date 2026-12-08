@@ -19,6 +19,18 @@ enum EmailVariableType: string
      */
     public const int MAX_LENGTH = 2000;
 
+    /**
+     * What a value of this type is, for the message of a wrong one.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::String => 'a text',
+            self::Number => 'a number',
+            self::Url => 'an http or https address',
+        };
+    }
+
     public function accepts(mixed $value): bool
     {
         return match ($this) {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps\Emails;
 
-use App\Data\Emails\EmailAttachmentData;
 use App\Data\Emails\RenderedEmailData;
 use App\Enums\AppEnvironment;
 use App\Enums\EmailSendStatus;
@@ -24,11 +23,9 @@ final readonly class DeliverAppEmail
     public function __construct(private ProviderMailer $mailer, private EmailAttachments $attachments) {}
 
     /**
-     * @param  list<EmailAttachmentData>  $files
-     *
      * @throws MailProviderFailed the job retries it
      */
-    public function handle(string $sendId, RenderedEmailData $email, array $files = []): void
+    public function handle(string $sendId, RenderedEmailData $email): void
     {
         $send = EmailSend::query()->with(['project:id,name,emails_enabled_at', 'user:id,name,email'])->find($sendId);
 
@@ -45,7 +42,7 @@ final readonly class DeliverAppEmail
             ! $send->project->emailsEnabled() => 'The project owner turned the emails off.',
             $provider === null => 'No mail provider is in use.',
             $send->environment === AppEnvironment::Preview && $send->user === null => 'The person who tested the preview no longer exists.',
-            $send->environment === AppEnvironment::Production && array_filter($send->allRecipients(), fn (string $email): bool => ! $settings->allows($email)) !== [] => 'A recipient is no longer in the allowed domains.',
+            $send->environment === AppEnvironment::Production && array_filter([...$send->allRecipients(), $send->reply_to], fn (?string $email): bool => $email !== null && ! $settings->allows($email)) !== [] => 'A recipient or the reply-to address is no longer in the allowed domains.',
             default => null,
         };
 
@@ -66,9 +63,7 @@ final readonly class DeliverAppEmail
             }
         }
 
-        foreach ($files as $file) {
-            $mail->attachFromStorageDisk('local', $file->path, $file->filename, ['mime' => $file->mime]);
-        }
+        $this->attachments->attachTo($mail, $send->id, $send->attachments ?? []);
 
         $messageId = $this->mailer->send($provider, $mail);
 

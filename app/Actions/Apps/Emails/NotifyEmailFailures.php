@@ -21,16 +21,16 @@ use Illuminate\Support\Str;
  */
 final readonly class NotifyEmailFailures
 {
-    public const int NOTICE_EVERY_MINUTES = 60;
+    private const int NOTICE_EVERY_MINUTES = 60;
 
     /** The owner's notice waits this long, so a burst of failures goes out as one summary. */
-    public const int OWNER_SUMMARY_DELAY_MINUTES = 10;
+    private const int OWNER_SUMMARY_DELAY_MINUTES = 10;
 
-    public const int PROVIDER_WINDOW_MINUTES = 10;
+    private const int PROVIDER_WINDOW_MINUTES = 10;
 
-    public const int PROVIDER_FAILURES = 5;
+    private const int PROVIDER_FAILURES = 5;
 
-    public const int PROVIDER_PROJECTS = 3;
+    private const int PROVIDER_PROJECTS = 3;
 
     public function __construct(private EmailSendsQuery $sends) {}
 

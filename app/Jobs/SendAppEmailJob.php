@@ -6,7 +6,6 @@ namespace App\Jobs;
 
 use App\Actions\Apps\Emails\DeliverAppEmail;
 use App\Actions\Apps\Emails\FailAppEmail;
-use App\Data\Emails\EmailAttachmentData;
 use App\Data\Emails\RenderedEmailData;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -24,14 +23,7 @@ final class SendAppEmailJob implements ShouldQueue
 
     public int $timeout = 60;
 
-    public function __construct(
-        public string $sendId,
-        public string $subject,
-        public string $html,
-        public string $text,
-        /** @var list<array{filename: string, mime: string, size: int, path: string}> files on the local disk, never their contents */
-        public array $attachments = [],
-    ) {}
+    public function __construct(public string $sendId, public RenderedEmailData $email) {}
 
     /**
      * @return list<int>
@@ -43,7 +35,7 @@ final class SendAppEmailJob implements ShouldQueue
 
     public function handle(DeliverAppEmail $deliver): void
     {
-        $deliver->handle($this->sendId, new RenderedEmailData($this->subject, $this->html, $this->text), array_map(EmailAttachmentData::fromArray(...), $this->attachments));
+        $deliver->handle($this->sendId, $this->email);
     }
 
     public function failed(Throwable $exception): void

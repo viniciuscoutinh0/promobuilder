@@ -19,7 +19,7 @@ final readonly class EnableAppEmails
      */
     public function handle(Project $project, User $by): void
     {
-        if (MailSettings::current()->mail_provider_id === null) {
+        if (! MailSettings::current()->hasProvider()) {
             throw AppEmailsNotConfigured::noProvider();
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions\Emails;
 
+use App\Enums\EmailVariableType;
 use RuntimeException;
 
 /**
@@ -27,8 +28,8 @@ final class InvalidEmailVariables extends RuntimeException
         return new self("Template \"{$template}\" does not declare the variables: ".implode(', ', $names).'.');
     }
 
-    public static function wrongType(string $template, string $name, string $type): self
+    public static function wrongType(string $template, string $name, EmailVariableType $type): self
     {
-        return new self("Variable \"{$name}\" of template \"{$template}\" must be a {$type}".($type === 'url' ? ' (http or https address)' : '').'.');
+        return new self("Variable \"{$name}\" of template \"{$template}\" must be {$type->description()}.");
     }
 }

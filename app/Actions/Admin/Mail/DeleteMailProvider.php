@@ -15,7 +15,7 @@ final readonly class DeleteMailProvider
      */
     public function handle(MailProvider $provider): void
     {
-        if (MailSettings::current()->mail_provider_id === $provider->id) {
+        if (MailSettings::current()->uses($provider)) {
             throw MailProviderInUse::for($provider);
         }
 

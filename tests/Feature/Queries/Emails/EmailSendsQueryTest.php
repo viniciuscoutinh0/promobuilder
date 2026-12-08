@@ -17,9 +17,9 @@ it('lists the log newest first, by project and by status', function (): void {
 
     $query = app(EmailSendsQuery::class);
 
-    expect($query->handle()->pluck('id')->all())->toBe([$elsewhere->id, $failed->id, $old->id])
-        ->and($query->handle($project->id)->pluck('id')->all())->toBe([$failed->id, $old->id])
-        ->and($query->handle($project->id, EmailSendStatus::Sent)->pluck('id')->all())->toBe([$old->id]);
+    expect($query->handle(null, null, 15, 'page')->pluck('id')->all())->toBe([$elsewhere->id, $failed->id, $old->id])
+        ->and($query->handle($project->id, null, 15, 'page')->pluck('id')->all())->toBe([$failed->id, $old->id])
+        ->and($query->handle($project->id, EmailSendStatus::Sent, 15, 'page')->pluck('id')->all())->toBe([$old->id]);
 });
 
 it('counts the emails a project had accepted today', function (): void {

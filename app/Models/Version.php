@@ -48,9 +48,6 @@ final class Version extends Model
     }
 
     /**
-     * @return array<string, string>
-     */
-    /**
      * A template the build froze in this version, or null (ADR 0012).
      */
     public function emailTemplate(string $name): ?EmailTemplateData
@@ -68,13 +65,16 @@ final class Version extends Model
     public function emailTemplates(): array
     {
         $templates = [];
-        foreach (array_keys($this->email_templates ?? []) as $name) {
-            $templates[(string) $name] = $this->emailTemplate((string) $name);
+        foreach ($this->email_templates ?? [] as $name => $stored) {
+            $templates[(string) $name] = EmailTemplateData::fromStored((string) $name, $stored);
         }
 
-        return array_filter($templates);
+        return $templates;
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [

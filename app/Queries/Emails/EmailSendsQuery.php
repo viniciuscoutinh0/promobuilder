@@ -20,10 +20,10 @@ final readonly class EmailSendsQuery
     /**
      * @return LengthAwarePaginator<int, EmailSend>
      */
-    public function handle(?int $projectId = null, ?EmailSendStatus $status = null, int $perPage = 20, string $pageName = 'page'): LengthAwarePaginator
+    public function handle(?int $projectId, ?EmailSendStatus $status, int $perPage, string $pageName): LengthAwarePaginator
     {
         return EmailSend::query()
-            ->with(['project:id,name', 'user:id,name'])
+            ->with('project:id,name')
             ->when($projectId !== null, fn ($query) => $query->where('project_id', $projectId))
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->latest()

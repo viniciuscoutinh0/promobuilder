@@ -17,6 +17,9 @@ final class MailSettings extends Model
     /** @use HasFactory<MailSettingsFactory> */
     use HasFactory;
 
+    /** To, cc and bcc together, in one email of an app. */
+    public const int MAX_RECIPIENTS = 10;
+
     protected $table = 'mail_settings';
 
     public static function current(): self
@@ -30,6 +33,16 @@ final class MailSettings extends Model
     public function provider(): BelongsTo
     {
         return $this->belongsTo(MailProvider::class, 'mail_provider_id');
+    }
+
+    public function hasProvider(): bool
+    {
+        return $this->mail_provider_id !== null;
+    }
+
+    public function uses(MailProvider $provider): bool
+    {
+        return $this->mail_provider_id === $provider->id;
     }
 
     /**

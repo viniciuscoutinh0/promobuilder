@@ -20,15 +20,17 @@ final readonly class EmailTemplateCompiler
 {
     public const string NAME_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
-    /** {{ name }}: letters, digits and _, starting with a letter or _. */
-    public const string PLACEHOLDER_PATTERN = '/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/';
+    public const int MAX_NAME_LENGTH = 100;
 
-    public const int MAX_SUBJECT_LENGTH = 200;
+    private const string VARIABLE_NAME = '[A-Za-z_][A-Za-z0-9_]*';
+
+    public const string PLACEHOLDER_PATTERN = '/\{\{\s*('.self::VARIABLE_NAME.')\s*\}\}/';
+
+    private const int MAX_SUBJECT_LENGTH = 200;
 
     /** Elements that run code, load other pages or collect input. */
     private const array REMOVED_ELEMENTS = ['script', 'noscript', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'base', 'meta', 'link', 'template'];
 
-    /** Attributes that hold an address. */
     private const array URL_ATTRIBUTES = ['href', 'src', 'action', 'formaction', 'background', 'poster', 'xlink:href'];
 
     /**
@@ -44,8 +46,8 @@ final readonly class EmailTemplateCompiler
 
         foreach (array_keys($files) as $file) {
             $name = (string) preg_replace('/\.(html|json)$/', '', $file);
-            if (preg_match(self::NAME_PATTERN, $name) !== 1) {
-                throw InvalidEmailTemplate::in("{$dir}/{$file}", 'the template name must be kebab-case (lowercase letters, digits and -), like order-confirmed.');
+            if (preg_match(self::NAME_PATTERN, $name) !== 1 || strlen($name) > self::MAX_NAME_LENGTH) {
+                throw InvalidEmailTemplate::in("{$dir}/{$file}", 'the template name must be kebab-case (lowercase letters, digits and -), up to '.self::MAX_NAME_LENGTH.' characters, like order-confirmed.');
             }
             $names[$name] = true;
         }
@@ -103,16 +105,16 @@ final readonly class EmailTemplateCompiler
 
         $declared = $definition['variables'] ?? [];
         if (! is_array($declared) || ($declared !== [] && array_is_list($declared))) {
-            throw InvalidEmailTemplate::in($file, 'variables must be an object of name => type ("string", "number" or "url").');
+            throw InvalidEmailTemplate::in($file, 'variables must be an object of name => type ('.self::typeNames().').');
         }
 
         $variables = [];
         foreach ($declared as $variable => $type) {
-            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $variable) !== 1) {
-                throw InvalidEmailTemplate::in($file, "variable \"{$variable}\" must use letters, digits and _ only, starting with a letter.");
+            if (preg_match('/^'.self::VARIABLE_NAME.'$/', (string) $variable) !== 1) {
+                throw InvalidEmailTemplate::in($file, "variable \"{$variable}\" must use letters, digits and _ only, not starting with a digit.");
             }
             $variables[(string) $variable] = EmailVariableType::tryFrom(is_string($type) ? $type : '')
-                ?? throw InvalidEmailTemplate::in($file, "variable \"{$variable}\" has an unknown type; use \"string\", \"number\" or \"url\".");
+                ?? throw InvalidEmailTemplate::in($file, "variable \"{$variable}\" has an unknown type; use ".self::typeNames().'.');
         }
 
         return [$subject, $variables];
@@ -200,5 +202,10 @@ final readonly class EmailTemplateCompiler
                 }
             }
         }
+    }
+
+    private static function typeNames(): string
+    {
+        return implode(', ', array_map(fn (EmailVariableType $type): string => "\"{$type->value}\"", EmailVariableType::cases()));
     }
 }

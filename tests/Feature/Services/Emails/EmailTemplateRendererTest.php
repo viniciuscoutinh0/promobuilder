@@ -48,5 +48,5 @@ it('refuses variables that do not match the template', function (array $values, 
     'missing' => [['numero' => 1, 'cliente' => 'Ana'], 'needs the variables: link'],
     'unknown' => [['numero' => 1, 'cliente' => 'Ana', 'link' => 'https://x.int', 'extra' => 'x'], 'does not declare the variables: extra'],
     'wrong type' => [['numero' => '1', 'cliente' => 'Ana', 'link' => 'https://x.int'], '"numero" of template "pedido-confirmado" must be a number'],
-    'javascript url' => [['numero' => 1, 'cliente' => 'Ana', 'link' => 'javascript:alert(1)'], 'must be a url'],
+    'javascript url' => [['numero' => 1, 'cliente' => 'Ana', 'link' => 'javascript:alert(1)'], 'must be an http or https address'],
 ]);

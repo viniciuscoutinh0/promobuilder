@@ -101,9 +101,9 @@ it('keeps attachments on disk for the job and only their name and size in the lo
         'attachments' => [['filename' => 'nota.pdf', 'content' => base64_encode($pdf)]],
     ])->assertAccepted();
 
-    expect(EmailSend::query()->sole()->attachments)->toBe([['filename' => 'nota.pdf', 'size' => strlen($pdf)]]);
-    Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => Storage::disk('local')->get($job->attachments[0]['path']) === $pdf
-        && $job->attachments[0]['mime'] === 'application/pdf');
+    expect(EmailSend::query()->sole()->attachments)->toBe([['filename' => 'nota.pdf', 'size' => strlen($pdf)]])
+        ->and(array_map(Storage::disk('local')->get(...), Storage::disk('local')->allFiles()))->toBe([$pdf]);
+    Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => ! str_contains(serialize($job), base64_encode($pdf)));
 });
 
 it('refuses attachments that are too many, too large or not what they say', function (array $attachments, string $message): void {

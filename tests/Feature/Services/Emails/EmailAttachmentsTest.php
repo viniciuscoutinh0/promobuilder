@@ -23,7 +23,7 @@ function tinyXlsx(): string
 }
 
 it('takes a file whose content matches its extension', function (string $filename, Closure $contents, ?string $refusal): void {
-    $result = app(EmailAttachments::class)->refusal($filename, $contents());
+    $result = app(EmailAttachments::class)->refusal([['filename' => $filename, 'contents' => $contents()]]);
 
     $refusal === null ? expect($result)->toBeNull() : expect($result)->toContain($refusal);
 })->with([
@@ -35,25 +35,29 @@ it('takes a file whose content matches its extension', function (string $filenam
     'png renamed to pdf' => ['nota.pdf', fn (): string => tinyPng(), 'is not a .pdf'],
     'other extension' => ['script.exe', fn (): string => 'x', 'only pdf, png'],
     'no extension' => ['nota', fn (): string => 'x', 'only pdf, png'],
+    'over 5 MB' => ['vendas.csv', fn (): string => str_repeat('a', EmailAttachments::MAX_TOTAL_BYTES + 1), 'up to 5 MB'],
 ]);
 
-it('names a file without folders or characters a mail client would trip on', function (): void {
-    $attachments = app(EmailAttachments::class);
+it('names a file without folders or characters a mail client would trip on', function (string $filename, string $safe): void {
+    Storage::fake('local');
 
-    expect($attachments->safeName('../../etc/passwd.pdf'))->toBe('passwd.pdf')
-        ->and($attachments->safeName("nota\r\nfiscal:1.pdf"))->toBe('nota_fiscal_1.pdf')
-        ->and($attachments->safeName('C:\\docs\\relatório.pdf'))->toBe('relatório.pdf');
-});
+    expect(app(EmailAttachments::class)->store('send-1', [['filename' => $filename, 'contents' => 'x']])[0]['filename'])->toBe($safe);
+})->with([
+    ['../../etc/passwd.pdf', 'passwd.pdf'],
+    ["nota\r\nfiscal:1.pdf", 'nota_fiscal_1.pdf'],
+    ['C:\\docs\\relatório.pdf', 'relatório.pdf'],
+    'long, keeping the extension' => [str_repeat('a', 200).'.pdf', str_repeat('a', 146).'.pdf'],
+]);
 
 it('keeps the files of a send until they are forgotten', function (): void {
     Storage::fake('local');
     $attachments = app(EmailAttachments::class);
 
-    $stored = $attachments->store('send-1', [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
+    $logged = $attachments->store('send-1', [['filename' => 'nota.pdf', 'contents' => '%PDF-1.4']]);
 
-    expect($stored[0])->filename->toBe('nota.pdf')->mime->toBe('application/pdf')->size->toBe(8)
-        ->and(Storage::disk('local')->get($stored[0]->path))->toBe('%PDF-1.4');
+    expect($logged)->toBe([['filename' => 'nota.pdf', 'size' => 8]])
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
 
     $attachments->forget('send-1');
-    expect(Storage::disk('local')->exists($stored[0]->path))->toBeFalse();
+    expect(Storage::disk('local')->allFiles())->toBe([]);
 });

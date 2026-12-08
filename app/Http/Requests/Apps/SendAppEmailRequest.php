@@ -16,8 +16,6 @@ use Illuminate\Validation\Validator;
  */
 final class SendAppEmailRequest extends FormRequest
 {
-    public const int MAX_RECIPIENTS = 10;
-
     /** @var list<array{filename: string, contents: string}>|null decoded by after() */
     private ?array $decodedAttachments = null;
 
@@ -27,7 +25,7 @@ final class SendAppEmailRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'template' => ['required', 'string', 'max:100', 'regex:'.EmailTemplateCompiler::NAME_PATTERN],
+            'template' => ['required', 'string', 'max:'.EmailTemplateCompiler::MAX_NAME_LENGTH, 'regex:'.EmailTemplateCompiler::NAME_PATTERN],
             'to' => ['required', 'array', 'min:1'],
             'cc' => ['nullable', 'array'],
             'bcc' => ['nullable', 'array'],
@@ -54,8 +52,8 @@ final class SendAppEmailRequest extends FormRequest
                 }
 
                 $recipients = [...$this->list('to'), ...$this->list('cc'), ...$this->list('bcc')];
-                if (count($recipients) > self::MAX_RECIPIENTS) {
-                    $validator->errors()->add('to', 'Up to '.self::MAX_RECIPIENTS.' recipients per email, to, cc and bcc together.');
+                if (count($recipients) > MailSettings::MAX_RECIPIENTS) {
+                    $validator->errors()->add('to', 'Up to '.MailSettings::MAX_RECIPIENTS.' recipients per email, to, cc and bcc together.');
                 }
 
                 $this->checkAttachments($validator);
@@ -85,15 +83,9 @@ final class SendAppEmailRequest extends FormRequest
         );
     }
 
-    /**
-     * Decodes the attachments once, checking their size and their content.
-     */
     private function checkAttachments(Validator $validator): void
     {
         $files = [];
-        $total = 0;
-        $attachments = new EmailAttachments;
-
         foreach ((array) $this->input('attachments', []) as $attachment) {
             $contents = base64_decode((string) $attachment['content'], true);
             if ($contents === false) {
@@ -102,38 +94,30 @@ final class SendAppEmailRequest extends FormRequest
                 return;
             }
 
-            $total += strlen($contents);
-            if ($total > EmailAttachments::MAX_TOTAL_BYTES) {
-                $validator->errors()->add('attachments', 'Attachments may have up to '.(EmailAttachments::MAX_TOTAL_BYTES / 1024 / 1024).' MB together.');
-
-                return;
-            }
-
-            $refusal = $attachments->refusal((string) $attachment['filename'], $contents);
-            if ($refusal !== null) {
-                $validator->errors()->add('attachments', $refusal);
-
-                return;
-            }
-
             $files[] = ['filename' => (string) $attachment['filename'], 'contents' => $contents];
+        }
+
+        $refusal = app(EmailAttachments::class)->refusal($files);
+        if ($refusal !== null) {
+            $validator->errors()->add('attachments', $refusal);
+
+            return;
         }
 
         $this->decodedAttachments = $files;
     }
 
     /**
-     * A recipient list lowercase and each once; the SDK also accepts one address as a string.
-     *
      * @return list<string>
      */
     private function list(string $key): array
     {
-        $value = $this->input($key) ?? [];
-
-        return array_values(array_unique(array_map(fn (mixed $email): string => mb_strtolower(trim((string) $email)), is_array($value) ? $value : [$value])));
+        return array_values(array_unique(array_map(fn (mixed $email): string => mb_strtolower(trim((string) $email)), (array) $this->input($key, []))));
     }
 
+    /**
+     * The SDK also accepts one address as a string.
+     */
     protected function prepareForValidation(): void
     {
         foreach (['to', 'cc', 'bcc'] as $key) {

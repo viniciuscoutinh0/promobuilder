@@ -153,14 +153,6 @@ final class BuilderContract
     }
 
     /**
-     * Largest template file the builder reads from the emails folder.
-     */
-    public static function maxEmailFileBytes(): int
-    {
-        return self::contract()['emails']['maxFileBytes'];
-    }
-
-    /**
      * Top-level folders the builder leaves out of what the checker gets: the checks never read
      * them, and they can be far larger than the checker accepts (uploads, seeds).
      *

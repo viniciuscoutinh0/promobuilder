@@ -6,7 +6,6 @@ namespace App\Actions\Apps\Emails;
 
 use App\Data\Apps\AppContextData;
 use App\Data\Emails\AppEmailRequestData;
-use App\Data\Emails\EmailAttachmentData;
 use App\Enums\AppEnvironment;
 use App\Enums\EmailSendStatus;
 use App\Exceptions\Apps\AppEmailLimitReached;
@@ -46,7 +45,7 @@ final readonly class SendAppEmail
             throw AppEmailsUnavailable::disabled();
         }
 
-        if ($settings->mail_provider_id === null) {
+        if (! $settings->hasProvider()) {
             throw AppEmailsUnavailable::notConfigured();
         }
 
@@ -71,16 +70,10 @@ final readonly class SendAppEmail
 
         $files = $this->attachments->store($send->id, $data->attachments);
         if ($files !== []) {
-            $send->update(['attachments' => array_map(fn (EmailAttachmentData $file): array => ['filename' => $file->filename, 'size' => $file->size], $files)]);
+            $send->update(['attachments' => $files]);
         }
 
-        SendAppEmailJob::dispatch(
-            $send->id,
-            $preview ? "[preview] {$email->subject}" : $email->subject,
-            $email->html,
-            $email->text,
-            array_map(fn (EmailAttachmentData $file): array => $file->toArray(), $files),
-        )->afterCommit();
+        SendAppEmailJob::dispatch($send->id, $email)->afterCommit();
 
         return $send;
     }

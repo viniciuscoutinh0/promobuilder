@@ -36,6 +36,9 @@ enum MailDriver: string
         return $this === self::Smtp;
     }
 
+    /**
+     * An access key id with its region, as AWS asks.
+     */
     public function usesAccessKey(): bool
     {
         return $this === self::Ses;

@@ -19,8 +19,6 @@ final readonly class ProviderMailer
     public function __construct(private MailManager $mail) {}
 
     /**
-     * Sends at once and returns the provider's message id.
-     *
      * @throws MailProviderFailed
      */
     public function send(MailProvider $provider, Mailable $mail): ?string

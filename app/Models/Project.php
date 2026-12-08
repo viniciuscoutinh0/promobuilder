@@ -178,9 +178,6 @@ final class Project extends Model
     }
 
     /**
-     * @return array<string, string>
-     */
-    /**
      * Whether the owner turned the app's emails on (ADR 0012).
      */
     public function emailsEnabled(): bool
@@ -188,6 +185,9 @@ final class Project extends Model
         return $this->emails_enabled_at !== null;
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
