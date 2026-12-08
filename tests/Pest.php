@@ -8,12 +8,18 @@ use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Enums\VersionSource;
 use App\Models\AiSettings;
+use App\Models\MailProvider;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
+use App\Services\Mail\ProviderMailer;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Contracts\Mail\Mailer as MailerContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Mailer;
+use Illuminate\Mail\MailManager;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -26,6 +32,35 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)
         $GLOBALS['temporaryFiles'] = [];
     })
     ->in('Feature');
+
+/**
+ * Sends the apps' emails to an array transport instead of the provider; with a failure, every send throws it.
+ */
+function fakeProviderMailer(?Throwable $failure = null): ArrayTransport
+{
+    $transport = new ArrayTransport;
+    app()->instance(ProviderMailer::class, new class(app(MailManager::class), $transport, $failure) extends ProviderMailer
+    {
+        public function __construct(MailManager $mail, private ArrayTransport $transport, private ?Throwable $failure)
+        {
+            parent::__construct($mail);
+        }
+
+        public function mailer(MailProvider $provider): MailerContract
+        {
+            if ($this->failure !== null) {
+                throw $this->failure;
+            }
+
+            $mailer = new Mailer('fake', app('view'), $this->transport, app('events'));
+            $mailer->alwaysFrom($provider->from_address);
+
+            return $mailer;
+        }
+    });
+
+    return $transport;
+}
 
 /**
  * A new empty file in the system temp folder, deleted after the test.

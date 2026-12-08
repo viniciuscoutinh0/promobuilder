@@ -70,6 +70,9 @@ final class Sidebar extends Component
                 $item('Queries', 'admin.queries'),
                 [...$item('Acessos', 'admin.grants'), ...($grants > 0 ? ['badge' => $grants, 'ariaLabel' => "Acessos, {$grants} pedidos aguardando"] : [])],
             ]],
+            ['heading' => 'Apps', 'icon' => 'envelope', 'items' => [
+                $item('E-mail dos apps', 'admin.emails'),
+            ]],
             ['heading' => 'Agente de IA', 'icon' => 'sparkles', 'items' => [
                 $item('Modelos de IA', 'admin.models'),
                 $item('Habilidades', 'admin.skills'),
