@@ -165,6 +165,11 @@
             <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
                 <livewire:projects.emails :project="$project" lazy />
             </div>
+            @if ($this->canManageRoles)
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Roles->value }}'" x-cloak>
+                    <livewire:projects.roles :project="$project" lazy />
+                </div>
+            @endif
             @if ($this->canSeeData)
                 <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Database->value }}'" x-cloak>
                     <livewire:projects.database :project="$project" lazy />

@@ -77,6 +77,29 @@ final class AppRolesQuery
     }
 
     /**
+     * Assignments of roles the served version no longer declares, kept for when they come back.
+     *
+     * @return Collection<int, AppRoleAssignment>
+     */
+    public function inactive(Project $project, AppEnvironment $environment, AppManifestData $manifest): Collection
+    {
+        return $this->assignments($project, $environment)->whereNotIn('role', $this->names($manifest))
+            ->with('group:id,name')->orderBy('role')->orderBy('id')->get();
+    }
+
+    /**
+     * The manifest of the version the environment serves: the newest build in the preview, the
+     * published one in production.
+     */
+    public function manifest(Project $project, AppEnvironment $environment): AppManifestData
+    {
+        /** @var array<string, mixed>|null $config */
+        $config = $environment->host()->servedVersion($project)->first(['versions.id', 'versions.app_config'])?->app_config;
+
+        return AppManifestData::fromArray($config);
+    }
+
+    /**
      * @return Builder<AppRoleAssignment>
      */
     public function assignments(Project $project, AppEnvironment $environment): Builder

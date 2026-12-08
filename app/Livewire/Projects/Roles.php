@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Projects;
+
+use App\Actions\Apps\Roles\AssignAppRole;
+use App\Actions\Apps\Roles\RevokeAppRole;
+use App\Data\Apps\AppManifestData;
+use App\Data\Apps\AppRoleHolderData;
+use App\Enums\AppEnvironment;
+use App\Livewire\Concerns\AuthorizesProject;
+use App\Models\AppRoleAssignment;
+use App\Models\Group;
+use App\Models\Project;
+use App\Models\User;
+use App\Queries\Apps\AppRolesQuery;
+use Flux\Flux;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * Mais → Papéis: the owner sees and changes who holds the app's roles in each environment, even
+ * when the app's own permissions screen is broken (ADR 0013).
+ */
+final class Roles extends Component
+{
+    use AuthorizesProject;
+
+    #[Locked]
+    public Project $project;
+
+    public string $environment = 'preview';
+
+    public string $role = '';
+
+    /** "email" or "group". */
+    public string $holder = 'email';
+
+    public string $email = '';
+
+    public ?int $groupId = null;
+
+    public function mount(Project $project): void
+    {
+        $this->project = $project;
+        $this->authorize('manageAppRoles', $project);
+    }
+
+    public function updatedEnvironment(): void
+    {
+        $this->resetErrorBag();
+        unset($this->manifest, $this->roles, $this->inactive);
+    }
+
+    #[Computed]
+    public function manifest(): AppManifestData
+    {
+        return app(AppRolesQuery::class)->manifest($this->project, $this->selectedEnvironment());
+    }
+
+    /**
+     * @return list<array{name: string, description: string, holders: list<array{email: ?string, groupId: ?int, groupName: ?string, owner: bool, canOpen: bool}>}>
+     */
+    #[Computed]
+    public function roles(): array
+    {
+        return app(AppRolesQuery::class)->holders($this->project, $this->selectedEnvironment(), $this->manifest);
+    }
+
+    /**
+     * @return Collection<int, AppRoleAssignment>
+     */
+    #[Computed]
+    public function inactive(): Collection
+    {
+        return app(AppRolesQuery::class)->inactive($this->project, $this->selectedEnvironment(), $this->manifest);
+    }
+
+    /**
+     * @return Collection<int, Group>
+     */
+    #[Computed]
+    public function groups(): Collection
+    {
+        return Group::query()->orderBy('name')->get(['id', 'name']);
+    }
+
+    public function assign(AssignAppRole $assign): void
+    {
+        if (! $this->allowed('manageAppRoles', 'Só o dono do projeto muda os papéis aqui.')) {
+            return;
+        }
+
+        $this->validate([
+            'role' => ['required', 'string'],
+            'holder' => ['required', 'in:email,group'],
+            'email' => ['required_if:holder,email', 'nullable', 'string', 'max:255'],
+            'groupId' => ['required_if:holder,group', 'nullable', 'integer'],
+        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo']);
+
+        $holder = $this->holder === 'group' ? AppRoleHolderData::group((int) $this->groupId) : AppRoleHolderData::email($this->email);
+        $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder);
+
+        $this->reset('email', 'groupId');
+        unset($this->roles);
+        Flux::toast('Papel atribuído.', variant: 'success');
+    }
+
+    public function revoke(string $role, ?string $email, ?int $groupId, RevokeAppRole $revoke): void
+    {
+        if (! $this->allowed('manageAppRoles', 'Só o dono do projeto muda os papéis aqui.')) {
+            return;
+        }
+
+        $holder = $groupId !== null ? AppRoleHolderData::group($groupId) : AppRoleHolderData::email((string) $email);
+        $revoke->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $role, $holder);
+
+        unset($this->roles, $this->inactive);
+        Flux::toast('Papel retirado.');
+    }
+
+    public function render(): View
+    {
+        return view('livewire.projects.roles', ['environments' => AppEnvironment::cases()]);
+    }
+
+    private function selectedEnvironment(): AppEnvironment
+    {
+        return AppEnvironment::tryFrom($this->environment) ?? AppEnvironment::Preview;
+    }
+
+    private function owner(): User
+    {
+        /** @var User */
+        return Auth::user();
+    }
+}

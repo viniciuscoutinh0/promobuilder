@@ -60,10 +60,17 @@ final class Canvas extends Component
     #[Computed]
     public function sections(): array
     {
-        return array_values(array_filter(
-            ProjectSection::cases(),
-            fn (ProjectSection $section): bool => $section !== ProjectSection::Database || $this->canSeeData,
-        ));
+        return array_values(array_filter(ProjectSection::cases(), fn (ProjectSection $section): bool => match ($section) {
+            ProjectSection::Database => $this->canSeeData,
+            ProjectSection::Roles => $this->canManageRoles,
+            default => true,
+        }));
+    }
+
+    #[Computed]
+    public function canManageRoles(): bool
+    {
+        return Auth::user()->can('manageAppRoles', $this->project);
     }
 
     /**

@@ -75,6 +75,14 @@ final class ProjectPolicy
     }
 
     /**
+     * Mais → Papéis: the owner sees and changes who holds the app's roles, without the app's own screen (ADR 0013).
+     */
+    public function manageAppRoles(User $user, Project $project): bool
+    {
+        return $this->isOwner($user, $project);
+    }
+
+    /**
      * Opening the published app ({slug}.{apps_domain}). Viewers of the project are not included:
      * by default only the owner and editors open it, until the owner chooses more people.
      */
