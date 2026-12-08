@@ -152,3 +152,87 @@ it('lets everyone change a shared table but keeps its manager columns for the ro
     asApp($project, $bia)->patchJson(apiUrl($project, "/db/tables/precos/{$id}"), ['data' => ['preco' => 990]])
         ->assertOk()->assertJsonPath('preco', 990)->assertJsonPath('updated_by', $bia->id);
 });
+
+/**
+ * Requests of several departments: IT sees them all, the manager of a department sees its own
+ * department's (from Entra or from the scope of the assignment), and each person's direct manager
+ * sees what they filed.
+ *
+ * @param  array<int, array<string, mixed>>  $managedBy
+ * @return array{0: Project, 1: User} the project and a requester of Compras
+ */
+function departmentRequestsApp(array $managedBy): array
+{
+    $project = Project::factory()->create();
+    Version::factory()->for($project)->create(['number' => 1, 'app_config' => [
+        'roles' => ['gestor' => 'Gestor do setor'],
+        'tables' => ['pedidos' => ['access' => 'per-user', 'managedBy' => $managedBy, 'managerColumns' => ['status']]],
+        'queries' => ['todos' => ['sql' => 'SELECT setor FROM pedidos ORDER BY id', 'params' => []]],
+    ]]);
+    app(AppMigrator::class)->migrate(app(AppDatabase::class)->connect($project, AppEnvironment::Preview), [AppMigrationData::fromFile('001_pedidos.sql', <<<'SQL'
+        CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, setor TEXT NOT NULL, gestor_email TEXT,
+            status TEXT NOT NULL DEFAULT 'enviado', created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+        SQL)]);
+
+    $requester = User::factory()->create(['email' => 'ana@promofarma.com.br', 'department' => 'Compras', 'manager_email' => 'chefe@promofarma.com.br']);
+    ProjectMember::factory()->for($project)->for($requester)->create(['role' => ProjectRole::Viewer]);
+
+    foreach (['Compras', 'Financeiro', 'Logística'] as $setor) {
+        asApp($project, $requester)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['setor' => $setor, 'gestor_email' => $setor === 'Compras' ? 'chefe@promofarma.com.br' : 'outro@promofarma.com.br']])->assertCreated();
+    }
+
+    return [$project, $requester];
+}
+
+function memberWith(Project $project, array $attributes): User
+{
+    $user = User::factory()->create($attributes);
+    ProjectMember::factory()->for($project)->for($user)->create(['role' => ProjectRole::Viewer]);
+
+    return $user;
+}
+
+it('lets a manager of a department, from Entra, see and decide only that department', function (): void {
+    [$project] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'user.department']]]);
+    $bia = memberWith($project, ['email' => 'bia@promofarma.com.br', 'department' => 'Compras']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => 'bia@promofarma.com.br']);
+
+    asApp($project, $bia)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.setor', 'Compras');
+    asApp($project, $bia)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonCount(1, 'data');
+    asApp($project, $bia)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertOk();
+    asApp($project, $bia)->patchJson(apiUrl($project, '/db/tables/pedidos/2'), ['data' => ['status' => 'aprovado']])->assertNotFound();
+    asApp($project, $bia)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['setor' => 'Compras', 'status' => 'aprovado']])->assertForbidden();
+});
+
+it('lets the direct manager decide what their people filed, with no role', function (): void {
+    [$project] = departmentRequestsApp([['match' => ['gestor_email' => 'user.email']]]);
+    $chefe = memberWith($project, ['email' => 'chefe@promofarma.com.br']);
+
+    asApp($project, $chefe)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(1, 'data');
+    asApp($project, $chefe)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertOk()->assertJsonPath('status', 'aprovado');
+});
+
+it('lets the scopes of a manager add up', function (): void {
+    [$project] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'scope.setor']]]);
+    $bia = memberWith($project, ['email' => 'bia@promofarma.com.br']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => 'bia@promofarma.com.br', 'scope' => '{"setor":"Compras"}']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => 'bia@promofarma.com.br', 'scope' => '{"setor":"Logística"}']);
+
+    asApp($project, $bia)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(2, 'data');
+    asApp($project, $bia)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonPath('data', [['setor' => 'Compras'], ['setor' => 'Logística']]);
+});
+
+it('gives nothing to a manager whose profile lacks the value', function (): void {
+    [$project] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'user.department']]]);
+    $bia = memberWith($project, ['email' => 'bia@promofarma.com.br', 'department' => null]);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'gestor', 'email' => 'bia@promofarma.com.br']);
+
+    asApp($project, $bia)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(0, 'data');
+});
+
+it('still shows the requester only their own requests', function (): void {
+    [$project, $requester] = departmentRequestsApp([['role' => 'gestor', 'match' => ['setor' => 'user.department']]]);
+
+    asApp($project, $requester)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(3, 'data');
+    asApp($project, $requester)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertForbidden();
+});

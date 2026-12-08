@@ -8,6 +8,7 @@ use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\CompiledQueryData;
 use App\Data\Apps\AppContextData;
+use App\Data\Apps\AppRowManagementData;
 use App\Data\Apps\AppTableData;
 use App\Data\Apps\AppTableRulesData;
 use App\Data\Apps\RowsPageData;
@@ -49,7 +50,7 @@ final class AppTableStore
     {
         $rules = $context->manifest->table($name) ?? throw AppTableNotDeclared::named($name);
 
-        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id, $rules->isManagedBy($context->roles()));
+        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id, $rules->managementFor($context->grants(), $context->user));
     }
 
     /**
@@ -168,13 +169,24 @@ final class AppTableStore
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            $ownRowsOnly = array_filter(
-                $context->manifest->perUserTables(),
-                fn (string $table): bool => ! ($context->manifest->table($table)?->isManagedBy($context->roles()) ?? false),
-            );
+            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
+                /** @var AppTableRulesData $rules */
+                $rules = $context->manifest->table($table);
+                $management = $rules->managementFor($context->grants(), $context->user);
 
-            foreach (array_intersect($ownRowsOnly, $existing) as $table) {
-                $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE \"owner_id\" = ".(int) $userId);
+                if ($management->everyRow) {
+                    continue;
+                }
+
+                // A view takes no bound parameters: the values go in quoted by the driver.
+                [$reach, $bindings] = $this->reach($userId, $management);
+                $sql = preg_replace_callback('/\?/', function () use (&$bindings, $db): string {
+                    $value = array_shift($bindings);
+
+                    return is_int($value) ? (string) $value : $db->quote((string) $value);
+                }, $reach);
+
+                $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE {$sql}");
             }
 
             $db->exec('PRAGMA query_only = ON');
@@ -210,13 +222,13 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, bool $managed = false): AppTableData
+    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, AppRowManagementData $management = new AppRowManagementData): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $managed);
+        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $management);
     }
 
     /**
@@ -236,11 +248,67 @@ final class AppTableStore
         [$conditions, $bindings] = RowConditions::build($where);
 
         if ($table->onlyOwnRows()) {
-            array_unshift($conditions, '"owner_id" = ?');
-            array_unshift($bindings, $table->userId);
+            [$reach, $reachBindings] = $this->reach($table->userId, $table->management);
+            array_unshift($conditions, $reach);
+            array_unshift($bindings, ...$reachBindings);
         }
 
         return [$conditions, $bindings];
+    }
+
+    /**
+     * Whether the user manages this row through a condition (the rows they reach but do not own).
+     */
+    public function managesRow(AppTableData $table, int $id): bool
+    {
+        if ($table->management->everyRow) {
+            return true;
+        }
+
+        if ($table->management->conditions === []) {
+            return false;
+        }
+
+        [$clause, $bindings] = $this->managedRows($table->management);
+
+        return $this->run($table, function (PDO $db) use ($table, $clause, $bindings, $id): bool {
+            $statement = $db->prepare("SELECT 1 FROM {$this->quote($table->name)} WHERE \"id\" = ? AND {$clause}");
+            $statement->execute([$id, ...$bindings]);
+
+            return $statement->fetchColumn() !== false;
+        });
+    }
+
+    /**
+     * The rows a user reaches in a per-user table: their own, plus those they manage.
+     *
+     * @return array{0: string, 1: list<mixed>}
+     */
+    private function reach(int $userId, AppRowManagementData $management): array
+    {
+        if ($management->conditions === []) {
+            return ['"owner_id" = ?', [$userId]];
+        }
+
+        [$managed, $bindings] = $this->managedRows($management);
+
+        return ["(\"owner_id\" = ? OR {$managed})", [$userId, ...$bindings]];
+    }
+
+    /**
+     * @return array{0: string, 1: list<string>}
+     */
+    private function managedRows(AppRowManagementData $management): array
+    {
+        $clauses = [];
+        $bindings = [];
+
+        foreach ($management->conditions as $condition) {
+            $clauses[] = '('.implode(' AND ', array_map(fn (string $column): string => "{$this->quote($column)} = ?", array_keys($condition))).')';
+            array_push($bindings, ...array_values($condition));
+        }
+
+        return ['('.implode(' OR ', $clauses).')', $bindings];
     }
 
     /**

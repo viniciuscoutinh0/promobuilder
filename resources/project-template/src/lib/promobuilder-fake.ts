@@ -30,7 +30,7 @@ export type FakeSeed = {
   /** Domains roles may go to by email, as PROMOBUILDER_INVITE_DOMAINS (default promofarma.com.br). */
   companyDomains?: string[];
   /** Rules of app.config.json for tables a role manages: only its holders write managerColumns. */
-  tableRules?: Record<string, { managedBy: string[]; managerColumns?: string[] }>;
+  tableRules?: Record<string, { managedBy: (string | { role?: string; match?: Record<string, string> })[]; managerColumns?: string[] }>;
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -100,7 +100,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const roles: AppRole[] = Object.entries({ admin: "Atribui os papéis do app.", ...seed.roles }).map(([name, description]) => ({
     name,
     description,
-    holders: name === "admin" ? [{ email: user.email, groupId: null, groupName: null, owner: true, canOpen: true }] : [],
+    holders: name === "admin" ? [{ email: user.email, groupId: null, groupName: null, scope: null, owner: true, canOpen: true }] : [],
   }));
   const originalFetch = globalThis.fetch;
   const now = () => new Date().toISOString();
@@ -121,10 +121,21 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const managed = (name: string): boolean => seed.tableRules?.[name] !== undefined;
   const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
   const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
-  const lockedColumns = (name: string): string[] => {
-    const rules = seed.tableRules?.[name];
-    return rules && !rules.managedBy.some((role) => user.roles.includes(role)) ? (rules.managerColumns ?? []) : [];
-  };
+  // Whether the person manages the row (or every row, without one): a held role with no condition,
+  // or a condition on their profile ("user.<field>") the row meets. Scopes are not modeled here.
+  const manages = (name: string, row?: StoredRow): boolean =>
+    (seed.tableRules?.[name]?.managedBy ?? []).some((entry) => {
+      const { role, match } = typeof entry === "string" ? { role: entry, match: undefined } : entry;
+      if (role !== undefined && !user.roles.includes(role)) return false;
+      if (match === undefined) return true;
+      return row !== undefined && Object.entries(match).every(([column, source]) => {
+        const [from, key] = source.split(".");
+        const value = from === "user" ? (user as Record<string, unknown>)[key] : null;
+        return value !== null && value !== undefined && row[column] === value;
+      });
+    });
+  const lockedColumns = (name: string, row?: StoredRow): string[] =>
+    seed.tableRules?.[name] && !manages(name, row) ? (seed.tableRules[name].managerColumns ?? []) : [];
   class Locked extends Error {}
 
   const insert = (name: string, data: Data, id: number): StoredRow => {
@@ -159,9 +170,9 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     const unknown = known ? Object.keys(own).filter((column) => !known.includes(column)) : [];
     if (unknown.length > 0) throw new Invalid(`Unknown columns: ${unknown.join(", ")}.`);
     const stored = (value: unknown) => storable({ value } as Data).value;
-    const locked = lockedColumns(name).filter((column) => column in own && (current === undefined || stored(own[column]) !== (current[column] ?? null)));
+    const locked = lockedColumns(name, current).filter((column) => column in own && (current === undefined || stored(own[column]) !== (current[column] ?? null)));
     if (locked.length > 0) throw new Locked(`Only the roles that manage "${name}" write ${locked.join(", ")}. Leave them out for everyone else.`);
-    for (const column of lockedColumns(name)) delete own[column];
+    for (const column of lockedColumns(name, current)) delete own[column];
     return own;
   };
 
@@ -185,7 +196,11 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
         const groupId = typeof body?.groupId === "number" ? body.groupId : null;
-        const same = (holder: RoleHolder) => !holder.owner && holder.email === email && holder.groupId === groupId;
+        const scope = body?.scope && typeof body.scope === "object" && Object.keys(body.scope).length > 0
+          ? Object.fromEntries(Object.entries(body.scope as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)))
+          : null;
+        const same = (holder: RoleHolder) =>
+          !holder.owner && holder.email === email && holder.groupId === groupId && JSON.stringify(holder.scope) === JSON.stringify(scope);
         const role = roles.find((candidate) => candidate.name === body?.role);
         if (path === "/roles/revoke") {
           if (role) role.holders = role.holders.filter((holder) => !same(holder));
@@ -195,10 +210,10 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         const domains = seed.companyDomains ?? ["promofarma.com.br"];
         if (email !== null && !domains.includes(email.split("@").pop() ?? "")) throw new Invalid(`Roles go only to emails of ${domains.join(", ")}.`);
         if (groupId !== null && !(seed.groups ?? []).some((group) => group.id === groupId)) throw new Invalid(`There is no group ${groupId}.`);
-        if (role.holders.some(same)) return json(200, { role: role.name, email, groupId });
+        if (role.holders.some(same)) return json(200, { role: role.name, email, groupId, scope });
         const groupName = (seed.groups ?? []).find((group) => group.id === groupId)?.name ?? null;
-        role.holders.push({ email, groupId, groupName, owner: false, canOpen: true });
-        return json(201, { role: role.name, email, groupId });
+        role.holders.push({ email, groupId, groupName, scope, owner: false, canOpen: true });
+        return json(201, { role: role.name, email, groupId, scope });
       }
 
       let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);

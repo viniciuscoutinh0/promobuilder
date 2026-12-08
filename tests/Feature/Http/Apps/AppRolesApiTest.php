@@ -75,7 +75,7 @@ it('lists the roles of the app with their holders', function (): void {
     asApp($project)->getJson(apiUrl($project, '/roles'))
         ->assertOk()
         ->assertJsonPath('data.0.name', 'admin')
-        ->assertJsonPath('data.0.holders.0', ['email' => $project->owner->email, 'groupId' => null, 'groupName' => null, 'owner' => true, 'canOpen' => true])
+        ->assertJsonPath('data.0.holders.0', ['email' => $project->owner->email, 'groupId' => null, 'groupName' => null, 'scope' => null, 'owner' => true, 'canOpen' => true])
         ->assertJsonPath('data.1.name', 'aprovador')
         ->assertJsonPath('data.1.description', 'Aprova as solicitações')
         ->assertJsonPath('data.1.holders.0.email', 'ana@promofarma.com.br')
@@ -154,3 +154,31 @@ it('gives no role to platform admins who do not hold one', function (): void {
 
     asApp($project, $admin)->getJson(apiUrl($project, '/me'))->assertJsonPath('roles', []);
 });
+
+it('limits a role to a scope, as many scopes as the holder needs', function (): void {
+    $project = appWithRoles();
+
+    asApp($project)->postJson(apiUrl($project, '/roles/assign'), ['role' => 'aprovador', 'email' => 'ana@promofarma.com.br', 'scope' => ['setor' => 'Compras']])->assertCreated();
+    asApp($project)->postJson(apiUrl($project, '/roles/assign'), ['role' => 'aprovador', 'email' => 'ana@promofarma.com.br', 'scope' => ['setor' => 'Logística']])->assertCreated();
+    asApp($project)->postJson(apiUrl($project, '/roles/assign'), ['role' => 'aprovador', 'email' => 'ana@promofarma.com.br', 'scope' => ['setor' => 'Compras']])->assertOk();
+
+    asApp($project)->getJson(apiUrl($project, '/roles'))
+        ->assertJsonPath('data.1.holders.0.scope', ['setor' => 'Compras'])
+        ->assertJsonPath('data.1.holders.1.scope', ['setor' => 'Logística']);
+
+    asApp($project)->postJson(apiUrl($project, '/roles/revoke'), ['role' => 'aprovador', 'email' => 'ana@promofarma.com.br', 'scope' => ['setor' => 'Compras']])->assertNoContent();
+
+    expect(AppRoleAssignment::query()->sole()->scopeValues())->toBe(['setor' => 'Logística']);
+});
+
+it('refuses a scope that is not a small map of texts', function (mixed $scope): void {
+    $project = appWithRoles();
+
+    asApp($project)->postJson(apiUrl($project, '/roles/assign'), ['role' => 'aprovador', 'email' => 'ana@promofarma.com.br', 'scope' => $scope])
+        ->assertUnprocessable()->assertJsonStructure(['error' => ['fields' => ['scope']]]);
+})->with([
+    'a list' => [['Compras']],
+    'bad key' => [['Setor X' => 'Compras']],
+    'not a text' => [['setor' => ['Compras']]],
+    'too many' => [['a' => '1', 'b' => '2', 'c' => '3', 'd' => '4', 'e' => '5', 'f' => '6']],
+]);

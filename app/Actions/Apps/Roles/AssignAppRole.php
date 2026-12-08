@@ -6,6 +6,7 @@ namespace App\Actions\Apps\Roles;
 
 use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
+use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\Apps\AppForbidden;
 use App\Models\AppRoleAssignment;
@@ -24,7 +25,7 @@ final readonly class AssignAppRole
 {
     public function __construct(private AppRolesQuery $roles) {}
 
-    public function handle(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $actor, string $role, AppRoleHolderData $holder): AppRoleAssignment
+    public function handle(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $actor, string $role, AppRoleHolderData $holder, ?AppRoleScopeData $scope = null): AppRoleAssignment
     {
         if (! $this->roles->holds($project, $environment, $manifest, $actor, AppManifestData::ADMIN_ROLE)) {
             throw AppForbidden::notAppAdmin();
@@ -44,7 +45,7 @@ final readonly class AssignAppRole
 
         // firstOrCreate falls back to createOrFirst: two admins assigning at once meet at the unique index.
         return $this->roles->assignments($project, $environment)->firstOrCreate(
-            ['role' => $role, 'email' => $holder->email, 'group_id' => $holder->groupId],
+            ['role' => $role, 'email' => $holder->email, 'group_id' => $holder->groupId, 'scope' => AppRoleScopeData::encode($scope)],
             ['project_id' => $project->id, 'environment' => $environment, 'assigned_by' => $actor->id],
         );
     }

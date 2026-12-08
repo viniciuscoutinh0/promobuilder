@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Data\Apps;
 
 use App\Enums\TableAccess;
+use App\Models\User;
 
 /**
  * How a table of app.config.json is reached: its access, the roles that manage it and the columns
@@ -14,7 +15,7 @@ use App\Enums\TableAccess;
 final readonly class AppTableRulesData
 {
     /**
-     * @param  list<string>  $managedBy
+     * @param  list<AppTableManagerData>  $managedBy
      * @param  list<string>  $managerColumns
      */
     public function __construct(
@@ -24,22 +25,47 @@ final readonly class AppTableRulesData
     ) {}
 
     /**
-     * Whether someone holding these roles manages the table.
+     * The rows this person manages, from the roles they hold here (role => the scopes of its
+     * assignments, null for none) and their profile. A value the person lacks never matches.
      *
-     * @param  list<string>  $roles
+     * @param  array<string, list<array<string, string>|null>>  $grants
      */
-    public function isManagedBy(array $roles): bool
+    public function managementFor(array $grants, User $user): AppRowManagementData
     {
-        return array_intersect($this->managedBy, $roles) !== [];
+        $conditions = [];
+
+        foreach ($this->managedBy as $manager) {
+            if ($manager->role !== null && ! array_key_exists($manager->role, $grants)) {
+                continue;
+            }
+
+            if ($manager->isUnconditional()) {
+                return new AppRowManagementData(everyRow: true);
+            }
+
+            foreach ($manager->role === null ? [null] : $grants[$manager->role] as $scope) {
+                $condition = $manager->conditionFor($user, $scope);
+
+                if ($condition !== null) {
+                    $conditions[] = $condition;
+                }
+            }
+        }
+
+        return new AppRowManagementData(conditions: array_values(array_unique($conditions, SORT_REGULAR)));
     }
 
     /**
-     * @return array{access: string, managedBy?: list<string>, managerColumns?: list<string>}
+     * @return array{access: string, managedBy?: list<string|array<string, mixed>>, managerColumns?: list<string>}
      */
     public function toArray(): array
     {
         return array_filter(
-            ['access' => $this->access->value, 'managedBy' => $this->managedBy, 'managerColumns' => $this->managerColumns],
+            [
+                'access' => $this->access->value,
+                'managedBy' => array_map(fn (AppTableManagerData $manager): string|array => $manager->toArray(), $this->managedBy),
+                'managerColumns' => $this->managerColumns,
+            ],
             fn (string|array $value): bool => $value !== [],
         );
     }

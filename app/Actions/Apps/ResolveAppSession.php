@@ -47,6 +47,6 @@ final readonly class ResolveAppSession
         $environment = $host->environment();
 
         return new AppContextData($project, $user, $environment, $manifest, $version?->id,
-            fn (): array => $this->roles->held($project, $environment, $manifest, $user));
+            fn (): array => $this->roles->grants($project, $environment, $manifest, $user));
     }
 }

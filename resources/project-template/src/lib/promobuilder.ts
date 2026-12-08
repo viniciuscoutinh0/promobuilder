@@ -26,7 +26,15 @@ export type User = {
 };
 
 /** Who holds a role: an email of the company or a group. The project owner always holds "admin". */
-export type RoleHolder = { email: string | null; groupId: number | null; groupName: string | null; owner: boolean; canOpen: boolean };
+export type RoleHolder = {
+  email: string | null;
+  groupId: number | null;
+  groupName: string | null;
+  /** Values the role is limited to for this holder ({ setor: "Compras" }); null for the whole table. */
+  scope: Record<string, string> | null;
+  owner: boolean;
+  canOpen: boolean;
+};
 
 export type AppRole = { name: string; description: string; holders: RoleHolder[] };
 
@@ -239,11 +247,12 @@ export const pb = {
   roles: {
     list: async (): Promise<AppRole[]> => (await request<{ data: AppRole[] }>("GET", "/roles")).data,
     groups: async (): Promise<Group[]> => (await request<{ data: Group[] }>("GET", "/roles/groups")).data,
-    assign: async (target: RoleTarget, role: string): Promise<void> => {
-      await request("POST", "/roles/assign", { role, ...target });
+    /** scope limits the role to rows whose columns match it, through "scope.<key>" in managedBy. */
+    assign: async (target: RoleTarget, role: string, scope?: Record<string, string>): Promise<void> => {
+      await request("POST", "/roles/assign", { role, ...target, scope });
     },
-    revoke: async (target: RoleTarget, role: string): Promise<void> => {
-      await request("POST", "/roles/revoke", { role, ...target });
+    revoke: async (target: RoleTarget, role: string, scope?: Record<string, string>): Promise<void> => {
+      await request("POST", "/roles/revoke", { role, ...target, scope });
     },
   },
   db: { table, query: appQuery },

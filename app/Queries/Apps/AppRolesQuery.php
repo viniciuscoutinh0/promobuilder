@@ -24,21 +24,37 @@ final class AppRolesQuery
      */
     public function held(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user): array
     {
-        $assigned = $this->assignments($project, $environment)
+        return array_keys($this->grants($project, $environment, $manifest, $user));
+    }
+
+    /**
+     * The roles the person holds, each with the scopes of its assignments (null: the whole table).
+     *
+     * @return array<string, list<array<string, string>|null>> admin first, then in the order the app declares them
+     */
+    public function grants(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user): array
+    {
+        $scopes = $this->assignments($project, $environment)
             ->where(fn (Builder $holder) => $holder
                 ->where('email', mb_strtolower($user->email))
                 ->orWhereIn('group_id', $user->groups()->select('groups.id')))
-            ->pluck('role')
-            ->all();
+            ->get(['role', 'scope'])
+            ->groupBy('role')
+            ->map(fn (Collection $assignments): array => $assignments->map(fn (AppRoleAssignment $assignment): ?array => $assignment->scopeValues())->unique()->values()->all());
 
         if ($user->id === $project->owner_id) {
-            $assigned[] = AppManifestData::ADMIN_ROLE;
+            $scopes[AppManifestData::ADMIN_ROLE] = [null];
         }
 
-        return array_values(array_filter(
-            $this->names($manifest),
-            fn (string $role): bool => in_array($role, $assigned, true),
-        ));
+        $grants = [];
+
+        foreach ($this->names($manifest) as $role) {
+            if ($scopes->has($role)) {
+                $grants[$role] = $scopes->get($role);
+            }
+        }
+
+        return $grants;
     }
 
     public function holds(Project $project, AppEnvironment $environment, AppManifestData $manifest, User $user, string $role): bool
@@ -47,7 +63,7 @@ final class AppRolesQuery
     }
 
     /**
-     * @return list<array{name: string, description: string, holders: list<array{email: ?string, groupId: ?int, groupName: ?string, owner: bool, canOpen: bool}>}>
+     * @return list<array{name: string, description: string, holders: list<array{email: ?string, groupId: ?int, groupName: ?string, scope: ?array<string, string>, owner: bool, canOpen: bool}>}>
      */
     public function holders(Project $project, AppEnvironment $environment, AppManifestData $manifest): array
     {
@@ -63,12 +79,13 @@ final class AppRolesQuery
             'description' => $descriptions[$role],
             'holders' => [
                 ...($role === AppManifestData::ADMIN_ROLE
-                    ? [['email' => $owner->email, 'groupId' => null, 'groupName' => null, 'owner' => true, 'canOpen' => true]]
+                    ? [['email' => $owner->email, 'groupId' => null, 'groupName' => null, 'scope' => null, 'owner' => true, 'canOpen' => true]]
                     : []),
                 ...$byRole->get($role, collect())->map(fn (AppRoleAssignment $assignment): array => [
                     'email' => $assignment->email,
                     'groupId' => $assignment->group_id,
                     'groupName' => $assignment->group?->name,
+                    'scope' => $assignment->scopeValues(),
                     'owner' => false,
                     'canOpen' => $openers($assignment),
                 ])->values()->all(),

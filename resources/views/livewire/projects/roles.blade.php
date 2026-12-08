@@ -43,15 +43,18 @@
                                 <flux:table.cell>
                                     <div class="flex flex-wrap gap-2">
                                         @forelse ($item['holders'] as $roleHolder)
-                                            <flux:badge size="sm" :color="$roleHolder['canOpen'] ? 'zinc' : 'amber'" wire:key="holder-{{ $item['name'] }}-{{ $roleHolder['owner'] ? 'owner' : ($roleHolder['email'] ?? 'g'.$roleHolder['groupId']) }}">
+                                            <flux:badge size="sm" :color="$roleHolder['canOpen'] ? 'zinc' : 'amber'" wire:key="holder-{{ $item['name'] }}-{{ $roleHolder['owner'] ? 'owner' : ($roleHolder['email'] ?? 'g'.$roleHolder['groupId']).'-'.md5((string) json_encode($roleHolder['scope'])) }}">
                                                 {{ $roleHolder['groupName'] ? 'Grupo '.$roleHolder['groupName'] : $roleHolder['email'] }}
+                                                @if ($roleHolder['scope'])
+                                                    <span class="ms-1 opacity-70">· {{ collect($roleHolder['scope'])->map(fn ($value, $key) => "{$key}: {$value}")->implode(', ') }}</span>
+                                                @endif
                                                 @if ($roleHolder['owner'])
                                                     <span class="ms-1 opacity-70">(dono)</span>
                                                 @elseif (! $roleHolder['canOpen'])
                                                     <span class="ms-1">· não pode abrir o app</span>
                                                 @endif
                                                 @unless ($roleHolder['owner'])
-                                                    <flux:badge.close wire:click="revoke('{{ $item['name'] }}', @js($roleHolder['email']), @js($roleHolder['groupId']))"
+                                                    <flux:badge.close wire:click="revoke('{{ $item['name'] }}', @js($roleHolder['email']), @js($roleHolder['groupId']), @js($roleHolder['scope']))"
                                                         aria-label="Tirar o papel {{ $item['name'] }} de {{ $roleHolder['groupName'] ?? $roleHolder['email'] }}" />
                                                 @endunless
                                             </flux:badge>
@@ -94,6 +97,10 @@
                         @endif
                     </div>
                 </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:input wire:model="scopeKey" label="Limitar ao campo" badge="Opcional" placeholder="setor" description="Para regras com scope.<campo> no app.config.json." />
+                    <flux:input wire:model="scopeValue" label="Valor" badge="Opcional" placeholder="Compras" />
+                </div>
                 <div class="flex justify-end">
                     <flux:button type="submit" variant="primary">Atribuir</flux:button>
                 </div>
@@ -108,7 +115,7 @@
                     @foreach ($this->inactive as $assignment)
                         <li wire:key="inactive-{{ $assignment->id }}" class="flex items-center justify-between gap-2">
                             <span><span class="font-mono text-xs">{{ $assignment->role }}</span> · {{ $assignment->group ? 'Grupo '.$assignment->group->name : $assignment->email }}</span>
-                            <flux:button size="xs" variant="ghost" wire:click="revoke('{{ $assignment->role }}', @js($assignment->email), @js($assignment->group_id))">Apagar</flux:button>
+                            <flux:button size="xs" variant="ghost" wire:click="revoke('{{ $assignment->role }}', @js($assignment->email), @js($assignment->group_id), @js($assignment->scopeValues()))">Apagar</flux:button>
                         </li>
                     @endforeach
                 </ul>

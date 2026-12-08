@@ -8,6 +8,7 @@ use App\Actions\Apps\Roles\AssignAppRole;
 use App\Actions\Apps\Roles\RevokeAppRole;
 use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
+use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppRoleAssignment;
@@ -46,6 +47,11 @@ final class Roles extends Component
     public string $email = '';
 
     public ?int $groupId = null;
+
+    /** Optional scope of the assignment: one key and its value ("setor" = "Compras"). */
+    public string $scopeKey = '';
+
+    public string $scopeValue = '';
 
     public function mount(Project $project): void
     {
@@ -114,12 +120,16 @@ final class Roles extends Component
             'holder' => ['required', 'in:email,group'],
             'email' => ['required_if:holder,email', 'nullable', 'string', 'max:255'],
             'groupId' => ['required_if:holder,group', 'nullable', 'integer'],
-        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo']);
+            'scopeKey' => ['required_with:scopeValue', 'nullable', 'string', 'regex:/^[a-z][a-z0-9_]{0,62}$/'],
+            'scopeValue' => ['required_with:scopeKey', 'nullable', 'string', 'max:'.AppRoleScopeData::MAX_VALUE],
+        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo', 'scopeKey' => 'campo', 'scopeValue' => 'valor']);
 
         $holder = $this->holder === 'group' ? AppRoleHolderData::group((int) $this->groupId) : AppRoleHolderData::email($this->email);
 
+        $scope = $this->scopeKey === '' ? null : AppRoleScopeData::fromInput([$this->scopeKey => $this->scopeValue]);
+
         try {
-            $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder);
+            $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder, $scope);
         } catch (ValidationException $exception) {
             // The action speaks to the app's code; here the owner reads it.
             throw ValidationException::withMessages(array_map(fn (string $field): string => match ($field) {
@@ -129,19 +139,22 @@ final class Roles extends Component
             }, array_combine(array_keys($exception->errors()), array_keys($exception->errors()))));
         }
 
-        $this->reset('email', 'groupId');
+        $this->reset('email', 'groupId', 'scopeKey', 'scopeValue');
         unset($this->roles);
         Flux::toast('Papel atribuído.', variant: 'success');
     }
 
-    public function revoke(string $role, ?string $email, ?int $groupId, RevokeAppRole $revoke): void
+    /**
+     * @param  array<string, string>|null  $scope
+     */
+    public function revoke(string $role, ?string $email, ?int $groupId, ?array $scope, RevokeAppRole $revoke): void
     {
         if (! $this->allowed('manageAppRoles', 'Só o dono do projeto muda os papéis aqui.')) {
             return;
         }
 
         $holder = $groupId !== null ? AppRoleHolderData::group($groupId) : AppRoleHolderData::email((string) $email);
-        $revoke->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $role, $holder);
+        $revoke->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $role, $holder, AppRoleScopeData::fromInput($scope));
 
         unset($this->roles, $this->inactive);
         Flux::toast('Papel retirado.');

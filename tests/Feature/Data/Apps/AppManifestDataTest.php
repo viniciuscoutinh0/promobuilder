@@ -93,9 +93,9 @@ it('reads which roles manage a per-user table and the columns only they write', 
         "notas": {"access": "per-user", "managedBy": ["aprovador", "gestor"]},
         "tarefas": {"access": "per-user"}}}');
 
-    expect($manifest->table('solicitacoes')->managedBy)->toBe(['aprovador'])
+    expect($manifest->table('solicitacoes')->toArray()['managedBy'])->toBe(['aprovador'])
         ->and($manifest->table('solicitacoes')->managerColumns)->toBe(['status', 'parecer'])
-        ->and($manifest->table('notas')->managedBy)->toBe(['aprovador', 'gestor'])
+        ->and($manifest->table('notas')->toArray()['managedBy'])->toBe(['aprovador', 'gestor'])
         ->and($manifest->table('tarefas')->managedBy)->toBe([])
         ->and(AppManifestData::fromArray($manifest->toArray())->table('solicitacoes'))->toEqual($manifest->table('solicitacoes'))
         ->and($manifest->toArray()['tables']['tarefas'])->toBe(['access' => 'per-user']);
@@ -128,7 +128,7 @@ it('refuses a role name too long to be assigned', function (): void {
 it('lets the built-in admin role manage a table', function (): void {
     $manifest = AppManifestData::fromJson('{"tables": {"t": {"access": "per-user", "managedBy": "admin", "managerColumns": ["status"]}}}');
 
-    expect($manifest->table('t')->managedBy)->toBe(['admin']);
+    expect($manifest->table('t')->toArray()['managedBy'])->toBe(['admin']);
 });
 
 it('keeps updated_by out of the manager columns', function (): void {
@@ -141,3 +141,32 @@ it('reserves columns of a shared table for a role', function (): void {
 
     expect($manifest->table('precos')->managerColumns)->toBe(['preco']);
 });
+
+it('reads managers limited by a column of the row', function (): void {
+    $json = '{"roles": {"gestor": "Gestor do setor", "ti": "TI"}, "tables": {"solicitacoes": {"access": "per-user", "managerColumns": ["status"], "managedBy": [
+        "ti",
+        {"role": "gestor", "match": {"setor": "user.department"}},
+        {"role": "gestor", "match": {"regiao": "scope.regiao"}},
+        {"match": {"gestor_email": "user.email"}}]}}}';
+    $rules = AppManifestData::fromJson($json)->table('solicitacoes');
+
+    expect($rules->toArray()['managedBy'])->toBe([
+        'ti',
+        ['role' => 'gestor', 'match' => ['setor' => 'user.department']],
+        ['role' => 'gestor', 'match' => ['regiao' => 'scope.regiao']],
+        ['match' => ['gestor_email' => 'user.email']],
+    ])
+        ->and(AppManifestData::fromArray(AppManifestData::fromJson($json)->toArray())->table('solicitacoes'))->toEqual($rules);
+});
+
+it('rejects managers whose condition cannot work', function (string $entry, string $message): void {
+    expect(fn () => AppManifestData::fromJson('{"roles": {"gestor": "G"}, "tables": {"t": {"access": "per-user", "managedBy": ['.$entry.']}}}'))
+        ->toThrow(InvalidAppManifest::class, $message);
+})->with([
+    'empty entry' => ['{}', 'needs "role", "match" or both'],
+    'unknown profile field' => ['{"match": {"setor": "user.setor"}}', '"user.setor" is not in the profile'],
+    'scope without role' => ['{"match": {"setor": "scope.setor"}}', '"scope.setor" needs a "role"'],
+    'bad source' => ['{"role": "gestor", "match": {"setor": "Compras"}}', 'use "user.<field>" or "scope.<key>"'],
+    'system column' => ['{"role": "gestor", "match": {"owner_id": "user.email"}}', '"owner_id" is filled by the platform'],
+    'empty match' => ['{"role": "gestor", "match": {}}', '"match" needs at least one column'],
+]);

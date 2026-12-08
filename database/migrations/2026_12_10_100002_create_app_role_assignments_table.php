@@ -19,14 +19,16 @@ return new class extends Migration
             // One holder: an email of the company (valid before the person ever signs in) or a group.
             $table->string('email')->nullable();
             $table->foreignId('group_id')->nullable()->constrained()->cascadeOnDelete();
+            // Values the role is limited to, as canonical JSON ({"setor":"Compras"}); null for the whole table.
+            $table->string('scope', 255)->nullable();
             // No FK: users already reach projects through owner_id and project_members, and SQL Server
             // rejects another cascade path.
             $table->unsignedBigInteger('assigned_by')->nullable();
             $table->timestamps();
 
             $table->index(['project_id', 'environment']);
-            // A holder gets a role once; NULL counts as equal on SQL Server, so email-only and group-only rows collide as meant.
-            $table->unique(['project_id', 'environment', 'role', 'email', 'group_id']);
+            // A holder gets a role once per scope; NULL counts as equal on SQL Server, so email-only and group-only rows collide as meant.
+            $table->unique(['project_id', 'environment', 'role', 'email', 'group_id', 'scope']);
         });
     }
 

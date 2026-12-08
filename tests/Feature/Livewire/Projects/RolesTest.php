@@ -63,7 +63,7 @@ it('gives a role to an email or a group and takes it back', function (): void {
         ->environment->toBe(AppEnvironment::Production)
         ->group_id->toBe($ti->id);
 
-    $component->call('revoke', 'aprovador', null, $ti->id);
+    $component->call('revoke', 'aprovador', null, $ti->id, null);
 
     expect(AppRoleAssignment::query()->count())->toBe(0);
 });
@@ -121,4 +121,20 @@ it('says the app is not published instead of listing production roles as dropped
         ->set('environment', AppEnvironment::Production->value)
         ->assertSee('Nenhuma versão em Produção ainda.')
         ->assertDontSee('Fora do app.config.json');
+});
+
+it('limits a role to a scope and shows it', function (): void {
+    $project = projectWithRoles();
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->set('role', 'aprovador')
+        ->set('email', 'ana@promofarma.com.br')
+        ->set('scopeKey', 'setor')
+        ->set('scopeValue', 'Compras')
+        ->call('assign')
+        ->assertHasNoErrors()
+        ->assertSee('setor: Compras')
+        ->call('revoke', 'aprovador', 'ana@promofarma.com.br', null, ['setor' => 'Compras']);
+
+    expect(AppRoleAssignment::query()->count())->toBe(0);
 });

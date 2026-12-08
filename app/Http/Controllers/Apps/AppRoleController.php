@@ -34,10 +34,10 @@ final class AppRoleController
     public function assign(AppRoleRequest $request, AssignAppRole $assign): JsonResponse
     {
         $context = $this->context($request);
-        $assignment = $assign->handle($context->project, $context->environment, $context->manifest, $context->user, $request->role(), $request->holder());
+        $assignment = $assign->handle($context->project, $context->environment, $context->manifest, $context->user, $request->role(), $request->holder(), $request->scope());
 
         return response()->json(
-            ['role' => $assignment->role, 'email' => $assignment->email, 'groupId' => $assignment->group_id],
+            ['role' => $assignment->role, 'email' => $assignment->email, 'groupId' => $assignment->group_id, 'scope' => $assignment->scopeValues()],
             $assignment->wasRecentlyCreated ? 201 : 200,
         );
     }
@@ -45,7 +45,7 @@ final class AppRoleController
     public function revoke(AppRoleRequest $request, RevokeAppRole $revoke): Response
     {
         $context = $this->context($request);
-        $revoke->handle($context->project, $context->environment, $context->manifest, $context->user, $request->role(), $request->holder());
+        $revoke->handle($context->project, $context->environment, $context->manifest, $context->user, $request->role(), $request->holder(), $request->scope());
 
         return response()->noContent();
     }

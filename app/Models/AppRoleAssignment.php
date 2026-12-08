@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
 use Database\Factories\AppRoleAssignmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,14 @@ final class AppRoleAssignment extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);
+    }
+
+    /**
+     * @return array<string, string>|null
+     */
+    public function scopeValues(): ?array
+    {
+        return AppRoleScopeData::fromStored($this->scope)?->values;
     }
 
     protected function casts(): array

@@ -6,6 +6,7 @@ namespace App\Http\Requests\Apps;
 
 use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
+use App\Data\Apps\AppRoleScopeData;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -22,12 +23,18 @@ final class AppRoleRequest extends FormRequest
             'role' => ['required', 'string', 'max:'.AppManifestData::MAX_ROLE_NAME],
             'email' => ['nullable', 'required_without:groupId', 'prohibits:groupId', 'string', 'max:255'],
             'groupId' => ['nullable', 'integer'],
+            'scope' => ['nullable'],
         ];
     }
 
     public function role(): string
     {
         return $this->string('role')->toString();
+    }
+
+    public function scope(): ?AppRoleScopeData
+    {
+        return AppRoleScopeData::fromInput($this->input('scope'));
     }
 
     public function holder(): AppRoleHolderData

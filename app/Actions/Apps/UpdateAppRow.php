@@ -27,7 +27,7 @@ final readonly class UpdateAppRow
         $data = $this->withoutUnchangedLockedColumns($table, $id, $data);
         $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns()));
 
-        if ($locked !== []) {
+        if ($locked !== [] && ! $this->store->managesRow($table, $id)) {
             throw AppForbidden::managerColumns($table->name, $locked);
         }
 
