@@ -99,7 +99,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - Design system: tokens `@promofarma/design-tokens` (artefato "Design System" da Promofarma). Snapshot do `tokens.json` commitado no repo. O comando `php artisan promobuilder:sync-design-tokens` gera o CSS do template.
   - Mapeamento para shadcn: `--primary` = `marca`, `--primary-foreground` = `sobre-fill`, superfícies, `ink`, `line`, perigo, foco, `radius` e as três pilhas de fonte (IBM Plex Sans, Space Grotesk, IBM Plex Mono). Todos os tokens viram variáveis `--pf-*` e cores Tailwind com prefixo `pf-` (`bg-pf-marca`, `text-pf-ink-2`, `border-pf-green-line`). O prefixo evita colisão: `muted` do DS é cor de texto, `--muted` do shadcn é fundo. `src/design-tokens.css` é gerado e protegido contra escrita.
   - A skill `design-system` ensina as três classes de cor do DS (texto, preenchimento fixo, par que inverte) e proíbe hex solto.
-  - Tema por `data-tema="escuro|claro"` via `@custom-variant dark`, com fallback `prefers-color-scheme` e script anti-flash no `index.html`. Apps nascem com tema automático.
+  - Tema por `data-tema="escuro|claro"` via `@custom-variant dark`, com script anti-flash no `index.html`. Apps nascem claros e não seguem o sistema; o tema escuro só entra se a pessoa pedir, sempre com o `ThemeToggle` (`src/components/ui/theme-toggle.tsx`).
   - O DS não define escala tipográfica: usa-se a do Tailwind até o time de design definir uma.
   - Marca: `icone.png` é o favicon. `wordmark.png` e `wordmark-branco.png` ficam em `public/brand/`, escolhidos pelo fundo, sem filtro.
   - `DESIGN.md` na raiz do app guarda só decisões locais (layout, densidade, ícone). O agente cria no primeiro prompt e só muda por pedido de estilo.

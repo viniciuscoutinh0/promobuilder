@@ -9,7 +9,7 @@ use App\Exceptions\DesignTokens\InvalidDesignTokens;
 /**
  * Turns the Promofarma design tokens (tokens.json of @promofarma/design-tokens) into the CSS the
  * project template imports: --pf-* variables for the light theme, the dark theme under
- * data-tema="escuro" (or the system preference when no theme was chosen), and every color as a
+ * data-tema="escuro" (only when the app offers a theme switch and the person chose it), and every color as a
  * Tailwind color named pf-<token> (ADR 0003).
  */
 final readonly class GenerateDesignTokensCss
@@ -82,12 +82,6 @@ final readonly class GenerateDesignTokensCss
             $this->indent($darkOnly),
             '}',
             '',
-            '@media (prefers-color-scheme: dark) {',
-            '    :root:not([data-tema="claro"]) {',
-            $this->indent($darkOnly, 8),
-            '    }',
-            '}',
-            '',
             '@theme inline {',
             $this->indent($theme),
             '}',
@@ -139,10 +133,8 @@ final readonly class GenerateDesignTokensCss
     /**
      * @param  list<string>  $lines
      */
-    private function indent(array $lines, int $spaces = 4): string
+    private function indent(array $lines): string
     {
-        $pad = str_repeat(' ', $spaces);
-
-        return implode("\n", array_map(fn (string $line): string => $pad.$line, $lines));
+        return implode("\n", array_map(fn (string $line): string => '    '.$line, $lines));
     }
 }
