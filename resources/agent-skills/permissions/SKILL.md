@@ -39,6 +39,28 @@ CREATE TABLE solicitacoes (
 ) STRICT;
 ```
 
+## Managers by a condition on the row
+
+`managedBy` also takes entries with `match`: the person manages the rows whose columns equal their profile (`user.<field>`) or the scope of their role (`scope.<key>`).
+
+```json
+"pedidos": {
+  "access": "per-user",
+  "managerColumns": ["status", "parecer"],
+  "managedBy": [
+    "ti",
+    { "role": "gestor", "match": { "setor": "user.department" } },
+    { "match": { "gestor_email": "user.email" } }
+  ]
+}
+```
+
+- `ti`: every row. `gestor`: the rows of their own department (Entra). The entry without a role: the person named in the row's `gestor_email`, with no role to give, as the direct manager.
+- Profile fields: `user.email`, `user.department`, `user.jobTitle`, `user.office`, `user.managerEmail`. A field the person lacks (null) matches nothing.
+- Fill the matched columns from the profile, never from free text, so the values are equal: `setor: me.department`, `gestor_email: me.managerEmail`. Show them read-only, or as a fixed list when the profile is empty.
+- `scope.<key>` needs a role: the app or the owner gives the role with a scope, as `pb.roles.assign({ email }, "gestor", { setor: "Compras" })`; a person may hold several scopes and manages the rows of each. Use it for what Entra does not know (the region of a store, a project).
+- The matched columns must exist in the table, and the manager writes `managerColumns` only on the rows they match. Every rule also applies in `db/queries`.
+
 ## 2. Show each person their screens
 
 ```ts
@@ -84,6 +106,12 @@ installFakePb({
 ```
 
 Test that the approval controls only show for the role, and that a person without it gets the error when the API refuses.
+
+## Example: approval by the direct manager
+
+- The form saves `gestor_email` from `me.managerEmail` (read-only; when null, ask the person to pick their manager's email and warn that approval waits for it).
+- `managedBy: [{ "match": { "gestor_email": "user.email" } }, "ti"]`, `managerColumns: ["status", "parecer"]`.
+- Tab "Para aprovar": the same list call; show it when the list has rows that are not the person's own.
 
 ## Example: licence requests approved by IT
 

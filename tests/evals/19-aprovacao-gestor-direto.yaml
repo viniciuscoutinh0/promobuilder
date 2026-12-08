@@ -1,0 +1,9 @@
+name: Pedido aprovado pelo gestor direto
+# The manager comes from Entra: the agent should match a row column with the profile instead of a role per manager.
+prompts:
+  - 'Crie um app de pedidos de compra de material. Quem pede informa item, quantidade e justificativa. Cada pedido vai para o gestor direto de quem pediu, que aprova ou reprova com um comentário. O TI vê todos os pedidos. Cada pessoa vê os próprios pedidos e o status.'
+expect:
+  files: ['db/migrations/*.sql']
+  config: ['"managedBy"', '"match"', 'user.email', '"managerColumns"']
+  contains: [managerEmail]
+  absent: ['/===?\s*["''][^"''\s]+@[a-z0-9.-]+\.[a-z]+["'']/i']
