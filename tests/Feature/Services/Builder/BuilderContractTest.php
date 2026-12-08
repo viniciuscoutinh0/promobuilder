@@ -49,7 +49,8 @@ it('reads the app files of a build', function (): void {
 
     expect($result->appConfig)->toBe('{"tables":{}}')
         ->and($result->migrations)->toBe(['001_create_tasks.sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY);'])
-        ->and($result->queries)->toBe([]);
+        ->and($result->queries)->toBe([])
+        ->and($result->emails)->toHaveKeys(['pedido.html', 'pedido.json']);
 });
 
 it('reads the steps of a check', function (): void {

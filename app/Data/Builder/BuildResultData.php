@@ -19,10 +19,12 @@ final readonly class BuildResultData
         public array $migrations = [],
         /** @var array<string, string> db/queries: file name => SQL */
         public array $queries = [],
+        /** @var array<string, string> emails/: file name (.html or .json) => contents */
+        public array $emails = [],
     ) {}
 
     /**
-     * @param  array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed}  $payload
+     * @param  array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed, emails?: mixed}  $payload
      */
     public static function fromResponse(array $payload): self
     {
@@ -36,6 +38,7 @@ final readonly class BuildResultData
             appConfig: is_string($payload['appConfig'] ?? null) ? $payload['appConfig'] : null,
             migrations: self::files($payload['db']['migrations'] ?? null),
             queries: self::files($payload['db']['queries'] ?? null),
+            emails: self::files($payload['emails'] ?? null),
         );
     }
 
@@ -48,6 +51,6 @@ final readonly class BuildResultData
             return [];
         }
 
-        return array_filter($files, fn (mixed $sql, mixed $name): bool => is_string($name) && is_string($sql), ARRAY_FILTER_USE_BOTH);
+        return array_filter($files, fn (mixed $contents, mixed $name): bool => is_string($name) && is_string($contents), ARRAY_FILTER_USE_BOTH);
     }
 }

@@ -105,6 +105,41 @@ it('fails the build as a code failure when the app manifest is invalid, so the a
         ->and($version->app_config)->toBeNull();
 });
 
+it('freezes the email templates of a successful build in the version', function (): void {
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => '',
+        'emails' => ['aviso.html' => '<p>Oi {{nome}}</p><script>x()</script>', 'aviso.json' => '{"subject": "Aviso", "variables": {"nome": "string"}}'],
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded)
+        ->and($version->emailTemplate('aviso'))->html->toBe('<p>Oi {{nome}}</p>')->subject->toBe('Aviso')
+        ->and($version->emailTemplate('outro'))->toBeNull()
+        ->and(array_keys($version->emailTemplates()))->toBe(['aviso']);
+});
+
+it('fails the build as a code failure when an email template is invalid, before touching the database', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => 'built in 2s',
+        'emails' => ['aviso.html' => '<p>Oi {{nome}}</p>', 'aviso.json' => '{"subject": "Aviso"}'],
+        'db' => ['migrations' => ['001_tasks.sql' => 'CREATE TABLE tasks (id INTEGER PRIMARY KEY);'], 'queries' => []],
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_failure)->toBe(BuildFailure::Code)
+        ->and($version->build_log)->toContain('Invalid email template emails/aviso.html: {{nome}} is not declared')
+        ->and($version->email_templates)->toBeNull()
+        ->and($version->app_migrations)->toBeNull();
+});
+
 describe('app database', function (): void {
     usesTemporaryAppDatabases();
 

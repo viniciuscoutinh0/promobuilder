@@ -11,6 +11,7 @@ import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
 import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDbFiles } from "./db-files.mjs";
+import { readEmailFiles } from "./email-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -215,7 +216,12 @@ async function build({ project, sha, version, checks }) {
       return buildFailure("code", db.error);
     }
 
-    const files = { appConfig: appConfig.contents, db: db.files };
+    const emails = await readEmailFiles(workdir);
+    if (emails.error) {
+      return buildFailure("code", emails.error);
+    }
+
+    const files = { appConfig: appConfig.contents, db: db.files, emails: emails.files };
 
     // Projects from the vitest template: type check, tests and lint errors in the checker, on
     // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.

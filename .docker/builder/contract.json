@@ -8,6 +8,7 @@
   "timeouts": { "buildMs": 120000, "checkMs": 100000, "checkerMs": 90000 },
   "buildDirs": { "preview": "{project}/{version}", "live": "{project}/live/{version}" },
   "db": { "migrations": "db/migrations", "queries": "db/queries", "maxFiles": 200, "maxFileBytes": 5242880, "maxTotalBytes": 52428800 },
+  "emails": { "dir": "emails", "maxFiles": 100, "maxFileBytes": 102400 },
   "buildFailures": ["code", "typecheck", "tests", "lint", "packages", "timeout", "checker_unavailable", "internal"],
   "visualRefusals": ["not_found", "unparsable", "unsupported"]
 }

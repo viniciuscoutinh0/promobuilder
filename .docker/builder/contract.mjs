@@ -16,6 +16,9 @@ export const MAX_SOURCE_BYTES = contract.maxSourceBytes;
 // maxTotalBytes in all, the seed migrations of import_spreadsheet included, so every file it
 // accepted builds. maxTotalBytes also caps the build's answer, which carries these files.
 export const DB = contract.db;
+// The app's email templates (ADR 0012): emails/<name>.html and emails/<name>.json, returned with
+// every build for the platform to validate and freeze in the version.
+export const EMAILS = contract.emails;
 // The app's data access rules, returned with every build for the platform to validate. The
 // platform writes none above maxBytes, so a size refusal here never fails a build.
 export const APP_CONFIG = contract.appConfig;
