@@ -24,6 +24,8 @@ final readonly class AppTableData
         public AppTableSchemaData $schema,
         /** The rows this user manages: read and change them as well as their own (ADR 0013). */
         public AppRowManagementData $management = new AppRowManagementData,
+        /** The rows this user reads: their own, those they manage and those they only view. */
+        public AppRowManagementData $reading = new AppRowManagementData,
     ) {}
 
     public function access(): TableAccess
@@ -32,11 +34,14 @@ final readonly class AppTableData
     }
 
     /**
-     * Whether reads and changes are limited to the user's own rows.
+     * The other people's rows the user reaches in a per-user table, for reading or for changing;
+     * null when the table is not per-user or the user reaches every row.
      */
-    public function onlyOwnRows(): bool
+    public function reachOf(bool $forWrite): ?AppRowManagementData
     {
-        return $this->access() === TableAccess::PerUser && ! $this->management->everyRow;
+        $reach = $forWrite ? $this->management : $this->reading;
+
+        return $this->access() === TableAccess::PerUser && ! $reach->everyRow ? $reach : null;
     }
 
     /**

@@ -286,3 +286,20 @@ it('lets only the creator or a manager of every row delete a row of a managed sh
     asApp($project, $ana)->deleteJson(apiUrl($project, "/db/tables/pedidos/{$first}"))->assertNoContent();
     asApp($project, $ti)->deleteJson(apiUrl($project, "/db/tables/pedidos/{$second}"))->assertNoContent();
 });
+
+it('lets a viewer read every row, or the rows they match, and change none', function (): void {
+    [$project] = departmentRequestsApp([['match' => ['gestor_email' => 'user.email']]]);
+    $version = $project->versions()->sole();
+    $config = $version->app_config;
+    $config['roles']['ti'] = 'TI';
+    $config['tables']['pedidos']['viewedBy'] = ['ti'];
+    $version->update(['app_config' => $config]);
+    $ti = memberWith($project, ['email' => 'ti@promofarma.com.br']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'ti', 'email' => 'ti@promofarma.com.br']);
+
+    asApp($project, $ti)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(3, 'data');
+    asApp($project, $ti)->getJson(apiUrl($project, '/db/tables/pedidos/2'))->assertOk();
+    asApp($project, $ti)->postJson(apiUrl($project, '/db/queries/todos'))->assertJsonCount(3, 'data');
+    asApp($project, $ti)->patchJson(apiUrl($project, '/db/tables/pedidos/2'), ['data' => ['status' => 'aprovado']])->assertNotFound();
+    asApp($project, $ti)->deleteJson(apiUrl($project, '/db/tables/pedidos/2'))->assertNotFound();
+});

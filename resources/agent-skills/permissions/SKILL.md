@@ -39,6 +39,21 @@ CREATE TABLE solicitacoes (
 ) STRICT;
 ```
 
+## Viewers: read without changing
+
+`viewedBy` takes the same entries as `managedBy` (a role, or `{ "role", "match" }`), on `per-user` tables only: its holders read every row, or the rows they match, and change none. Use it for whoever only follows along: an auditor, IT that only watches the requests, a director who sees the department's orders.
+
+```json
+"pedidos": {
+  "access": "per-user",
+  "managedBy": [{ "match": { "gestor_email": "user.email" } }],
+  "managerColumns": ["status", "comentario"],
+  "viewedBy": ["ti"]
+}
+```
+
+A viewer reaching a row they cannot change gets 404 on update and delete; show their screen without edit controls.
+
 ## Managers by a condition on the row
 
 `managedBy` also takes entries with `match`: the person manages the rows whose columns equal their profile (`user.<field>`) or the scope of their role (`scope.<key>`).

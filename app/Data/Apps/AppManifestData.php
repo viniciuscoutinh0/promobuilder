@@ -137,11 +137,11 @@ final readonly class AppManifestData
     }
 
     /**
-     * @return array<string, AppTableRulesData> name => rules of the tables some role manages
+     * @return array<string, AppTableRulesData> name => rules of the tables someone manages or views beyond their own rows
      */
     public function managedTables(): array
     {
-        return array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->managedBy !== []);
+        return array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->managedBy !== [] || $rules->viewedBy !== []);
     }
 
     public function query(string $name): ?CompiledQueryData
@@ -286,6 +286,19 @@ final readonly class AppManifestData
 
         $managers = array_map(fn (mixed $entry): AppTableManagerData => self::parseManager($table, $entry, $roles), $managedBy);
 
+        $viewedBy = $definition['viewedBy'] ?? [];
+        $viewedBy = is_string($viewedBy) ? [$viewedBy] : $viewedBy;
+
+        if (! is_array($viewedBy) || ! array_is_list($viewedBy)) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"viewedBy\" must be a role name or a list of role names and {\"role\", \"match\"} entries.");
+        }
+
+        if ($viewedBy !== [] && $access !== TableAccess::PerUser) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"viewedBy\" only works on \"per-user\" tables; everyone already reads the rows of the others.");
+        }
+
+        $viewers = array_map(fn (mixed $entry): AppTableManagerData => self::parseManager($table, $entry, $roles), $viewedBy);
+
         foreach ($managerColumns as $column) {
             if (! is_string($column) || ! AppSchemaRules::isValidName($column)) {
                 throw InvalidAppManifest::because("Table \"{$table}\": Invalid column name \"".(is_string($column) ? $column : json_encode($column)).'" in "managerColumns".');
@@ -297,7 +310,12 @@ final readonly class AppManifestData
         }
 
         /** @var list<string> $managerColumns */
-        return new AppTableRulesData($access, array_values(array_unique($managers, SORT_REGULAR)), array_values(array_unique($managerColumns)));
+        return new AppTableRulesData(
+            $access,
+            array_values(array_unique($managers, SORT_REGULAR)),
+            array_values(array_unique($managerColumns)),
+            array_values(array_unique($viewers, SORT_REGULAR)),
+        );
     }
 
     /**
@@ -308,7 +326,7 @@ final readonly class AppManifestData
         $entry = is_string($entry) ? ['role' => $entry] : $entry;
 
         if (! is_array($entry) || array_diff(array_keys($entry), ['role', 'match']) !== [] || $entry === []) {
-            throw InvalidAppManifest::because("Table \"{$table}\": each \"managedBy\" entry needs \"role\", \"match\" or both.");
+            throw InvalidAppManifest::because("Table \"{$table}\": each \"managedBy\" or \"viewedBy\" entry needs \"role\", \"match\" or both.");
         }
 
         $role = $entry['role'] ?? null;

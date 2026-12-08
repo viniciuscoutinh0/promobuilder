@@ -50,7 +50,8 @@ final class AppTableStore
     {
         $rules = $context->manifest->table($name) ?? throw AppTableNotDeclared::named($name);
 
-        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id, $rules->managementFor($context->grants(), $context->user));
+        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id,
+            $rules->managementFor($context->grants(), $context->user), $rules->readingFor($context->grants(), $context->user));
     }
 
     /**
@@ -81,9 +82,9 @@ final class AppTableStore
     /**
      * @return array<string, mixed>|null
      */
-    public function find(AppTableData $table, int $id): ?array
+    public function find(AppTableData $table, int $id, bool $forWrite = false): ?array
     {
-        [$conditions, $bindings] = $this->conditions($table, []);
+        [$conditions, $bindings] = $this->conditions($table, [], $forWrite);
         $conditions[] = '"id" = ?';
 
         $row = $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): mixed {
@@ -124,7 +125,7 @@ final class AppTableStore
     {
         $values = [...$this->storable($data), 'updated_at' => $this->now(), ...$this->changedBy($table)];
         $assignments = implode(', ', array_map(fn (string $column): string => "{$this->quote($column)} = ?", array_keys($values)));
-        [$conditions, $bindings] = $this->conditions($table, []);
+        [$conditions, $bindings] = $this->conditions($table, [], forWrite: true);
         $conditions[] = '"id" = ?';
 
         $changed = $this->run($table, function (PDO $db) use ($table, $assignments, $conditions, $values, $bindings, $id): int {
@@ -172,7 +173,7 @@ final class AppTableStore
             foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
                 /** @var AppTableRulesData $rules */
                 $rules = $context->manifest->table($table);
-                $management = $rules->managementFor($context->grants(), $context->user);
+                $management = $rules->readingFor($context->grants(), $context->user);
 
                 if ($management->everyRow) {
                     continue;
@@ -222,13 +223,13 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, AppRowManagementData $management = new AppRowManagementData): AppTableData
+    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, AppRowManagementData $management = new AppRowManagementData, AppRowManagementData $reading = new AppRowManagementData): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $management);
+        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $management, $reading);
     }
 
     /**
@@ -243,12 +244,13 @@ final class AppTableStore
      * @param  array<string, mixed>  $where
      * @return array{0: list<string>, 1: list<mixed>}
      */
-    private function conditions(AppTableData $table, array $where): array
+    private function conditions(AppTableData $table, array $where, bool $forWrite = false): array
     {
         [$conditions, $bindings] = RowConditions::build($where);
+        $others = $table->reachOf($forWrite);
 
-        if ($table->onlyOwnRows()) {
-            [$reach, $reachBindings] = $this->reach($table->userId, $table->management);
+        if ($others !== null) {
+            [$reach, $reachBindings] = $this->reach($table->userId, $others);
             array_unshift($conditions, $reach);
             array_unshift($bindings, ...$reachBindings);
         }

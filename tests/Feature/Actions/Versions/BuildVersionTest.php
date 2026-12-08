@@ -175,7 +175,7 @@ describe('app database', function (): void {
         'table not created' => [['migrations' => []], '{"tables": {"tasks": {"access": "shared"}}}', 'tasks'],
         'query with schema prefix' => [['migrations' => ['001_tasks.sql' => $tasks], 'queries' => ['todas.sql' => 'SELECT * FROM main.tasks']], '{"tables": {"tasks": {"access": "per-user"}}}', 'schema name'],
         'managed table without updated_by' => [['migrations' => ['001_tasks.sql' => $tasks]], '{"roles": {"ti": "TI"}, "tables": {"tasks": {"access": "per-user", "managedBy": "ti"}}}', 'needs the column "updated_by INTEGER"'],
-        'matched column missing' => [['migrations' => ['001_tasks.sql' => str_replace('title TEXT NOT NULL', 'title TEXT NOT NULL, updated_by INTEGER', $tasks)]], '{"tables": {"tasks": {"access": "per-user", "managedBy": [{"match": {"gestor": "user.email"}}]}}}', 'matches in "managedBy" columns it does not have: gestor'],
+        'matched column missing' => [['migrations' => ['001_tasks.sql' => str_replace('title TEXT NOT NULL', 'title TEXT NOT NULL, updated_by INTEGER', $tasks)]], '{"tables": {"tasks": {"access": "per-user", "managedBy": [{"match": {"gestor": "user.email"}}]}}}', 'matches in "managedBy" or "viewedBy" columns it does not have: gestor'],
         'manager column missing' => [['migrations' => ['001_tasks.sql' => str_replace('title TEXT NOT NULL', 'title TEXT NOT NULL, updated_by INTEGER', $tasks)]], '{"roles": {"ti": "TI"}, "tables": {"tasks": {"access": "per-user", "managedBy": "ti", "managerColumns": ["status"]}}}', 'columns it does not have: status'],
     ]);
 

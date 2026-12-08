@@ -8,7 +8,6 @@ use App\Data\AppData\AppMigrationData;
 use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\PreparedAppDataData;
 use App\Data\Apps\AppManifestData;
-use App\Data\Apps\AppTableManagerData;
 use App\Enums\AppEnvironment;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Models\Project;
@@ -76,7 +75,7 @@ final readonly class PreparePreviewDatabase
         foreach ($manifest->managedTables() as $name => $rules) {
             $columns = array_column($schema[$name]->columns, 'type', 'name');
 
-            if (($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {
+            if ($rules->managedBy !== [] && ($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {
                 throw InvalidAppSql::because("Table \"{$name}\" is managed by a role, so it needs the column \"".AppSchemaRules::UPDATED_BY.' INTEGER" (the platform fills it with who changed the row).');
             }
 
@@ -86,11 +85,10 @@ final readonly class PreparePreviewDatabase
                 throw InvalidAppSql::because("Table \"{$name}\" lists in \"managerColumns\" columns it does not have: ".implode(', ', $missing).'.');
             }
 
-            $matched = array_merge(...array_map(fn (AppTableManagerData $manager): array => array_keys($manager->match), $rules->managedBy));
-            $missing = array_values(array_unique(array_diff($matched, array_keys($columns))));
+            $missing = array_values(array_diff($rules->matchedColumns(), array_keys($columns)));
 
             if ($missing !== []) {
-                throw InvalidAppSql::because("Table \"{$name}\" matches in \"managedBy\" columns it does not have: ".implode(', ', $missing).'.');
+                throw InvalidAppSql::because("Table \"{$name}\" matches in \"managedBy\" or \"viewedBy\" columns it does not have: ".implode(', ', $missing).'.');
             }
         }
     }

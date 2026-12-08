@@ -57,7 +57,7 @@ final readonly class UpdateAppRow
             return $data;
         }
 
-        $stored = $this->store->find($table, $id) ?? throw AppRowNotFound::in($table->name, $id);
+        $stored = $this->store->find($table, $id, forWrite: true) ?? throw AppRowNotFound::in($table->name, $id);
 
         foreach ($locked as $column) {
             if ($this->store->sameValue($stored[$column] ?? null, $data[$column])) {

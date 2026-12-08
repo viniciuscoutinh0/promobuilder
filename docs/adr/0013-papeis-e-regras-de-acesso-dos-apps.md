@@ -28,10 +28,11 @@ A plataforma diz quem a pessoa é; o app diz o que cada um pode; o gateway aplic
   - Entradas de `managedBy` com condição: `match` compara uma coluna da linha com `user.<campo>` (perfil) ou `scope.<campo>` (escopo da atribuição). É JSON fixo, sem linguagem de expressão. Uma entrada só com `match`, sem papel, atende "o gestor direto aprova" (`{"match": {"gestor_email": "user.email"}}`). Uma pessoa pode ter o mesmo papel com vários escopos.
   - Ninguém gerencia por condição as próprias linhas: quem preenche o `gestor_email` com o próprio e-mail não aprova o que pediu. As colunas lidas pelo `match` são gravadas ao criar a linha e só quem gerencia a tabela inteira as muda depois, para ninguém mover uma linha para dentro ou para fora do alcance de um gestor. A comparação ignora maiúsculas.
   - Em tabela `shared` gerenciada, só quem criou a linha ou quem gerencia a tabela inteira a apaga, para ninguém apagar uma decisão que não podia tomar.
+  - `viewedBy`, só em tabelas `per-user`, aceita as mesmas entradas de `managedBy`: quem bate lê as linhas e não altera nenhuma (quem só acompanha, como o TI num fluxo aprovado pelo gestor). As colunas do `match` dele também ficam congeladas depois de criada a linha.
 - **Rastro.** Nas tabelas com `managedBy`, a coluna `updated_by INTEGER` é obrigatória (o build recusa sem ela) e é a plataforma que a preenche com quem alterou a linha; o app não escreve nela. Nas outras tabelas, `updated_by` é uma coluna comum do app: a plataforma não mexe, para não sobrescrever o que um app que já existe guarda nela.
 - **Saída de emergência.** Em Mais → Papéis, o dono do projeto vê e muda as atribuições de cada ambiente sem depender da tela do app.
 - **Agente.** Uma skill `permissions`, sempre disponível, ensina papéis, regras e a tela de permissões do app. O front pode esconder telas pelo `me.roles`, mas a segurança vem das regras.
-- **Fases.** 0: perfil. 1: papéis, atribuições, `managedBy` e `managerColumns` em `per-user`, `updated_by`, Mais → Papéis, skill e eval. 2: `managerColumns` em `shared`. 3: `match`, entradas sem papel, escopo e eval.
+- **Fases.** 0: perfil. 1: papéis, atribuições, `managedBy` e `managerColumns` em `per-user`, `updated_by`, Mais → Papéis, skill e eval. 2: `managerColumns` em `shared`. 3: `match`, entradas sem papel, escopo, `viewedBy` e eval.
 
 ## Consequências
 

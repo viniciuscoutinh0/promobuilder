@@ -30,7 +30,12 @@ export type FakeSeed = {
   /** Domains roles may go to by email, as PROMOBUILDER_INVITE_DOMAINS (default promofarma.com.br). */
   companyDomains?: string[];
   /** Rules of app.config.json for tables a role manages: only its holders write managerColumns. */
-  tableRules?: Record<string, { managedBy: (string | { role?: string; match?: Record<string, string> })[]; managerColumns?: string[] }>;
+  tableRules?: Record<string, {
+    managedBy?: (string | { role?: string; match?: Record<string, string> })[];
+    /** Read-only reach is not modeled: seed the rows the screen shows. */
+    viewedBy?: (string | { role?: string; match?: Record<string, string> })[];
+    managerColumns?: string[];
+  }>;
   /** Rows of the app's own tables; id, owner_id and dates are filled in when missing. */
   tables?: Record<string, Data[]>;
   /** Results of db/queries/<name>.sql, or a function of the parameters. */
@@ -118,7 +123,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   });
 
   // Kept like the gateway: in the tables a role manages, which have the column.
-  const managed = (name: string): boolean => seed.tableRules?.[name] !== undefined;
+  const managed = (name: string): boolean => (seed.tableRules?.[name]?.managedBy ?? []).length > 0;
   const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
   const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
   // As the gateway: a held role with no condition manages every row; a condition on the profile
@@ -144,7 +149,8 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
     const rules = seed.tableRules?.[name];
     if (!rules || managesEveryRow(name)) return [];
     const managerColumns = row !== undefined && managesRow(name, row) ? [] : (rules.managerColumns ?? []);
-    const matched = row === undefined ? [] : entries(name).flatMap(({ match }) => Object.keys(match ?? {}));
+    const viewers = (rules.viewedBy ?? []).map((entry) => (typeof entry === "string" ? { match: undefined } : entry));
+    const matched = row === undefined ? [] : [...entries(name), ...viewers].flatMap(({ match }) => Object.keys(match ?? {}));
     return [...new Set([...managerColumns, ...matched])];
   };
   class Locked extends Error {}

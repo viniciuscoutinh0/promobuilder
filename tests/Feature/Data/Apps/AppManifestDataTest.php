@@ -170,3 +170,15 @@ it('rejects managers whose condition cannot work', function (string $entry, stri
     'system column' => ['{"role": "gestor", "match": {"owner_id": "user.email"}}', '"owner_id" is filled by the platform'],
     'empty match' => ['{"role": "gestor", "match": {}}', '"match" needs at least one column'],
 ]);
+
+it('reads who only views every row or the rows they match', function (): void {
+    $rules = AppManifestData::fromJson('{"roles": {"ti": "TI"}, "tables": {"pedidos": {"access": "per-user",
+        "viewedBy": ["ti", {"match": {"gestor_email": "user.email"}}]}}}')->table('pedidos');
+
+    expect($rules->toArray())->toBe(['access' => 'per-user', 'viewedBy' => ['ti', ['match' => ['gestor_email' => 'user.email']]]]);
+});
+
+it('takes viewedBy only on per-user tables, which are the ones that hide rows', function (): void {
+    expect(fn () => AppManifestData::fromJson('{"roles": {"ti": "TI"}, "tables": {"t": {"access": "shared", "viewedBy": "ti"}}}'))
+        ->toThrow(InvalidAppManifest::class, '"viewedBy" only works on "per-user" tables');
+});
