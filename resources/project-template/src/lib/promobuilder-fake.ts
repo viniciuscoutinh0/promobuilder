@@ -121,21 +121,32 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const managed = (name: string): boolean => seed.tableRules?.[name] !== undefined;
   const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
   const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
-  // Whether the person manages the row (or every row, without one): a held role with no condition,
-  // or a condition on their profile ("user.<field>") the row meets. Scopes are not modeled here.
-  const manages = (name: string, row?: StoredRow): boolean =>
-    (seed.tableRules?.[name]?.managedBy ?? []).some((entry) => {
-      const { role, match } = typeof entry === "string" ? { role: entry, match: undefined } : entry;
-      if (role !== undefined && !user.roles.includes(role)) return false;
-      if (match === undefined) return true;
-      return row !== undefined && Object.entries(match).every(([column, source]) => {
-        const [from, key] = source.split(".");
-        const value = from === "user" ? (user as Record<string, unknown>)[key] : null;
-        return value !== null && value !== undefined && row[column] === value;
-      });
-    });
-  const lockedColumns = (name: string, row?: StoredRow): string[] =>
-    seed.tableRules?.[name] && !manages(name, row) ? (seed.tableRules[name].managerColumns ?? []) : [];
+  // As the gateway: a held role with no condition manages every row; a condition on the profile
+  // ("user.<field>", compared case-insensitively) manages the rows that meet it, never the person's
+  // own. Scopes ("scope.<key>") and the rows a manager reads in per-user tables are not modeled here.
+  const entries = (name: string) =>
+    (seed.tableRules?.[name]?.managedBy ?? []).map((entry) => (typeof entry === "string" ? { role: entry, match: undefined } : entry));
+  const managesEveryRow = (name: string): boolean =>
+    entries(name).some(({ role, match }) => match === undefined && (role === undefined || user.roles.includes(role)));
+  const managesRow = (name: string, row: StoredRow): boolean =>
+    managesEveryRow(name) ||
+    (row.owner_id !== user.id &&
+      entries(name).some(({ role, match }) =>
+        match !== undefined && (role === undefined || user.roles.includes(role)) &&
+        Object.entries(match).every(([column, source]) => {
+          const [from, key] = source.split(".");
+          const value = from === "user" ? (user as Record<string, unknown>)[key] : null;
+          return typeof value === "string" && String(row[column] ?? "").toLowerCase() === value.toLowerCase();
+        })));
+  // Filing a row: the manager columns are locked. Changing one: the manager columns of rows the person
+  // does not manage, and the matched columns unless they manage every row.
+  const lockedColumns = (name: string, row?: StoredRow): string[] => {
+    const rules = seed.tableRules?.[name];
+    if (!rules || managesEveryRow(name)) return [];
+    const managerColumns = row !== undefined && managesRow(name, row) ? [] : (rules.managerColumns ?? []);
+    const matched = row === undefined ? [] : entries(name).flatMap(({ match }) => Object.keys(match ?? {}));
+    return [...new Set([...managerColumns, ...matched])];
+  };
   class Locked extends Error {}
 
   const insert = (name: string, data: Data, id: number): StoredRow => {

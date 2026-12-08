@@ -140,7 +140,7 @@ final class AppTableStore
     public function delete(AppTableData $table, int $id): bool
     {
         // Managing a table is reading and changing every row, never deleting someone else's.
-        [$conditions, $bindings] = $table->access() === TableAccess::PerUser ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
+        [$conditions, $bindings] = $table->deletesOnlyOwnRows() ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
         $conditions[] = '"id" = ?';
 
         return $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): bool {
@@ -269,7 +269,7 @@ final class AppTableStore
             return false;
         }
 
-        [$clause, $bindings] = $this->managedRows($table->management);
+        [$clause, $bindings] = $this->managedRows($table->userId, $table->management);
 
         return $this->run($table, function (PDO $db) use ($table, $clause, $bindings, $id): bool {
             $statement = $db->prepare("SELECT 1 FROM {$this->quote($table->name)} WHERE \"id\" = ? AND {$clause}");
@@ -290,25 +290,28 @@ final class AppTableStore
             return ['"owner_id" = ?', [$userId]];
         }
 
-        [$managed, $bindings] = $this->managedRows($management);
+        [$managed, $bindings] = $this->managedRows($userId, $management);
 
         return ["(\"owner_id\" = ? OR {$managed})", [$userId, ...$bindings]];
     }
 
     /**
-     * @return array{0: string, 1: list<string>}
+     * The rows a user manages through conditions: never their own, so nobody approves what they filed.
+     * Values compare case-insensitively, as emails and departments are typed in many ways.
+     *
+     * @return array{0: string, 1: list<string|int>}
      */
-    private function managedRows(AppRowManagementData $management): array
+    private function managedRows(int $userId, AppRowManagementData $management): array
     {
         $clauses = [];
         $bindings = [];
 
         foreach ($management->conditions as $condition) {
-            $clauses[] = '('.implode(' AND ', array_map(fn (string $column): string => "{$this->quote($column)} = ?", array_keys($condition))).')';
+            $clauses[] = '('.implode(' AND ', array_map(fn (string $column): string => "lower({$this->quote($column)}) = lower(?)", array_keys($condition))).')';
             array_push($bindings, ...array_values($condition));
         }
 
-        return ['('.implode(' OR ', $clauses).')', $bindings];
+        return ['(('.implode(' OR ', $clauses).') AND "owner_id" IS NOT ?)', [...$bindings, $userId]];
     }
 
     /**

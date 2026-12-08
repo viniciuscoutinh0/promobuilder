@@ -23,7 +23,7 @@ final readonly class CreateAppRow
             throw AppTableReadOnly::named($table->name);
         }
 
-        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns()));
+        $locked = array_values(array_intersect(array_keys($data), $table->lockedOnCreate()));
 
         if ($locked !== []) {
             throw AppForbidden::managerColumns($table->name, $locked);

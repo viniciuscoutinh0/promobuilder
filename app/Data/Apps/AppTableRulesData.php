@@ -25,6 +25,17 @@ final readonly class AppTableRulesData
     ) {}
 
     /**
+     * Columns some condition of managedBy reads: set when the row is filed, changed later only by
+     * whoever manages every row, so nobody moves a row into or out of a manager's reach.
+     *
+     * @return list<string>
+     */
+    public function matchedColumns(): array
+    {
+        return array_values(array_unique(array_merge([], ...array_map(fn (AppTableManagerData $manager): array => array_keys($manager->match), $this->managedBy))));
+    }
+
+    /**
      * The rows this person manages, from the roles they hold here (role => the scopes of its
      * assignments, null for none) and their profile. A value the person lacks never matches.
      *

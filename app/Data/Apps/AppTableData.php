@@ -40,13 +40,38 @@ final readonly class AppTableData
     }
 
     /**
-     * Columns this user may not write on rows they do not manage: the managers keep them.
+     * Columns this user may not set when filing a row: the manager columns, unless they manage every row.
      *
      * @return list<string>
      */
-    public function lockedColumns(): array
+    public function lockedOnCreate(): array
     {
         return $this->management->everyRow ? [] : $this->rules->managerColumns;
+    }
+
+    /**
+     * Columns this user may not change on an existing row: the manager columns of rows they do not
+     * manage, and the matched columns unless they manage every row.
+     *
+     * @return list<string>
+     */
+    public function lockedOnUpdate(bool $managesRow): array
+    {
+        if ($this->management->everyRow) {
+            return [];
+        }
+
+        return array_values(array_unique([...($managesRow ? [] : $this->rules->managerColumns), ...$this->rules->matchedColumns()]));
+    }
+
+    /**
+     * Whether deletes are limited to the user's own rows: always in per-user tables (managing is never
+     * deleting someone else's), and in managed shared tables unless the user manages every row, so
+     * nobody erases a decision they could not make.
+     */
+    public function deletesOnlyOwnRows(): bool
+    {
+        return $this->access() === TableAccess::PerUser || ($this->tracksChanges() && ! $this->management->everyRow);
     }
 
     /**

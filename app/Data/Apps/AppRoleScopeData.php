@@ -17,6 +17,9 @@ final readonly class AppRoleScopeData
 
     public const int MAX_VALUE = 100;
 
+    /** The column that stores it, in the unique index of the assignments. */
+    private const int MAX_STORED = 255;
+
     /**
      * @param  array<string, string>  $values
      */
@@ -43,8 +46,13 @@ final readonly class AppRoleScopeData
 
         /** @var array<string, string> $scope */
         ksort($scope);
+        $parsed = new self(array_map(trim(...), $scope));
 
-        return new self(array_map(trim(...), $scope));
+        if (mb_strlen((string) self::encode($parsed)) > self::MAX_STORED) {
+            throw ValidationException::withMessages(['scope' => 'The scope is too long: keep keys and values short ('.self::MAX_STORED.' characters in all).']);
+        }
+
+        return $parsed;
     }
 
     public static function fromStored(?string $json): ?self

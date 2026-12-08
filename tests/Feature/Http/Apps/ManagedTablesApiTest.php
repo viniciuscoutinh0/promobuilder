@@ -236,3 +236,53 @@ it('still shows the requester only their own requests', function (): void {
     asApp($project, $requester)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(3, 'data');
     asApp($project, $requester)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['status' => 'aprovado']])->assertForbidden();
 });
+
+it('never lets a person manage their own rows through a condition', function (): void {
+    [$project] = departmentRequestsApp([['match' => ['gestor_email' => 'user.email']]]);
+    $esperto = memberWith($project, ['email' => 'esperto@promofarma.com.br']);
+
+    $id = asApp($project, $esperto)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['setor' => 'Compras', 'gestor_email' => 'esperto@promofarma.com.br']])
+        ->assertCreated()->json('id');
+
+    asApp($project, $esperto)->patchJson(apiUrl($project, "/db/tables/pedidos/{$id}"), ['data' => ['status' => 'aprovado']])->assertForbidden();
+});
+
+it('keeps the matched columns as they were filed', function (): void {
+    [$project, $requester] = departmentRequestsApp([['match' => ['gestor_email' => 'user.email']]]);
+    $chefe = memberWith($project, ['email' => 'chefe@promofarma.com.br']);
+
+    asApp($project, $requester)->patchJson(apiUrl($project, '/db/tables/pedidos/2'), ['data' => ['gestor_email' => 'chefe@promofarma.com.br']])->assertForbidden();
+    asApp($project, $chefe)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['gestor_email' => 'outro@promofarma.com.br', 'status' => 'aprovado']])->assertForbidden();
+    asApp($project, $requester)->patchJson(apiUrl($project, '/db/tables/pedidos/1'), ['data' => ['gestor_email' => 'chefe@promofarma.com.br']])->assertOk();
+});
+
+it('matches emails whatever their case', function (): void {
+    [$project] = departmentRequestsApp([['match' => ['gestor_email' => 'user.email']]]);
+    $chefe = memberWith($project, ['email' => 'Chefe@Promofarma.com.br']);
+
+    asApp($project, $chefe)->getJson(apiUrl($project, '/db/tables/pedidos'))->assertJsonCount(1, 'data');
+});
+
+it('lets only the creator or a manager of every row delete a row of a managed shared table', function (): void {
+    $project = Project::factory()->create();
+    Version::factory()->for($project)->create(['number' => 1, 'app_config' => [
+        'roles' => ['ti' => 'TI'],
+        'tables' => ['pedidos' => ['access' => 'shared', 'managedBy' => ['ti'], 'managerColumns' => ['status']]],
+        'queries' => [],
+    ]]);
+    app(AppMigrator::class)->migrate(app(AppDatabase::class)->connect($project, AppEnvironment::Preview), [AppMigrationData::fromFile('001_pedidos.sql', <<<'SQL'
+        CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, updated_by INTEGER, item TEXT, status TEXT NOT NULL DEFAULT 'enviado',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+        SQL)]);
+    $ana = memberWith($project, ['email' => 'ana@promofarma.com.br']);
+    $bruno = memberWith($project, ['email' => 'bruno@promofarma.com.br']);
+    $ti = memberWith($project, ['email' => 'ti@promofarma.com.br']);
+    AppRoleAssignment::factory()->for($project)->create(['role' => 'ti', 'email' => 'ti@promofarma.com.br']);
+
+    $first = asApp($project, $ana)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['item' => 'a']])->json('id');
+    $second = asApp($project, $ana)->postJson(apiUrl($project, '/db/tables/pedidos'), ['data' => ['item' => 'b']])->json('id');
+
+    asApp($project, $bruno)->deleteJson(apiUrl($project, "/db/tables/pedidos/{$first}"))->assertNotFound();
+    asApp($project, $ana)->deleteJson(apiUrl($project, "/db/tables/pedidos/{$first}"))->assertNoContent();
+    asApp($project, $ti)->deleteJson(apiUrl($project, "/db/tables/pedidos/{$second}"))->assertNoContent();
+});

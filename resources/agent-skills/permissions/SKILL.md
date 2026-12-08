@@ -60,6 +60,8 @@ CREATE TABLE solicitacoes (
 - Fill the matched columns from the profile, never from free text, so the values are equal: `setor: me.department`, `gestor_email: me.managerEmail`. Show them read-only, or as a fixed list when the profile is empty.
 - `scope.<key>` needs a role: the app or the owner gives the role with a scope, as `pb.roles.assign({ email }, "gestor", { setor: "Compras" })`; a person may hold several scopes and manages the rows of each. Use it for what Entra does not know (the region of a store, a project).
 - The matched columns must exist in the table, and the manager writes `managerColumns` only on the rows they match. Every rule also applies in `db/queries`.
+- Nobody manages their own rows through a condition (no approving what you filed). The matched columns are set when the row is filed; afterwards only a manager of every row changes them. Values compare case-insensitively.
+- The fake models profile conditions but not scopes, nor the other people's rows a manager reads in a per-user table: test those screens with the rows already in `tables`.
 
 ## 2. Show each person their screens
 

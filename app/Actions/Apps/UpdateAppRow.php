@@ -25,9 +25,13 @@ final readonly class UpdateAppRow
         }
 
         $data = $this->withoutUnchangedLockedColumns($table, $id, $data);
-        $locked = array_values(array_intersect(array_keys($data), $table->lockedColumns()));
+        $locked = array_values(array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: false)));
 
-        if ($locked !== [] && ! $this->store->managesRow($table, $id)) {
+        if ($locked !== [] && $this->store->managesRow($table, $id)) {
+            $locked = array_values(array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: true)));
+        }
+
+        if ($locked !== []) {
             throw AppForbidden::managerColumns($table->name, $locked);
         }
 
@@ -47,7 +51,7 @@ final readonly class UpdateAppRow
      */
     private function withoutUnchangedLockedColumns(AppTableData $table, int $id, array $data): array
     {
-        $locked = array_intersect(array_keys($data), $table->lockedColumns());
+        $locked = array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: false));
 
         if ($locked === []) {
             return $data;

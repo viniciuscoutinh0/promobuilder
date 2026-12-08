@@ -181,4 +181,5 @@ it('refuses a scope that is not a small map of texts', function (mixed $scope): 
     'bad key' => [['Setor X' => 'Compras']],
     'not a text' => [['setor' => ['Compras']]],
     'too many' => [['a' => '1', 'b' => '2', 'c' => '3', 'd' => '4', 'e' => '5', 'f' => '6']],
+    'too long' => [['setor' => str_repeat('x', 100), 'unidade' => str_repeat('y', 100), 'regiao' => str_repeat('z', 100)]],
 ]);
