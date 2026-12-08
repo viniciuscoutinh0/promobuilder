@@ -12,12 +12,11 @@
                         <flux:menu.item icon="pencil">Renomear</flux:menu.item>
                     </flux:modal.trigger>
                 @endif
-                <flux:menu.item icon="circle-stack" x-on:click="$flux.modal('data-access').show()">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
+                <flux:menu.item icon="circle-stack" x-on:click="$dispatch('project-section', { section: '{{ App\Enums\ProjectSection::CompanyData->value }}' })">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
             </flux:menu>
         </flux:dropdown>
 
         <div class="flex shrink-0 items-center gap-1">
-        <livewire:projects.data-access :project="$project" />
         <livewire:projects.members :project="$project" />
         <flux:dropdown position="bottom" align="end">
             <flux:tooltip content="Versões">

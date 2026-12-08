@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+/**
+ * A section of the project's Mais panel; the value is its slug in `?tab=mais&section=`.
+ */
+enum ProjectSection: string
+{
+    case Skills = 'habilidades';
+    case CompanyData = 'dados';
+    case Database = 'banco';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Database => 'Banco',
+            self::Skills => 'Habilidades',
+            self::CompanyData => 'Dados da empresa',
+        };
+    }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Database => 'circle-stack',
+            self::Skills => 'sparkles',
+            self::CompanyData => 'building-office-2',
+        };
+    }
+}

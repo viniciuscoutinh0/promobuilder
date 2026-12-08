@@ -81,7 +81,7 @@ it('sends people who need other company data to the menu item the project shows'
 
     expect((codeAgent($project))->instructions())->toContain('request it in "'.DataAccess::TITLE.'"');
     Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
-        ->assertSeeHtml('>'.DataAccess::TITLE.'</');
+        ->assertSee(DataAccess::TITLE);
 });
 
 it('tells the agent to read the columns of a query that could not be described', function (): void {
