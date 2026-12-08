@@ -15,7 +15,7 @@ final readonly class DeleteAppRow
 
     public function handle(AppTableData $table, int $id): void
     {
-        if (! $table->access()->allowsWrites()) {
+        if (! $table->rules->access->allowsWrites()) {
             throw AppTableReadOnly::named($table->name);
         }
 

@@ -115,9 +115,12 @@ final readonly class AppManifestData
         return $this->tables[$table] ?? null;
     }
 
-    public function access(string $table): ?TableAccess
+    /**
+     * @return array<string, AppTableRulesData>
+     */
+    public function tables(): array
     {
-        return $this->table($table)?->access;
+        return $this->tables;
     }
 
     /**
@@ -126,22 +129,6 @@ final readonly class AppManifestData
     public function tableNames(): array
     {
         return array_keys($this->tables);
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function perUserTables(): array
-    {
-        return array_keys(array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->access === TableAccess::PerUser));
-    }
-
-    /**
-     * @return array<string, AppTableRulesData> name => rules of the tables someone manages or views beyond their own rows
-     */
-    public function managedTables(): array
-    {
-        return array_filter($this->tables, fn (AppTableRulesData $rules): bool => $rules->managedBy !== [] || $rules->viewedBy !== []);
     }
 
     public function query(string $name): ?CompiledQueryData

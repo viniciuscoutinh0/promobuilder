@@ -8,7 +8,6 @@ use App\Data\AppData\AppRowFilterData;
 use App\Data\AppData\AppTableSchemaData;
 use App\Data\AppData\CompiledQueryData;
 use App\Data\Apps\AppContextData;
-use App\Data\Apps\AppRowManagementData;
 use App\Data\Apps\AppTableData;
 use App\Data\Apps\AppTableRulesData;
 use App\Data\Apps\RowsPageData;
@@ -22,13 +21,13 @@ use App\Exceptions\Apps\AppRowRejected;
 use App\Exceptions\Apps\AppTableNotDeclared;
 use App\Models\Project;
 use App\Models\User;
+use Closure;
 use PDO;
 use PDOException;
 
 /**
- * Reads and writes rows of an app's tables for the gateway. Per-user tables are filtered by owner_id,
- * except for the roles that manage them, who read and change every row but still delete only
- * their own (ADR 0013). The platform columns are filled here and never taken from the app.
+ * Reads and writes rows of an app's tables for the gateway, within what the table's AppTablePolicy
+ * lets the user reach (ADR 0013). The platform columns are filled here and never taken from the app.
  */
 final class AppTableStore
 {
@@ -50,8 +49,7 @@ final class AppTableStore
     {
         $rules = $context->manifest->table($name) ?? throw AppTableNotDeclared::named($name);
 
-        return $this->table($context->project, $context->environment, $name, $rules, $context->user->id,
-            $rules->managementFor($context->grants(), $context->user), $rules->readingFor($context->grants(), $context->user));
+        return $this->table($context->project, $context->environment, $name, $rules, $context->user, $context->grants(...));
     }
 
     /**
@@ -59,12 +57,12 @@ final class AppTableStore
      */
     public function panelTable(Project $project, AppEnvironment $environment, string $name, User $user): AppTableData
     {
-        return $this->table($project, $environment, $name, new AppTableRulesData(TableAccess::Shared), $user->id);
+        return $this->table($project, $environment, $name, new AppTableRulesData(TableAccess::Shared), $user, fn (): array => []);
     }
 
     public function list(AppTableData $table, AppRowFilterData $filter): RowsPageData
     {
-        [$conditions, $bindings] = $this->conditions($table, $filter->where);
+        [$conditions, $bindings] = $this->conditions($table, $filter->where, $table->policy->readFilter());
         $columns = $filter->select === [] ? '*' : implode(', ', array_map($this->quote(...), $filter->select));
 
         $sql = "SELECT {$columns} FROM {$this->quote($table->name)}".$this->whereClause($conditions).RowConditions::orderBy($filter).' LIMIT ? OFFSET ?';
@@ -84,7 +82,7 @@ final class AppTableStore
      */
     public function find(AppTableData $table, int $id, bool $forWrite = false): ?array
     {
-        [$conditions, $bindings] = $this->conditions($table, [], $forWrite);
+        [$conditions, $bindings] = $this->conditions($table, [], $forWrite ? $table->policy->writeFilter() : $table->policy->readFilter());
         $conditions[] = '"id" = ?';
 
         $row = $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): mixed {
@@ -125,7 +123,7 @@ final class AppTableStore
     {
         $values = [...$this->storable($data), 'updated_at' => $this->now(), ...$this->changedBy($table)];
         $assignments = implode(', ', array_map(fn (string $column): string => "{$this->quote($column)} = ?", array_keys($values)));
-        [$conditions, $bindings] = $this->conditions($table, [], forWrite: true);
+        [$conditions, $bindings] = $this->conditions($table, [], $table->policy->writeFilter());
         $conditions[] = '"id" = ?';
 
         $changed = $this->run($table, function (PDO $db) use ($table, $assignments, $conditions, $values, $bindings, $id): int {
@@ -140,8 +138,7 @@ final class AppTableStore
 
     public function delete(AppTableData $table, int $id): bool
     {
-        // Managing a table is reading and changing every row, never deleting someone else's.
-        [$conditions, $bindings] = $table->deletesOnlyOwnRows() ? [['"owner_id" = ?'], [$table->userId]] : [[], []];
+        [$conditions, $bindings] = $this->conditions($table, [], $table->policy->deleteFilter());
         $conditions[] = '"id" = ?';
 
         return $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): bool {
@@ -154,8 +151,8 @@ final class AppTableStore
 
     /**
      * Runs a compiled project query on its own read-only connection. Each per-user table is shadowed
-     * there by a TEMP view holding only the caller's rows (TEMP names resolve before main, and the
-     * compiler refuses "main." prefixes), so no shape of query can read other users' rows.
+     * there by a TEMP view holding only the rows the caller reads (TEMP names resolve before main, and
+     * the compiler refuses "main." prefixes), so no shape of query reaches further than the table calls.
      *
      * @param  array<string, mixed>  $parameters
      * @return list<array<string, mixed>>
@@ -170,17 +167,15 @@ final class AppTableStore
         try {
             $existing = array_keys($this->schema->tables($db));
 
-            foreach (array_intersect($context->manifest->perUserTables(), $existing) as $table) {
-                /** @var AppTableRulesData $rules */
-                $rules = $context->manifest->table($table);
-                $management = $rules->readingFor($context->grants(), $context->user);
+            foreach ($context->manifest->tables() as $table => $rules) {
+                $filter = in_array($table, $existing, true) ? (new AppTablePolicy($rules, $context->user, $context->grants(...)))->readFilter() : null;
 
-                if ($management->everyRow) {
+                if ($filter === null) {
                     continue;
                 }
 
                 // A view takes no bound parameters: the values go in quoted by the driver.
-                [$reach, $bindings] = $this->reach($userId, $management);
+                [$reach, $bindings] = $filter;
                 $sql = preg_replace_callback('/\?/', function () use (&$bindings, $db): string {
                     $value = array_shift($bindings);
 
@@ -223,13 +218,13 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, int $userId, AppRowManagementData $management = new AppRowManagementData, AppRowManagementData $reading = new AppRowManagementData): AppTableData
+    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, User $user, Closure $grants): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $rules, $userId, $schema, $management, $reading);
+        return new AppTableData($project, $environment, $name, $rules, $user->id, $schema, new AppTablePolicy($rules, $user, $grants));
     }
 
     /**
@@ -237,83 +232,43 @@ final class AppTableStore
      */
     private function changedBy(AppTableData $table): array
     {
-        return $table->tracksChanges() ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
+        return $table->policy->stampsChanges() ? [AppSchemaRules::UPDATED_BY => $table->userId] : [];
     }
 
     /**
      * @param  array<string, mixed>  $where
+     * @param  array{0: string, 1: list<mixed>}|null  $reach  the policy's filter; null for every row
      * @return array{0: list<string>, 1: list<mixed>}
      */
-    private function conditions(AppTableData $table, array $where, bool $forWrite = false): array
+    private function conditions(AppTableData $table, array $where, ?array $reach): array
     {
         [$conditions, $bindings] = RowConditions::build($where);
-        $others = $table->reachOf($forWrite);
 
-        if ($others !== null) {
-            [$reach, $reachBindings] = $this->reach($table->userId, $others);
-            array_unshift($conditions, $reach);
-            array_unshift($bindings, ...$reachBindings);
+        if ($reach !== null) {
+            array_unshift($conditions, $reach[0]);
+            array_unshift($bindings, ...$reach[1]);
         }
 
         return [$conditions, $bindings];
     }
 
     /**
-     * Whether the user manages this row through a condition (the rows they reach but do not own).
+     * Whether the user manages this row through a condition of the table's rules.
      */
     public function managesRow(AppTableData $table, int $id): bool
     {
-        if ($table->management->everyRow) {
-            return true;
-        }
+        $filter = $table->policy->managedRowsFilter();
 
-        if ($table->management->conditions === []) {
+        if ($filter === null) {
             return false;
         }
 
-        [$clause, $bindings] = $this->managedRows($table->userId, $table->management);
-
-        return $this->run($table, function (PDO $db) use ($table, $clause, $bindings, $id): bool {
-            $statement = $db->prepare("SELECT 1 FROM {$this->quote($table->name)} WHERE \"id\" = ? AND {$clause}");
-            $statement->execute([$id, ...$bindings]);
+        return $this->run($table, function (PDO $db) use ($table, $filter, $id): bool {
+            $statement = $db->prepare("SELECT 1 FROM {$this->quote($table->name)} WHERE \"id\" = ? AND {$filter[0]}");
+            $statement->execute([$id, ...$filter[1]]);
 
             return $statement->fetchColumn() !== false;
         });
-    }
-
-    /**
-     * The rows a user reaches in a per-user table: their own, plus those they manage.
-     *
-     * @return array{0: string, 1: list<mixed>}
-     */
-    private function reach(int $userId, AppRowManagementData $management): array
-    {
-        if ($management->conditions === []) {
-            return ['"owner_id" = ?', [$userId]];
-        }
-
-        [$managed, $bindings] = $this->managedRows($userId, $management);
-
-        return ["(\"owner_id\" = ? OR {$managed})", [$userId, ...$bindings]];
-    }
-
-    /**
-     * The rows a user manages through conditions: never their own, so nobody approves what they filed.
-     * Values compare case-insensitively, as emails and departments are typed in many ways.
-     *
-     * @return array{0: string, 1: list<string|int>}
-     */
-    private function managedRows(int $userId, AppRowManagementData $management): array
-    {
-        $clauses = [];
-        $bindings = [];
-
-        foreach ($management->conditions as $condition) {
-            $clauses[] = '('.implode(' AND ', array_map(fn (string $column): string => "lower({$this->quote($column)}) = lower(?)", array_keys($condition))).')';
-            array_push($bindings, ...array_values($condition));
-        }
-
-        return ['(('.implode(' OR ', $clauses).') AND "owner_id" IS NOT ?)', [...$bindings, $userId]];
     }
 
     /**

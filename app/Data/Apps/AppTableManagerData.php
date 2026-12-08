@@ -7,8 +7,8 @@ namespace App\Data\Apps;
 use App\Models\User;
 
 /**
- * One entry of a table's managedBy: who manages rows, by role, by a condition on the row, or both
- * (ADR 0013). The condition maps columns of the row to the person's profile (user.<field>) or to
+ * One entry of a table's managedBy or viewedBy: who reaches rows, by role, by a condition on the
+ * row, or both (ADR 0013). The condition maps columns of the row to the person's profile (user.<field>) or to
  * the scope of their assignment (scope.<key>).
  */
 final readonly class AppTableManagerData
@@ -29,14 +29,6 @@ final readonly class AppTableManagerData
         public ?string $role = null,
         public array $match = [],
     ) {}
-
-    /**
-     * Whether it manages every row: a role with no condition.
-     */
-    public function isUnconditional(): bool
-    {
-        return $this->match === [];
-    }
 
     /**
      * The values the row must hold for this person, or null when the person or the scope lacks one.

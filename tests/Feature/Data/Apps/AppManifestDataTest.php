@@ -10,11 +10,10 @@ use App\Exceptions\AppData\InvalidAppManifest;
 it('reads the tables and their access rules', function (): void {
     $manifest = AppManifestData::fromJson('{"tables": {"tasks": {"access": "per-user"}, "products": {"access": "shared"}, "ufs": {"access": "read-only"}}}');
 
-    expect($manifest->access('tasks'))->toBe(TableAccess::PerUser)
-        ->and($manifest->access('products'))->toBe(TableAccess::Shared)
-        ->and($manifest->access('ufs'))->toBe(TableAccess::ReadOnly)
-        ->and($manifest->access('missing'))->toBeNull()
-        ->and($manifest->perUserTables())->toBe(['tasks'])
+    expect($manifest->table('tasks')->access)->toBe(TableAccess::PerUser)
+        ->and($manifest->table('products')->access)->toBe(TableAccess::Shared)
+        ->and($manifest->table('ufs')->access)->toBe(TableAccess::ReadOnly)
+        ->and($manifest->table('missing'))->toBeNull()
         ->and($manifest->toArray())->toBe(['tables' => ['tasks' => ['access' => 'per-user'], 'products' => ['access' => 'shared'], 'ufs' => ['access' => 'read-only']], 'queries' => [], 'roles' => []]);
 });
 
@@ -33,7 +32,7 @@ it('points a "collections" key to "tables"', function (): void {
 
 it('treats a project without a manifest as having no tables', function (): void {
     expect(AppManifestData::fromJson(null)->toArray())->toBe(['tables' => [], 'queries' => [], 'roles' => []])
-        ->and(AppManifestData::fromArray(null)->access('tasks'))->toBeNull();
+        ->and(AppManifestData::fromArray(null)->table('tasks'))->toBeNull();
 });
 
 it('rejects invalid manifests with a message for the agent', function (string $json, string $message): void {

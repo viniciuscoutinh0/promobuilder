@@ -90,12 +90,7 @@ final class SaveAppRowRequest extends FormRequest
             return [];
         }
 
-        $tracked = $this->table()->tracksChanges();
-
-        return array_filter(
-            $data,
-            fn (string|int $column): bool => ! AppSchemaRules::isSystemColumn((string) $column) && ! ($tracked && $column === AppSchemaRules::UPDATED_BY),
-            ARRAY_FILTER_USE_KEY,
-        );
+        // updated_by needs no stripping: where the platform keeps it, the store writes it last.
+        return array_filter($data, fn (string|int $column): bool => ! AppSchemaRules::isSystemColumn((string) $column), ARRAY_FILTER_USE_KEY);
     }
 }

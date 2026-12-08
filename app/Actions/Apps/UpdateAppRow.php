@@ -20,15 +20,15 @@ final readonly class UpdateAppRow
      */
     public function handle(AppTableData $table, int $id, array $data): array
     {
-        if (! $table->access()->allowsWrites()) {
+        if (! $table->rules->access->allowsWrites()) {
             throw AppTableReadOnly::named($table->name);
         }
 
         $data = $this->withoutUnchangedLockedColumns($table, $id, $data);
-        $locked = array_values(array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: false)));
+        $locked = array_values(array_intersect(array_keys($data), $table->policy->lockedOnUpdate(managesRow: false)));
 
         if ($locked !== [] && $this->store->managesRow($table, $id)) {
-            $locked = array_values(array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: true)));
+            $locked = array_values(array_intersect(array_keys($data), $table->policy->lockedOnUpdate(managesRow: true)));
         }
 
         if ($locked !== []) {
@@ -51,7 +51,7 @@ final readonly class UpdateAppRow
      */
     private function withoutUnchangedLockedColumns(AppTableData $table, int $id, array $data): array
     {
-        $locked = array_intersect(array_keys($data), $table->lockedOnUpdate(managesRow: false));
+        $locked = array_intersect(array_keys($data), $table->policy->lockedOnUpdate(managesRow: false));
 
         if ($locked === []) {
             return $data;

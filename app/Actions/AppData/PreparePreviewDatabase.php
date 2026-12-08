@@ -66,13 +66,13 @@ final readonly class PreparePreviewDatabase
     }
 
     /**
-     * A managed table keeps who changed each row, and its manager columns must exist (ADR 0013).
+     * A managed table keeps who changed each row, and the columns its rules name must exist (ADR 0013).
      *
      * @param  array<string, AppTableSchemaData>  $schema
      */
     private function checkManagedTables(AppManifestData $manifest, array $schema): void
     {
-        foreach ($manifest->managedTables() as $name => $rules) {
+        foreach ($manifest->tables() as $name => $rules) {
             $columns = array_column($schema[$name]->columns, 'type', 'name');
 
             if ($rules->managedBy !== [] && ($columns[AppSchemaRules::UPDATED_BY] ?? null) !== 'INTEGER') {

@@ -8,9 +8,8 @@ use App\Enums\TableAccess;
 use App\Models\User;
 
 /**
- * How a table of app.config.json is reached: its access, the roles that manage it and the columns
- * only they write (ADR 0013). Managing a per-user table also means reading and changing every row;
- * a shared table already lets everyone do that, so there it only reserves columns.
+ * A table of app.config.json: its access, who manages it (and the columns only they write) and,
+ * for per-user tables, who only views it (ADR 0013). AppTablePolicy applies them to one person.
  */
 final readonly class AppTableRulesData
 {
@@ -27,8 +26,7 @@ final readonly class AppTableRulesData
     ) {}
 
     /**
-     * Columns some condition of managedBy reads: set when the row is filed, changed later only by
-     * whoever manages every row, so nobody moves a row into or out of a manager's reach.
+     * Columns some condition of managedBy or viewedBy reads.
      *
      * @return list<string>
      */
@@ -38,45 +36,27 @@ final readonly class AppTableRulesData
     }
 
     /**
-     * The rows this person manages, from the roles they hold here (role => the scopes of its
-     * assignments, null for none) and their profile. A value the person lacks never matches.
+     * Other people's rows these entries reach for the person: the roles they hold here (role => the
+     * scopes of its assignments, null for none) and their profile. A value the person lacks never matches.
      *
-     * @param  array<string, list<array<string, string>|null>>  $grants
-     */
-    public function managementFor(array $grants, User $user): AppRowManagementData
-    {
-        return self::reach($this->managedBy, $grants, $user);
-    }
-
-    /**
-     * The other people's rows this person reads: those they manage and those they only view.
-     *
-     * @param  array<string, list<array<string, string>|null>>  $grants
-     */
-    public function readingFor(array $grants, User $user): AppRowManagementData
-    {
-        return self::reach([...$this->managedBy, ...$this->viewedBy], $grants, $user);
-    }
-
-    /**
      * @param  list<AppTableManagerData>  $entries
      * @param  array<string, list<array<string, string>|null>>  $grants
      */
-    private static function reach(array $entries, array $grants, User $user): AppRowManagementData
+    public function reach(array $entries, array $grants, User $user): AppRowReachData
     {
         $conditions = [];
 
-        foreach ($entries as $manager) {
-            if ($manager->role !== null && ! array_key_exists($manager->role, $grants)) {
+        foreach ($entries as $entry) {
+            if ($entry->role !== null && ! array_key_exists($entry->role, $grants)) {
                 continue;
             }
 
-            if ($manager->isUnconditional()) {
-                return new AppRowManagementData(everyRow: true);
+            if ($entry->match === []) {
+                return new AppRowReachData(everyRow: true);
             }
 
-            foreach ($manager->role === null ? [null] : $grants[$manager->role] as $scope) {
-                $condition = $manager->conditionFor($user, $scope);
+            foreach ($entry->role === null ? [null] : $grants[$entry->role] as $scope) {
+                $condition = $entry->conditionFor($user, $scope);
 
                 if ($condition !== null) {
                     $conditions[] = $condition;
@@ -84,7 +64,7 @@ final readonly class AppTableRulesData
             }
         }
 
-        return new AppRowManagementData(conditions: array_values(array_unique($conditions, SORT_REGULAR)));
+        return new AppRowReachData(conditions: array_values(array_unique($conditions, SORT_REGULAR)));
     }
 
     /**
