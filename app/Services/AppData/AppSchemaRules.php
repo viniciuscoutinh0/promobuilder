@@ -41,6 +41,15 @@ final class AppSchemaRules
     }
 
     /**
+     * A column the platform may fill: the system ones, and updated_by in managed tables. Table rules
+     * never name one.
+     */
+    public static function isPlatformColumn(string $column): bool
+    {
+        return self::isSystemColumn($column) || $column === self::UPDATED_BY;
+    }
+
+    /**
      * @param  list<string>  $columns
      * @return list<string>
      */

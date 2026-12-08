@@ -7,6 +7,7 @@ namespace App\Data\Apps;
 use App\Data\AppData\CompiledQueryData;
 use App\Enums\TableAccess;
 use App\Exceptions\AppData\InvalidAppManifest;
+use App\Models\User;
 use App\Services\AppData\AppSchemaRules;
 use App\Services\Builder\BuilderContract;
 use JsonException;
@@ -145,7 +146,7 @@ final readonly class AppManifestData
     }
 
     /**
-     * @return array{tables: array<string, array{access: string, managedBy?: list<string>, managerColumns?: list<string>}>, queries: array<string, array{sql: string, params: list<string>}>, roles: array<string, string>}
+     * @return array{tables: array<string, array<string, mixed>>, queries: array<string, array{sql: string, params: list<string>}>, roles: array<string, string>}
      */
     public function toArray(): array
     {
@@ -247,79 +248,80 @@ final readonly class AppManifestData
      */
     private static function parseRules(string $table, TableAccess $access, array $definition, array $roles): AppTableRulesData
     {
-        $managedBy = $definition['managedBy'] ?? [];
-        $managedBy = is_string($managedBy) ? [$managedBy] : $managedBy;
+        $managers = self::parseEntries($table, 'managedBy', $definition, $roles);
+        $viewers = self::parseEntries($table, 'viewedBy', $definition, $roles);
         $managerColumns = $definition['managerColumns'] ?? [];
-
-        if (! is_array($managedBy) || ! array_is_list($managedBy)) {
-            throw InvalidAppManifest::because("Table \"{$table}\": \"managedBy\" must be a role name or a list of role names and {\"role\", \"match\"} entries.");
-        }
 
         if (! is_array($managerColumns) || ! array_is_list($managerColumns)) {
             throw InvalidAppManifest::because("Table \"{$table}\": \"managerColumns\" must be a list of column names.");
         }
 
-        if ($managedBy !== [] && $access === TableAccess::ReadOnly) {
+        if ($managers !== [] && $access === TableAccess::ReadOnly) {
             throw InvalidAppManifest::because("Table \"{$table}\": a \"read-only\" table cannot be managed: its rows come from the migrations.");
         }
 
-        if ($managedBy !== [] && $access === TableAccess::Shared && $managerColumns === []) {
+        if ($managers !== [] && $access === TableAccess::Shared && $managerColumns === []) {
             throw InvalidAppManifest::because("Table \"{$table}\": a \"shared\" table already lets everyone change every row; with \"managedBy\" it needs \"managerColumns\", the columns only the role writes.");
         }
 
-        if ($managerColumns !== [] && $managedBy === []) {
+        if ($managerColumns !== [] && $managers === []) {
             throw InvalidAppManifest::because("Table \"{$table}\" has \"managerColumns\" but no \"managedBy\": say which role writes them.");
         }
 
-        $managers = array_map(fn (mixed $entry): AppTableManagerData => self::parseManager($table, $entry, $roles), $managedBy);
-
-        $viewedBy = $definition['viewedBy'] ?? [];
-        $viewedBy = is_string($viewedBy) ? [$viewedBy] : $viewedBy;
-
-        if (! is_array($viewedBy) || ! array_is_list($viewedBy)) {
-            throw InvalidAppManifest::because("Table \"{$table}\": \"viewedBy\" must be a role name or a list of role names and {\"role\", \"match\"} entries.");
-        }
-
-        if ($viewedBy !== [] && $access !== TableAccess::PerUser) {
+        if ($viewers !== [] && $access !== TableAccess::PerUser) {
             throw InvalidAppManifest::because("Table \"{$table}\": \"viewedBy\" only works on \"per-user\" tables; everyone already reads the rows of the others.");
         }
-
-        $viewers = array_map(fn (mixed $entry): AppTableManagerData => self::parseManager($table, $entry, $roles), $viewedBy);
 
         foreach ($managerColumns as $column) {
             if (! is_string($column) || ! AppSchemaRules::isValidName($column)) {
                 throw InvalidAppManifest::because("Table \"{$table}\": Invalid column name \"".(is_string($column) ? $column : json_encode($column)).'" in "managerColumns".');
             }
 
-            if (AppSchemaRules::isSystemColumn($column) || $column === AppSchemaRules::UPDATED_BY) {
+            if (AppSchemaRules::isPlatformColumn($column)) {
                 throw InvalidAppManifest::because("Table \"{$table}\": \"{$column}\" is filled by the platform and cannot be in \"managerColumns\".");
             }
         }
 
         /** @var list<string> $managerColumns */
-        return new AppTableRulesData(
-            $access,
-            array_values(array_unique($managers, SORT_REGULAR)),
-            array_values(array_unique($managerColumns)),
-            array_values(array_unique($viewers, SORT_REGULAR)),
-        );
+        return new AppTableRulesData($access, $managers, array_values(array_unique($managerColumns)), $viewers);
+    }
+
+    /**
+     * managedBy or viewedBy: a role name, or a list of role names and {"role", "match"} entries.
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, string>  $roles
+     * @return list<AppTableManagerData>
+     */
+    private static function parseEntries(string $table, string $key, array $definition, array $roles): array
+    {
+        $entries = $definition[$key] ?? [];
+        $entries = is_string($entries) ? [$entries] : $entries;
+
+        if (! is_array($entries) || ! array_is_list($entries)) {
+            throw InvalidAppManifest::because("Table \"{$table}\": \"{$key}\" must be a role name or a list of role names and {\"role\", \"match\"} entries.");
+        }
+
+        $parsed = array_map(fn (mixed $entry): AppTableManagerData => self::parseEntry($table, $key, $entry, $roles), $entries);
+
+        return array_values(array_unique($parsed, SORT_REGULAR));
     }
 
     /**
      * @param  array<string, string>  $roles
      */
-    private static function parseManager(string $table, mixed $entry, array $roles): AppTableManagerData
+    private static function parseEntry(string $table, string $key, mixed $entry, array $roles): AppTableManagerData
     {
         $entry = is_string($entry) ? ['role' => $entry] : $entry;
 
         if (! is_array($entry) || array_diff(array_keys($entry), ['role', 'match']) !== [] || $entry === []) {
-            throw InvalidAppManifest::because("Table \"{$table}\": each \"managedBy\" or \"viewedBy\" entry needs \"role\", \"match\" or both.");
+            throw InvalidAppManifest::because("Table \"{$table}\": each \"{$key}\" entry needs \"role\", \"match\" or both.");
         }
 
         $role = $entry['role'] ?? null;
 
         if ($role !== null && (! is_string($role) || ($role !== self::ADMIN_ROLE && ! array_key_exists($role, $roles)))) {
-            throw InvalidAppManifest::because("Table \"{$table}\" is managed by \"".(is_string($role) ? $role : json_encode($role)).'", a role the app does not declare under "roles".');
+            throw InvalidAppManifest::because("Table \"{$table}\": \"{$key}\" names \"".(is_string($role) ? $role : json_encode($role)).'", a role the app does not declare under "roles".');
         }
 
         $match = $entry['match'] ?? [];
@@ -335,7 +337,7 @@ final readonly class AppManifestData
                 throw InvalidAppManifest::because("Table \"{$table}\": Invalid column name \"{$column}\" in \"match\".");
             }
 
-            if (AppSchemaRules::isSystemColumn($column) || $column === AppSchemaRules::UPDATED_BY) {
+            if (AppSchemaRules::isPlatformColumn($column)) {
                 throw InvalidAppManifest::because("Table \"{$table}\": \"{$column}\" is filled by the platform and cannot be in \"match\".");
             }
 
@@ -343,8 +345,8 @@ final readonly class AppManifestData
                 throw InvalidAppManifest::because("Table \"{$table}\": \"match\" maps \"{$column}\" to ".json_encode($source).'; use "user.<field>" or "scope.<key>".');
             }
 
-            if ($parts[1] === 'user' && ! array_key_exists($parts[2], AppTableManagerData::PROFILE_FIELDS)) {
-                throw InvalidAppManifest::because("Table \"{$table}\": \"{$source}\" is not in the profile; use user.".implode(', user.', array_keys(AppTableManagerData::PROFILE_FIELDS)).'.');
+            if ($parts[1] === 'user' && ! array_key_exists($parts[2], User::APP_PROFILE)) {
+                throw InvalidAppManifest::because("Table \"{$table}\": \"{$source}\" is not in the profile; use user.".implode(', user.', array_keys(User::APP_PROFILE)).'.');
             }
 
             if ($parts[1] === 'scope' && $role === null) {

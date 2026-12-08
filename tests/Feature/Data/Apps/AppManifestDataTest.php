@@ -104,7 +104,7 @@ it('rejects table rules that name what the app does not have', function (string 
     expect(fn () => AppManifestData::fromJson('{"roles": {"aprovador": "TI"}, "tables": '.$tables.'}'))
         ->toThrow(InvalidAppManifest::class, $message);
 })->with([
-    'undeclared role' => ['{"t": {"access": "per-user", "managedBy": "gestor"}}', 'Table "t" is managed by "gestor"'],
+    'undeclared role' => ['{"t": {"access": "per-user", "managedBy": "gestor"}}', '"managedBy" names "gestor"'],
     'columns without managers' => ['{"t": {"access": "per-user", "managerColumns": ["status"]}}', 'Table "t" has "managerColumns" but no "managedBy"'],
     'system column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["owner_id"]}}', '"owner_id" is filled by the platform'],
     'bad column' => ['{"t": {"access": "per-user", "managedBy": "aprovador", "managerColumns": ["Status"]}}', 'Invalid column name "Status"'],

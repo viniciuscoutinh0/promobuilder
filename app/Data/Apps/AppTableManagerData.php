@@ -13,15 +13,6 @@ use App\Models\User;
  */
 final readonly class AppTableManagerData
 {
-    /** user.<field> => the column of the users table that holds it. */
-    public const array PROFILE_FIELDS = [
-        'email' => 'email',
-        'department' => 'department',
-        'jobTitle' => 'job_title',
-        'office' => 'office_location',
-        'managerEmail' => 'manager_email',
-    ];
-
     /**
      * @param  array<string, string>  $match  column of the row => "user.<field>" or "scope.<key>"
      */
@@ -42,7 +33,7 @@ final readonly class AppTableManagerData
 
         foreach ($this->match as $column => $source) {
             [$from, $key] = explode('.', $source, 2);
-            $value = $from === 'user' ? $user->getAttribute(self::PROFILE_FIELDS[$key]) : ($scope[$key] ?? null);
+            $value = $from === 'user' ? $user->appProfile()[$key] : ($scope[$key] ?? null);
 
             if (! is_string($value) || $value === '') {
                 return null;

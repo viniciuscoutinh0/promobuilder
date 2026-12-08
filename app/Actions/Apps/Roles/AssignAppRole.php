@@ -8,14 +8,15 @@ use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
 use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
+use App\Enums\AppRoleRefusal;
 use App\Exceptions\Apps\AppForbidden;
+use App\Exceptions\Apps\InvalidAppRoleAssignment;
 use App\Models\AppRoleAssignment;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\User;
 use App\Queries\Apps\AppRolesQuery;
 use App\Rules\CompanyEmail;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Gives a role of the app to an email or a group, in one environment. Only the app's admins do it,
@@ -31,16 +32,15 @@ final readonly class AssignAppRole
             throw AppForbidden::notAppAdmin();
         }
 
-        if (! $manifest->hasRole($role)) {
-            throw ValidationException::withMessages(['role' => "The app does not declare the role \"{$role}\": add it under \"roles\" in app.config.json and build again."]);
-        }
+        $refusal = match (true) {
+            ! $manifest->hasRole($role) => AppRoleRefusal::UndeclaredRole,
+            $holder->email !== null && ! CompanyEmail::matches($holder->email) => AppRoleRefusal::OutsideEmail,
+            $holder->groupId !== null && ! Group::query()->whereKey($holder->groupId)->exists() => AppRoleRefusal::UnknownGroup,
+            default => null,
+        };
 
-        if ($holder->email !== null && ! CompanyEmail::matches($holder->email)) {
-            throw ValidationException::withMessages(['email' => 'Roles go only to emails of '.implode(', ', CompanyEmail::domains()).'.']);
-        }
-
-        if ($holder->groupId !== null && ! Group::query()->whereKey($holder->groupId)->exists()) {
-            throw ValidationException::withMessages(['groupId' => "There is no group {$holder->groupId}."]);
+        if ($refusal !== null) {
+            throw InvalidAppRoleAssignment::because($refusal);
         }
 
         // firstOrCreate falls back to createOrFirst: two admins assigning at once meet at the unique index.

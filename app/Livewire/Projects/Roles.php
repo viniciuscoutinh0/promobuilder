@@ -10,6 +10,8 @@ use App\Data\Apps\AppManifestData;
 use App\Data\Apps\AppRoleHolderData;
 use App\Data\Apps\AppRoleScopeData;
 use App\Enums\AppEnvironment;
+use App\Enums\AppRoleRefusal;
+use App\Exceptions\Apps\InvalidAppRoleAssignment;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppRoleAssignment;
 use App\Models\Group;
@@ -17,12 +19,10 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
 use App\Queries\Apps\AppRolesQuery;
-use App\Rules\CompanyEmail;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -121,23 +121,19 @@ final class Roles extends Component
             'holder' => ['required', 'in:email,group'],
             'email' => ['required_if:holder,email', 'nullable', 'string', 'max:255'],
             'groupId' => ['required_if:holder,group', 'nullable', 'integer'],
-            'scopeKey' => ['required_with:scopeValue', 'nullable', 'string', 'regex:/^[a-z][a-z0-9_]{0,62}$/'],
-            'scopeValue' => ['required_with:scopeKey', 'nullable', 'string', 'max:'.AppRoleScopeData::MAX_VALUE],
-        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo', 'scopeKey' => 'campo', 'scopeValue' => 'valor']);
+            'scopeValue' => ['required_with:scopeKey', 'nullable', 'string'],
+        ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo', 'scopeValue' => 'valor']);
 
         $holder = $this->holder === 'group' ? AppRoleHolderData::group((int) $this->groupId) : AppRoleHolderData::email($this->email);
 
-        $scope = $this->scopeKey === '' ? null : AppRoleScopeData::fromInput([$this->scopeKey => $this->scopeValue]);
-
         try {
+            $scope = $this->scopeKey === '' ? null : AppRoleScopeData::fromInput([$this->scopeKey => $this->scopeValue]);
             $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder, $scope);
-        } catch (ValidationException $exception) {
-            // The action speaks to the app's code; here the owner reads it.
-            throw ValidationException::withMessages(array_map(fn (string $field): string => match ($field) {
-                'email' => 'Só e-mails de '.implode(', ', CompanyEmail::domains()).'.',
-                'groupId' => 'Esse grupo não existe mais.',
-                default => 'A versão de '.$this->selectedEnvironment()->label().' não declara esse papel.',
-            }, array_combine(array_keys($exception->errors()), array_keys($exception->errors()))));
+        } catch (InvalidAppRoleAssignment $refused) {
+            $field = $refused->refusal === AppRoleRefusal::InvalidScope ? 'scopeKey' : $refused->refusal->field();
+            $this->addError($field, $refused->refusal->label());
+
+            return;
         }
 
         $this->reset('email', 'groupId', 'scopeKey', 'scopeValue');

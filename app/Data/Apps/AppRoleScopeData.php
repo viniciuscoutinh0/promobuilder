@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Data\Apps;
 
+use App\Enums\AppRoleRefusal;
+use App\Exceptions\Apps\InvalidAppRoleAssignment;
 use App\Services\AppData\AppSchemaRules;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Values an assignment limits its role to, as {"setor": "Compras"} (ADR 0013). Stored as canonical
@@ -26,7 +27,7 @@ final readonly class AppRoleScopeData
     private function __construct(public array $values) {}
 
     /**
-     * @throws ValidationException When it is not a small map of texts.
+     * @throws InvalidAppRoleAssignment When it is not a small map of short texts.
      */
     public static function fromInput(mixed $scope): ?self
     {
@@ -35,12 +36,12 @@ final readonly class AppRoleScopeData
         }
 
         if (! is_array($scope) || array_is_list($scope) || count($scope) > self::MAX_KEYS) {
-            throw ValidationException::withMessages(['scope' => 'The scope is an object of up to '.self::MAX_KEYS.' keys, as {"setor": "Compras"}.']);
+            throw InvalidAppRoleAssignment::because(AppRoleRefusal::InvalidScope);
         }
 
         foreach ($scope as $key => $value) {
             if (! AppSchemaRules::isValidName((string) $key) || ! is_string($value) || trim($value) === '' || mb_strlen($value) > self::MAX_VALUE) {
-                throw ValidationException::withMessages(['scope' => 'Each scope key is a lowercase name and each value a text of up to '.self::MAX_VALUE.' characters.']);
+                throw InvalidAppRoleAssignment::because(AppRoleRefusal::InvalidScope);
             }
         }
 
@@ -49,7 +50,7 @@ final readonly class AppRoleScopeData
         $parsed = new self(array_map(trim(...), $scope));
 
         if (mb_strlen((string) self::encode($parsed)) > self::MAX_STORED) {
-            throw ValidationException::withMessages(['scope' => 'The scope is too long: keep keys and values short ('.self::MAX_STORED.' characters in all).']);
+            throw InvalidAppRoleAssignment::because(AppRoleRefusal::InvalidScope);
         }
 
         return $parsed;

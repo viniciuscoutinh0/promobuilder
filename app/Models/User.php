@@ -21,10 +21,30 @@ final class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, MatchesEmail, Notifiable;
 
+    /**
+     * What the apps know of the signed-in person (pb.user.me() and user.<field> in table rules),
+     * field => column; the profile part comes from Entra (ADR 0013).
+     */
+    public const array APP_PROFILE = [
+        'email' => 'email',
+        'department' => 'department',
+        'jobTitle' => 'job_title',
+        'office' => 'office_location',
+        'managerEmail' => 'manager_email',
+    ];
+
     /** A new person starts with no nakanos until something grants them (ADR 0010). */
     protected $attributes = [
         'nakanos' => 0,
     ];
+
+    /**
+     * @return array<string, ?string> field => value, as APP_PROFILE names them
+     */
+    public function appProfile(): array
+    {
+        return array_map(fn (string $column): ?string => $this->getAttribute($column), self::APP_PROFILE);
+    }
 
     /**
      * @return BelongsToMany<Group, $this>
