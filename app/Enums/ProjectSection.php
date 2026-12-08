@@ -12,6 +12,7 @@ enum ProjectSection: string
     case Skills = 'habilidades';
     case CompanyData = 'dados';
     case Database = 'banco';
+    case Emails = 'emails';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum ProjectSection: string
             self::Database => 'Banco',
             self::Skills => 'Habilidades',
             self::CompanyData => 'Dados da empresa',
+            self::Emails => 'E-mails',
         };
     }
 
@@ -28,6 +30,7 @@ enum ProjectSection: string
             self::Database => 'circle-stack',
             self::Skills => 'sparkles',
             self::CompanyData => 'building-office-2',
+            self::Emails => 'envelope',
         };
     }
 }

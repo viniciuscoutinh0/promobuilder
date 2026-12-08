@@ -162,6 +162,9 @@
             <div class="h-full overflow-y-auto" x-show="section === '{{ App\Enums\ProjectSection::CompanyData->value }}'" x-cloak>
                 <livewire:projects.data-access :project="$project" lazy />
             </div>
+            <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
+                <livewire:projects.emails :project="$project" lazy />
+            </div>
             @if ($this->canSeeData)
                 <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Database->value }}'" x-cloak>
                     <livewire:projects.database :project="$project" lazy />

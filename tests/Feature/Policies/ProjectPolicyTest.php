@@ -55,6 +55,15 @@ it('lets only the owner request company data for a project', function (): void {
         ->and(User::factory()->admin()->create()->can('requestData', $project))->toBeFalse();
 });
 
+it('lets only the owner turn the app emails on and off', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+
+    expect($project->owner->can('manageEmails', $project))->toBeTrue()
+        ->and($editor->can('manageEmails', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('manageEmails', $project))->toBeFalse();
+});
+
 it('lets owners and editors publish but not viewers or admins outside the project', function (): void {
     $project = Project::factory()->create();
     $editor = ProjectMember::factory()->for($project)->create()->user;
