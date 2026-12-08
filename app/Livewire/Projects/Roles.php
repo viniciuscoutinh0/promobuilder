@@ -15,10 +15,12 @@ use App\Models\Group;
 use App\Models\Project;
 use App\Models\User;
 use App\Queries\Apps\AppRolesQuery;
+use App\Rules\CompanyEmail;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -53,8 +55,19 @@ final class Roles extends Component
 
     public function updatedEnvironment(): void
     {
+        $this->environment = $this->selectedEnvironment()->value;
+        $this->reset('role');
         $this->resetErrorBag();
-        unset($this->manifest, $this->roles, $this->inactive);
+        unset($this->manifest, $this->roles, $this->inactive, $this->served);
+    }
+
+    /**
+     * Whether the environment serves a version yet (a build in the preview, a publish in production).
+     */
+    #[Computed]
+    public function served(): bool
+    {
+        return $this->selectedEnvironment()->host()->servedVersion($this->project)->exists();
     }
 
     #[Computed]
@@ -104,7 +117,17 @@ final class Roles extends Component
         ], attributes: ['role' => 'papel', 'email' => 'e-mail', 'groupId' => 'grupo']);
 
         $holder = $this->holder === 'group' ? AppRoleHolderData::group((int) $this->groupId) : AppRoleHolderData::email($this->email);
-        $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder);
+
+        try {
+            $assign->handle($this->project, $this->selectedEnvironment(), $this->manifest, $this->owner(), $this->role, $holder);
+        } catch (ValidationException $exception) {
+            // The action speaks to the app's code; here the owner reads it.
+            throw ValidationException::withMessages(array_map(fn (string $field): string => match ($field) {
+                'email' => 'Só e-mails de '.implode(', ', CompanyEmail::domains()).'.',
+                'groupId' => 'Esse grupo não existe mais.',
+                default => 'A versão de '.$this->selectedEnvironment()->label().' não declara esse papel.',
+            }, array_combine(array_keys($exception->errors()), array_keys($exception->errors()))));
+        }
 
         $this->reset('email', 'groupId');
         unset($this->roles);
@@ -129,7 +152,7 @@ final class Roles extends Component
         return view('livewire.projects.roles', ['environments' => AppEnvironment::cases()]);
     }
 
-    private function selectedEnvironment(): AppEnvironment
+    public function selectedEnvironment(): AppEnvironment
     {
         return AppEnvironment::tryFrom($this->environment) ?? AppEnvironment::Preview;
     }

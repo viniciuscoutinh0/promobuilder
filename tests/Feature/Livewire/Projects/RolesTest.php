@@ -76,7 +76,7 @@ it('says why an email cannot get a role', function (): void {
         ->set('holder', 'email')
         ->set('email', 'ana@gmail.com')
         ->call('assign')
-        ->assertHasErrors('email');
+        ->assertHasErrors(['email' => 'Só e-mails de promofarma.com.br.']);
 
     expect(AppRoleAssignment::query()->count())->toBe(0);
 });
@@ -89,4 +89,36 @@ it('keeps showing the assignments of a role the app no longer declares', functio
         ->assertSee('gestor')
         ->assertSee('bia@promofarma.com.br')
         ->assertSee('Fora do app.config.json');
+});
+
+it('shows the group picker once the owner chooses a group', function (): void {
+    $project = projectWithRoles();
+    Group::factory()->create(['name' => 'Financeiro']);
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->assertDontSee('Escolha o grupo')
+        ->set('holder', 'group')
+        ->assertSee('Escolha o grupo');
+});
+
+it('falls back to the preview for an unknown environment and forgets the role picked in the other one', function (): void {
+    $project = projectWithRoles();
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->set('role', 'aprovador')
+        ->set('environment', 'x')
+        ->assertOk()
+        ->assertSet('environment', 'preview')
+        ->assertSet('role', '');
+});
+
+it('says the app is not published instead of listing production roles as dropped', function (): void {
+    $project = projectWithRoles();
+    $project->update(['published_version_id' => null]);
+    AppRoleAssignment::factory()->for($project)->create(['environment' => AppEnvironment::Production, 'role' => 'aprovador', 'email' => 'ana@promofarma.com.br']);
+
+    Livewire::actingAs($project->owner)->test(Roles::class, ['project' => $project])
+        ->set('environment', AppEnvironment::Production->value)
+        ->assertSee('Nenhuma versão em Produção ainda.')
+        ->assertDontSee('Fora do app.config.json');
 });

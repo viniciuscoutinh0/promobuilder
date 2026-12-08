@@ -12,7 +12,11 @@
             </flux:radio.group>
         </div>
 
-        @if (count($this->roles) === 1)
+        @if (! $this->served)
+            <flux:callout icon="information-circle" heading="Nenhuma versão em {{ $this->selectedEnvironment()->label() }} ainda.">
+                <flux:callout.text>Os papéis aparecem aqui depois do primeiro build ou da primeira publicação. As atribuições já feitas continuam guardadas.</flux:callout.text>
+            </flux:callout>
+        @elseif (count($this->roles) === 1)
             <flux:callout icon="information-circle" heading="O app ainda não declara papéis.">
                 <flux:callout.text>Peça ao agente algo como "só o TI aprova as solicitações": ele cria os papéis no app.config.json e a tela de permissões do app.</flux:callout.text>
             </flux:callout>
@@ -21,7 +25,7 @@
         <flux:card body="inset" variant="soft">
             <flux:card.header>
                 <flux:card.heading>Papéis do app</flux:card.heading>
-                <flux:card.subheading>Valem só em {{ App\Enums\AppEnvironment::from($environment)->label() }}. Ter um papel não dá acesso ao app: isso é o Acesso ao app do projeto.</flux:card.subheading>
+                <flux:card.subheading>Valem só em {{ $this->selectedEnvironment()->label() }}. Ter um papel não dá acesso ao app: isso é o Acesso ao app do projeto.</flux:card.subheading>
             </flux:card.header>
             <flux:card.body>
                 <flux:table bleed>
@@ -38,17 +42,17 @@
                                 </flux:table.cell>
                                 <flux:table.cell>
                                     <div class="flex flex-wrap gap-2">
-                                        @forelse ($item['holders'] as $holder)
-                                            <flux:badge size="sm" :color="$holder['canOpen'] ? 'zinc' : 'amber'" wire:key="holder-{{ $item['name'] }}-{{ $holder['email'] ?? 'g'.$holder['groupId'] }}">
-                                                {{ $holder['groupName'] ? 'Grupo '.$holder['groupName'] : $holder['email'] }}
-                                                @if ($holder['owner'])
+                                        @forelse ($item['holders'] as $roleHolder)
+                                            <flux:badge size="sm" :color="$roleHolder['canOpen'] ? 'zinc' : 'amber'" wire:key="holder-{{ $item['name'] }}-{{ $roleHolder['owner'] ? 'owner' : ($roleHolder['email'] ?? 'g'.$roleHolder['groupId']) }}">
+                                                {{ $roleHolder['groupName'] ? 'Grupo '.$roleHolder['groupName'] : $roleHolder['email'] }}
+                                                @if ($roleHolder['owner'])
                                                     <span class="ms-1 opacity-70">(dono)</span>
-                                                @elseif (! $holder['canOpen'])
+                                                @elseif (! $roleHolder['canOpen'])
                                                     <span class="ms-1">· não pode abrir o app</span>
                                                 @endif
-                                                @unless ($holder['owner'])
-                                                    <flux:badge.close wire:click="revoke('{{ $item['name'] }}', @js($holder['email']), @js($holder['groupId']))"
-                                                        aria-label="Tirar o papel {{ $item['name'] }} de {{ $holder['groupName'] ?? $holder['email'] }}" />
+                                                @unless ($roleHolder['owner'])
+                                                    <flux:badge.close wire:click="revoke('{{ $item['name'] }}', @js($roleHolder['email']), @js($roleHolder['groupId']))"
+                                                        aria-label="Tirar o papel {{ $item['name'] }} de {{ $roleHolder['groupName'] ?? $roleHolder['email'] }}" />
                                                 @endunless
                                             </flux:badge>
                                         @empty
@@ -96,7 +100,7 @@
             </form>
         </flux:card>
 
-        @if ($this->inactive->isNotEmpty())
+        @if ($this->served && $this->inactive->isNotEmpty())
             <flux:card variant="soft" class="space-y-2">
                 <flux:heading size="sm" level="3">Fora do app.config.json</flux:heading>
                 <flux:text size="sm">Papéis que a versão atual não declara. As atribuições ficam guardadas e voltam a valer se o papel voltar.</flux:text>
