@@ -16,7 +16,7 @@ function Inset({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="inset"
       className={cn(
-        "rounded-[calc(var(--radius-lg)+--spacing(1))] bg-muted p-1 text-sm text-card-foreground ring-1 ring-foreground/10",
+        "rounded-[calc(var(--radius-lg)+--spacing(1))] bg-muted p-1 text-sm text-card-foreground ring-1 ring-foreground/10 dark:ring-foreground/15",
         className
       )}
       {...props}
@@ -29,7 +29,7 @@ function InsetPanel({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="inset-panel"
       className={cn(
-        "flex flex-col divide-y overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10",
+        "flex flex-col divide-y overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 dark:ring-foreground/15",
         className
       )}
       {...props}
