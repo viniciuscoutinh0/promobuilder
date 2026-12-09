@@ -6,8 +6,11 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const SOURCE = /\.(?:ts|tsx)$/;
-// The SDK call with a literal name, optionally typed: pb.api.query<Row>("vendas", ...).
-const CALL = /\bpb\s*\.\s*api\s*\.\s*(query|dataset)\s*(?:<[^>()]*>)?\s*\(\s*(["'`])([^"'`$]+)\2/g;
+// The SDK call with a literal name, optionally typed: pb.api.query<Array<Row>>("vendas", ...).
+const CALL = /\bpb\s*\.\s*api\s*\.\s*(query|dataset)\s*(?:<(?:[^<>()]|<[^<>()]*>)*>)?\s*\(\s*(["'`])([^"'`$]+)\2/g;
+// Comments, so a commented-out call never fails the build. Good enough for code: a "//" inside a
+// string on the same line as a call could hide it, and the gateway still refuses it at runtime.
+const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:"'`\\])\/\/[^\n]*/g;
 const MAX_FILES = 2000;
 const MAX_FILE_BYTES = 1_000_000;
 
@@ -36,7 +39,8 @@ export async function readDataSources(directory, skip = []) {
   }
   for (const file of (await sourceFiles(src)).slice(0, MAX_FILES)) {
     if (skipped.has(file) || (await lstat(file)).size > MAX_FILE_BYTES) continue;
-    for (const match of (await readFile(file, "utf8")).matchAll(CALL)) sources[match[1]].add(match[3]);
+    const code = (await readFile(file, "utf8")).replace(COMMENTS, "$1");
+    for (const match of code.matchAll(CALL)) sources[match[1]].add(match[3]);
   }
   return { queries: [...sources.query].sort(), datasets: [...sources.dataset].sort() };
 }

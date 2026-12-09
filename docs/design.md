@@ -250,7 +250,9 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O roteiro é o `SPEC.md` com as seções Objetivo, Público e reunião, Roteiro, Dados, Fora do escopo e Decisões assumidas. O botão do rascunho diz "Aprovar e gerar apresentação".
   - A estrutura do `deck.ts` é validada por um teste da plataforma (`src/deck/validate.test.ts` e as regras em `src/deck/validate.ts`). Ele roda com os testes do projeto no checker, e o builder sempre usa a cópia da plataforma desses dois arquivos. Um erro de validação aparece como falha de testes, com uma linha por problema.
   - As consultas e datasets que o código do deck nomeia são lidos pelo builder e conferidos pela plataforma contra os aprovados para o projeto. Uma fonte não aprovada falha o build como erro de código.
-  - O menu Mais de um deck não tem E-mails nem Papéis.
+  - O menu Mais de um deck não tem E-mails nem Papéis, e as permissões `manageEmails` e `manageAppRoles` são sempre negadas para um deck.
+  - A varredura das fontes de dados ignora comentários e os arquivos da plataforma. Um nome montado em tempo de execução não é visto e continua barrado pelo gateway.
+  - Um caso de eval pode ter `kind: deck`. A eval mede só o código do agente: fora de `src/deck/`, de `src/components/ui/` e dos arquivos que o builder sempre substitui.
 
 ### Autenticação e autorização
 

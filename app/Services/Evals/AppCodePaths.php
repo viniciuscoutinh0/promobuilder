@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Evals;
 
+use App\Services\Builder\BuilderContract;
+
 /**
- * What the eval measures in an app's files: which are tests, and which code the agent owns (src/,
- * minus the shadcn components the template ships in src/components/ui/).
+ * What the eval measures in a project's files: which are tests, and which code the agent owns (src/,
+ * minus the shadcn components the template ships in src/components/ui/, the slide layouts and
+ * presenter of a presentation in src/deck/, and the files the builder always replaces).
  */
 final readonly class AppCodePaths
 {
@@ -22,7 +25,10 @@ final readonly class AppCodePaths
 
     public static function isAgentOwned(string $path): bool
     {
-        return str_starts_with($path, 'src/') && ! str_starts_with($path, 'src/components/ui/');
+        return str_starts_with($path, 'src/')
+            && ! str_starts_with($path, 'src/components/ui/')
+            && ! str_starts_with($path, 'src/deck/')
+            && ! in_array($path, BuilderContract::platformFiles(), true);
     }
 
     /**
@@ -32,6 +38,6 @@ final readonly class AppCodePaths
      */
     public static function countTests(array $paths): int
     {
-        return count(array_filter($paths, fn (string $path): bool => str_starts_with($path, 'src/') && self::isTest($path)));
+        return count(array_filter($paths, fn (string $path): bool => self::isAgentOwned($path) && self::isTest($path)));
     }
 }

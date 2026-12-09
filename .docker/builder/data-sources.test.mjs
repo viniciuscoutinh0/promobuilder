@@ -18,13 +18,13 @@ async function project(files) {
 test("lists the company queries and datasets the code names, once each", async () => {
   const directory = await project({
     "src/data/vendas.ts": 'const a = await pb.api.query<Venda>("vendas_por_semana", { mes });\nconst b = await pb.api.query(\'vendas_por_semana\');',
-    "src/data/lojas.tsx": "pb.api.dataset<Loja>(`lojas`).list()",
+    "src/data/lojas.tsx": "pb.api.dataset<Loja>(`lojas`).list()\n// pb.api.query(\"commented_out\")\n/* pb.api.dataset(\"old\") */\nconst url = \"https://x\"; pb.api.query<Array<Row>>(\"nested_type\")",
     "src/data/notes.md": 'pb.api.query("ignored")',
     "db/queries/x.ts": 'pb.api.query("outside_src")',
     "src/lib/promobuilder.ts": '// const { data } = await pb.api.query<Row>("example_in_a_comment")',
   });
   try {
-    assert.deepEqual(await readDataSources(directory, ["src/lib/promobuilder.ts"]), { queries: ["vendas_por_semana"], datasets: ["lojas"] });
+    assert.deepEqual(await readDataSources(directory, ["src/lib/promobuilder.ts"]), { queries: ["nested_type", "vendas_por_semana"], datasets: ["lojas"] });
   } finally {
     await rm(directory, { recursive: true });
   }

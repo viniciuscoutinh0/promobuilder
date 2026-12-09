@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\AppAccess;
 use App\Enums\AppEnvironment;
+use App\Enums\ProjectKind;
 use App\Enums\ProjectRole;
 use App\Models\Project;
 use App\Models\User;
@@ -47,7 +48,8 @@ final class ProjectPolicy
      */
     public function manageEmails(User $user, Project $project): bool
     {
-        return $this->isOwner($user, $project);
+        // A presentation sends no emails (docs/design.md, "Modo apresentação").
+        return $project->kind === ProjectKind::App && $this->isOwner($user, $project);
     }
 
     /**
@@ -79,7 +81,8 @@ final class ProjectPolicy
      */
     public function manageAppRoles(User $user, Project $project): bool
     {
-        return $this->isOwner($user, $project);
+        // A presentation has no app roles (docs/design.md, "Modo apresentação").
+        return $project->kind === ProjectKind::App && $this->isOwner($user, $project);
     }
 
     /**

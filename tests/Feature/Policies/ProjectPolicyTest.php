@@ -166,3 +166,10 @@ it('lets only the owner choose whom the project is shared with', function (): vo
         ->and($editor->can('manageMembers', $project))->toBeFalse()
         ->and(User::factory()->admin()->create()->can('manageMembers', $project))->toBeFalse();
 });
+
+it('lets nobody manage the emails or app roles of a presentation', function (): void {
+    $deck = Project::factory()->deck()->create();
+
+    expect($deck->owner->can('manageEmails', $deck))->toBeFalse()
+        ->and($deck->owner->can('manageAppRoles', $deck))->toBeFalse();
+});

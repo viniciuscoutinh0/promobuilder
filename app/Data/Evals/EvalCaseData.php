@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Data\Evals;
 
+use App\Enums\ProjectKind;
 use App\Exceptions\Evals\InvalidEvalCase;
 
 /**
@@ -37,6 +38,8 @@ final readonly class EvalCaseData
         public bool $emails = false,
         public array $expectConfig = [],
         public array $expectAbsent = [],
+        /** The kind of project the case creates (ADR 0014). */
+        public ProjectKind $kind = ProjectKind::App,
     ) {}
 
     public static function fromArray(string $slug, mixed $data): self
@@ -60,6 +63,11 @@ final readonly class EvalCaseData
             throw InvalidEvalCase::for($slug, '"expect" must be a mapping.');
         }
 
+        $kind = ProjectKind::tryFrom(is_string($data['kind'] ?? null) ? $data['kind'] : '');
+        if (array_key_exists('kind', $data) && $kind === null) {
+            throw InvalidEvalCase::for($slug, '"kind" must be one of: '.implode(', ', array_column(ProjectKind::cases(), 'value')).'.');
+        }
+
         return new self(
             $slug,
             $name,
@@ -73,6 +81,7 @@ final readonly class EvalCaseData
             ($data['emails'] ?? false) === true,
             self::texts($slug, 'expect.config', $expect['config'] ?? []),
             self::patterns($slug, self::texts($slug, 'expect.absent', $expect['absent'] ?? [])),
+            $kind ?? ProjectKind::App,
         );
     }
 
