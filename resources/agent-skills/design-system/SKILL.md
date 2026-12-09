@@ -17,13 +17,24 @@ Use only the theme classes of shadcn (`bg-background`, `bg-card`, `text-foregrou
 2. **Solid fill** (fixed in both themes): `bg-pf-marca`, `bg-pf-marca-strong` (hover), `bg-pf-ok-fill`, `bg-pf-roxo-fill`. The text on top of any of them is always `text-pf-sobre-fill`.
 3. **Pair that inverts together**: `bg-pf-fill-forte` with `text-pf-fill-forte-texto` (near black with white text in the light theme, the opposite in the dark one). Never use `pf-ink` as a background.
 
-Status boxes and badges use a tinted background, a stronger border and the text color of the same family: success `bg-pf-green-bg border-pf-green-line text-pf-green-strong`, warning `bg-pf-amber-bg border-pf-amber-line text-pf-amber-texto`, error `bg-pf-danger-bg border-pf-danger-line text-pf-danger-texto`, brand `bg-pf-brand-tint border-pf-brand-line text-pf-brand`. Status dots (`bg-pf-dot-ok`, `bg-pf-dot-warn`, `bg-pf-dot-erro`) are saturated and fixed. Charts use `var(--chart-1)` to `var(--chart-5)`.
+Status boxes and badges use a tinted background, a stronger border and the text color of the same family: success `bg-pf-green-bg border-pf-green-line text-pf-green-strong`, warning `bg-pf-amber-bg border-pf-amber-line text-pf-amber-texto`, error `bg-pf-danger-bg border-pf-danger-line text-pf-danger-texto`, brand `bg-pf-brand-tint border-pf-brand-line text-pf-brand`. Status dots (`bg-pf-dot-ok`, `bg-pf-dot-warn`, `bg-pf-dot-erro`) are saturated and fixed. Info and categories follow the same recipe with their `-texto` color: `bg-pf-blue-bg text-pf-blue-texto`, `bg-pf-teal-bg text-pf-teal-texto`, `bg-pf-roxo-bg border-pf-roxo-line text-pf-roxo`, `bg-pf-rosa-bg text-pf-rosa-texto`, `bg-pf-marrom-bg text-pf-marrom-texto`. Charts use `var(--chart-1)` to `var(--chart-5)`.
+
+Contrast: small text (`text-sm`, `text-xs`) needs the darker variant. `text-pf-green`, `text-pf-amber`, `text-pf-blue`, `text-pf-teal` and `text-pf-ink-3` are for icons, large numbers and headings only; small text uses `-strong`/`-texto` or `text-muted-foreground`. Secondary text is `text-muted-foreground`, never lighter.
 
 ## Type, spacing, shape
 - Fonts are set: Geist for text and headings (still put `font-heading` on page titles and section headings; dialog and empty-state titles already have it), Geist Mono for code (`font-mono`). Never load other fonts.
 - The design system has no type scale: use Tailwind's (`text-sm` body, `text-xs` captions, `text-lg`/`text-2xl` headings, `text-3xl` for a KPI number).
 - Spacing follows the 4px grid of the tokens: only `1, 2, 3, 4, 6, 8, 12, 16` steps (`p-4`, `gap-6`, `space-y-8`...). No arbitrary values like `p-[10px]`.
-- Radius comes from the components and the tokens: 4px small items (`rounded-sm`), 6px controls (`rounded-md`), 8px cards and dialogs (`rounded-lg`/`rounded-xl`), pills (`rounded-full`). No arbitrary radius like `rounded-[10px]`. Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
+- Radius comes from the components and the tokens: 4px small items (`rounded-sm`), 6px controls (`rounded-md`), 8px cards and dialogs (`rounded-lg`/`rounded-xl`), pills (`rounded-full`). No arbitrary radius like `rounded-[10px]`. A frame around a rounded child adds its padding to the radius (the `Inset` does it).
+- Shadows come from the tokens through the normal utilities: `shadow-xs`/`shadow-sm` resting, `shadow-md` raised, `shadow-lg` floating (popover, dialog). Never write a shadow value or a colored glow.
+- Icons: lucide only, outline, default stroke. `size-4` inside buttons, inputs and text, `size-5` alone in a header or a KPI, `size-6` in an empty state. Color an icon with the text color of its meaning (`text-muted-foreground` by default); never mix stroke widths or fill a lucide icon.
+
+## Motion
+Motion explains a change; it never decorates. Use the template's defaults: every `transition` already runs 150ms with a strong ease-out (`--duration-quick`, `--ease-out`), buttons give under the press, dialogs, popovers and toasts animate themselves.
+- Animate only `opacity`, `transform`/`scale`, colors and shadows (`transition-colors`, `transition-opacity`, `transition-transform`). Never `transition-all`, never animate width, height, top or margins.
+- Durations: `duration-150` feedback and hover, `duration-200`/`duration-300` for something that opens or moves. Exits faster than entrances. No bounce, no infinite loops other than the Spinner and the Skeleton.
+- Hover never moves the element (no lift); change its color or shadow.
+- `prefers-reduced-motion` is handled in `index.css`; do not add animations that bypass it with JavaScript.
 
 ## Themes
 Apps are light (`claro`), whatever the system prefers. Never add a dark theme unless the person asks for one. Even then, never follow the system: dark (`escuro`) applies only when the person picks it, so always ship it with `ThemeToggle`, usually in the header:
