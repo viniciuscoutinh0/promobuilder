@@ -17,13 +17,25 @@ Use only the theme classes of shadcn (`bg-background`, `bg-card`, `text-foregrou
 2. **Solid fill** (fixed in both themes): `bg-pf-marca`, `bg-pf-marca-strong` (hover), `bg-pf-ok-fill`, `bg-pf-roxo-fill`. The text on top of any of them is always `text-pf-sobre-fill`.
 3. **Pair that inverts together**: `bg-pf-fill-forte` with `text-pf-fill-forte-texto` (near black with white text in the light theme, the opposite in the dark one). Never use `pf-ink` as a background.
 
-Status boxes and badges use a tinted background, a stronger border and the text color of the same family: success `bg-pf-green-bg border-pf-green-line text-pf-green-strong`, warning `bg-pf-amber-bg border-pf-amber-line text-pf-amber-texto`, error `bg-pf-danger-bg border-pf-danger-line text-pf-danger-texto`, brand `bg-pf-brand-tint border-pf-brand-line text-pf-brand`. Status dots (`bg-pf-dot-ok`, `bg-pf-dot-warn`, `bg-pf-dot-erro`) are saturated and fixed. Charts use `var(--chart-1)` to `var(--chart-5)`.
+Status boxes and badges use a tinted background, a stronger border and the text color of the same family: success `bg-pf-green-bg border-pf-green-line text-pf-green-strong`, warning `bg-pf-amber-bg border-pf-amber-line text-pf-amber-texto`, error `bg-pf-danger-bg border-pf-danger-line text-pf-danger-texto`, brand `bg-pf-brand-tint border-pf-brand-line text-pf-brand`. Status dots (`bg-pf-dot-ok`, `bg-pf-dot-warn`, `bg-pf-dot-erro`) are saturated and fixed. Info and categories follow the same recipe with their `-texto` color: `bg-pf-blue-bg text-pf-blue-texto`, `bg-pf-teal-bg text-pf-teal-texto`, `bg-pf-roxo-bg border-pf-roxo-line text-pf-roxo`, `bg-pf-rosa-bg text-pf-rosa-texto`, `bg-pf-marrom-bg text-pf-marrom-texto`. Charts use `var(--chart-1)` to `var(--chart-5)`.
+
+Contrast: small text (`text-sm`, `text-xs`) needs the darker variant. `text-pf-green`, `text-pf-amber`, `text-pf-blue`, `text-pf-teal` and `text-pf-ink-3` are for icons, large numbers and headings only; small text uses `-strong`/`-texto` or `text-muted-foreground`. Secondary text is `text-muted-foreground`, never lighter.
 
 ## Type, spacing, shape
-- Fonts are set: IBM Plex Sans for text, Space Grotesk for headings (put `font-heading` on page titles and section headings; dialog and empty-state titles already have it), IBM Plex Mono for code (`font-mono`). Never load other fonts.
+- Fonts are set: Geist for text and headings (still put `font-heading` on page titles and section headings; dialog and empty-state titles already have it), Geist Mono for code (`font-mono`). Never load other fonts.
 - The design system has no type scale: use Tailwind's (`text-sm` body, `text-xs` captions, `text-lg`/`text-2xl` headings, `text-3xl` for a KPI number).
 - Spacing follows the 4px grid of the tokens: only `1, 2, 3, 4, 6, 8, 12, 16` steps (`p-4`, `gap-6`, `space-y-8`...). No arbitrary values like `p-[10px]`.
-- Radius comes from the components (`rounded-md` controls, `rounded-xl` cards). Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
+- Radius comes from the components and the tokens: 4px small items (`rounded-sm`), 6px controls (`rounded-md`), 8px cards and dialogs (`rounded-lg`/`rounded-xl`), pills (`rounded-full`). No arbitrary radius like `rounded-[10px]`. A frame around a rounded child adds its padding to the radius (the `Inset` does it).
+- Shadows come from the tokens through the normal utilities: `shadow-xs`/`shadow-sm` resting, `shadow-md` raised, `shadow-lg` floating (popover, dialog). Never write a shadow value or a colored glow.
+- An icon or a button inside a field (search, clear, unit) uses `InputGroup` with `InputGroupAddon` and `InputGroupInput` (`InputGroupButton` for a clear button), never an absolutely positioned icon over an `Input`: the group centers them.
+- Icons: lucide only, outline, default stroke. `size-4` inside buttons, inputs and text, `size-5` alone in a header or a KPI, `size-6` in an empty state. Color an icon with the text color of its meaning (`text-muted-foreground` by default); never mix stroke widths or fill a lucide icon.
+
+## Motion
+Motion explains a change; it never decorates. Use the template's defaults: every `transition` already runs 150ms with a strong `ease-out`, buttons give under the press (only when the system allows motion), dialogs, popovers and toasts animate themselves.
+- Animate only `opacity`, `transform`/`scale`, colors and shadows (`transition-colors`, `transition-opacity`, `transition-transform`). Never `transition-all`, never animate width, height, top or margins.
+- Durations: `duration-150` feedback and hover, `duration-200`/`duration-300` for something that opens or moves. Exits faster than entrances. No bounce, no infinite loops other than the Spinner and the Skeleton.
+- Hover never moves the element (no lift); change its color or shadow.
+- `prefers-reduced-motion` is handled in `index.css`; do not add animations that bypass it with JavaScript.
 
 ## Themes
 Apps are light (`claro`), whatever the system prefers. Never add a dark theme unless the person asks for one. Even then, never follow the system: dark (`escuro`) applies only when the person picks it, so always ship it with `ThemeToggle`, usually in the header:
@@ -37,10 +49,18 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.
 
 ## Screens
-- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in Cards. Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
+- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in an `Inset` (tables, data) or a `Card` (forms). Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
+- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card fills the panel with `InsetSection`s only (a section always sits inside an `InsetPanel`), with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
+```tsx
+<Inset role="region" aria-label="Produtos"><InsetPanel>
+  <InsetSection className="justify-between md:flex-row md:items-center"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="md:w-64" /></InsetSection>
+  <Table>...</Table>
+  <InsetSection className="items-center justify-between py-3 text-xs text-muted-foreground sm:flex-row">3 produtos <Pagination /></InsetSection>
+</InsetPanel></Inset>
+```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.
 - Numbers and money in pt-BR: `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; dates with date-fns `ptBR`.
-- Mobile first: stack columns below `md`, tables scroll horizontally inside their card.
+- Mobile first: stack columns below `md`, tables scroll horizontally inside their panel.
 
 ## DESIGN.md
 The project root holds `DESIGN.md` with this app's own visual decisions (layout: sidebar or top bar, density, the lucide icon of the app, which color family marks its main concept). Create it on the first change of a new project with those decisions, follow it on every change, and change it only when the person asks for a different look. It never overrides the rules above.

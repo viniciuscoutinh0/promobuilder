@@ -39,19 +39,34 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-xs: var(--pf-radius-xs);
+    --radius-sm: var(--pf-radius-xs);
+    --radius-md: var(--pf-radius-sm);
+    --radius-lg: var(--pf-radius);
+    --radius-xl: var(--pf-radius);
+    --radius-2xl: var(--pf-radius);
+    --radius-3xl: var(--pf-radius);
+    --radius-4xl: var(--pf-radius);
+    --shadow-2xs: var(--pf-shadow-sm);
+    --shadow-xs: var(--pf-shadow-sm);
+    --shadow-sm: var(--pf-shadow-sm);
+    --shadow: var(--pf-shadow);
+    --shadow-md: var(--pf-shadow);
+    --shadow-lg: var(--pf-shadow-pop);
+    --shadow-xl: var(--pf-shadow-pop);
+    --shadow-2xl: var(--pf-shadow-pop);
+    /* Tailwind's built-in ease-out and ease-in-out are too weak to read as motion in UI. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: var(--ease-out);
 }
 
 /*
@@ -66,6 +81,7 @@
     --popover: var(--pf-surface);
     --popover-foreground: var(--pf-ink);
     --primary: var(--pf-marca);
+    --primary-hover: var(--pf-marca-strong);
     --primary-foreground: var(--pf-sobre-fill);
     --secondary: var(--pf-chip-bg);
     --secondary-foreground: var(--pf-ink);
@@ -82,8 +98,7 @@
     --chart-3: var(--pf-teal);
     --chart-4: var(--pf-amber);
     --chart-5: var(--pf-roxo);
-    /* 11px: controls get radius-sm of the tokens, cards (rounded-xl) about 16px. */
-    --radius: var(--pf-radius-sm);
+    --radius: var(--pf-radius);
     --sidebar: var(--pf-surface);
     --sidebar-foreground: var(--pf-ink);
     --sidebar-primary: var(--pf-marca);
@@ -103,5 +118,35 @@
     }
     html {
         @apply font-sans;
+        scrollbar-color: var(--pf-scrollbar) transparent;
+        -webkit-tap-highlight-color: transparent;
+    }
+    ::selection {
+        background-color: var(--pf-brand-tint-hover);
+        color: var(--pf-ink);
+    }
+    input,
+    textarea {
+        caret-color: var(--pf-brand);
+    }
+    td,
+    th {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Reduced motion: animations end at once; spinners and skeletons keep moving because they show that work is running. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    [class*="animate-spin"],
+    [class*="animate-pulse"] {
+        animation-duration: revert !important;
+        animation-iteration-count: revert !important;
     }
 }
