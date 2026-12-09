@@ -1,16 +1,6 @@
 import * as React from "react"
 import { cn } from "cn"
 
-/*
- * Inset: a thin muted bezel around a white panel, for tables and data cards.
- * The panel plays the card: a toolbar section, the table full width, a pagination section.
- * The radii are concentric: frame radius = panel radius (8px) + frame padding (4px).
- *
- * <Inset>
- *   <InsetPanel>
- *     <Table />          a table straight in the panel (it pads its edges and drops the row lines there)
- *     <InsetSection />   or full-width sections divided by a line; tone="muted" for a summary strip
- */
 function Inset({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -24,12 +14,16 @@ function Inset({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+// The panel plays the card: sections and a full-width table share one gutter, so the table's
+// first and last columns line up with the sections' content.
 function InsetPanel({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="inset-panel"
       className={cn(
-        "flex flex-col divide-y overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 dark:ring-foreground/15",
+        "flex flex-col divide-y overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 [--inset-gutter:--spacing(4)] dark:ring-foreground/15",
+        "[&_th]:text-muted-foreground [&_th:first-child]:pl-(--inset-gutter) [&_th:last-child]:pr-(--inset-gutter) [&_thead_tr]:hover:bg-transparent",
+        "[&_td]:py-3 [&_td:first-child]:pl-(--inset-gutter) [&_td:last-child]:pr-(--inset-gutter) [&_tbody_tr]:border-0",
         className
       )}
       {...props}
@@ -46,7 +40,7 @@ function InsetSection({
     <div
       data-slot="inset-section"
       data-tone={tone}
-      className={cn("flex flex-col gap-3 p-4 data-[tone=muted]:bg-pf-chip-bg", className)}
+      className={cn("flex flex-col gap-3 p-(--inset-gutter) data-[tone=muted]:bg-pf-chip-bg", className)}
       {...props}
     />
   )

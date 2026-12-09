@@ -31,7 +31,7 @@ Contrast: small text (`text-sm`, `text-xs`) needs the darker variant. `text-pf-g
 - Icons: lucide only, outline, default stroke. `size-4` inside buttons, inputs and text, `size-5` alone in a header or a KPI, `size-6` in an empty state. Color an icon with the text color of its meaning (`text-muted-foreground` by default); never mix stroke widths or fill a lucide icon.
 
 ## Motion
-Motion explains a change; it never decorates. Use the template's defaults: every `transition` already runs 150ms with a strong ease-out (`--duration-quick`, `--ease-out`), buttons give under the press, dialogs, popovers and toasts animate themselves.
+Motion explains a change; it never decorates. Use the template's defaults: every `transition` already runs 150ms with a strong `ease-out`, buttons give under the press (only when the system allows motion), dialogs, popovers and toasts animate themselves.
 - Animate only `opacity`, `transform`/`scale`, colors and shadows (`transition-colors`, `transition-opacity`, `transition-transform`). Never `transition-all`, never animate width, height, top or margins.
 - Durations: `duration-150` feedback and hover, `duration-200`/`duration-300` for something that opens or moves. Exits faster than entrances. No bounce, no infinite loops other than the Spinner and the Skeleton.
 - Hover never moves the element (no lift); change its color or shadow.

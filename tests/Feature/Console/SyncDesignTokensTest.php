@@ -54,3 +54,28 @@ it('loads the first font of every family of the shipped snapshot in the template
         expect($html)->toContain('family='.str_replace(' ', '+', $font).':');
     }
 });
+
+it('references only tokens of the shipped snapshot in the template and the agent skills', function (): void {
+    $tokens = json_decode(File::get(resource_path('design-tokens/tokens.json')), true);
+    $variables = collect(['color', 'spacing', 'radius', 'shadow'])
+        ->flatMap(fn (string $family): array => array_column($tokens[$family]['tokens'], 'name'))
+        ->merge(array_map(fn (string $family): string => "font-{$family}", array_keys($tokens['type']['families'])));
+    $colors = array_column($tokens['color']['tokens'], 'name');
+
+    $files = collect(File::allFiles(resource_path('project-template/src')))
+        ->merge(File::allFiles(resource_path('agent-skills')))
+        ->reject(fn (SplFileInfo $file): bool => $file->getFilename() === 'design-tokens.css');
+
+    $unknown = $files->flatMap(function (SplFileInfo $file) use ($variables, $colors): array {
+        $contents = File::get($file->getPathname());
+        preg_match_all('/--pf-([a-z0-9-]+)/', $contents, $variableMatches);
+        preg_match_all('/\b[a-z]+-pf-([a-z0-9]+(?:-[a-z0-9]+)*)/', $contents, $classMatches);
+
+        return array_merge(
+            array_map(fn (string $name): string => "{$file->getFilename()}: --pf-{$name}", array_diff($variableMatches[1], $variables->all())),
+            array_map(fn (string $name): string => "{$file->getFilename()}: pf-{$name}", array_diff($classMatches[1], $colors)),
+        );
+    });
+
+    expect($unknown->unique()->values()->all())->toBe([]);
+});

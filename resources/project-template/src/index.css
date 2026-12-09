@@ -45,7 +45,6 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Each step is a token, no multiplier: 4px small items, 6px controls, 8px cards and dialogs, pill badges. */
     --radius-xs: var(--pf-radius-xs);
     --radius-sm: var(--pf-radius-xs);
     --radius-md: var(--pf-radius-sm);
@@ -54,7 +53,6 @@
     --radius-2xl: var(--pf-radius);
     --radius-3xl: var(--pf-radius);
     --radius-4xl: var(--pf-radius-pill);
-    /* Depth from the tokens: every shadow utility follows the theme (denser in the dark one). */
     --shadow-2xs: var(--pf-shadow-sm);
     --shadow-xs: var(--pf-shadow-sm);
     --shadow-sm: var(--pf-shadow-sm);
@@ -63,19 +61,11 @@
     --shadow-lg: var(--pf-shadow-pop);
     --shadow-xl: var(--pf-shadow-pop);
     --shadow-2xl: var(--pf-shadow-pop);
-    /* Motion: the same scale as the PromoBuilder platform. Strong ease-out for arrivals and feedback. */
+    /* Tailwind's built-in ease-out and ease-in-out are too weak to read as motion in UI. */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --default-transition-duration: var(--duration-quick);
+    --default-transition-duration: 150ms;
     --default-transition-timing-function: var(--ease-out);
-}
-
-:root {
-    --duration-micro: 80ms;
-    --duration-quick: 150ms;
-    --duration-fast: 250ms;
-    --duration-medium: 350ms;
-    --scale-press: 0.97;
 }
 
 /*
@@ -106,7 +96,6 @@
     --chart-3: var(--pf-teal);
     --chart-4: var(--pf-amber);
     --chart-5: var(--pf-roxo);
-    /* 8px, the card radius of the tokens (toasts, and calc() offsets in input-group). */
     --radius: var(--pf-radius);
     --sidebar: var(--pf-surface);
     --sidebar-foreground: var(--pf-ink);
@@ -138,7 +127,6 @@
     textarea {
         caret-color: var(--pf-brand);
     }
-    /* Numbers in tables and KPIs line up. */
     td,
     th,
     .tabular-nums {
@@ -146,7 +134,7 @@
     }
 }
 
-/* Reduced motion: no movement, no zoom, no blur; colors and opacity still change so state stays readable. */
+/* Reduced motion: animations end at once; spinners and skeletons keep moving because they show that work is running. */
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -159,8 +147,5 @@
     [class*="animate-pulse"] {
         animation-duration: revert !important;
         animation-iteration-count: revert !important;
-    }
-    [data-slot="button"]:active {
-        scale: none !important;
     }
 }
