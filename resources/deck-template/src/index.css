@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./design-tokens.css";
+
+/* Dark theme: only data-tema="escuro" on <html>, set by src/lib/theme.ts. Apps are light otherwise. */
+@custom-variant dark (&:where([data-tema="escuro"], [data-tema="escuro"] *));
+
+:root[data-tema="escuro"] {
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: var(--pf-font-sans);
+    --font-heading: var(--pf-font-display);
+    --font-mono: var(--pf-font-mono);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-xs: var(--pf-radius-xs);
+    --radius-sm: var(--pf-radius-xs);
+    --radius-md: var(--pf-radius-sm);
+    --radius-lg: var(--pf-radius);
+    --radius-xl: var(--pf-radius);
+    --radius-2xl: var(--pf-radius);
+    --radius-3xl: var(--pf-radius);
+    --radius-4xl: var(--pf-radius);
+    --shadow-2xs: var(--pf-shadow-sm);
+    --shadow-xs: var(--pf-shadow-sm);
+    --shadow-sm: var(--pf-shadow-sm);
+    --shadow: var(--pf-shadow);
+    --shadow-md: var(--pf-shadow);
+    --shadow-lg: var(--pf-shadow-pop);
+    --shadow-xl: var(--pf-shadow-pop);
+    --shadow-2xl: var(--pf-shadow-pop);
+    /* Tailwind's built-in ease-out and ease-in-out are too weak to read as motion in UI. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: var(--ease-out);
+}
+
+/*
+ * shadcn/ui variables on top of the Promofarma tokens. The --pf-* tokens switch theme by
+ * themselves, so no dark block is needed here.
+ */
+:root {
+    --background: var(--pf-bg);
+    --foreground: var(--pf-ink);
+    --card: var(--pf-surface);
+    --card-foreground: var(--pf-ink);
+    --popover: var(--pf-surface);
+    --popover-foreground: var(--pf-ink);
+    --primary: var(--pf-marca);
+    --primary-hover: var(--pf-marca-strong);
+    --primary-foreground: var(--pf-sobre-fill);
+    --secondary: var(--pf-chip-bg);
+    --secondary-foreground: var(--pf-ink);
+    --muted: var(--pf-surface-2);
+    --muted-foreground: var(--pf-muted);
+    --accent: var(--pf-chip-bg);
+    --accent-foreground: var(--pf-ink);
+    --destructive: var(--pf-danger);
+    --border: var(--pf-line);
+    --input: var(--pf-line-input);
+    --ring: var(--pf-brand);
+    --chart-1: var(--pf-brand);
+    --chart-2: var(--pf-blue);
+    --chart-3: var(--pf-teal);
+    --chart-4: var(--pf-amber);
+    --chart-5: var(--pf-roxo);
+    --radius: var(--pf-radius);
+    --sidebar: var(--pf-surface);
+    --sidebar-foreground: var(--pf-ink);
+    --sidebar-primary: var(--pf-marca);
+    --sidebar-primary-foreground: var(--pf-sobre-fill);
+    --sidebar-accent: var(--pf-chip-bg);
+    --sidebar-accent-foreground: var(--pf-ink);
+    --sidebar-border: var(--pf-line);
+    --sidebar-ring: var(--pf-brand);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    html {
+        @apply font-sans;
+        scrollbar-color: var(--pf-scrollbar) transparent;
+        -webkit-tap-highlight-color: transparent;
+    }
+    ::selection {
+        background-color: var(--pf-brand-tint-hover);
+        color: var(--pf-ink);
+    }
+    input,
+    textarea {
+        caret-color: var(--pf-brand);
+    }
+    td,
+    th {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Reduced motion: animations end at once; spinners and skeletons keep moving because they show that work is running. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+    [class*="animate-spin"],
+    [class*="animate-pulse"] {
+        animation-duration: revert !important;
+        animation-iteration-count: revert !important;
+    }
+}

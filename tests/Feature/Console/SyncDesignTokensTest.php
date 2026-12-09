@@ -7,18 +7,20 @@ use Illuminate\Support\Facades\File;
 beforeEach(function (): void {
     $this->root = temporaryDirectory('promobuilder-tokens-');
     File::ensureDirectoryExists($this->root.'/template/src');
+    File::ensureDirectoryExists($this->root.'/deck/src');
     File::put($this->root.'/tokens.json', json_encode([
         'name' => 'Promofarma',
         'color' => ['themes' => [['id' => 'claro']], 'tokens' => [['name' => 'marca', 'value' => '#E3001B']]],
     ]));
-    config()->set('promobuilder.template_path', $this->root.'/template');
+    config()->set('promobuilder.templates', ['app' => $this->root.'/template', 'deck' => $this->root.'/deck']);
     config()->set('promobuilder.design_tokens.snapshot_path', $this->root.'/tokens.json');
 });
 
-it('writes the template CSS from the snapshot', function (): void {
+it('writes the CSS of every template from the snapshot', function (): void {
     $this->artisan('promobuilder:sync-design-tokens')->assertSuccessful();
 
-    expect(File::get($this->root.'/template/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;');
+    expect(File::get($this->root.'/template/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;')
+        ->and(File::get($this->root.'/deck/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;');
 });
 
 it('only checks with --check, failing while the CSS is out of date', function (): void {
@@ -38,24 +40,24 @@ it('fails with the reason when the snapshot is invalid', function (): void {
 });
 
 it('keeps the template CSS in sync with the shipped snapshot', function (): void {
-    config()->set('promobuilder.template_path', resource_path('project-template'));
+    config()->set('promobuilder.templates', ['app' => resource_path('project-template'), 'deck' => resource_path('deck-template')]);
     config()->set('promobuilder.design_tokens.snapshot_path', resource_path('design-tokens/tokens.json'));
 
     $this->artisan('promobuilder:sync-design-tokens --check')->assertSuccessful();
 });
 
-it('loads the first font of every family of the shipped snapshot in the template', function (): void {
+it('loads the first font of every family of the shipped snapshot in the template', function (string $template): void {
     $tokens = json_decode(File::get(resource_path('design-tokens/tokens.json')), true);
-    $html = File::get(resource_path('project-template/index.html'));
+    $html = File::get(resource_path("{$template}/index.html"));
 
     foreach ($tokens['type']['families'] as $stack) {
         $font = trim(explode(',', $stack)[0], " '\"");
 
         expect($html)->toContain('family='.str_replace(' ', '+', $font).':');
     }
-});
+})->with(['project-template', 'deck-template']);
 
-it('references only tokens of the shipped snapshot in the template and the agent skills', function (): void {
+it('references only tokens of the shipped snapshot in the templates and the agent skills', function (): void {
     $tokens = json_decode(File::get(resource_path('design-tokens/tokens.json')), true);
     $variables = collect(['color', 'spacing', 'radius', 'shadow'])
         ->flatMap(fn (string $family): array => array_column($tokens[$family]['tokens'], 'name'))
@@ -63,6 +65,7 @@ it('references only tokens of the shipped snapshot in the template and the agent
     $colors = array_column($tokens['color']['tokens'], 'name');
 
     $files = collect(File::allFiles(resource_path('project-template/src')))
+        ->merge(File::allFiles(resource_path('deck-template/src')))
         ->merge(File::allFiles(resource_path('agent-skills')))
         ->reject(fn (SplFileInfo $file): bool => $file->getFilename() === 'design-tokens.css');
 

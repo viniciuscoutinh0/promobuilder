@@ -238,6 +238,13 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - Se a exportação de uma entrega falhar, tenta de novo depois de 10 minutos. Se falhar outra vez, não envia, avisa o dono por e-mail com o motivo e marca a falha no histórico.
   - Usa o agendador e os e-mails da plataforma. Sem limite de agendamentos por projeto.
 - **Cobrança e qualidade:** os mesmos nakanos dos apps. Evals próprios (por exemplo, "resultado semanal de vendas por loja" e "refazer o `.pptx` anexado").
+- **Implementação (17a):**
+  - O template do deck só lista pacotes que o template de apps já instala, na mesma versão. O builder usa o mesmo `node_modules` para os dois tipos e confere cada projeto contra a lista do seu tipo (`kind` no pedido de build e de checks). Um teste da plataforma garante a regra.
+  - O SDK é o mesmo arquivo da plataforma nos dois tipos. O deck só lê porque o prompt, as skills e a validação do `deck.ts` (17b) não oferecem escrita.
+  - No código, os layouts têm nomes em inglês: `cover`, `section`, `bullets`, `numbers`, `chart`, `table`, `two-columns`, `comparison`, `image`, `quote`, `closing` e `custom`.
+  - O deck carrega os dados de todos os slides ao abrir. Assim o número de slides (com as páginas das tabelas) fica fixo durante a apresentação. Um slide cuja consulta falha mostra o erro no lugar e não derruba os outros.
+  - Atalhos: setas, PageUp/PageDown, espaço e Enter mudam de slide; Home e End vão ao começo e ao fim; O abre a visão geral; F liga a tela cheia; P abre a tela do apresentador. A tela do apresentador é a mesma página com `?apresentador` no endereço, sincronizada por `BroadcastChannel`.
+  - Até a 17b, o agente de um deck usa o prompt e as skills dos apps.
 
 ### Autenticação e autorização
 

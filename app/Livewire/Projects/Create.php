@@ -6,6 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Data\Chat\ChatRequestData;
+use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
@@ -16,6 +17,7 @@ use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
@@ -52,6 +54,22 @@ final class Create extends Component
     public bool $planMode = true;
 
     /**
+     * App or presentation, fixed once the project exists (ADR 0014). A string, so a tampered value
+     * fails validation instead of the enum cast.
+     */
+    public string $kind = 'app';
+
+    /**
+     * @var list<array{label: string, icon: string, prompt: string}>
+     */
+    public const array DECK_SUGGESTIONS = [
+        ['label' => 'Resultado do mês', 'icon' => 'chart-bar', 'prompt' => 'Uma apresentação do resultado do mês: vendas por loja contra a meta, os destaques e os pontos de atenção.'],
+        ['label' => 'Reunião semanal', 'icon' => 'calendar-days', 'prompt' => 'Uma apresentação para a reunião semanal de vendas, com os números da semana e a comparação com a semana anterior.'],
+        ['label' => 'Projeto', 'icon' => 'flag', 'prompt' => 'Uma apresentação de status de projeto: objetivo, cronograma, o que foi entregue, riscos e próximos passos.'],
+        ['label' => 'Treinamento', 'icon' => 'academic-cap', 'prompt' => 'Uma apresentação de treinamento para as lojas sobre o novo processo de trocas, passo a passo.'],
+    ];
+
+    /**
      * @var list<array{label: string, icon: string, prompt: string}>
      */
     public const array SUGGESTIONS = [
@@ -61,6 +79,14 @@ final class Create extends Component
         ['label' => 'Relatório', 'icon' => 'document-chart-bar', 'prompt' => 'Um relatório de rupturas de estoque por loja e por fornecedor, com exportação para Excel.'],
         ['label' => 'Cadastro', 'icon' => 'rectangle-stack', 'prompt' => 'Um cadastro de fornecedores com contatos, prazos de entrega e busca.'],
     ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function rules(): array
+    {
+        return ['kind' => ['required', Rule::enum(ProjectKind::class)]];
+    }
 
     #[Computed]
     public function canCreate(): bool
@@ -104,7 +130,7 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds, ProjectKind::from($this->kind));
         } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
 
@@ -133,6 +159,12 @@ final class Create extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.create', ['suggestions' => self::SUGGESTIONS]);
+        $deck = $this->kind === ProjectKind::Deck->value;
+
+        return view('livewire.projects.create', [
+            'kinds' => ProjectKind::cases(),
+            'suggestions' => $deck ? self::DECK_SUGGESTIONS : self::SUGGESTIONS,
+            'placeholder' => $deck ? 'Descreva a apresentação que você quer montar…' : 'Descreva o app que você quer construir…',
+        ]);
     }
 }

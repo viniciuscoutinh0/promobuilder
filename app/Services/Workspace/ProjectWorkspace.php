@@ -49,7 +49,7 @@ final readonly class ProjectWorkspace
 
         File::ensureDirectoryExists(dirname($path));
         File::deleteDirectory($path);
-        File::copyDirectory((string) config('promobuilder.template_path'), $path);
+        File::copyDirectory($project->kind->templatePath(), $path);
 
         $this->git($project, ['init', '--quiet', '--initial-branch=main']);
 

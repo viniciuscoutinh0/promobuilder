@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\Projects\CreateProject;
 use App\Enums\HostKind;
+use App\Enums\ProjectKind;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 
 usesTemporaryWorkspaces();
@@ -56,4 +58,24 @@ it('runs tests and lint in the builds of new projects', function (): void {
     $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
 
     expect($project->buildRunsChecks())->toBeTrue();
+});
+
+it('creates an app from the app template by default', function (): void {
+    Queue::fake([BuildVersionJob::class]);
+
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
+
+    expect($project->kind)->toBe(ProjectKind::App)
+        ->and(File::exists(app(ProjectWorkspace::class)->path($project).'/src/App.tsx'))->toBeTrue()
+        ->and(File::exists(app(ProjectWorkspace::class)->path($project).'/src/deck.ts'))->toBeFalse();
+});
+
+it('creates a presentation from the deck template', function (): void {
+    Queue::fake([BuildVersionJob::class]);
+
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Resultado semanal', ProjectKind::Deck);
+
+    expect($project->kind)->toBe(ProjectKind::Deck)
+        ->and(File::exists(app(ProjectWorkspace::class)->path($project).'/src/deck.ts'))->toBeTrue()
+        ->and($project->currentVersion->number)->toBe(1);
 });

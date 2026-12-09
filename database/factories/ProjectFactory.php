@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Enums\AppAccess;
+use App\Enums\ProjectKind;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -30,8 +31,17 @@ final class ProjectFactory extends Factory
             'knowledge' => null,
             'current_version_id' => null,
             'published_version_id' => null,
+            'kind' => ProjectKind::App,
             'app_access' => AppAccess::Restricted,
             'app_db_max_mb' => null,
         ];
+    }
+
+    /**
+     * A presentation (ADR 0014).
+     */
+    public function deck(): static
+    {
+        return $this->state(['kind' => ProjectKind::Deck]);
     }
 }

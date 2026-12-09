@@ -64,3 +64,14 @@ it('clears the search and scope from the empty result', function (): void {
         ->call('clearFilters')
         ->assertSet('filters', ['search' => '', 'scope' => 'all']);
 });
+
+it('shows on each card whether the project is an app or a presentation', function (): void {
+    $user = User::factory()->create();
+    Project::factory()->for($user, 'owner')->create(['name' => 'Painel']);
+    Project::factory()->for($user, 'owner')->deck()->create(['name' => 'Resultado do mês']);
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->assertSeeHtml('data-project-kind="app"')
+        ->assertSeeHtml('data-project-kind="deck"')
+        ->assertSee('Apresentação');
+});

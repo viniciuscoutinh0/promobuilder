@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
+use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\BuildVersionJob;
@@ -82,4 +83,12 @@ it('creates the project and reports a file it could not keep', function (): void
     expect($started->refusals)->toHaveCount(1)
         ->and($started->refusals[0])->toStartWith('tela.png')
         ->and($started->project->files()->count())->toBe(0);
+});
+
+it('creates the project of the chosen kind', function (): void {
+    $user = User::factory()->creator()->create();
+
+    $started = app(StartProjectFromPrompt::class)->handle($user, 'Resultado semanal de vendas', planMode: true, kind: ProjectKind::Deck);
+
+    expect($started->project->kind)->toBe(ProjectKind::Deck);
 });

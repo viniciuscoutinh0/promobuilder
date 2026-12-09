@@ -8,6 +8,7 @@ use App\Data\Builder\BuildResultData;
 use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
+use App\Enums\ProjectKind;
 use App\Enums\VisualRefusal;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
@@ -35,6 +36,8 @@ final readonly class BuilderClient
                     'sha' => $version->commit_sha,
                     'version' => $version->number,
                     'checks' => $project->buildRunsChecks(),
+                    // The builder allows the packages of this kind's template (ADR 0014).
+                    'kind' => $project->kind->value,
                 ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
@@ -57,12 +60,12 @@ final readonly class BuilderClient
     /**
      * Type check, tests and lint of a commit, run in the isolated checker container.
      */
-    public function check(string $projectPublicId, string $sha): CheckResultData
+    public function check(string $projectPublicId, string $sha, ProjectKind $kind = ProjectKind::App): CheckResultData
     {
         try {
             $response = $this->http()
                 ->timeout((int) config('services.builder.check_timeout'))
-                ->post('/check', ['project' => $projectPublicId, 'sha' => $sha]);
+                ->post('/check', ['project' => $projectPublicId, 'sha' => $sha, 'kind' => $kind->value]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }

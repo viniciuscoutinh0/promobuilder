@@ -55,7 +55,7 @@ final readonly class RunChecks implements AgentTool
     private function run(Request $request): string
     {
         try {
-            $result = $this->builder->check($this->project->public_id, $this->workspace->snapshot($this->project));
+            $result = $this->builder->check($this->project->public_id, $this->workspace->snapshot($this->project), $this->project->kind);
         } catch (ChecksBusy) {
             throw ToolFailed::because('the checker is busy with another project. Try again in a moment.');
         } catch (BuilderException|WorkspaceException $exception) {

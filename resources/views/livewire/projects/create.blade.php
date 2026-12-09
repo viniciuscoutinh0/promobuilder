@@ -6,6 +6,12 @@
         <flux:heading size="xl" level="1" class="text-center text-3xl! font-semibold!">Vamos criar algo, {{ $this->firstName }}</flux:heading>
 
         @if ($this->canCreate)
+            <flux:radio.group wire:model.live="kind" variant="segmented" aria-label="O que criar" class="mx-auto w-fit">
+                @foreach ($kinds as $option)
+                    <flux:radio :value="$option->value" :label="$option->label()" :icon="$option->icon()" />
+                @endforeach
+            </flux:radio.group>
+
             <form wire:submit="create">
                 @if ($attachments !== [])
                     <div class="mb-2 flex flex-wrap gap-1.5" data-attachments>
@@ -20,7 +26,7 @@
                 @endif
                 <flux:error name="pendingUploads.*" class="mb-2" />
                 <x-chat.skill-tags :skills="$this->taggedSkills" />
-                <x-chat.composer attachable :skills="$this->skillPicker" class="shadow-lg" placeholder="Descreva o app que você quer construir…" :rows="3" send-label="Criar projeto">
+                <x-chat.composer attachable :skills="$this->skillPicker" class="shadow-lg" :placeholder="$placeholder" :rows="3" send-label="Criar projeto">
                     <x-slot name="menu">
                         <flux:menu.group heading="Começar de um exemplo">
                             @foreach ($suggestions as $suggestion)

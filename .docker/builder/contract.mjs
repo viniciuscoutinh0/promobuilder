@@ -7,6 +7,8 @@ const contract = JSON.parse(readFileSync(new URL("./contract.json", import.meta.
 export const ID_PATTERN = new RegExp(`^${contract.publicIdPattern}$`);
 // Root-level files a build tool would load and execute; removed from every export.
 export const BUILD_CONFIG_PATTERN = new RegExp(contract.buildConfigPattern, "i");
+// Kinds of project (ADR 0014): each builds with the packages of its own template.
+export const PROJECT_KINDS = contract.projectKinds;
 // SDK, its test fake and test types: always the platform's copy, never the project's.
 export const PLATFORM_FILES = contract.platformFiles;
 // Largest source file the platform writes or edits (agent, code editor, Visual Edits).

@@ -19,6 +19,8 @@ RUN npm ci --no-audit --no-fund && chown -R node:node /template
 COPY .docker/builder/vite.platform.config.mjs .docker/builder/vitest.platform.config.mjs .docker/builder/vitest.setup.mjs /template/
 COPY resources/project-template/src/lib/promobuilder.ts resources/project-template/src/lib/promobuilder-fake.ts /template/src/lib/
 COPY resources/project-template/src/vitest-env.d.ts /template/src/vitest-env.d.ts
+# The other kinds of project build with the app template's node_modules: only their allowed packages.
+COPY resources/deck-template/package.json /template/kinds/deck/package.json
 WORKDIR /app
 COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev

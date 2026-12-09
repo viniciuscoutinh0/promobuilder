@@ -133,7 +133,7 @@
                         <iframe x-ref="frame{{ $index }}" @if ($index === 0) src="{{ $previewEntryUrl }}" @endif title="Preview do projeto"
                             @class(['t-preview-frame bg-white', 'is-active' => $index === 0]) x-bind:class="{ 'is-active': active === {{ $index }} }"
                             x-bind:inert="active !== {{ $index }}" x-bind:aria-hidden="active !== {{ $index }} ? 'true' : 'false'"
-                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads" allow="fullscreen"></iframe>
                     @endforeach
                 </div>
             </div>

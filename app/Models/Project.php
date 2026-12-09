@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AppAccess;
+use App\Enums\ProjectKind;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -200,6 +201,7 @@ final class Project extends Model
     {
         return [
             'app_access' => AppAccess::class,
+            'kind' => ProjectKind::class,
             'app_db_max_mb' => 'int',
             'template_version' => 'int',
             'emails_enabled_at' => 'datetime',

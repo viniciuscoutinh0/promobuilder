@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\MessageRole;
+use App\Enums\ProjectKind;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Create;
@@ -149,4 +150,38 @@ it('tells why an attachment was refused when the project is created', function (
         ->set('prompt', 'Um app')
         ->call('create')
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => str_starts_with($params['slots']['text'], 'lojas.csv: o projeto não tem mais espaço'));
+});
+
+it('creates a presentation when the person picks it', function (): void {
+    $user = User::factory()->creator()->create();
+
+    Livewire::actingAs($user)->test(Create::class)
+        ->assertSet('kind', ProjectKind::App->value)
+        ->set('kind', ProjectKind::Deck->value)
+        ->set('prompt', 'Resultado semanal de vendas por loja')
+        ->call('create');
+
+    expect(Project::query()->sole()->kind)->toBe(ProjectKind::Deck);
+});
+
+it('offers presentation suggestions once the person picks a presentation', function (): void {
+    $user = User::factory()->creator()->create();
+
+    Livewire::actingAs($user)->test(Create::class)
+        ->assertSee('Ferramenta interna')
+        ->set('kind', ProjectKind::Deck->value)
+        ->assertSee('Resultado do mês')
+        ->assertDontSee('Ferramenta interna');
+});
+
+it('refuses a kind of project that does not exist', function (): void {
+    $user = User::factory()->creator()->create();
+
+    Livewire::actingAs($user)->test(Create::class)
+        ->set('kind', 'planilha')
+        ->set('prompt', 'Algo')
+        ->call('create')
+        ->assertHasErrors('kind');
+
+    expect(Project::query()->count())->toBe(0);
 });

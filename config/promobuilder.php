@@ -21,9 +21,13 @@ return [
     ))),
 
     /*
-    | Template copied into every new project (React + Vite + shadcn/ui).
+    | Template copied into every new project of each kind (ADR 0014): apps (React + Vite +
+    | shadcn/ui) and presentations (the same stack with slide layouts and the presenter).
     */
-    'template_path' => resource_path('project-template'),
+    'templates' => [
+        'app' => resource_path('project-template'),
+        'deck' => resource_path('deck-template'),
+    ],
 
     /*
     | One Git repository per project, shared with the builder container.

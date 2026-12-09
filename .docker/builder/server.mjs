@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles } from "./email-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
@@ -57,11 +57,17 @@ const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(impo
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
-const templatePackage = JSON.parse(await readFile(path.join(TEMPLATE, "package.json"), "utf8"));
-const allowedPackages = new Set([
-  ...Object.keys(templatePackage.dependencies ?? {}),
-  ...Object.keys(templatePackage.devDependencies ?? {}),
-]);
+// The packages each kind of project may use: those of its template (ADR 0014). The app template's
+// node_modules serves every kind, so the other templates only list packages it already installs
+// (the platform's tests check it).
+async function templatePackages(file) {
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  return new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]);
+}
+const allowedPackages = Object.fromEntries(await Promise.all(PROJECT_KINDS.map(async (kind) => [
+  kind,
+  await templatePackages(kind === "app" ? path.join(TEMPLATE, "package.json") : path.join(TEMPLATE, "kinds", kind, "package.json")),
+])));
 
 const running = new Set();
 
@@ -122,13 +128,13 @@ async function exportCommit(project, sha, target) {
   }
 }
 
-async function disallowedPackages(directory) {
+async function disallowedPackages(directory, kind) {
   const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
   const requested = [
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {}),
   ];
-  return requested.filter((name) => !allowedPackages.has(name));
+  return requested.filter((name) => !allowedPackages[kind].has(name));
 }
 
 async function readAppConfig(directory) {
@@ -151,10 +157,10 @@ async function readAppConfig(directory) {
 
 // Exports a commit into workdir and applies the platform's rules: allowed packages only, no
 // build tool configs, platform files replaced. Returns an error message, or null when ready.
-async function prepare(project, sha, workdir) {
+async function prepare(project, sha, kind, workdir) {
   await exportCommit(project, sha, workdir);
 
-  const blocked = await disallowedPackages(workdir);
+  const blocked = await disallowedPackages(workdir, kind);
   if (blocked.length > 0) {
     return `Packages not allowed in this platform: ${blocked.join(", ")}.`;
   }
@@ -198,10 +204,10 @@ async function gate(workdir) {
 // Why a tool run failed: its own timeout, or the code it ran on.
 const runFailure = (result, kind) => (result.timedOut ? "timeout" : kind);
 
-async function build({ project, sha, version, checks }) {
+async function build({ project, sha, kind, version, checks }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "build-"));
   try {
-    const refused = await prepare(project, sha, workdir);
+    const refused = await prepare(project, sha, kind, workdir);
     if (refused) {
       return buildFailure("packages", refused);
     }
@@ -268,10 +274,10 @@ async function build({ project, sha, version, checks }) {
 
 // Type check, tests and lint of a commit, run by the isolated checker: the builder sees every
 // project's files, so it never executes project code itself.
-async function check({ project, sha }) {
+async function check({ project, sha, kind }) {
   const workdir = await mkdtemp(path.join(tmpdir(), "check-"));
   try {
-    const refused = await prepare(project, sha, workdir);
+    const refused = await prepare(project, sha, kind, workdir);
     if (refused) {
       return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
     }
@@ -355,13 +361,17 @@ createServer(async (request, response) => {
     }
   }
 
-  const { project, sha, version, checks = false } = payload ?? {};
+  // Platforms older than presentations send no kind: their projects are all apps.
+  const { project, sha, version, checks = false, kind = "app" } = payload ?? {};
+  if (!PROJECT_KINDS.includes(kind)) {
+    return respond(response, 422, { ok: false, log: "Invalid project kind.", error: "Invalid project kind." });
+  }
   if (isCheck) {
     if (!ID_PATTERN.test(project ?? "") || !SHA_PATTERN.test(sha ?? "")) {
       return respond(response, 422, { ok: false, error: "Invalid check request." });
     }
     try {
-      const result = await check({ project, sha });
+      const result = await check({ project, sha, kind });
       return respond(response, result.busy ? 429 : 200, result);
     } catch (error) {
       return respond(response, 502, { ok: false, error: String(error?.message ?? error) });
@@ -378,7 +388,7 @@ createServer(async (request, response) => {
 
   running.add(project);
   try {
-    respond(response, 200, await build({ project, sha, version, checks }));
+    respond(response, 200, await build({ project, sha, kind, version, checks }));
   } catch (error) {
     // Export, disk or permission failures: nothing in the project's code to repair.
     respond(response, 200, buildFailure("internal", String(error?.message ?? error)));

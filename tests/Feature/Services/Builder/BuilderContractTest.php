@@ -8,6 +8,7 @@ use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
 use App\Enums\BuildFailure;
+use App\Enums\ProjectKind;
 use App\Enums\VisualRefusal;
 use App\Jobs\BuildVersionJob;
 use App\Models\Project;
@@ -29,6 +30,19 @@ it('knows exactly the build failures and visual refusals the builder can report'
     expect(array_column(BuildFailure::cases(), 'value'))->toBe(BuilderContract::buildFailures())
         ->and(array_column(VisualRefusal::cases(), 'value'))->toBe(BuilderContract::visualRefusals());
 });
+
+it('knows exactly the project kinds the builder builds', function (): void {
+    expect(array_column(ProjectKind::cases(), 'value'))->toBe(BuilderContract::projectKinds());
+});
+
+it('lists in every other template only packages the app template installs, at the same version', function (ProjectKind $kind): void {
+    // The builder image installs only the app template's node_modules and builds every kind with it.
+    $manifest = fn (ProjectKind $of): array => json_decode((string) file_get_contents($of->templatePath().'/package.json'), true, flags: JSON_THROW_ON_ERROR);
+    $installed = [...$manifest(ProjectKind::App)['dependencies'], ...$manifest(ProjectKind::App)['devDependencies']];
+    $listed = [...$manifest($kind)['dependencies'] ?? [], ...$manifest($kind)['devDependencies'] ?? []];
+
+    expect(array_diff_assoc($listed, $installed))->toBe([]);
+})->with(array_values(array_filter(ProjectKind::cases(), fn (ProjectKind $kind): bool => $kind !== ProjectKind::App)));
 
 it('reads every build answer of the builder', function (string $name, bool $succeeded, ?BuildFailure $failure): void {
     $result = BuildResultData::fromResponse(builderFixtures()['build'][$name]);
