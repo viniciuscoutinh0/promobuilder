@@ -53,6 +53,12 @@ return [
         'check_timeout' => BuilderContract::checkSeconds() + 20,
     ],
 
+    // Exporter of the presentations (ADR 0016).
+    'exporter' => [
+        'url' => env('EXPORTER_URL', 'http://builder_exporter:8080'),
+        'token' => env('EXPORTER_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

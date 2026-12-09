@@ -19,7 +19,7 @@ export function ExportView({ deck, slides, dataDate }: { deck: Deck; slides: Res
     <main className="bg-background">
       <style>{`@page { size: ${SLIDE_WIDTH}px ${SLIDE_HEIGHT}px; margin: 0 } html, body { margin: 0 }`}</style>
       {slides.map((slide, index) => (
-        <div key={index} data-export-slide={index} className="overflow-hidden break-after-page" style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT }}>
+        <div key={index} data-export-slide={index} className="overflow-hidden break-after-page last:break-after-auto" style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT }}>
           <SlideView slide={slide} number={index + 1} count={slides.length} dataDate={dataDate} />
         </div>
       ))}

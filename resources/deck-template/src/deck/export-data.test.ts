@@ -17,6 +17,18 @@ test("entrega o deck ao exportador como dados, sem o componente dos slides custo
   })
 })
 
+test("escreve indicadores e células como na tela", () => {
+  const slides: ResolvedSlide[] = [
+    { layout: "numbers", title: "Números", kpis: [{ label: "Venda", value: 1_250_000, format: "currency", delta: -0.05, higherIsBetter: true }] },
+    { layout: "table", title: "Lojas", columns: [{ key: "loja", label: "Loja" }, { key: "venda", label: "Venda", format: "currency" }], data: [{ loja: "Centro", venda: 850.5 }] },
+  ]
+
+  const [numbers, table] = deckExport({ title: "R", slides: [] }, slides, "").slides
+
+  expect(numbers).toMatchObject({ kpis: [{ text: expect.stringMatching(/^R\$\s1,3\smi$/), deltaText: "−5%", good: false }] })
+  expect(table).toMatchObject({ cells: [["Centro", expect.stringMatching(/^R\$\s850,50$/)]] })
+})
+
 test("lê o nome do arquivo baixado", () => {
   expect(downloadName("attachment; filename=\"x.pptx\"; filename*=UTF-8''Resultado%20semanal.pptx", "deck.pptx")).toBe("Resultado semanal.pptx")
   expect(downloadName('attachment; filename="resultado.pdf"', "deck.pdf")).toBe("resultado.pdf")

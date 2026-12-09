@@ -59,6 +59,9 @@ services:
   builder_checker:
     image: ghcr.io/promofarma-web/builder-builder:${TAG:?defina TAG}
 
+  builder_exporter:
+    image: ghcr.io/promofarma-web/builder-exporter:${TAG:?defina TAG}
+
   builder_redis:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
