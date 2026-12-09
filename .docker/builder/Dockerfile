@@ -22,12 +22,11 @@ COPY resources/project-template/src/vitest-env.d.ts /template/src/vitest-env.d.t
 # Every kind of project builds with the app template's node_modules. What differs per kind: the
 # packages it may use and its platform files (kindPlatformFiles in contract.json; the builder refuses
 # to start without them).
+# A kind's files are laid out as a new project of that kind starts: the app template's src first,
+# then the kind's own template over it.
 COPY resources/project-template/package.json /template/kinds/app/package.json
-COPY resources/deck-template/package.json /template/kinds/deck/package.json
-COPY resources/deck-template/src/deck/ /template/kinds/deck/src/deck/
-COPY resources/deck-template/src/App.tsx resources/deck-template/src/main.tsx /template/kinds/deck/src/
-# The deck's main.tsx sets the theme through it; older decks carry a theme.ts of their own.
-COPY resources/project-template/src/lib/theme.ts /template/kinds/deck/src/lib/theme.ts
+COPY resources/project-template/src/ /template/kinds/deck/src/
+COPY resources/deck-template/ /template/kinds/deck/
 WORKDIR /app
 COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev

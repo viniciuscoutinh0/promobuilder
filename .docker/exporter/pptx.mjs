@@ -44,7 +44,8 @@ export const THEME_COLORS = [
 // The template's chart kinds (ChartKind in types.ts) as pptxgenjs names them.
 const CHART_TYPES = { bar: "bar", line: "line", area: "area", pie: "pie", donut: "doughnut" };
 
-// As format.ts writes them on screen: a percent keeps one decimal.
+// Chart values in Excel's notation. A percent keeps one decimal as on screen; money and plain
+// numbers show no decimals, and the axes are not shortened ("R$ 48,2 mi" on screen).
 const NUMBER_FORMATS = { currency: '"R$" #,##0', percent: "0.0%", number: "#,##0" };
 
 /**
@@ -232,13 +233,12 @@ const LAYOUTS = {
   table(slide, data, { palette }) {
     const pageText = data.page ? ` (${data.page.index}/${data.page.count})` : "";
     const y = title(slide, `${data.title}${pageText}`, palette);
-    const align = (column) => column.align ?? (column.format ? "right" : "left");
     const header = data.columns.map((column) => ({
       text: column.label,
-      options: { bold: true, color: palette["muted-foreground"], align: align(column), border: [{ type: "none" }, { type: "none" }, { pt: 1, color: palette.border }, { type: "none" }] },
+      options: { bold: true, color: palette["muted-foreground"], align: column.align, border: [{ type: "none" }, { type: "none" }, { pt: 1, color: palette.border }, { type: "none" }] },
     }));
     const rows = data.cells.map((cells) =>
-      cells.map((text, i) => ({ text, options: { color: palette.foreground, align: align(data.columns[i]), border: [{ type: "none" }, { type: "none" }, { pt: 0.5, color: palette.border }, { type: "none" }] } })),
+      cells.map((text, i) => ({ text, options: { color: palette.foreground, align: data.columns[i].align, border: [{ type: "none" }, { type: "none" }, { pt: 0.5, color: palette.border }, { type: "none" }] } })),
     );
     slide.addTable([header, ...rows], { x: PAD_X, y, w: CONTENT_W, fontFace: FONT, fontSize: pt(20), rowH: 0.38, valign: "middle", margin: [2, 6, 2, 6] });
     caption(slide, data.caption, palette);

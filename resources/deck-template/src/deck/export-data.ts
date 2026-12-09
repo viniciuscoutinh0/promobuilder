@@ -1,8 +1,8 @@
 // What the exporter reads from the page (ADR 0016): the deck with its data loaded, as plain data.
 // Managed by the platform: do not edit.
 import contract from "@/deck/contract.json"
-import { formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
-import type { Deck, Kpi, ResolvedSlide } from "@/deck/types"
+import { columnAlign, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import type { Column, Deck, Kpi, ResolvedSlide } from "@/deck/types"
 
 type NumbersSlide = Extract<ResolvedSlide, { layout: "numbers" }>
 type TableSlide = Extract<ResolvedSlide, { layout: "table" }>
@@ -18,7 +18,7 @@ export type ExportSlide =
   | Exclude<ResolvedSlide, { layout: "custom" | "numbers" | "table" }>
   | { layout: "custom"; title?: string; notes?: string }
   | (Omit<NumbersSlide, "kpis"> & { kpis: ExportKpi[] })
-  | (Omit<TableSlide, "data"> & { cells: string[][] })
+  | (Omit<TableSlide, "data" | "columns"> & { columns: (Column & { align: "left" | "right" })[]; cells: string[][] })
 
 function exportSlide(slide: ResolvedSlide): ExportSlide {
   switch (slide.layout) {
@@ -36,7 +36,11 @@ function exportSlide(slide: ResolvedSlide): ExportSlide {
       }
     case "table": {
       const { data, ...rest } = slide
-      return { ...rest, cells: data.map((row) => slide.columns.map((column) => formatCell(row[column.key], column.format))) }
+      return {
+        ...rest,
+        columns: slide.columns.map((column) => ({ ...column, align: columnAlign(column) })),
+        cells: data.map((row) => slide.columns.map((column) => formatCell(row[column.key], column.format))),
+      }
     }
     default:
       return slide
@@ -64,17 +68,4 @@ export function deckExport(deck: Deck, slides: ResolvedSlide[], dataDate: string
 /** Hands the deck to the exporter, which waits for it before reading or printing the page. */
 export function publishExport(data: DeckExport): void {
   ;(window as unknown as Record<string, unknown>)[contract.export.global] = data
-}
-
-/** The file name of a download, from the answer's Content-Disposition, or the fallback. */
-export function downloadName(disposition: string | null, fallback: string): string {
-  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
-  if (encoded) {
-    try {
-      return decodeURIComponent(encoded)
-    } catch {
-      return fallback
-    }
-  }
-  return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? fallback
 }

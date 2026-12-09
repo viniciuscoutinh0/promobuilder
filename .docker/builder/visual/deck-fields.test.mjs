@@ -56,6 +56,13 @@ test("changes only that string in deck.ts", () => {
   assert.equal(changed, DECK.replace('title: "Resultado de novembro"', 'title: "Resultado de dezembro"'));
 });
 
+test("keeps the type assertions around the string it changes", () => {
+  const deck = DECK.replace('title: "Resultado de novembro"', 'title: "Resultado de novembro" as const').replace('bullets: ["Reposição semanal"]', 'bullets: ["Reposição semanal" satisfies string]');
+
+  assert.match(applyField(deck, "slides.0.title", "Dezembro"), /title: "Dezembro" as const/);
+  assert.match(applyField(deck, "slides.2.before.bullets.0", "Diária"), /\["Diária" satisfies string\]/);
+});
+
 test("keeps quotes and line breaks of the new text inside the string", () => {
   const changed = applyField(DECK, "slides.2.before.value", 'Meta "batida"\nde novo');
 

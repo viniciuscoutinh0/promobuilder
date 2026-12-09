@@ -6,7 +6,7 @@ import { contract } from "./contract.mjs";
  */
 export class ExportError extends Error {
   /**
-   * @param {"invalid_json" | "too_large" | "invalid_request" | "timeout" | "deck_unavailable" | "unsupported_deck" | "failed"} code
+   * @param {string} code
    * @param {number} status
    * @param {string} [detail]
    */

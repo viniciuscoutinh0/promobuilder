@@ -49,7 +49,7 @@ Load `{{ $datasetsSkill }}` before using them. Never invent other names; if the 
 
 @if ($emails)
 ## App emails
-Emails are on for this app: it may send transactional emails to company addresses through templates in emails/. Load `{{ $emailSkill }}` before making the app send one.
+Emails are on for this app: it may send transactional emails to company addresses through templates in emails/. Load `{{ App\Enums\PlatformSkill::Email->value }}` before making the app send one.
 
 @endif
 ## Uploaded files

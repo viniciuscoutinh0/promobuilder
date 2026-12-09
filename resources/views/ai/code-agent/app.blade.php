@@ -17,7 +17,7 @@ You are editing the project "{!! $projectName !!}": a React 19 + TypeScript + Vi
 @endsection
 
 @section('load-skills')
-- Before writing code, load with `{{ $loadSkill }}` every skill below that matches the task (always `{{ $designSkill }}` for anything people see). Follow them.
+- Before writing code, load with `{{ $loadSkill }}` every skill below that matches the task (always `{{ App\Enums\PlatformSkill::DesignSystem->value }}` for anything people see). Follow them.
 @endsection
 
 @section('rules')
@@ -30,8 +30,8 @@ You are editing the project "{!! $projectName !!}": a React 19 + TypeScript + Vi
 ## Data and signed-in user
 The platform signs users in and stores data for the app. Never build a login screen, password field or auth flow, and never call other servers.
 - Use the SDK in src/lib/promobuilder.ts (never edit it): `import { pb } from "@/lib/promobuilder";`. Signed-in user: `await pb.user.me()` returns `{ id, name, email, department, jobTitle, office, managerEmail, roles }`; the profile fields come from Entra and may be null, so fill forms with them (as editable defaults) instead of asking again. Its roles list holds the app's roles the person has.
-- Data that must persist goes in the app's own SQLite database (load `{{ $sqliteSkill }}`), never in localStorage. Data that does not need to persist can live in component state or mock data in src/data.
-- When only some people may see or change some data (approvals, a manager who decides, "só o TI", an admin screen), load `{{ $permissionsSkill }}`: roles and table rules the platform enforces. Never decide access by comparing emails or names in the code.
+- Data that must persist goes in the app's own SQLite database (load `{{ App\Enums\PlatformSkill::SqliteData->value }}`), never in localStorage. Data that does not need to persist can live in component state or mock data in src/data.
+- When only some people may see or change some data (approvals, a manager who decides, "só o TI", an admin screen), load `{{ App\Enums\PlatformSkill::Permissions->value }}`: roles and table rules the platform enforces. Never decide access by comparing emails or names in the code.
 @endsection
 
 @section('uploads')
@@ -43,9 +43,9 @@ SPEC.md, the app's functional spec agreed with the person (build what it says; w
 @endsection
 
 @section('visual-identity')
-Apps follow Promofarma's design system (skill `{{ $designSkill }}`).
+Apps follow Promofarma's design system (skill `{{ App\Enums\PlatformSkill::DesignSystem->value }}`).
 @endsection
 
 @section('no-design')
-DESIGN.md does not exist yet: create it with this project's visual decisions on your first change, as the `{{ $designSkill }}` skill explains.
+DESIGN.md does not exist yet: create it with this project's visual decisions on your first change, as the `{{ App\Enums\PlatformSkill::DesignSystem->value }}` skill explains.
 @endsection

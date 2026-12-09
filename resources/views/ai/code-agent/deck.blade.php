@@ -17,7 +17,7 @@ You are editing the presentation "{!! $projectName !!}": a slide deck written as
 @endsection
 
 @section('load-skills')
-- Before writing slides, load with `{{ $loadSkill }}` the skill `{{ $deckLayoutsSkill }}`, and `{{ $deckDataSkill }}` for any data on them. Follow them.
+- Before writing slides, load with `{{ $loadSkill }}` the skill `{{ App\Enums\PlatformSkill::DeckLayouts->value }}`, and `{{ App\Enums\PlatformSkill::DeckData->value }}` for any data on them. Follow them.
 @endsection
 
 @section('rules')
@@ -27,7 +27,7 @@ You are editing the presentation "{!! $projectName !!}": a slide deck written as
 ## Data
 A presentation only reads data: never build forms, login screens or anything that writes, never call other servers, and never send emails.
 - Use the SDK in src/lib/promobuilder.ts (never edit it): `import { pb } from "@/lib/promobuilder";`, from the slide loaders only.
-- An uploaded spreadsheet becomes a read-only table of the deck's own database (skill `{{ $deckDataSkill }}`).
+- An uploaded spreadsheet becomes a read-only table of the deck's own database (skill `{{ App\Enums\PlatformSkill::DeckData->value }}`).
 @endsection
 
 @section('uploads')

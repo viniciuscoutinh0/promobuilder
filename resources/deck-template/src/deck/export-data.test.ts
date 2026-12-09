@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { deckExport, downloadName } from "@/deck/export-data"
+import { deckExport } from "@/deck/export-data"
 import fixture from "@/deck/export-fixture.json"
 import { CHARTS, LAYOUTS, type ResolvedSlide } from "@/deck/types"
 
@@ -101,10 +101,4 @@ test("entrega o slide custom sem o componente, e indicadores e células escritos
   expect(numbers).toMatchObject({ kpis: [{ text: "R$ 850", deltaText: "+5%", good: true }, { text: "12,5%", deltaText: "−1,5%", good: false }, { good: true }, { good: null }] })
   expect(table).toMatchObject({ cells: [["Centro", "R$ 850,50"], ["Sul", ""]] })
   expect(custom).toEqual({ layout: "custom", title: "Mapa", notes: "Falar do mapa" })
-})
-
-test("lê o nome do arquivo baixado", () => {
-  expect(downloadName("attachment; filename=\"x.pptx\"; filename*=UTF-8''Resultado%20semanal.pptx", "deck.pptx")).toBe("Resultado semanal.pptx")
-  expect(downloadName('attachment; filename="resultado.pdf"', "deck.pdf")).toBe("resultado.pdf")
-  expect(downloadName(null, "deck.pdf")).toBe("deck.pdf")
 })

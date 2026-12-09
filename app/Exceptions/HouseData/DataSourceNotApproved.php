@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Exceptions\HouseData;
 
 /**
- * A project's code names company data the project may not use: its build fails, so the agent fixes
- * it before anyone opens the app or the deck.
+ * A deck's code names company data the project may not use: its build fails, so the agent fixes it
+ * before anyone opens the deck. Apps leave this to the gateway (ProjectKind::checksDataSourcesOnBuild).
  */
 final class DataSourceNotApproved extends HouseDataException
 {

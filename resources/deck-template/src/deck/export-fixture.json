@@ -145,12 +145,14 @@
       "columns": [
         {
           "key": "loja",
-          "label": "Loja"
+          "label": "Loja",
+          "align": "left"
         },
         {
           "key": "venda",
           "label": "Venda",
-          "format": "currency"
+          "format": "currency",
+          "align": "right"
         }
       ],
       "page": {

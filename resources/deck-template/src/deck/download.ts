@@ -1,7 +1,6 @@
 // Download of the published deck as .pptx or PDF (ADR 0016): the platform exports it on the server,
 // as the person who asks. Managed by the platform: do not edit.
 import contract from "@/deck/contract.json"
-import { downloadName } from "@/deck/export-data"
 
 export type ExportFormat = keyof typeof contract.export.formats
 
@@ -52,4 +51,17 @@ export async function downloadDeck(format: ExportFormat, fallbackName: string): 
   link.download = downloadName(file.headers.get("Content-Disposition"), fallbackName)
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/** The file name of a download, from the answer's Content-Disposition, or the fallback. */
+export function downloadName(disposition: string | null, fallback: string): string {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      return fallback
+    }
+  }
+  return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? fallback
 }

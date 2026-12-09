@@ -56,7 +56,7 @@ final readonly class BuildVersion
                 }
                 // Before the database: a refused template leaves the preview schema as it was.
                 $emailTemplates = array_map(fn (EmailTemplateData $template): array => $template->toStored(), $this->emails->compile($result->emails));
-                $manifest = AppManifestData::fromJson($result->appConfig);
+                $manifest = AppManifestData::fromJson($result->appConfig)->checkedFor($project->kind);
                 $prepared = $this->prepareDatabase->handle($project, $manifest, $result->migrations, $result->queries);
                 $appConfig = $prepared->manifest->toArray();
                 $appMigrations = $prepared->migrations;

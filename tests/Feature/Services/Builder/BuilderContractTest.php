@@ -48,7 +48,7 @@ it('starts every project of a kind with the files the builder replaces in it', f
     foreach (BuilderContract::kindPlatformFiles() as $kind => $files) {
         $kind = ProjectKind::from($kind);
         foreach ($files as $file) {
-            $shared = in_array($file, $kind->sharedTemplateFiles(), true) && file_exists(ProjectKind::App->templatePath().'/'.$file);
+            $shared = in_array($file, $kind->sharedTemplateFiles(), true) && file_exists(ProjectKind::sharedTemplatePath().'/'.$file);
             expect($shared || file_exists($kind->templatePath().'/'.$file))->toBeTrue("{$kind->value}: {$file}");
         }
     }

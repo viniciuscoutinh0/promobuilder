@@ -59,14 +59,14 @@ final readonly class ProjectWorkspace
 
     private function copyTemplate(ProjectKind $kind, string $path): void
     {
-        $app = ProjectKind::App->templatePath();
+        $shared = ProjectKind::sharedTemplatePath();
 
         foreach ($kind->sharedTemplateFiles() as $file) {
             if (str_ends_with($file, '/')) {
-                File::copyDirectory("{$app}/{$file}", "{$path}/{$file}");
+                File::copyDirectory("{$shared}/{$file}", "{$path}/{$file}");
             } else {
                 File::ensureDirectoryExists(dirname("{$path}/{$file}"));
-                File::copy("{$app}/{$file}", "{$path}/{$file}");
+                File::copy("{$shared}/{$file}", "{$path}/{$file}");
             }
         }
 

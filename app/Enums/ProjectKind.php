@@ -65,6 +65,15 @@ enum ProjectKind: string
     }
 
     /**
+     * Whether app.config.json may declare a table with this access. A presentation only reads, and a
+     * scheduled delivery mails everyone the data as its owner sees it, so it has no per-user rows (ADR 0017).
+     */
+    public function allowsTableAccess(TableAccess $access): bool
+    {
+        return $this === self::App || $access === TableAccess::ReadOnly;
+    }
+
+    /**
      * Whether the preview marks texts with their field in the deck's source, for Visual Edits (ADR 0015).
      */
     public function hasDeckFields(): bool
@@ -163,7 +172,15 @@ enum ProjectKind: string
     }
 
     /**
-     * Files of the app template a new project of this kind starts with, under the same path.
+     * Folder of the files every kind may share: the app template (ADR 0014).
+     */
+    public static function sharedTemplatePath(): string
+    {
+        return self::App->templatePath();
+    }
+
+    /**
+     * Files of the shared template a new project of this kind starts with, under the same path.
      *
      * @return list<string>
      */

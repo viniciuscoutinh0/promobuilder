@@ -6,7 +6,7 @@ FROM mcr.microsoft.com/playwright:v1.65.0-noble AS fonts
 RUN apt-get update && apt-get install -y --no-install-recommends python3-fonttools python3-brotli && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY .docker/exporter/package.json .docker/exporter/package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 RUN mkdir /fonts && for font in node_modules/@fontsource/geist/files/geist-latin-*-normal.woff2; do \
       python3 -c "import sys; from fontTools.ttLib import TTFont; f = TTFont(sys.argv[1]); f.flavor = None; f.save(sys.argv[2])" "$font" "/fonts/$(basename "$font" .woff2).ttf"; \
     done

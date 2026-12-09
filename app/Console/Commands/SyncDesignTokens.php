@@ -32,8 +32,7 @@ final class SyncDesignTokens extends Command
             return self::FAILURE;
         }
 
-        // The app template's copy: every other kind of project shares it (ADR 0014).
-        $target = rtrim(ProjectKind::App->templatePath(), '/').'/'.config('promobuilder.design_tokens.css_file');
+        $target = rtrim(ProjectKind::sharedTemplatePath(), '/').'/'.config('promobuilder.design_tokens.css_file');
 
         if ($this->option('check')) {
             if ((File::exists($target) ? File::get($target) : null) !== $css) {

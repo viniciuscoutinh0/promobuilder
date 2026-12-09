@@ -27,6 +27,15 @@ function unwrap(node) {
   return node;
 }
 
+// Sets container[key] under its wrappers ("x" as const stays as const).
+function setter(container, key) {
+  while (WRAPPERS.has(container[key]?.type)) {
+    container = container[key];
+    key = "expression";
+  }
+  return { set: (value) => (container[key] = value) };
+}
+
 // The deck object: export default defineDeck({...}), export default {...}, or a const exported as default.
 function deckObject(ast) {
   const body = ast.program.body;
@@ -82,7 +91,7 @@ function locate(source, path) {
       if (!property) {
         throw new VisualEditError("not_found", `No field ${path} in the deck.`);
       }
-      holder = { set: (value) => (property.value = value) };
+      holder = setter(property, "value");
       node = unwrap(property.value);
     } else if (node.type === "ArrayExpression") {
       if (!/^\d+$/.test(step)) throw new VisualEditError("not_found", `No field ${path} in the deck.`);
@@ -90,8 +99,7 @@ function locate(source, path) {
       if (node.elements.slice(0, position + 1).some((item) => item?.type === "SpreadElement")) return { ast, slide, holder: null };
       const element = node.elements[position];
       if (!element) throw new VisualEditError("not_found", `No field ${path} in the deck.`);
-      const elements = node.elements;
-      holder = { set: (value) => (elements[position] = value) };
+      holder = setter(node.elements, position);
       node = unwrap(element);
     } else {
       // A function, call or variable: the value is built in code or loaded from data.

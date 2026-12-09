@@ -9,7 +9,7 @@ O `.pptx` e o PDF precisam sair tanto do botão de baixar quanto das entregas ag
 ## Decisão
 
 - Um serviço novo no compose (Node, pptxgenjs e Chromium) gera o `.pptx` e o PDF a partir do `deck.ts` da versão publicada. O botão de baixar e as entregas agendadas usam o mesmo serviço.
-- O serviço busca os dados pelo gateway com um token curto e assinado pela plataforma, preso a projeto, versão e pessoa, válido por poucos minutos. O gateway aplica as regras de acesso dessa pessoa como se ela estivesse no app.
+- O serviço busca os dados pelo gateway com um token aleatório que a plataforma emite e guarda no cache só pelo hash, preso a projeto, versão e pessoa, válido pelo tempo de uma exportação. O gateway aplica as regras de acesso dessa pessoa como se ela estivesse no app.
 - O serviço não recebe credencial do banco nem segredo da plataforma.
 - Cada exportação é um job na fila, com limite de 110 s. O arquivo fica guardado 5 minutos por versão e pessoa.
 

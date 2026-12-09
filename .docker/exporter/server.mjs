@@ -26,13 +26,22 @@ if (NGINX_HOST === "") {
   process.exit(1);
 }
 
+// One launch shared by the requests that arrive while Chromium starts.
 let browser = null;
-async function sharedBrowser() {
-  if (browser?.isConnected()) return browser;
+function sharedBrowser() {
   // Without Chromium's own sandbox (it needs user namespaces the container does not grant): the
   // container is the boundary (read-only, no volumes, no capabilities, only the exports network),
   // and the page reaches only the deck's host (render.mjs).
-  browser = await chromium.launch({ args: [`--host-resolver-rules=MAP * ${NGINX_HOST}`] });
+  browser ??= chromium.launch({ args: [`--host-resolver-rules=MAP * ${NGINX_HOST}`] }).then(
+    (launched) => {
+      launched.on("disconnected", () => (browser = null));
+      return launched;
+    },
+    (error) => {
+      browser = null;
+      throw error;
+    },
+  );
   return browser;
 }
 

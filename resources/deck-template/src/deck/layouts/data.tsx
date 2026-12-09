@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { field } from "@/deck/fields"
 import { SlideTitle } from "@/deck/frame"
 import contract from "@/deck/contract.json"
-import { formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import { columnAlign, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
 import type { Kpi, ResolvedSlide } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
@@ -150,7 +150,7 @@ export function Chart({ slide }: { slide: Resolved<"chart"> }) {
 }
 
 export function DataTable({ slide }: { slide: Resolved<"table"> }) {
-  const align = (column: (typeof slide.columns)[number]) => (column.align ?? (column.format ? "right" : "left")) === "right" ? "text-right" : "text-left"
+  const align = (column: (typeof slide.columns)[number]) => (columnAlign(column) === "right" ? "text-right" : "text-left")
   return (
     <div className="flex flex-1 flex-col gap-8">
       <SlideTitle>

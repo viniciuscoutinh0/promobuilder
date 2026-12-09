@@ -78,7 +78,7 @@ test("has a value size for every number of indicators a slide may show", () => {
 });
 
 test("fails on a layout or a chart it does not know instead of drawing an empty slide", async () => {
-  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "timeline", title: "Marcos" }] }, palette), { code: "unsupported_deck" });
-  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "chart", chart: "radar", title: "Radar", x: "a", series: [], data: [] }] }, palette), { code: "unsupported_deck" });
+  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "timeline", title: "Marcos" }] }, palette), { code: contract.export.errors.unsupportedDeck });
+  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "chart", chart: "radar", title: "Radar", x: "a", series: [], data: [] }] }, palette), { code: contract.export.errors.unsupportedDeck });
 });
 

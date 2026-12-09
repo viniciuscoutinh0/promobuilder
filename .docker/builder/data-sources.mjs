@@ -17,7 +17,7 @@ async function sourceFiles(dir, found = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) continue;
     const full = path.join(dir, entry.name);
-    if (found.length > MAX_FILES) break;
+    if (found.length >= MAX_FILES) break;
     if (entry.isDirectory()) await sourceFiles(full, found);
     else if (entry.isFile() && SOURCE.test(entry.name)) found.push(full);
   }
@@ -35,7 +35,7 @@ export async function readDataSources(directory, isPlatform) {
   } catch {
     return { queries: [], datasets: [] };
   }
-  for (const file of (await sourceFiles(src)).slice(0, MAX_FILES)) {
+  for (const file of await sourceFiles(src)) {
     if (isPlatform(path.relative(directory, file)) || (await lstat(file)).size > MAX_FILE_BYTES) continue;
     const code = (await readFile(file, "utf8")).replace(COMMENTS, "$1");
     for (const match of code.matchAll(CALL)) sources[match[1]].add(match[3]);

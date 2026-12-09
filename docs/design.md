@@ -229,7 +229,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - **Visual Edits:** os layouts marcam cada campo (`slides[3].title`), e o builder edita o texto no `deck.ts` sem passar pelo agente.
 - **Publicação:** igual à dos apps, em `{slug}.apps.<domínio>`, com o mesmo controle de acesso. Quem abre o deck publicado baixa `.pptx` e PDF, e o download respeita o mesmo acesso.
 - **Exportação** (ADR 0016):
-  - Feita por um serviço novo no compose (Node, pptxgenjs e Chromium). Lê o `deck.ts` da versão publicada e busca os dados pelo gateway com um token curto e assinado, preso a projeto, versão e pessoa. O gateway aplica as regras de acesso dessa pessoa. O serviço não recebe credencial do banco nem segredo da plataforma.
+  - Feita por um serviço novo no compose (Node, pptxgenjs e Chromium). Lê o `deck.ts` da versão publicada e busca os dados pelo gateway com um token aleatório e curto, guardado no cache pelo hash e preso a projeto, versão e pessoa. O gateway aplica as regras de acesso dessa pessoa. O serviço não recebe credencial do banco nem segredo da plataforma.
   - `.pptx` com texto editável e gráficos nativos (barra, linha, área, pizza e rosca). Outros gráficos e o layout `custom` saem como imagem. O PDF sai do Chromium, igual à tela.
   - Cada exportação é um job na fila, com progresso na tela e limite de 110 s. O arquivo fica guardado 5 minutos por versão e pessoa.
 - **Agendamento** (ADR 0017):
@@ -245,7 +245,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O deck carrega os dados de todos os slides ao abrir. Assim o número de slides (com as páginas das tabelas) fica fixo durante a apresentação. Um slide cuja consulta falha mostra o erro no lugar e não derruba os outros.
   - Atalhos: setas, PageUp/PageDown, espaço e Enter mudam de slide; Home e End vão ao começo e ao fim; O abre a visão geral; F liga a tela cheia; P abre a tela do apresentador. A tela do apresentador é a mesma página com `?apresentador` no endereço, sincronizada por `BroadcastChannel`.
 - **Implementação (17b):**
-  - Uma skill sem `types` no cabeçalho vale só para apps. O agente, o `load_skill` e a aba Habilidades mostram só as skills do tipo do projeto. As skills do catálogo do admin continuam valendo para os dois tipos.
+  - Uma skill sem `types` no cabeçalho vale só para apps. O agente, o `load_skill` e a aba Habilidades mostram só as skills do tipo do projeto. As skills do catálogo do admin continuam valendo para os dois tipos, e um pacote com `types` no `SKILL.md` é recusado.
   - O prompt tem um esqueleto comum (`resources/views/ai/code-agent.blade.php`) e um arquivo por tipo (`code-agent/app.blade.php`, `code-agent/deck.blade.php`) com os trechos próprios. O que muda por tipo (rótulos, seções do roteiro, sugestões, pedido de build) fica no enum `ProjectKind`.
   - O roteiro é o `SPEC.md` com as seções Objetivo, Público e reunião, Roteiro, Dados, Fora do escopo e Decisões assumidas. O botão do rascunho diz "Aprovar e gerar apresentação".
   - A estrutura do `deck.ts` é validada por um teste da plataforma (`src/deck/validate.test.ts` e as regras em `src/deck/validate.ts`). Ele roda com os testes do projeto no checker. Um erro de validação aparece como falha de testes, com uma linha por problema.
@@ -253,6 +253,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O template do deck só guarda o que é dele. Um deck novo começa com os arquivos comuns do template de apps (`shared_template_files` em `config/promobuilder.php`) e depois os do template do deck.
   - Os números e nomes que o template, o builder, o exportador e a plataforma precisam combinar (limites, tamanho do slide, atributo e formato dos campos, nomes da exportação) ficam num arquivo só: `resources/deck-template/src/deck/contract.json`. Um teste confere que a skill `deck-layouts` diz os mesmos limites.
   - As consultas e datasets que o código do deck nomeia são lidos pelo builder e conferidos pela plataforma contra os aprovados para o projeto. Uma fonte não aprovada falha o build como erro de código.
+  - Um deck só declara tabelas `read-only` no `app.config.json` (`ProjectKind::allowsTableAccess`). Uma tabela `shared` ou `per-user` falha o build como erro de código, e o agente corrige.
   - O menu Mais de um deck não tem E-mails nem Papéis, e as permissões `manageEmails` e `manageAppRoles` são sempre negadas para um deck.
   - A varredura das fontes de dados ignora comentários e os arquivos da plataforma. Um nome montado em tempo de execução não é visto e continua barrado pelo gateway.
   - Um caso de eval pode ter `kind: deck`. A eval mede só o código do agente: fora de `src/deck/`, de `src/components/ui/` e dos arquivos que o builder sempre substitui.
