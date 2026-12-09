@@ -49,13 +49,13 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 
 ## Screens
 - Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in Cards. Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
-- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel`. Only the panel goes in the frame. A table section is a `Card` (`className="gap-4 p-4"`) holding, in order, the title with search and actions, the `Inset`, then totals and pagination: the section reads as one block and the bezel marks the data. A `Table` goes straight into `InsetPanel` (there it pads its edges and drops the lines between rows; rows show on hover). A data card splits the panel into `InsetSection`s, with `tone="muted"` for a summary strip. Keep `Card` for forms, empty states and as that section wrapper. Never nest an `Inset` inside another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
+- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card uses only `InsetSection`s, with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
 ```tsx
-<Card role="region" aria-label="Produtos" className="gap-4 p-4">
-  <div className="flex items-center justify-between gap-4"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="w-64" /></div>
-  <Inset><InsetPanel><Table>...</Table></InsetPanel></Inset>
-  <div className="flex items-center justify-between text-xs text-muted-foreground">3 produtos <Pagination /></div>
-</Card>
+<Inset role="region" aria-label="Produtos"><InsetPanel>
+  <InsetSection className="justify-between md:flex-row md:items-center"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="md:w-64" /></InsetSection>
+  <Table>...</Table>
+  <InsetSection className="items-center justify-between py-3 text-xs text-muted-foreground sm:flex-row">3 produtos <Pagination /></InsetSection>
+</InsetPanel></Inset>
 ```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.
 - Numbers and money in pt-BR: `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; dates with date-fns `ptBR`.
