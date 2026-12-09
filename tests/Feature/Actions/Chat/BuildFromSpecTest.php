@@ -57,3 +57,13 @@ it('leaves the draft pending when the person has no nakanos, so nothing is appro
         ->and($project->versions()->count())->toBe(0)
         ->and($project->messages()->where('role', MessageRole::User->value)->exists())->toBeFalse();
 });
+
+it('asks for the presentation of the outline in a presentation project', function (bool $skipping): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $project = Project::factory()->deck()->create();
+
+    app(BuildFromSpec::class)->handle($project, $project->owner, null, skippingQuestions: $skipping);
+
+    expect($project->messages()->where('role', MessageRole::User->value)->sole()->content)
+        ->toEndWith($skipping ? 'monte a apresentação seguindo o roteiro do SPEC.md.' : BuildFromSpec::DECK_REQUEST);
+})->with(['approving' => [false], 'skipping the questions' => [true]]);

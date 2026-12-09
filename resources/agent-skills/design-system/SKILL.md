@@ -1,9 +1,12 @@
 ---
 name: design-system
 description: Load before building or restyling any screen, layout or component, choosing colors, fonts, spacing or the logo, or writing DESIGN.md. Promofarma's visual identity.
+types: [app, deck]
 ---
 
 # Promofarma design system
+
+In a presentation, the slide layouts already apply all of this: load `deck-layouts` and only choose the theme (DESIGN.md). The rules below matter there only inside a `custom` slide.
 
 Apps follow Promofarma's design tokens (@promofarma/design-tokens). They are already wired into the project: shadcn/ui components use them through their CSS variables, and `src/design-tokens.css` (generated, never edit it) exposes every token as a Tailwind color named `pf-<token>`.
 

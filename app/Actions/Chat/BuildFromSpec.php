@@ -7,6 +7,7 @@ namespace App\Actions\Chat;
 use App\Actions\Nakanos\EnsureNakanos;
 use App\Data\Chat\ChatRequestData;
 use App\Enums\MessageKind;
+use App\Enums\ProjectKind;
 use App\Exceptions\Chat\ChatException;
 use App\Models\Message;
 use App\Models\Project;
@@ -21,8 +22,10 @@ final readonly class BuildFromSpec
 {
     public const string REQUEST = 'Construa o app seguindo o SPEC.md.';
 
+    public const string DECK_REQUEST = 'Monte a apresentação seguindo o roteiro do SPEC.md.';
+
     private const string SKIPPING_REQUEST = 'Pule as perguntas restantes. Para o que ainda não foi decidido, assuma as opções recomendadas e registre-as em '
-        .'"'.ProjectSpec::ASSUMED_DECISIONS.'" no SPEC.md. Depois construa o app seguindo o SPEC.md.';
+        .'"'.ProjectSpec::ASSUMED_DECISIONS.'" no SPEC.md. Depois ';
 
     public function __construct(
         private EnsureNakanos $ensureNakanos,
@@ -46,8 +49,18 @@ final readonly class BuildFromSpec
         }
 
         return $this->sendMessage->handle($project, $user, ChatRequestData::followUp(
-            $skippingQuestions ? self::SKIPPING_REQUEST : self::REQUEST,
+            ($skippingQuestions ? self::SKIPPING_REQUEST.$this->lowerFirst($this->request($project)) : $this->request($project)),
             MessageKind::BuildSpec,
         ));
+    }
+
+    private function request(Project $project): string
+    {
+        return $project->kind === ProjectKind::Deck ? self::DECK_REQUEST : self::REQUEST;
+    }
+
+    private function lowerFirst(string $text): string
+    {
+        return mb_strtolower(mb_substr($text, 0, 1)).mb_substr($text, 1);
     }
 }

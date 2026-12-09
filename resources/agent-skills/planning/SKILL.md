@@ -1,11 +1,14 @@
 ---
 name: planning
 description: Load in the planning mode, before asking questions with ask_questions or writing SPEC.md.
+types: [app, deck]
 ---
 
 # Planning interview
 
 Interview the person until you both understand what to build, then write SPEC.md. Do not write code.
+
+For a presentation, follow the section "Presentations" at the end: it replaces the questions about screens and access, and the SPEC.md template.
 
 ## Map the decisions as a tree
 Every decision opens the decisions that hang off it. "Who uses the app" comes before "what each profile sees"; "which screens" comes before "the fields of each screen".
@@ -53,3 +56,24 @@ Write it in pt-BR, with exactly these sections:
 - Dados: the app's own tables (fields and who sees which rows) and the company data it reads.
 - Decisões assumidas: every decision you took without an answer (the person skipped, or the round limit), with the recommended option you assumed. Write "Nenhuma." when there are none.
 - Be concrete and short. The spec is what the next request builds, and the person reviews it before.
+
+## Presentations
+In a presentation project, SPEC.md is the outline (roteiro) the person approves before the slides are made.
+- Ask about: the meeting and who watches (diretoria, lojas, um time), the period the data covers, the message the deck must leave, the data each part shows (only approved company data, uploaded spreadsheets or numbers the person gives), and roughly how many slides (at most 40). An attached presentation or document is a source: read it before asking.
+- Leave layouts, colors and fonts to the platform; never ask about them. Do not offer forms, per-person data, emails or access rules: a presentation only shows data, to whoever may open it.
+- Write SPEC.md with exactly these sections:
+
+```markdown
+# <Título da apresentação>
+
+## Objetivo
+## Público e reunião
+## Roteiro
+## Dados
+## Fora do escopo
+## Decisões assumidas
+```
+
+- Roteiro: a numbered list, one line per slide: the title as a conclusion, the layout in parentheses and the data source. Example: `3. Vendas passaram a meta na semana 2 (chart, barras) — query vendas_por_semana`. Start with `cover`, end with `closing`.
+- Dados: each source with the period and the filters.
+

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectKind;
 use App\Models\Project;
 use App\Services\Workspace\ProjectSpec;
 use App\Services\Workspace\ProjectWorkspace;
@@ -40,4 +41,20 @@ it('opens the pending draft for a planning run and takes back what the run wrote
         ->and($unchanged)->toBeNull()
         ->and($revised)->toBe('# Rascunho revisado')
         ->and($spec->read($project))->toBeNull();
+});
+
+it('checks the sections of the outline of a presentation', function (): void {
+    $spec = app(ProjectSpec::class);
+    $outline = "# Resultado\n\n".collect(ProjectSpec::DECK_SECTIONS)->map(fn (string $section): string => "## {$section}\nTexto.")->implode("\n\n");
+
+    expect($spec->hasEverySection($outline, ProjectKind::Deck))->toBeTrue()
+        ->and($spec->hasEverySection($outline))->toBeFalse();
+});
+
+it('describes in the planning skill the outline sections the platform checks', function (): void {
+    $skill = file_get_contents(resource_path('agent-skills/planning/SKILL.md'));
+
+    foreach (ProjectSpec::DECK_SECTIONS as $section) {
+        expect($skill)->toContain("## {$section}");
+    }
 });

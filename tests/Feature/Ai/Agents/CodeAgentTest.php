@@ -12,6 +12,7 @@ use App\Data\Chat\InterviewData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\PlatformSkill;
+use App\Enums\ProjectKind;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Header;
 use App\Models\AgentSkill;
@@ -201,10 +202,27 @@ it('lists the skills and gives the agent the tool that loads them', function ():
     $tools = array_map(fn ($tool) => $tool->name(), iterator_to_array($agent->tools()));
 
     $instructions = $agent->instructions();
-    foreach (app(PlatformSkills::class)->names() as $name) {
-        expect($instructions)->toContain("- {$name}: ");
+    foreach (app(PlatformSkills::class)->forKind(ProjectKind::App) as $skill) {
+        expect($instructions)->toContain("- {$skill->name}: ");
     }
-    expect($tools)->toContain(LoadSkill::NAME);
+    expect($instructions)->not->toContain('- deck-layouts: ')
+        ->and($tools)->toContain(LoadSkill::NAME);
+});
+
+it('lists to a presentation only the skills of presentations', function (): void {
+    $project = Project::factory()->deck()->create(['emails_enabled_at' => now()]);
+    app(ProjectWorkspace::class)->initialize($project);
+
+    $instructions = codeAgent($project)->instructions();
+
+    expect($instructions)->toContain('- deck-layouts: ')
+        ->toContain('- deck-data: ')
+        ->toContain('- design-system: ')
+        ->toContain('- company-datasets: ')
+        ->not->toContain('- crud-page: ')
+        ->not->toContain('- forms: ')
+        ->not->toContain('- email: ')
+        ->not->toContain('- permissions: ');
 });
 
 it('tells the agent about the app emails only while they are on', function (): void {

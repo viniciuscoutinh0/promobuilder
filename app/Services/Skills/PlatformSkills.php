@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Skills;
 
 use App\Data\Skills\SkillMarkdownData;
+use App\Enums\ProjectKind;
 use App\Exceptions\Skills\InvalidPlatformSkill;
 use App\Exceptions\Skills\MalformedSkillMarkdown;
 use Illuminate\Support\Facades\File;
@@ -42,6 +43,16 @@ final readonly class PlatformSkills
     }
 
     /**
+     * The skills of one kind of project (ADR 0014).
+     *
+     * @return list<SkillMarkdownData> Sorted by name.
+     */
+    public function forKind(ProjectKind $kind): array
+    {
+        return array_values(array_filter($this->all(), fn (SkillMarkdownData $skill): bool => $skill->serves($kind)));
+    }
+
+    /**
      * @return list<string>
      */
     public function names(): array
@@ -49,9 +60,12 @@ final readonly class PlatformSkills
         return array_map(fn (SkillMarkdownData $skill): string => $skill->name, $this->all());
     }
 
-    public function body(string $name): ?string
+    /**
+     * The instructions of a skill, or null when none has that name (for that kind of project, when given).
+     */
+    public function body(string $name, ?ProjectKind $kind = null): ?string
     {
-        foreach ($this->all() as $skill) {
+        foreach ($kind === null ? $this->all() : $this->forKind($kind) as $skill) {
             if ($skill->name === $name) {
                 return $skill->body;
             }

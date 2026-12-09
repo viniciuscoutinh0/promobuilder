@@ -6,6 +6,8 @@ namespace App\Ai\Tools;
 
 use App\Ai\Skills\CatalogSkillPrompt;
 use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Data\Skills\SkillMarkdownData;
+use App\Enums\ProjectKind;
 use App\Exceptions\Agent\ToolFailed;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
@@ -30,6 +32,7 @@ final readonly class LoadSkill implements AgentTool
     public function __construct(
         private PlatformSkills $skills,
         private Collection $catalog,
+        private ProjectKind $kind = ProjectKind::App,
     ) {}
 
     public function name(): string
@@ -52,7 +55,7 @@ final readonly class LoadSkill implements AgentTool
         $name = (string) $request['name'];
         $reference = trim((string) ($request['reference'] ?? ''));
         // Platform skills win a name clash: a catalog name is checked against them only when it is saved.
-        $body = $this->skills->body($name);
+        $body = $this->skills->body($name, $this->kind);
 
         if ($body !== null) {
             return $reference === '' ? $body : throw ToolFailed::because("the skill \"{$name}\" has no references.");
@@ -91,7 +94,7 @@ final readonly class LoadSkill implements AgentTool
     private function available(): string
     {
         return implode(', ', [
-            ...$this->skills->names(),
+            ...array_map(fn (SkillMarkdownData $skill): string => $skill->name, $this->skills->forKind($this->kind)),
             ...$this->catalog->pluck('name')->all(),
         ]);
     }

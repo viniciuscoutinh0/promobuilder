@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Ai\Tools\LoadSkill;
+use App\Enums\ProjectKind;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
 use App\Services\Skills\PlatformSkills;
@@ -21,6 +22,12 @@ it('gives the agent the instructions of a skill', function (): void {
     $tool = new LoadSkill(app(PlatformSkills::class), new Collection);
 
     expect($tool->handle(new Request(['name' => 'forms'])))->toBe("# Forms\nUse zod.");
+});
+
+it('does not load a skill of another kind of project', function (): void {
+    $result = (new LoadSkill(app(PlatformSkills::class), new Collection, ProjectKind::Deck))->handle(new Request(['name' => 'forms']));
+
+    expect($result)->toStartWith('Error:')->toContain('forms');
 });
 
 it('answers an unknown skill with the names it can load', function (): void {

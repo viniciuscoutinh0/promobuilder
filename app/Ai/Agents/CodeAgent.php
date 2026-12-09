@@ -105,7 +105,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             // While the emails are off the agent never hears of them: a screen it built could not send.
             'skills' => array_values(array_filter(
-                app(PlatformSkills::class)->all(),
+                app(PlatformSkills::class)->forKind($this->project->kind),
                 fn (SkillMarkdownData $skill): bool => $emails || $skill->name !== PlatformSkill::Email->value,
             )),
             'emails' => $emails,
@@ -173,7 +173,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new ReadFile($this->project, $this->workspace),
             new ReadUpload($this->project),
             new SearchUploads($this->project),
-            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
+            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id'), $this->project->kind),
         ];
 
         if ($this->interview->policy->planning) {
