@@ -26,6 +26,12 @@ const PALETTE = [
 
 export class ExportError extends Error {}
 
+export class TimeoutExceeded extends Error {
+  constructor() {
+    super("A exportação passou do tempo limite.");
+  }
+}
+
 /**
  * @param {import("playwright").Browser} browser
  * @param {{ url: string, token: string, format: "pptx" | "pdf", timeoutMs: number }} job
@@ -42,8 +48,17 @@ export async function render(browser, { url, token, format, timeoutMs }) {
     serviceWorkers: "block",
   });
 
+  // At the time limit the context closes, and every step still waiting on it fails.
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    context.close().catch(() => {});
+  }, timeoutMs);
+
   try {
     await context.route("**/*", (route) => (new URL(route.request().url()).host === host ? route.continue() : route.abort("blockedbyclient")));
+    // route() does not see WebSockets: a deck never needs one.
+    await context.routeWebSocket(/.*/, (socket) => socket.close());
     const page = await context.newPage();
     page.setDefaultTimeout(timeoutMs);
 
@@ -74,8 +89,12 @@ export async function render(browser, { url, token, format, timeoutMs }) {
     }
 
     return await buildPptx(deck, palette, pictures);
+  } catch (error) {
+    if (timedOut) throw new TimeoutExceeded();
+    throw error;
   } finally {
-    await context.close();
+    clearTimeout(timer);
+    await context.close().catch(() => {});
   }
 }
 

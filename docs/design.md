@@ -254,6 +254,8 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - A varredura das fontes de dados ignora comentários e os arquivos da plataforma. Um nome montado em tempo de execução não é visto e continua barrado pelo gateway.
   - Um caso de eval pode ter `kind: deck`. A eval mede só o código do agente: fora de `src/deck/`, de `src/components/ui/` e dos arquivos que o builder sempre substitui.
 - **Implementação (17c):**
+  - O Chromium do exportador roda sem o sandbox próprio, que precisa de user namespaces que o container não dá. A barreira é o container: só leitura, sem volumes, sem capabilities e só na rede `exports`. A página só abre o host do deck, e WebSockets são recusados.
+  - As exportações têm fila e worker próprios (`exports`, `builder_export_worker`). Assim um download não espera a resposta longa de um agente. Uma exportação parada há mais de 3 minutos vira falha, e a página para de esperar.
   - O token de exportação vale 5 minutos e fica só no cache, pelo hash. Ele é preso a projeto, versão publicada e pessoa. Para de valer quando a pessoa perde o acesso ou outra versão é publicada.
   - O token só é aceito pelo header `X-PB-Export`, e o nginx só repassa esse header na porta interna 8081 do servidor de apps. Essa porta não é publicada e só a rede `exports` (exportador, nginx e worker) chega nela. Com o token, o gateway só lê: `me`, datasets, consultas e leitura das tabelas.
   - O exportador (`builder_exporter`) abre o deck publicado em `?exportar`. Essa visão desenha todos os slides em sequência e entrega ao exportador o deck com os dados já carregados e os números já escritos como na tela. O PDF é a impressão dessa página. O `.pptx` é montado a partir desses dados, e o slide `custom` vai como a foto dele.

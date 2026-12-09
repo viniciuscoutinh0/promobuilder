@@ -31,6 +31,9 @@ services:
   builder_worker:
     <<: *prod-app
 
+  builder_export_worker:
+    <<: *prod-app
+
   builder_reverb:
     <<: *prod-app
 

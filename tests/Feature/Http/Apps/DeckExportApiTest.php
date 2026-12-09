@@ -11,6 +11,7 @@ use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Auth\ExportTokens;
+use App\Services\Exports\DeckExports;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -126,7 +127,7 @@ it('runs each export as a job on the queue with the 120 s limit', function (): v
 
     exportsApi($project, 'POST', '', ['format' => 'pptx'])->assertAccepted()->assertJson(['status' => 'queued']);
 
-    Queue::assertPushed(ExportDeckJob::class, fn (ExportDeckJob $job): bool => $job->timeout === 120 && $job->tries === 1);
+    Queue::assertPushedOn('exports', ExportDeckJob::class, fn (ExportDeckJob $job): bool => $job->timeout === 120 && $job->tries === 1);
 });
 
 it('refuses an unknown format, people without access to the deck, and the exporter\'s own token', function (): void {
@@ -144,4 +145,32 @@ it('refuses an unknown format, people without access to the deck, and the export
     $this->withHeaders([ExportTokens::HEADER => $token, 'X-PromoBuilder' => '1', 'Accept' => 'application/json'])
         ->postJson('http://resultado.apps.test/_api/exports', ['format' => 'pdf'])
         ->assertForbidden();
+});
+
+it('tells the deck an export the queue lost has failed, so it stops waiting', function (): void {
+    Queue::fake();
+    $project = liveDeck();
+
+    $id = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
+    $this->travel(DeckExports::STALE_SECONDS + 1)->seconds();
+
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed']);
+});
+
+it('names the downloaded file after the deck without characters a file name cannot hold', function (): void {
+    $project = liveDeck(['name' => 'Vendas "Sul"/Norte\\2026']);
+    exporterAnswers(['PDF', 200]);
+
+    $id = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
+
+    expect(exportsApi($project, 'GET', "/{$id}/file")->assertOk()->headers->get('Content-Disposition'))->toContain('Vendas Sul Norte 2026.pdf');
+});
+
+it('reports a failure that is not about time as one', function (): void {
+    $project = liveDeck();
+    Http::fake(['exporter.test/export' => fn () => throw new RuntimeException('unexpected')]);
+
+    $id = exportsApi($project, 'POST', '', ['format' => 'pptx'])->json('id');
+
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => 'A exportação falhou. Tente de novo em alguns minutos.']);
 });

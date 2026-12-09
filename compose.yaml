@@ -24,6 +24,16 @@ services:
     networks:
       - default
       - builder
+
+  # Deck exports (ADR 0016) on their own queue: a download never waits behind an agent's answer.
+  builder_export_worker:
+    command: php artisan queue:work redis --queue=exports --sleep=1 --tries=1 --timeout=150
+    restart: unless-stopped
+    depends_on:
+      - builder_php
+      - builder_redis
+    networks:
+      - default
       - exports
 
   # Laravel scheduler (stale generation reaper).
@@ -89,8 +99,9 @@ services:
       - checks
 
   # Exports the presentations to .pptx and PDF (ADR 0016). Opens published decks in Chromium with a
-  # short export token through nginx's internal export port (8081). No database credential, no
-  # platform secret, no volumes, and only the internal "exports" network (nginx and the worker).
+  # short export token through nginx's export port (8081). No database credential, no platform
+  # secret, no volumes, and only the internal "exports" network (nginx and the export worker). It
+  # reaches nginx's other ports too: its Chromium only opens the deck's own host (render.mjs).
   builder_exporter:
     build:
       context: .
@@ -124,7 +135,8 @@ services:
       - builder_php
     networks:
       - default
-      # The exporter reaches the published decks on port 8081 (never published to the host).
+      # The exporter reaches the published decks on port 8081, never published to the host; the
+      # platform's own containers on "default" reach it too.
       - exports
 
   builder_redis:
@@ -136,6 +148,6 @@ networks:
   # Builder and checker only.
   checks:
     internal: true
-  # Exporter, nginx and the worker that calls the exporter.
+  # Exporter, nginx and the export worker.
   exports:
     internal: true

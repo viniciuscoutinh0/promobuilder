@@ -53,10 +53,20 @@ final readonly class DeckExportController
         $export = $this->export($request);
         $path = $this->exports->file($export) ?? throw AppDeckExportNotFound::file();
 
-        return Storage::disk('local')->download($path, "{$context->project->name}.{$export->format->value}", [
+        return Storage::disk('local')->download($path, $this->fileName($context->project->name).".{$export->format->value}", [
             'Content-Type' => $export->format->mimeType(),
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /**
+     * The deck's name as a file name: no path separators, quotes or control characters.
+     */
+    private function fileName(string $name): string
+    {
+        $clean = trim((string) preg_replace('/[\x00-\x1f\x7f\s]+/', ' ', str_replace(['/', '\\', '"'], ' ', $name)));
+
+        return $clean === '' ? 'apresentacao' : $clean;
     }
 
     private function deck(Request $request): AppContextData

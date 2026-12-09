@@ -21,13 +21,18 @@ final readonly class RequestDeckExport
 
     public function handle(Version $version, User $user, DeckExportFormat $format): DeckExportData
     {
-        $reusable = $this->exports->reusable($version, $user, $format);
+        $export = $this->exports->exclusively($version, $user, $format, function () use ($version, $user, $format): ?DeckExportData {
+            if ($this->exports->reusable($version, $user, $format) !== null) {
+                return null;
+            }
 
-        if ($reusable !== null) {
-            return $reusable;
+            return $this->exports->start($version, $user, $format);
+        });
+
+        if ($export === null) {
+            return $this->exports->reusable($version, $user, $format) ?? throw new \LogicException('The reusable export vanished.');
         }
 
-        $export = $this->exports->start($version, $user, $format);
         ExportDeckJob::dispatch($export->id);
 
         // On the sync queue (tests, evals) the job already ran.

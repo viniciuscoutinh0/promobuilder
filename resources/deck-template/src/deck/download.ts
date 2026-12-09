@@ -8,6 +8,8 @@ type ExportStatus = { id: string; status: "queued" | "running" | "done" | "faile
 
 const headers = { Accept: "application/json", "X-PromoBuilder": "1" }
 const POLL_MS = 1000
+// The platform gives up on an export after 120 s; past this the page stops asking.
+const MAX_POLLS = 180
 
 async function json<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => null)
@@ -35,7 +37,8 @@ export async function downloadDeck(format: ExportFormat, fallbackName: string): 
     }),
   )
 
-  while (status.status === "queued" || status.status === "running") {
+  for (let polls = 0; status.status === "queued" || status.status === "running"; polls++) {
+    if (polls >= MAX_POLLS) throw new Error("A exportação está demorando demais. Tente de novo.")
     await wait(POLL_MS)
     status = await json<ExportStatus>(await fetch(`/_api/exports/${status.id}`, { credentials: "same-origin", headers }))
   }

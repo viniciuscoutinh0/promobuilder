@@ -22,6 +22,16 @@ final class ExportFailed extends RuntimeException
         return new self('O serviço de exportação não respondeu. Tente de novo em alguns minutos.', 0, $previous);
     }
 
+    public static function unexpected(): self
+    {
+        return new self('A exportação falhou. Tente de novo em alguns minutos.');
+    }
+
+    public static function lost(): self
+    {
+        return new self('A exportação não terminou. Tente de novo.');
+    }
+
     public static function refused(string $reason): self
     {
         return new self("Não foi possível exportar a apresentação: {$reason}");

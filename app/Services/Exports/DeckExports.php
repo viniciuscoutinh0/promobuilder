@@ -7,6 +7,7 @@ namespace App\Services\Exports;
 use App\Data\Exports\DeckExportData;
 use App\Enums\DeckExportFormat;
 use App\Enums\DeckExportStatus;
+use App\Exceptions\Exports\ExportFailed;
 use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\Cache;
@@ -46,7 +47,7 @@ final readonly class DeckExports
 
         return match ($export->status) {
             DeckExportStatus::Done => $now - (int) $export->finishedAt < self::KEEP_SECONDS && Storage::disk('local')->exists($this->path($export)) ? $export : null,
-            DeckExportStatus::Queued, DeckExportStatus::Running => $now - $export->requestedAt < self::STALE_SECONDS ? $export : null,
+            DeckExportStatus::Queued, DeckExportStatus::Running => $export,
             DeckExportStatus::Failed => null,
         };
     }
@@ -61,9 +62,30 @@ final readonly class DeckExports
         return $export;
     }
 
+    /**
+     * The export, an export still queued or running after STALE_SECONDS marked as failed: its job was
+     * lost, and the page waiting on it must stop.
+     */
     public function find(string $id): ?DeckExportData
     {
-        return DeckExportData::fromStored(Cache::get($this->key($id)));
+        $export = DeckExportData::fromStored(Cache::get($this->key($id)));
+
+        if ($export !== null && ! $export->status->isFinal() && now()->getTimestamp() - $export->requestedAt >= self::STALE_SECONDS) {
+            return $this->failed($export, ExportFailed::lost()->getMessage());
+        }
+
+        return $export;
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T Run alone for this version, person and format, so two clicks start one export.
+     */
+    public function exclusively(Version $version, User $user, DeckExportFormat $format, callable $callback): mixed
+    {
+        return Cache::lock("deck-export:lock:{$version->id}:{$user->id}:{$format->value}", 10)->block(5, $callback);
     }
 
     public function running(DeckExportData $export): DeckExportData

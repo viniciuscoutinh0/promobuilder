@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
 import { parseJob, TYPES } from "./job.mjs";
-import { ExportError, render } from "./render.mjs";
+import { ExportError, render, TimeoutExceeded } from "./render.mjs";
 
 const PORT = 8080;
 const TOKEN = process.env.EXPORTER_TOKEN ?? "";
@@ -24,6 +24,9 @@ if (TOKEN.length < 32) {
 let browser = null;
 async function sharedBrowser() {
   if (browser?.isConnected()) return browser;
+  // Without Chromium's own sandbox (it needs user namespaces the container does not grant): the
+  // container is the boundary (read-only, no volumes, no capabilities, only the exports network),
+  // and the page reaches only the deck's host (render.mjs).
   browser = await chromium.launch({ args: [`--host-resolver-rules=MAP * ${NGINX_HOST}`] });
   return browser;
 }
@@ -81,24 +84,17 @@ const server = createServer(async (request, response) => {
   }
   if (job === null) return reply(response, 422, "Invalid export request.");
 
+  // The slot is held until render() settles: it closes its own browser context at the time limit.
   await slot();
-  let timer;
   try {
-    const file = await Promise.race([
-      render(await sharedBrowser(), { ...job, timeoutMs: TIMEOUT_MS }),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new ExportError("A exportação passou do tempo limite.")), TIMEOUT_MS + 5_000);
-      }),
-    ]);
+    const file = await render(await sharedBrowser(), { ...job, timeoutMs: TIMEOUT_MS });
     response.writeHead(200, { "Content-Type": TYPES[job.format], "Content-Length": file.length });
     response.end(file);
   } catch (error) {
-    const timedOut = error?.name === "TimeoutError" || /tempo limite/.test(error?.message ?? "");
     console.error(`export failed: ${error?.message ?? error}`);
-    if (timedOut) return reply(response, 504, "A exportação passou do tempo limite.");
+    if (error instanceof TimeoutExceeded || error?.name === "TimeoutError") return reply(response, 504, "A exportação passou do tempo limite.");
     return reply(response, error instanceof ExportError ? 422 : 500, error instanceof ExportError ? error.message : "A exportação falhou.");
   } finally {
-    clearTimeout(timer);
     release();
   }
 });
