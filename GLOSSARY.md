@@ -3,7 +3,8 @@
 Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e docs.
 
 - **Agente (de código)**: o `CodeAgent` que lê e escreve arquivos do projeto a partir do chat. Não confundir com agentes de desenvolvimento (Claude Code) que trabalham neste repo.
-- **Projeto**: um app gerado. Tem repositório Git próprio, membros, versões e banco SQLite.
+- **Projeto**: um app ou uma apresentação gerada. Tem tipo, repositório Git próprio, membros, versões e banco SQLite.
+- **Tipo de projeto**: app ou apresentação, escolhido ao criar o projeto e fixo depois (ADR 0014).
 - **Versão**: commit do projeto registrado na plataforma, com origem (`template`, `chat`, `autofix`, `manual`, `visual`, `spec`, `restore`) e status de build.
 - **Build**: execução no builder que transforma uma versão em `dist` de preview e publicado. Falha de build inclui checks falhos (fatia 8).
 - **Check**: verificação automática do código do projeto: `tsc`, `vitest` ou `oxlint`. O `tsc` também roda no build; os três rodam no checker.
@@ -38,3 +39,11 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Admin do app**: papel embutido em todo app; quem o tem atribui e revoga os papéis do app. O dono do projeto sempre o tem.
 - **Atribuição**: um papel do app dado a um e-mail da empresa ou a um grupo, num ambiente (preview ou produção), com escopo opcional.
 - **Escopo**: valores presos a uma atribuição (como `{ setor: "Compras" }`) que limitam as linhas que o papel alcança.
+- **Apresentação** (no código, **deck**): projeto do tipo apresentação: uma lista de slides vista ao vivo no navegador e exportável. _Evitar_: slides, PowerPoint (para o projeto).
+- **Slide**: uma página do deck, com um layout, campos, dados e notas do apresentador.
+- **Layout de slide**: forma fixa de um slide (capa, gráfico, tabela, destaque de números…) que a plataforma oferece; o agente escolhe entre eles (ADR 0015).
+- **Roteiro**: o `SPEC.md` de uma apresentação: a lista de slides com título, layout e fonte de dados, aprovada antes de o deck ser gerado.
+- **Tela do apresentador**: segunda janela de quem apresenta, com timer, próximo slide e notas.
+- **Exportação**: arquivo `.pptx` ou PDF gerado a partir de um deck publicado, com os dados congelados no momento em que é gerado (ADR 0016).
+- **Agendamento**: configuração de um deck para ser exportado e mandado por e-mail numa frequência fixa a destinatários que já têm acesso a ele (ADR 0017). _Evitar_: envio agendado.
+- **Entrega**: cada execução de um agendamento, com status, tentativas e os arquivos mandados. Não confundir com **Envio**, o e-mail que um app manda pelo gateway.
