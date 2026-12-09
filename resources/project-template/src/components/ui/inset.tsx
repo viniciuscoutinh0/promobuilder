@@ -2,44 +2,23 @@ import * as React from "react"
 import { cn } from "cn"
 
 /*
- * Inset: a muted frame holding a white panel, for data cards and tables.
+ * Inset: a thin muted bezel around a white panel, for tables and data cards.
+ * Only the panel sits in the frame: titles, search, totals and pagination stay outside, above or below it.
  * The radii are concentric: frame radius = panel radius (8px) + frame padding (4px).
  *
  * <Inset>
- *   <InsetHeader>  title and actions, on the frame (optional)
- *   <InsetPanel>   the white panel
- *     <InsetSection>  full-bleed sections divided by a line; muted for a summary or a header strip
- *     <Table />       or a table, straight in the panel
- *   <InsetFooter>  totals, pagination, on the frame (optional)
+ *   <InsetPanel>
+ *     <Table />          a table straight in the panel (it pads its edges and drops the row lines there)
+ *     <InsetSection />   or full-width sections divided by a line; tone="muted" for a summary strip
  */
 function Inset({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="inset"
       className={cn(
-        "flex flex-col gap-1 rounded-[calc(var(--radius-lg)+--spacing(1))] bg-muted p-1 text-sm text-card-foreground ring-1 ring-foreground/10",
+        "rounded-[calc(var(--radius-lg)+--spacing(1))] bg-muted p-1 text-sm text-card-foreground ring-1 ring-foreground/10",
         className
       )}
-      {...props}
-    />
-  )
-}
-
-function InsetHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="inset-header"
-      className={cn("flex min-h-8 items-center justify-between gap-3 px-3", className)}
-      {...props}
-    />
-  )
-}
-
-function InsetTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="inset-title"
-      className={cn("font-heading text-sm font-medium", className)}
       {...props}
     />
   )
@@ -73,14 +52,4 @@ function InsetSection({
   )
 }
 
-function InsetFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="inset-footer"
-      className={cn("flex min-h-8 items-center justify-between gap-3 px-3 text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-export { Inset, InsetHeader, InsetTitle, InsetPanel, InsetSection, InsetFooter }
+export { Inset, InsetPanel, InsetSection }

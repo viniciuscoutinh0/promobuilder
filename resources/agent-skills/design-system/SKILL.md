@@ -49,13 +49,11 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 
 ## Screens
 - Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in Cards. Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
-- Tables and data cards (a record's details, a price, a summary) use `Inset` from `@/components/ui/inset`: a muted frame around a white panel split into full-width sections. Title and actions go in `InsetHeader` on the frame, totals or pagination in `InsetFooter`; a `Table` goes straight into `InsetPanel` (it pads its edges and tints its header there). Use `InsetSection tone="muted"` for the top strip (tabs, identity of the record) and plain sections for the rest. Keep `Card` for forms, dialogs content and empty states. Never nest an `Inset` inside another or inside a `Card`.
+- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel`. Only the panel goes in the frame: the title, search and actions stay above it, totals and pagination below it, on the page. A `Table` goes straight into `InsetPanel` (there it pads its edges and drops the lines between rows; rows show on hover). A data card splits the panel into `InsetSection`s, with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never nest an `Inset` inside another or inside a `Card`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
 ```tsx
-<Inset>
-  <InsetHeader><InsetTitle>Produtos</InsetTitle><Button size="sm" variant="outline">Exportar</Button></InsetHeader>
-  <InsetPanel><Table>...</Table></InsetPanel>
-  <InsetFooter>3 produtos</InsetFooter>
-</Inset>
+<div className="flex items-center justify-between gap-4"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="w-64" /></div>
+<Inset><InsetPanel><Table>...</Table></InsetPanel></Inset>
+<div className="flex items-center justify-between text-xs text-muted-foreground">3 produtos <Pagination /></div>
 ```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.
 - Numbers and money in pt-BR: `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; dates with date-fns `ptBR`.
