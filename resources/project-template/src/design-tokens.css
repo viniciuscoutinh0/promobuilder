@@ -106,13 +106,13 @@
     --pf-espaco-32: 32px;
     --pf-espaco-48: 48px;
     --pf-espaco-64: 64px;
-    --pf-radius: 16px;
-    --pf-radius-sm: 11px;
-    --pf-radius-xs: 9px;
-    --pf-radius-pill: 999px;
-    --pf-font-sans: 'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-    --pf-font-display: 'Space Grotesk','IBM Plex Sans',sans-serif;
-    --pf-font-mono: 'IBM Plex Mono',ui-monospace,'SF Mono',Consolas,monospace;
+    --pf-radius: 8px;
+    --pf-radius-sm: 6px;
+    --pf-radius-xs: 4px;
+    --pf-radius-pill: 9999px;
+    --pf-font-sans: 'Geist',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+    --pf-font-display: 'Geist',ui-sans-serif,system-ui,sans-serif;
+    --pf-font-mono: 'Geist Mono',ui-monospace,'SF Mono',Consolas,monospace;
 }
 
 :root[data-tema="escuro"] {

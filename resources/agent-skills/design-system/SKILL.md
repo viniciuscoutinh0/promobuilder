@@ -20,10 +20,10 @@ Use only the theme classes of shadcn (`bg-background`, `bg-card`, `text-foregrou
 Status boxes and badges use a tinted background, a stronger border and the text color of the same family: success `bg-pf-green-bg border-pf-green-line text-pf-green-strong`, warning `bg-pf-amber-bg border-pf-amber-line text-pf-amber-texto`, error `bg-pf-danger-bg border-pf-danger-line text-pf-danger-texto`, brand `bg-pf-brand-tint border-pf-brand-line text-pf-brand`. Status dots (`bg-pf-dot-ok`, `bg-pf-dot-warn`, `bg-pf-dot-erro`) are saturated and fixed. Charts use `var(--chart-1)` to `var(--chart-5)`.
 
 ## Type, spacing, shape
-- Fonts are set: IBM Plex Sans for text, Space Grotesk for headings (put `font-heading` on page titles and section headings; dialog and empty-state titles already have it), IBM Plex Mono for code (`font-mono`). Never load other fonts.
+- Fonts are set: Geist for text and headings (still put `font-heading` on page titles and section headings; dialog and empty-state titles already have it), Geist Mono for code (`font-mono`). Never load other fonts.
 - The design system has no type scale: use Tailwind's (`text-sm` body, `text-xs` captions, `text-lg`/`text-2xl` headings, `text-3xl` for a KPI number).
 - Spacing follows the 4px grid of the tokens: only `1, 2, 3, 4, 6, 8, 12, 16` steps (`p-4`, `gap-6`, `space-y-8`...). No arbitrary values like `p-[10px]`.
-- Radius comes from the components (`rounded-md` controls, `rounded-xl` cards). Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
+- Radius comes from the components and the tokens: 4px small items (`rounded-sm`), 6px controls (`rounded-md`), 8px cards and dialogs (`rounded-lg`/`rounded-xl`), pills (`rounded-full`). No arbitrary radius like `rounded-[10px]`. Shadows: `shadow-[var(--pf-shadow-sm)]` for a resting card, `shadow-[var(--pf-shadow-pop)]` for floating elements.
 
 ## Themes
 Apps are light (`claro`), whatever the system prefers. Never add a dark theme unless the person asks for one. Even then, never follow the system: dark (`escuro`) applies only when the person picks it, so always ship it with `ThemeToggle`, usually in the header:

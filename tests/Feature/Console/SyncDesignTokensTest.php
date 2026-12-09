@@ -43,3 +43,14 @@ it('keeps the template CSS in sync with the shipped snapshot', function (): void
 
     $this->artisan('promobuilder:sync-design-tokens --check')->assertSuccessful();
 });
+
+it('loads the first font of every family of the shipped snapshot in the template', function (): void {
+    $tokens = json_decode(File::get(resource_path('design-tokens/tokens.json')), true);
+    $html = File::get(resource_path('project-template/index.html'));
+
+    foreach ($tokens['type']['families'] as $stack) {
+        $font = trim(explode(',', $stack)[0], " '\"");
+
+        expect($html)->toContain('family='.str_replace(' ', '+', $font).':');
+    }
+});
