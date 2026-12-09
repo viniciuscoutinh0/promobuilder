@@ -9,11 +9,12 @@ Also load `sqlite-data` (where the records live), `forms` (the create/edit form)
 
 Structure of the page:
 1. Header: title, one-line description and a primary "Novo <item>" button.
-2. Toolbar: a search Input (debounced, filters on the server with `contains`) and the filters that matter for the domain (Select of loja, status...).
-3. Table in an `Inset`: `<Inset><InsetPanel>` with an `InsetSection` for the title, count and search, the `Table` straight in the panel, and an `InsetSection` for the pagination (see the design-system skill). Format values for people: money in BRL, dates as dd/MM/yyyy, booleans as Badge. The last column holds a DropdownMenu with "Editar" and "Excluir".
-4. Pagination with "Anterior"/"Próxima" driven by `page` and `hasMore`.
-5. Create and edit open the same form in a Dialog (Sheet on mobile is fine).
-6. Delete asks for confirmation in an AlertDialog that names the record ("Excluir o produto Dipirona 1G?"), then shows a toast.
+2. The list in an `Inset` (see the design-system skill): `<Inset><InsetPanel>`, then
+   - an `InsetSection` with the list title, the count, a search Input (debounced, filters on the server with `contains`) and the filters that matter for the domain (Select of loja, status...);
+   - the `Table` straight in the panel. Format values for people: money in BRL, dates as dd/MM/yyyy, booleans as Badge. The last column holds a DropdownMenu with "Editar" and "Excluir";
+   - an `InsetSection` with the pagination, "Anterior"/"Próxima" driven by `page` and `hasMore`.
+3. Create and edit open the same form in a Dialog (Sheet on mobile is fine).
+4. Delete asks for confirmation in an AlertDialog that names the record ("Excluir o produto Dipirona 1G?"), then shows a toast.
 
 States: Skeleton rows while loading, an empty state with the "Novo" button when there are no records, a different empty text when the search finds nothing, and an error message with "Tentar novamente".
 

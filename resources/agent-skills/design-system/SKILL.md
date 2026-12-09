@@ -49,8 +49,8 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.
 
 ## Screens
-- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in Cards. Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
-- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card uses only `InsetSection`s, with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
+- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in an `Inset` (tables, data) or a `Card` (forms). Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
+- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card fills the panel with `InsetSection`s only (a section always sits inside an `InsetPanel`), with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
 ```tsx
 <Inset role="region" aria-label="Produtos"><InsetPanel>
   <InsetSection className="justify-between md:flex-row md:items-center"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="md:w-64" /></InsetSection>
@@ -60,7 +60,7 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 ```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.
 - Numbers and money in pt-BR: `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; dates with date-fns `ptBR`.
-- Mobile first: stack columns below `md`, tables scroll horizontally inside their card.
+- Mobile first: stack columns below `md`, tables scroll horizontally inside their panel.
 
 ## DESIGN.md
 The project root holds `DESIGN.md` with this app's own visual decisions (layout: sidebar or top bar, density, the lucide icon of the app, which color family marks its main concept). Create it on the first change of a new project with those decisions, follow it on every change, and change it only when the person asks for a different look. It never overrides the rules above.
