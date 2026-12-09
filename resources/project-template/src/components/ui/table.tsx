@@ -20,7 +20,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("[&_tr]:border-b in-data-[slot=inset-panel]:bg-pf-chip-bg in-data-[slot=inset-panel]:[&_tr]:hover:bg-transparent", className)}
       {...props}
     />
   )
@@ -67,7 +67,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground in-data-[slot=inset-panel]:text-muted-foreground in-data-[slot=inset-panel]:first:pl-4 in-data-[slot=inset-panel]:last:pr-4 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -80,7 +80,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "p-2 align-middle whitespace-nowrap in-data-[slot=inset-panel]:first:pl-4 in-data-[slot=inset-panel]:last:pr-4 [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
