@@ -262,6 +262,14 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O Chromium do exportador só abre o host do deck: os outros pedidos são recusados, e todo nome resolve para o nginx.
   - O estado de cada exportação fica no cache, e o arquivo fica em `storage/app/deck-exports` por 5 minutos. Um comando agendado apaga os arquivos vencidos.
   - O botão de baixar só aparece no deck publicado: `/_api/exports` existe só no host de apps.
+- **Implementação (17e):**
+  - Tabelas `deck_schedules` (projeto, dono, frequência, dia da semana ou do mês, hora, formatos, próxima execução), `deck_schedule_users`, `deck_schedule_groups` e `deck_deliveries` (agendamento, versão, quem pediu o reenvio, situação, tentativas, motivo, destinatários, data).
+  - A hora é escolhida no horário de Brasília e a próxima execução fica em UTC. O dia do mês vai até 28, que todo mês tem.
+  - O dono do agendamento é quem o salvou por último. A entrega roda com o acesso dele: se ele perde o acesso ao deck, a entrega falha e diz que alguém precisa salvar o agendamento de novo.
+  - Um comando agendado a cada minuto (`promobuilder:run-deck-schedules`) cria a entrega dos agendamentos vencidos e já marca a próxima execução, numa transação com trava. Assim duas execuções não criam a mesma entrega.
+  - `DeliverDeckJob` roda na fila `exports`. Ele exporta cada formato uma vez, com o mesmo cliente do download, e manda um e-mail por destinatário: ninguém vê os outros.
+  - Os destinatários são as pessoas e os membros dos grupos do agendamento que ainda abrem o deck publicado no momento da entrega. O painel só oferece quem abre o deck, e o servidor recusa os outros.
+  - Uma falha marca "Tentando de novo" e repete a entrega 10 minutos depois. A segunda falha marca "Falhou", não manda nada e avisa o dono por e-mail com o motivo.
 
 ### Autenticação e autorização
 

@@ -7,6 +7,8 @@ use App\Actions\Decks\ResendDeckDelivery;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppAccess;
 use App\Enums\DeckDeliveryStatus;
+use App\Enums\ProjectRole;
+use App\Exceptions\Decks\DeliveryInFlight;
 use App\Jobs\DeliverDeckJob;
 use App\Mail\DeckDelivered;
 use App\Mail\DeckDeliveryFailed;
@@ -14,6 +16,7 @@ use App\Models\DeckDelivery;
 use App\Models\DeckSchedule;
 use App\Models\Group;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
 use Illuminate\Http\Client\Request;
@@ -161,4 +164,53 @@ it('starts the deliveries that are due and moves their schedules to the next run
         ->and($due->refresh()->next_run_at->toIso8601String())->toBe('2026-12-21T11:00:00+00:00')
         ->and($later->deliveries()->count())->toBe(0);
     Bus::assertDispatchedTimes(DeliverDeckJob::class, 1);
+});
+
+it('skips on the retry the recipients who already got a delivery that failed halfway', function (): void {
+    $schedule = scheduledDeck();
+    [$ana, $bia] = User::factory()->count(2)->create();
+    $schedule->project->appUsers()->attach([$ana->id, $bia->id]);
+    $schedule->users()->attach([$ana->id, $bia->id]);
+    Http::fake(['exporter.test/export' => Http::response('FILE')]);
+    $delivery = $schedule->deliveries()->create(['status' => DeckDeliveryStatus::Retrying, 'attempts' => 1, 'sent_to' => [$ana->id]]);
+
+    DeliverDeckJob::dispatch($delivery->id);
+
+    expect($delivery->refresh()->status)->toBe(DeckDeliveryStatus::Sent)
+        ->and($delivery->recipients)->toBe(2);
+    Mail::assertSent(DeckDelivered::class, 1);
+    Mail::assertSent(DeckDelivered::class, fn (DeckDelivered $mail): bool => $mail->hasTo($bia->email));
+});
+
+it('fails when the owner no longer edits the deck', function (): void {
+    $schedule = scheduledDeck();
+    $editor = ProjectMember::factory()->for($schedule->project)->create();
+    $schedule->update(['owner_id' => $editor->user_id]);
+    $editor->update(['role' => ProjectRole::Viewer]);
+    $schedule->users()->attach($schedule->project->owner_id);
+    Http::fake();
+
+    $delivery = deliver($schedule);
+
+    expect($delivery->status)->toBe(DeckDeliveryStatus::Failed)
+        ->and($delivery->failure)->toContain('não pode mais cuidar');
+    Http::assertNothingSent();
+});
+
+it('refuses to send by hand while a delivery is on its way', function (): void {
+    $schedule = scheduledDeck();
+    $schedule->deliveries()->create(['status' => DeckDeliveryStatus::Retrying]);
+
+    app(ResendDeckDelivery::class)->handle($schedule, $schedule->owner);
+})->throws(DeliveryInFlight::class);
+
+it('marks as failed a delivery that waited too long', function (): void {
+    $schedule = scheduledDeck();
+    $lost = $schedule->deliveries()->create(['status' => DeckDeliveryStatus::Pending]);
+    $this->travel(31)->minutes();
+
+    $this->artisan('promobuilder:run-deck-schedules')->assertSuccessful();
+
+    expect($lost->refresh()->status)->toBe(DeckDeliveryStatus::Failed)
+        ->and($lost->failure)->toContain('se perdeu');
 });

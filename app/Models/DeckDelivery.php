@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One run of a deck schedule: scheduled, or sent again by hand (requested_by).
+ *
+ * @property list<int>|null $sent_to
  */
 final class DeckDelivery extends Model
 {
@@ -49,6 +51,7 @@ final class DeckDelivery extends Model
             'delivered_at' => 'datetime',
             'attempts' => 'integer',
             'recipients' => 'integer',
+            'sent_to' => 'array',
         ];
     }
 }

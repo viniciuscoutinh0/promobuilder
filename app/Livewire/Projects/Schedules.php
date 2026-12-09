@@ -7,6 +7,7 @@ namespace App\Livewire\Projects;
 use App\Actions\Decks\ResendDeckDelivery;
 use App\Enums\DeckExportFormat;
 use App\Enums\DeckFrequency;
+use App\Exceptions\Decks\DeliveryInFlight;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\DeckSchedule;
 use App\Models\Group;
@@ -192,7 +193,14 @@ final class Schedules extends Component
 
         /** @var User $user */
         $user = Auth::user();
-        $resend->handle($this->project->deckSchedules()->findOrFail($id), $user);
+        try {
+            $resend->handle($this->project->deckSchedules()->findOrFail($id), $user);
+        } catch (DeliveryInFlight $exception) {
+            Flux::toast($exception->getMessage(), variant: 'warning');
+
+            return;
+        }
+
         unset($this->schedules);
         Flux::toast('Entrega a caminho. Ela aparece no histórico.');
     }

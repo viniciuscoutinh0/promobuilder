@@ -16,9 +16,16 @@ final class DeliveryFailed extends RuntimeException
         return new self('A apresentação não tem versão publicada. Publique o deck para as entregas voltarem a sair.');
     }
 
-    public static function ownerLostAccess(string $owner): self
+    public static function ownerLostAccess(?string $owner): self
     {
-        return new self("{$owner} não tem mais acesso ao deck publicado. Alguém com acesso precisa salvar o agendamento para assumi-lo.");
+        $who = $owner ?? 'Quem salvou o agendamento';
+
+        return new self("{$who} não pode mais cuidar deste deck. Um dono ou editor precisa salvar o agendamento para assumi-lo.");
+    }
+
+    public static function lost(): self
+    {
+        return new self('A entrega se perdeu no caminho. Use "Enviar agora" para mandar de novo.');
     }
 
     public static function noRecipients(): self

@@ -25,7 +25,7 @@
                         <flux:heading>{{ $this->summary($schedule) }}</flux:heading>
                         <flux:text size="sm">
                             {{ collect($schedule->formats)->map(fn ($format) => $format === 'pdf' ? 'PDF' : '.pptx')->implode(' e ') }}
-                            · com o acesso de {{ $schedule->owner->name }}
+                            · com o acesso de {{ $schedule->owner?->name ?? 'ninguém (salve de novo)' }}
                             · próxima em {{ $schedule->next_run_at->setTimezone($timezone)->format('d/m H:i') }}
                         </flux:text>
                         <div class="flex flex-wrap gap-1 pt-1">

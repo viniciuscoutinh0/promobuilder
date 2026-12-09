@@ -39,6 +39,7 @@ final class DeckDeliveryFailed extends Mailable implements ShouldQueue
             'markdownProjectName' => self::plain($project->name),
             'reason' => $reason,
             'markdownReason' => self::plain($reason),
+            'sentCount' => count($this->delivery->sent_to ?? []),
         ]);
     }
 }

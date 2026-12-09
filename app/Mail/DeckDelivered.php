@@ -40,8 +40,8 @@ final class DeckDelivered extends Mailable
             'url' => route('apps.open', ['project' => $project->slug]),
             'projectName' => $project->name,
             'markdownProjectName' => self::plain($project->name),
-            'ownerName' => $this->schedule->owner->name,
-            'markdownOwnerName' => self::plain($this->schedule->owner->name),
+            'ownerName' => (string) $this->schedule->owner?->name,
+            'markdownOwnerName' => self::plain((string) $this->schedule->owner?->name),
             'date' => $this->date(),
         ]);
     }

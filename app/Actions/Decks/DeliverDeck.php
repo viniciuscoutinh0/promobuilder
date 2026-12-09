@@ -40,8 +40,9 @@ final readonly class DeliverDeck
             throw DeliveryFailed::notPublished();
         }
 
-        if (! $owner->can('openApp', $project)) {
-            throw DeliveryFailed::ownerLostAccess($owner->name);
+        // The owner answers for what is sent: they must still open the deck and still manage it.
+        if ($owner === null || ! $owner->can('openApp', $project) || ! $owner->can('manageDeckSchedules', $project)) {
+            throw DeliveryFailed::ownerLostAccess($owner?->name);
         }
 
         $recipients = $this->audience->recipients($schedule);
@@ -49,6 +50,9 @@ final readonly class DeliverDeck
         if ($recipients->isEmpty()) {
             throw DeliveryFailed::noRecipients();
         }
+
+        $sent = $delivery->sent_to ?? [];
+        $pending = $recipients->reject(fn ($recipient): bool => in_array($recipient->id, $sent, true));
 
         $files = [];
         foreach ($schedule->exportFormats() as $format) {
@@ -58,9 +62,11 @@ final readonly class DeliverDeck
         $delivery->update(['version_id' => $version->id]);
 
         try {
-            foreach ($recipients as $recipient) {
+            foreach ($pending as $recipient) {
                 // One mail each: no recipient sees the others.
                 Mail::to($recipient)->send(new DeckDelivered($schedule, $files, now()->toImmutable()));
+                $sent[] = $recipient->id;
+                $delivery->update(['sent_to' => $sent, 'recipients' => count($sent)]);
             }
         } catch (Throwable $exception) {
             report($exception);
@@ -70,7 +76,7 @@ final readonly class DeliverDeck
 
         $delivery->update([
             'status' => DeckDeliveryStatus::Sent,
-            'recipients' => $recipients->count(),
+            'recipients' => count($sent),
             'delivered_at' => now(),
             'failure' => null,
         ]);

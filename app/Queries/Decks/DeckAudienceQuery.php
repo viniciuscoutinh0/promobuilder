@@ -56,13 +56,13 @@ final readonly class DeckAudienceQuery
     public function recipients(DeckSchedule $schedule): Collection
     {
         $project = $schedule->project;
-        $named = User::query()
+
+        // Same rule as the openApp ability, in one query.
+        return $this->users($project)
             ->where(fn (Builder $query) => $query
                 ->whereHas('deckSchedules', fn (Builder $schedules) => $schedules->whereKey($schedule->id))
                 ->orWhereHas('groups', fn (Builder $groups) => $groups->whereHas('deckSchedules', fn (Builder $schedules) => $schedules->whereKey($schedule->id))))
             ->orderBy('id')
             ->get();
-
-        return $named->filter(fn (User $user): bool => $user->can('openApp', $project))->values();
     }
 }

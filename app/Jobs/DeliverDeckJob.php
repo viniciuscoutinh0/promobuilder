@@ -29,7 +29,8 @@ final class DeliverDeckJob implements ShouldQueue
 
     public int $tries = 1;
 
-    // One export per format, each under 120 s.
+    // One export per format (ExporterClient waits up to 110 s each) plus the mails. Overrides the
+    // exports worker's --timeout; under the redis retry_after.
     public int $timeout = 300;
 
     public bool $failOnTimeout = true;
@@ -78,7 +79,10 @@ final class DeliverDeckJob implements ShouldQueue
         }
 
         $delivery->update(['status' => DeckDeliveryStatus::Failed, 'failure' => $reason]);
-        $schedule = $delivery->schedule;
-        Mail::to($schedule->owner)->queue(new DeckDeliveryFailed($delivery));
+        $owner = $delivery->schedule->owner;
+
+        if ($owner !== null) {
+            Mail::to($owner)->queue(new DeckDeliveryFailed($delivery));
+        }
     }
 }
