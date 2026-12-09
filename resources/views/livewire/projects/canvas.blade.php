@@ -162,10 +162,12 @@
             <div class="h-full overflow-y-auto" x-show="section === '{{ App\Enums\ProjectSection::CompanyData->value }}'" x-cloak>
                 <livewire:projects.data-access :project="$project" lazy />
             </div>
-            <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
-                <livewire:projects.emails :project="$project" lazy />
-            </div>
-            @if ($this->canManageRoles)
+            @if (in_array(App\Enums\ProjectSection::Emails, $this->sections, true))
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
+                    <livewire:projects.emails :project="$project" lazy />
+                </div>
+            @endif
+            @if (in_array(App\Enums\ProjectSection::Roles, $this->sections, true))
                 <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Roles->value }}'" x-cloak>
                     <livewire:projects.roles :project="$project" lazy />
                 </div>

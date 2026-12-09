@@ -73,3 +73,17 @@ it('says nothing while a build has not ended', function (): void {
         ->call('onVersionUpdated', ['version_id' => 1, 'number' => 3, 'build_status' => BuildStatus::Building->value])
         ->assertNotDispatched('toast-show');
 });
+
+it('leaves emails and app roles out of a presentation', function (): void {
+    $app = Project::factory()->create();
+    $deck = Project::factory()->deck()->create();
+
+    Livewire::actingAs($app->owner)->test(Canvas::class, ['project' => $app])
+        ->assertSeeHtml('data-section="'.ProjectSection::Emails->value.'"')
+        ->assertSeeHtml('data-section="'.ProjectSection::Roles->value.'"');
+
+    Livewire::actingAs($deck->owner)->test(Canvas::class, ['project' => $deck])
+        ->assertDontSeeHtml('data-section="'.ProjectSection::Emails->value.'"')
+        ->assertDontSeeHtml('data-section="'.ProjectSection::Roles->value.'"')
+        ->assertSeeHtml('data-section="'.ProjectSection::CompanyData->value.'"');
+});

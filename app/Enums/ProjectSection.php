@@ -36,4 +36,13 @@ enum ProjectSection: string
             self::Roles => 'key',
         };
     }
+
+    /**
+     * Whether the section exists for a kind of project: a presentation sends no emails and has no
+     * app roles (docs/design.md, "Modo apresentação").
+     */
+    public function serves(ProjectKind $kind): bool
+    {
+        return $kind === ProjectKind::App || ! in_array($this, [self::Emails, self::Roles], true);
+    }
 }

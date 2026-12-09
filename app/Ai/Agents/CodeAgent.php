@@ -20,6 +20,7 @@ use App\Ai\Tools\WriteFile;
 use App\Data\Chat\InterviewData;
 use App\Data\Skills\SkillMarkdownData;
 use App\Enums\PlatformSkill;
+use App\Enums\ProjectKind;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
@@ -109,6 +110,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
                 fn (SkillMarkdownData $skill): bool => $emails || $skill->name !== PlatformSkill::Email->value,
             )),
             'emails' => $emails,
+            'deck' => $this->project->kind === ProjectKind::Deck,
+            'deckLayoutsSkill' => PlatformSkill::DeckLayouts->value,
+            'deckDataSkill' => PlatformSkill::DeckData->value,
             'emailSkill' => PlatformSkill::Email->value,
             'catalogSkills' => $this->catalogSkills(),
             'canAsk' => $this->interview->policy->allowed,
