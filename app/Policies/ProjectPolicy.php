@@ -79,6 +79,14 @@ final class ProjectPolicy
     /**
      * Mais → Papéis: the owner sees and changes who holds the app's roles, without the app's own screen (ADR 0013).
      */
+    /**
+     * The deck's schedules (ADR 0017): its owner and editors, like the rest of the deck's work.
+     */
+    public function manageDeckSchedules(User $user, Project $project): bool
+    {
+        return $project->kind === ProjectKind::Deck && ($this->roleOf($user, $project)?->canEdit() ?? false);
+    }
+
     public function manageAppRoles(User $user, Project $project): bool
     {
         // A presentation has no app roles (docs/design.md, "Modo apresentação").

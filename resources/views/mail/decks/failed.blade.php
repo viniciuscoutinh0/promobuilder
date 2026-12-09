@@ -1,0 +1,11 @@
+<x-mail::message>
+# A entrega não saiu
+
+A entrega agendada de **{{ $markdownProjectName }}** falhou duas vezes. Ninguém recebeu a apresentação.
+
+**Motivo:** {{ $markdownReason }}
+
+<x-mail::button :url="$url">
+Ver o agendamento
+</x-mail::button>
+</x-mail::message>

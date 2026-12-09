@@ -157,6 +157,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<DeckSchedule, $this>
+     */
+    public function deckSchedules(): HasMany
+    {
+        return $this->hasMany(DeckSchedule::class);
+    }
+
+    /**
      * @return HasMany<AppDataAudit, $this>
      */
     public function appDataAudits(): HasMany

@@ -27,3 +27,9 @@ Schedule::command('promobuilder:prune-deck-exports')
     ->everyFiveMinutes()
     ->withoutOverlapping()
     ->onOneServer();
+
+// Scheduled deck deliveries (ADR 0017).
+Schedule::command('promobuilder:run-deck-schedules')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();

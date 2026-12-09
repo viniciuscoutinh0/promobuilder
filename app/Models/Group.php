@@ -31,4 +31,22 @@ final class Group extends Model
             'can_create_projects' => 'bool',
         ];
     }
+
+    /**
+     * Published apps chosen for this group (project_app_groups).
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function appProjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_app_groups');
+    }
+
+    /**
+     * @return BelongsToMany<DeckSchedule, $this>
+     */
+    public function deckSchedules(): BelongsToMany
+    {
+        return $this->belongsToMany(DeckSchedule::class, 'deck_schedule_groups');
+    }
 }

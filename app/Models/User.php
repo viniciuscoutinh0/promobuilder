@@ -55,6 +55,32 @@ final class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<ProjectMember, $this>
+     */
+    public function projectMemberships(): HasMany
+    {
+        return $this->hasMany(ProjectMember::class);
+    }
+
+    /**
+     * Published apps chosen for this person (project_app_users).
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function appProjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_app_users');
+    }
+
+    /**
+     * @return BelongsToMany<DeckSchedule, $this>
+     */
+    public function deckSchedules(): BelongsToMany
+    {
+        return $this->belongsToMany(DeckSchedule::class, 'deck_schedule_users');
+    }
+
+    /**
      * Whether the person may send a new request: what it then spends may take the balance below zero (ADR 0010).
      */
     public function hasNakanos(): bool
