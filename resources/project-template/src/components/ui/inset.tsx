@@ -3,7 +3,7 @@ import { cn } from "cn"
 
 /*
  * Inset: a thin muted bezel around a white panel, for tables and data cards.
- * Only the panel sits in the frame: titles, search, totals and pagination stay outside, above or below it.
+ * The panel plays the card: a toolbar section, the table full width, a pagination section.
  * The radii are concentric: frame radius = panel radius (8px) + frame padding (4px).
  *
  * <Inset>
