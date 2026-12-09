@@ -3,7 +3,7 @@ import { cn } from "cn"
 
 /*
  * Inset: a muted frame holding a white panel, for data cards and tables.
- * The radii are concentric: frame radius = panel radius (8px) + frame padding (8px).
+ * The radii are concentric: frame radius = panel radius (8px) + frame padding (4px).
  *
  * <Inset>
  *   <InsetHeader>  title and actions, on the frame (optional)
@@ -17,7 +17,7 @@ function Inset({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="inset"
       className={cn(
-        "flex flex-col gap-2 rounded-[calc(var(--radius-lg)+--spacing(2))] bg-muted p-2 text-sm text-card-foreground ring-1 ring-foreground/10",
+        "flex flex-col gap-1 rounded-[calc(var(--radius-lg)+--spacing(1))] bg-muted p-1 text-sm text-card-foreground ring-1 ring-foreground/10",
         className
       )}
       {...props}
@@ -29,7 +29,7 @@ function InsetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="inset-header"
-      className={cn("flex min-h-8 items-center justify-between gap-3 px-2", className)}
+      className={cn("flex min-h-8 items-center justify-between gap-3 px-3", className)}
       {...props}
     />
   )
@@ -77,7 +77,7 @@ function InsetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="inset-footer"
-      className={cn("flex min-h-8 items-center justify-between gap-3 px-2 text-muted-foreground", className)}
+      className={cn("flex min-h-8 items-center justify-between gap-3 px-3 text-muted-foreground", className)}
       {...props}
     />
   )
