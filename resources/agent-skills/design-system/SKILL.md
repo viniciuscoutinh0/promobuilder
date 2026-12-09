@@ -27,6 +27,7 @@ Contrast: small text (`text-sm`, `text-xs`) needs the darker variant. `text-pf-g
 - Spacing follows the 4px grid of the tokens: only `1, 2, 3, 4, 6, 8, 12, 16` steps (`p-4`, `gap-6`, `space-y-8`...). No arbitrary values like `p-[10px]`.
 - Radius comes from the components and the tokens: 4px small items (`rounded-sm`), 6px controls (`rounded-md`), 8px cards and dialogs (`rounded-lg`/`rounded-xl`), pills (`rounded-full`). No arbitrary radius like `rounded-[10px]`. A frame around a rounded child adds its padding to the radius (the `Inset` does it).
 - Shadows come from the tokens through the normal utilities: `shadow-xs`/`shadow-sm` resting, `shadow-md` raised, `shadow-lg` floating (popover, dialog). Never write a shadow value or a colored glow.
+- An icon or a button inside a field (search, clear, unit) uses `InputGroup` with `InputGroupAddon` and `InputGroupInput` (`InputGroupButton` for a clear button), never an absolutely positioned icon over an `Input`: the group centers them.
 - Icons: lucide only, outline, default stroke. `size-4` inside buttons, inputs and text, `size-5` alone in a header or a KPI, `size-6` in an empty state. Color an icon with the text color of its meaning (`text-muted-foreground` by default); never mix stroke widths or fill a lucide icon.
 
 ## Motion
