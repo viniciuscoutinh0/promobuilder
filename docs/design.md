@@ -207,6 +207,38 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - **Permissões:** quem edita envia e apaga; quem só visualiza vê e baixa.
 - **Dados sensíveis:** o texto e as imagens vão à OpenAI quando o agente os usa. O upload mostra um aviso para não enviar dados pessoais de clientes.
 
+### Modo apresentação (fatia 17)
+
+Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação e dados da casa) para gerar apresentações. O deck é web e ao vivo, e exporta `.pptx` editável e PDF. Decisões da sessão de grilling de 2026-12-09. ADRs 0014 a 0017.
+
+- **Tipo de projeto:** a tela "Novo" escolhe **App** ou **Apresentação**. O tipo (`projects.kind`: `app` ou `deck`) fica fixo depois da criação. Cada tipo tem template, prompt do agente e lista de pacotes permitidos próprios. A lista de projetos mostra o tipo com um ícone. Quem cria apps também cria apresentações (ADR 0014).
+- **Template:** `resources/deck-template`, sem CRUD, formulários nem e-mail. Traz os layouts, o apresentador e o SDK só de leitura.
+- **Deck como dados:** o agente escreve `src/deck.ts`, uma lista tipada de slides com layout, campos, dados e notas. Os layouts do template desenham cada slide. O layout `custom` (TSX livre) é a saída de emergência e sai como imagem na exportação (ADR 0015).
+- **Layouts da primeira versão:** capa, divisória de seção, título com tópicos, destaque de números (até 4 indicadores com variação), gráfico, tabela (até 12 linhas; mais que isso continua em outro slide), duas colunas, comparação (antes e depois ou A contra B), imagem com texto, citação ou mensagem-chave, encerramento e `custom`. Todos em 16:9, com rodapé de logo, número do slide e data dos dados.
+- **Visual:** design system Promofarma. O deck é claro por padrão. O tema escuro vale para o deck inteiro, escolhido no `DESIGN.md` quando a pessoa pede, sem botão de troca. A exportação segue o tema do deck.
+- **Limite:** 40 slides por deck.
+- **Dados:** o deck lê datasets e queries da empresa e planilhas importadas (que viram tabelas no banco do projeto). O deck só lê: sem tabelas `per-user`, formulários nem e-mails do app. No deck web os dados são vivos; no arquivo exportado ficam congelados, com a data dos dados no rodapé.
+- **Apresentador:** tela cheia, teclado e clique, endereço por slide (`#/3`), visão geral em miniaturas e notas. A tela do apresentador abre numa segunda janela do mesmo navegador, sincronizada com a principal, com timer, próximo slide e notas. Controle remoto pelo celular fica fora.
+- **Agente:** prompt próprio para o deck. As skills declaram para qual tipo servem (`types` no cabeçalho do `SKILL.md`).
+  - Novas: `deck-layouts` (quando usar cada layout) e `deck-data` (consultas e formatação de números nos slides).
+  - Reaproveitadas: `design-system`, `company-datasets`, `planning` e `testing`.
+  - Fora do deck: `crud-page`, `forms`, `email` e `permissions`.
+- **Roteiro:** o agente propõe primeiro o roteiro no `SPEC.md` (lista de slides com título, layout e fonte de dados), e o deck só é gerado depois da aprovação. É o mesmo fluxo do modo Planejar.
+- **Anexos:** `.pptx`, planilha ou PDF anexados servem de fonte ("refaça esta apresentação no nosso padrão"). O deck novo segue os layouts, não o visual do arquivo.
+- **Build:** valida o `deck.ts` antes dos checks: layout existe, campos obrigatórios preenchidos, no máximo 40 slides e consultas aprovadas para o projeto. Erro de validação é falha de build e dispara o auto-fix. Os testes cobrem as transformações de dados (somas, variação, formatação).
+- **Visual Edits:** os layouts marcam cada campo (`slides[3].title`), e o builder edita o texto no `deck.ts` sem passar pelo agente.
+- **Publicação:** igual à dos apps, em `{slug}.apps.<domínio>`, com o mesmo controle de acesso. Quem abre o deck publicado baixa `.pptx` e PDF, e o download respeita o mesmo acesso.
+- **Exportação** (ADR 0016):
+  - Feita por um serviço novo no compose (Node, pptxgenjs e Chromium). Lê o `deck.ts` da versão publicada e busca os dados pelo gateway com um token curto e assinado, preso a projeto, versão e pessoa. O gateway aplica as regras de acesso dessa pessoa. O serviço não recebe credencial do banco nem segredo da plataforma.
+  - `.pptx` com texto editável e gráficos nativos (barra, linha, área, pizza e rosca). Outros gráficos e o layout `custom` saem como imagem. O PDF sai do Chromium, igual à tela.
+  - Cada exportação é um job na fila, com progresso na tela e limite de 120 s. O arquivo fica guardado 5 minutos por versão e pessoa.
+- **Agendamento** (ADR 0017):
+  - Painel "Agendamento" no Mais do projeto, só para dono e editores: frequência diária, semanal ou mensal (dia e hora); destinatários (pessoas e grupos do Entra que já têm acesso ao deck); formato `.pptx`, PDF ou os dois, anexados, mais o link do deck ao vivo; histórico das entregas com reenvio manual.
+  - Sempre a versão publicada, nunca o preview. Roda com o acesso do dono do agendamento, e todos os destinatários recebem o mesmo arquivo. A tela avisa: "todos recebem os dados como você os vê".
+  - Se a exportação de uma entrega falhar, tenta de novo depois de 10 minutos. Se falhar outra vez, não envia, avisa o dono por e-mail com o motivo e marca a falha no histórico.
+  - Usa o agendador e os e-mails da plataforma. Sem limite de agendamentos por projeto.
+- **Cobrança e qualidade:** os mesmos nakanos dos apps. Evals próprios (por exemplo, "resultado semanal de vendas por loja" e "refazer o `.pptx` anexado").
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -292,6 +324,7 @@ Objetivo: quem cria o app envia arquivos que o agente usa como referência, como
 - `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
 - `mail_providers`, `mail_settings` e `email_sends` (o log dos e-mails dos apps, sem corpo; ADR 0012). `projects.emails_enabled_at` liga os e-mails do app.
 - `nakano_transactions`: user, quantidade, tipo, resposta, admin, motivo (o extrato de nakanos; ADR 0010). `token_usages` e a cota diária saíram com ele.
+- `projects.kind` (`app` ou `deck`, ADR 0014). `deck_schedules` (projeto, dono, frequência, destinatários, formatos) e `deck_deliveries` (agendamento, status, tentativas, motivo da falha, data) para os agendamentos (ADR 0017).
 
 ## Fatias de entrega
 
@@ -312,6 +345,7 @@ Cada fatia é utilizável sozinha.
 13. **Arquivos do projeto.** 13a: upload, armazenamento, painel Arquivos e anexo no chat (com Ctrl+V). 13b: extração e ferramentas de leitura do agente. 13c: Excel como seed. 13d: arquivo copiado para o app. 13e: eval. Detalhe na seção "Arquivos do projeto".
 15. **E-mails do app.** 15a: menu Mais. 15b: provedores no admin. 15c: ligar no projeto. 15d: templates congelados no build. 15e: envio pelo gateway. 15f: anexos. 15g: log, status e limpeza. 15h: avisos de falha. 15i: skill do agente e eval. ADR 0012.
 16. **Papéis e regras de acesso dos apps.** 16a: perfil do Entra. 16b: papéis e atribuições. 16c: regras `managedBy` e `managerColumns` em `per-user`. 16d: Mais → Papéis. 16e: skill `permissions` e eval. 16f: `managerColumns` em `shared`. 16g: regras com `match`, sem papel e com escopo. 16h: eval do gestor do setor. ADR 0013.
+17. **Modo apresentação.** 17a: tipo de projeto, template do deck, layouts e apresentador (deck ao vivo, sem exportação). 17b: agente, skills por tipo, roteiro no `SPEC.md`, validação do `deck.ts` no build e evals. 17c: serviço de exportação, token do gateway e download no deck publicado. 17d: Visual Edits no `deck.ts`. 17e: agendamento e entregas. Detalhe na seção "Modo apresentação". ADRs 0014 a 0017.
 
 ### Fatia 1 em detalhe
 
