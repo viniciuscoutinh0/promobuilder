@@ -253,6 +253,13 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O menu Mais de um deck não tem E-mails nem Papéis, e as permissões `manageEmails` e `manageAppRoles` são sempre negadas para um deck.
   - A varredura das fontes de dados ignora comentários e os arquivos da plataforma. Um nome montado em tempo de execução não é visto e continua barrado pelo gateway.
   - Um caso de eval pode ter `kind: deck`. A eval mede só o código do agente: fora de `src/deck/`, de `src/components/ui/` e dos arquivos que o builder sempre substitui.
+- **Implementação (17c):**
+  - O token de exportação vale 5 minutos e fica só no cache, pelo hash. Ele é preso a projeto, versão publicada e pessoa. Para de valer quando a pessoa perde o acesso ou outra versão é publicada.
+  - O token só é aceito pelo header `X-PB-Export`, e o nginx só repassa esse header na porta interna 8081 do servidor de apps. Essa porta não é publicada e só a rede `exports` (exportador, nginx e worker) chega nela. Com o token, o gateway só lê: `me`, datasets, consultas e leitura das tabelas.
+  - O exportador (`builder_exporter`) abre o deck publicado em `?exportar`. Essa visão desenha todos os slides em sequência e entrega ao exportador o deck com os dados já carregados e os números já escritos como na tela. O PDF é a impressão dessa página. O `.pptx` é montado a partir desses dados, e o slide `custom` vai como a foto dele.
+  - O Chromium do exportador só abre o host do deck: os outros pedidos são recusados, e todo nome resolve para o nginx.
+  - O estado de cada exportação fica no cache, e o arquivo fica em `storage/app/deck-exports` por 5 minutos. Um comando agendado apaga os arquivos vencidos.
+  - O botão de baixar só aparece no deck publicado: `/_api/exports` existe só no host de apps.
 
 ### Autenticação e autorização
 
