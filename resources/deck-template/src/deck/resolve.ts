@@ -10,7 +10,8 @@ async function load<T>(source: DataSource<T>): Promise<T> {
 function failure(slide: Slide, error: unknown): ResolvedSlide {
   const title = "title" in slide && slide.title ? slide.title : "Slide"
   const detail = error instanceof Error ? error.message : String(error)
-  return { layout: "error", title, message: `Não foi possível carregar os dados deste slide. ${detail}`.trim(), notes: slide.notes }
+  // "Slide" is made up: it has no field in deck.ts to edit.
+  return { layout: "error", title, untitled: !("title" in slide && slide.title), message: `Não foi possível carregar os dados deste slide. ${detail}`.trim(), notes: slide.notes }
 }
 
 /** A table of more than MAX_TABLE_ROWS rows becomes one slide per page, same title and columns. */

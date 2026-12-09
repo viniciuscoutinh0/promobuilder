@@ -73,6 +73,25 @@ test("has no text for fields that come from code or are numbers", () => {
 test("refuses fields that do not exist and paths it does not know", () => {
   assert.throws(() => inspectField(DECK, "slides.9.title"), (error) => error.reason === "not_found");
   assert.throws(() => inspectField(DECK, "slides.0.nope"), (error) => error.reason === "not_found");
-  assert.throws(() => inspectField(DECK, "title.__proto__"), (error) => error.reason === "not_found");
+  assert.throws(() => inspectField(DECK, "slides[0].title"), (error) => error.reason === "not_found");
   assert.throws(() => inspectField("export const x = 1", "slides.0.title"), (error) => error.reason === "not_found");
+});
+
+test("treats a field that a later spread, computed key or method may override as code", () => {
+  const deck = (extra) => `export default defineDeck({ title: "D", slides: [{ layout: "cover", title: "A", ${extra} }] })\n`;
+
+  for (const extra of ["...over", '["title"]: "B"', "title() { return 'C' }"]) {
+    assert.equal(inspectField(deck(extra), "slides.0.title").text, null, extra);
+    assert.throws(() => applyField(deck(extra), "slides.0.title", "N"), (error) => error.reason === "unsupported", extra);
+  }
+  assert.equal(inspectField(deck("subtitle: \"S\""), "slides.0.title").text, "A");
+});
+
+test("reads column keys with underscores and keeps the picked field in a long slide's snippet", () => {
+  const rows = Array.from({ length: 80 }, (_, index) => `        { loja_nome: "Loja ${index}" },`).join("\n");
+  const source = `export default defineDeck({\n  title: "D",\n  slides: [\n    {\n      layout: "table",\n      title: "T",\n      data: [\n${rows}\n      ],\n    },\n  ],\n})\n`;
+  const field = inspectField(source, "slides.0.data.75.loja_nome");
+
+  assert.equal(field.text, "Loja 75");
+  assert.match(field.snippet, /Loja 75/);
 });

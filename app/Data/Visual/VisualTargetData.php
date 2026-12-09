@@ -13,7 +13,7 @@ final readonly class VisualTargetData
 {
     public const string DECK_FILE = 'src/deck.ts';
 
-    private const string DECK_PATTERN = '#^src/deck\.ts\#([A-Za-z][A-Za-z0-9]{0,31}(?:\.(?:[A-Za-z][A-Za-z0-9]{0,31}|[0-9]{1,4})){0,8})$#';
+    private const string DECK_PATTERN = '#^src/deck\.ts\#([A-Za-z_][A-Za-z0-9_]{0,31}(?:\.(?:[A-Za-z_][A-Za-z0-9_]{0,31}|[0-9]{1,4})){0,8})$#';
 
     private const string PATTERN = '#^(src/(?:[A-Za-z0-9_@-][A-Za-z0-9_.@-]*/)*[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\.[jt]sx):([1-9][0-9]{0,6}):([0-9]{1,6})$#';
 

@@ -119,7 +119,7 @@ export type ResolvedSlide = (
   | (Omit<NumbersSlide, "kpis"> & { kpis: Kpi[] })
   | (Omit<ChartSlide, "data"> & { data: Rows })
   | (Omit<TableSlide, "data"> & { data: Rows; page?: { index: number; count: number }; firstRow?: number })
-  | { layout: "error"; title: string; message: string; notes?: string }
+  | { layout: "error"; title: string; untitled?: boolean; message: string; notes?: string }
 ) & {
   /** Position of the slide in deck.slides, for Visual Edits (a long table fills several slides). */
   source?: number

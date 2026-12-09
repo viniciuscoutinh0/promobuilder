@@ -38,7 +38,11 @@ it('rejects deck marks that are not a plain path in deck.ts', function (string $
     expect(VisualTargetData::fromSrc($src))->toBeNull();
 })->with([
     'other file' => 'src/App.tsx#slides.0.title',
-    'proto' => 'src/deck.ts#slides.__proto__',
+    'space' => 'src/deck.ts#slides.0.Meta 2024',
     'empty' => 'src/deck.ts#',
     'brackets' => 'src/deck.ts#slides[0].title',
 ]);
+
+it('reads deck marks of column keys with underscores', function (): void {
+    expect(VisualTargetData::fromSrc('src/deck.ts#slides.4.data.13.loja_nome')?->field)->toBe('slides.4.data.13.loja_nome');
+});

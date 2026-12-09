@@ -43,7 +43,7 @@ function Body({ slide }: { slide: ResolvedSlide }) {
     case "error":
       return (
         <div className="flex flex-1 flex-col gap-10">
-          <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
+          <SlideTitle {...(slide.untitled ? {} : field(slide, "title"))}>{slide.title}</SlideTitle>
           <p role="alert" className="flex max-w-4xl items-start gap-4 rounded-lg bg-pf-danger-bg p-8 text-2xl text-pf-danger-texto">
             <CircleAlert className="mt-1 size-7 shrink-0" aria-hidden="true" />
             {slide.message}

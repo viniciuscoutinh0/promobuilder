@@ -7,6 +7,9 @@ describe("field", () => {
     expect(field({ source: 3 }, "title", true)).toEqual({ "data-deck-field": "slides.3.title" })
     expect(field({ source: 3 }, "title", false)).toEqual({})
     expect(field({}, "title", true)).toEqual({})
+    expect(field({ source: 1 }, "data.0.loja_nome", true)).toEqual({ "data-deck-field": "slides.1.data.0.loja_nome" })
+    expect(field({ source: 1 }, "data.0.Meta 2024", true)).toEqual({})
+    expect(field({ source: 1 }, "data.0.a.b", true)).toEqual({ "data-deck-field": "slides.1.data.0.a.b" })
   })
 
   it("keeps the position of each slide in deck.slides, also across table pages", async () => {

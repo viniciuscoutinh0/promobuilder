@@ -9,7 +9,8 @@ import { VisualEditError } from "./edit.mjs";
 const b = recast.types.builders;
 const MAX_SNIPPET_LINES = 60;
 // "slides.3.title", "slides.2.before.bullets.0": property names and array indexes only.
-const PATH = /^[A-Za-z][A-Za-z0-9]{0,31}(\.(?:[A-Za-z][A-Za-z0-9]{0,31}|\d{1,4})){0,8}$/;
+// Names are looked up in the source's syntax tree, never on a JavaScript object.
+const PATH = /^[A-Za-z_][A-Za-z0-9_]{0,31}(\.(?:[A-Za-z_][A-Za-z0-9_]{0,31}|\d{1,4})){0,8}$/;
 const WRAPPERS = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "ParenthesizedExpression", "TSTypeAssertion"]);
 
 function parseFile(source) {
@@ -67,10 +68,17 @@ function locate(source, path) {
   for (const [index, step] of steps.entries()) {
     if (node.type === "ObjectExpression") {
       if (/^\d/.test(step)) throw new VisualEditError("not_found", `No field ${path} in the deck.`);
-      // The last property with the name wins, as in JavaScript; a spread may hide it: code.
-      const property = [...node.properties].reverse().find((item) => item.type === "ObjectProperty" && keyName(item) === step);
+      // The last property with the name wins, as in JavaScript. A spread, computed key or method
+      // after it may override it at run time: the value is then code.
+      let property = null;
+      for (const item of [...node.properties].reverse()) {
+        if (item.type === "SpreadElement" || item.computed) return { ast, slide, holder: null };
+        if (keyName(item) !== step) continue;
+        if (item.type !== "ObjectProperty") return { ast, slide, holder: null };
+        property = item;
+        break;
+      }
       if (!property) {
-        if (node.properties.some((item) => item.type === "SpreadElement")) return { ast, slide, holder: null };
         throw new VisualEditError("not_found", `No field ${path} in the deck.`);
       }
       holder = { set: (value) => (property.value = value) };
@@ -100,11 +108,16 @@ function literalText(node) {
   return null;
 }
 
-function snippet(source, node) {
+// The slide's source; a long slide is cut around the picked field, so the agent still sees it.
+function snippet(source, node, picked) {
   if (!node?.loc) return "";
   const lines = source.split("\n");
-  const first = node.loc.start.line - 1;
-  return lines.slice(first, Math.min(node.loc.end.line, first + MAX_SNIPPET_LINES)).join("\n");
+  let first = node.loc.start.line - 1;
+  const last = node.loc.end.line;
+  if (last - first > MAX_SNIPPET_LINES && picked?.loc) {
+    first = Math.max(first, Math.min(picked.loc.start.line - 1 - MAX_SNIPPET_LINES / 2, last - MAX_SNIPPET_LINES));
+  }
+  return lines.slice(first, Math.min(last, first + MAX_SNIPPET_LINES)).join("\n");
 }
 
 export function inspectField(source, path) {
@@ -114,7 +127,7 @@ export function inspectField(source, path) {
     text: holder === null ? null : literalText(leaf),
     classEditable: false,
     className: null,
-    snippet: snippet(source, slide ?? leaf),
+    snippet: snippet(source, slide ?? leaf, leaf),
   };
 }
 
