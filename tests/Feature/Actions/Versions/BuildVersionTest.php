@@ -9,7 +9,9 @@ use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
 use App\Jobs\GenerateChangeJob;
+use App\Models\NamedQuery;
 use App\Models\Project;
+use App\Models\ProjectDataGrant;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
@@ -219,4 +221,32 @@ it('keeps older projects on the type check alone', function (): void {
     app(BuildVersion::class)->handle($version);
 
     Http::assertSent(fn (Request $request): bool => $request['checks'] === false);
+});
+
+describe('presentation data', function (): void {
+    it('fails a presentation that names company data the project may not use, so the agent fixes it', function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana', 'margem'], 'datasets' => ['lojas']]])]);
+        $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
+        $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
+        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+            ->and($version->build_failure)->toBe(BuildFailure::Code)
+            ->and($version->build_log)->toContain('"margem"')
+            ->and($version->build_log)->toContain('"lojas"')
+            ->and($version->build_log)->not->toContain('"vendas_por_semana"');
+    });
+
+    it('builds a presentation whose company data is all approved', function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana'], 'datasets' => []]])]);
+        $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
+        $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
+        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
+    });
 });

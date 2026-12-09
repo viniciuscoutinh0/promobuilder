@@ -21,10 +21,12 @@ final readonly class BuildResultData
         public array $queries = [],
         /** @var array<string, string> emails/: file name (.html or .json) => contents */
         public array $emails = [],
+        /** @var array{queries: list<string>, datasets: list<string>}|null company data a presentation's code names; null for apps */
+        public ?array $dataSources = null,
     ) {}
 
     /**
-     * @param  array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed, emails?: mixed}  $payload
+     * @param  array{ok?: mixed, failure?: mixed, log?: mixed, appConfig?: mixed, db?: mixed, emails?: mixed, dataSources?: mixed}  $payload
      */
     public static function fromResponse(array $payload): self
     {
@@ -39,7 +41,18 @@ final readonly class BuildResultData
             migrations: self::files($payload['db']['migrations'] ?? null),
             queries: self::files($payload['db']['queries'] ?? null),
             emails: self::files($payload['emails'] ?? null),
+            dataSources: is_array($payload['dataSources'] ?? null)
+                ? ['queries' => self::names($payload['dataSources']['queries'] ?? null), 'datasets' => self::names($payload['dataSources']['datasets'] ?? null)]
+                : null,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function names(mixed $names): array
+    {
+        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
     }
 
     /**

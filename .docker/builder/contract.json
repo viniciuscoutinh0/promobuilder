@@ -3,6 +3,7 @@
   "buildConfigPattern": "^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\\.config\\.[a-z]+|\\.babelrc(?:\\.[a-z]+)?|\\.postcssrc(?:\\.[a-z]+)?)$",
   "projectKinds": ["app", "deck"],
   "platformFiles": ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"],
+  "kindPlatformFiles": { "deck": ["src/deck/validate.ts", "src/deck/validate.test.ts"] },
   "maxSourceBytes": 200000,
   "appConfig": { "file": "app.config.json", "maxBytes": 64000 },
   "checker": { "maxArchiveBytes": 31457280, "skippedDirs": ["node_modules", "public", "db"] },

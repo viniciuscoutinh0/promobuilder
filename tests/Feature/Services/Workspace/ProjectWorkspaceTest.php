@@ -133,6 +133,15 @@ it('protects build manifests and files the platform generates from writes and de
         ->and($workspace->readFile($project, $path))->not->toBe('');
 })->with(['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src/design-tokens.css']);
 
+it('protects the rules of a presentation and their test from writes and deletes', function (string $path): void {
+    $project = Project::factory()->deck()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+
+    expect(fn () => $workspace->writeFile($project, $path, 'export {}'))->toThrow(InvalidWorkspacePath::class)
+        ->and(fn () => $workspace->deleteFile($project, $path))->toThrow(InvalidWorkspacePath::class);
+})->with(['src/deck/validate.ts', 'src/deck/validate.test.ts']);
+
 it('truncates long files read for the model', function (): void {
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);

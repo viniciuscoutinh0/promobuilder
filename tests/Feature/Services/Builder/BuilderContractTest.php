@@ -44,6 +44,16 @@ it('lists in every other template only packages the app template installs, at th
     expect(array_diff_assoc($listed, $installed))->toBe([]);
 })->with(array_values(array_filter(ProjectKind::cases(), fn (ProjectKind $kind): bool => $kind !== ProjectKind::App)));
 
+it('ships every file the builder replaces in a kind of project with the template of that kind', function (): void {
+    foreach (BuilderContract::kindPlatformFiles() as $kind => $files) {
+        foreach ($files as $file) {
+            expect(ProjectKind::from($kind)->templatePath().'/'.$file)->toBeFile();
+        }
+    }
+
+    expect(BuilderContract::kindPlatformFiles())->toHaveKey('deck');
+});
+
 it('reads every build answer of the builder', function (string $name, bool $succeeded, ?BuildFailure $failure): void {
     $result = BuildResultData::fromResponse(builderFixtures()['build'][$name]);
 

@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, KIND_PLATFORM_FILES, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles } from "./email-files.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
@@ -173,10 +174,11 @@ async function prepare(project, sha, kind, workdir) {
   }
 
   // Older projects lack the platform files, and edited copies are replaced.
-  for (const file of PLATFORM_FILES) {
+  const kindFiles = (KIND_PLATFORM_FILES[kind] ?? []).map((file) => [file, path.join(TEMPLATE, "kinds", kind, file)]);
+  for (const [file, source] of [...PLATFORM_FILES.map((file) => [file, path.join(TEMPLATE, file)]), ...kindFiles]) {
     await mkdir(path.join(workdir, file, ".."), { recursive: true });
     await rm(path.join(workdir, file), { force: true });
-    await copyFile(path.join(TEMPLATE, file), path.join(workdir, file));
+    await copyFile(source, path.join(workdir, file));
   }
 
   return null;
@@ -228,6 +230,10 @@ async function build({ project, sha, kind, version, checks }) {
     }
 
     const files = { appConfig: appConfig.contents, db: db.files, emails: emails.files };
+    // A presentation's company data, for the platform to check against what the project may use.
+    if (kind === "deck") {
+      files.dataSources = await readDataSources(workdir, [...PLATFORM_FILES, ...(KIND_PLATFORM_FILES[kind] ?? [])]);
+    }
 
     // Projects from the vitest template: type check, tests and lint errors in the checker, on
     // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.

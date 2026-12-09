@@ -244,7 +244,13 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - No código, os layouts têm nomes em inglês: `cover`, `section`, `bullets`, `numbers`, `chart`, `table`, `two-columns`, `comparison`, `image`, `quote`, `closing` e `custom`.
   - O deck carrega os dados de todos os slides ao abrir. Assim o número de slides (com as páginas das tabelas) fica fixo durante a apresentação. Um slide cuja consulta falha mostra o erro no lugar e não derruba os outros.
   - Atalhos: setas, PageUp/PageDown, espaço e Enter mudam de slide; Home e End vão ao começo e ao fim; O abre a visão geral; F liga a tela cheia; P abre a tela do apresentador. A tela do apresentador é a mesma página com `?apresentador` no endereço, sincronizada por `BroadcastChannel`.
-  - Até a 17b, o agente de um deck usa o prompt e as skills dos apps.
+- **Implementação (17b):**
+  - Uma skill sem `types` no cabeçalho vale só para apps. O agente, o `load_skill` e a aba Habilidades mostram só as skills do tipo do projeto. As skills do catálogo do admin continuam valendo para os dois tipos.
+  - O prompt do deck é o mesmo arquivo do prompt dos apps (`resources/views/ai/code-agent.blade.php`), com trechos próprios para o deck. Assim o texto dos apps não muda.
+  - O roteiro é o `SPEC.md` com as seções Objetivo, Público e reunião, Roteiro, Dados, Fora do escopo e Decisões assumidas. O botão do rascunho diz "Aprovar e gerar apresentação".
+  - A estrutura do `deck.ts` é validada por um teste da plataforma (`src/deck/validate.test.ts` e as regras em `src/deck/validate.ts`). Ele roda com os testes do projeto no checker, e o builder sempre usa a cópia da plataforma desses dois arquivos. Um erro de validação aparece como falha de testes, com uma linha por problema.
+  - As consultas e datasets que o código do deck nomeia são lidos pelo builder e conferidos pela plataforma contra os aprovados para o projeto. Uma fonte não aprovada falha o build como erro de código.
+  - O menu Mais de um deck não tem E-mails nem Papéis.
 
 ### Autenticação e autorização
 

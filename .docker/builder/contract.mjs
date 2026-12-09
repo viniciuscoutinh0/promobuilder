@@ -9,6 +9,9 @@ export const ID_PATTERN = new RegExp(`^${contract.publicIdPattern}$`);
 export const BUILD_CONFIG_PATTERN = new RegExp(contract.buildConfigPattern, "i");
 // Kinds of project (ADR 0014): each builds with the packages of its own template.
 export const PROJECT_KINDS = contract.projectKinds;
+// Files of one kind of project that are always the platform's copy, like PLATFORM_FILES: the
+// deck's rules and the test that checks src/deck.ts against them (ADR 0015).
+export const KIND_PLATFORM_FILES = contract.kindPlatformFiles;
 // SDK, its test fake and test types: always the platform's copy, never the project's.
 export const PLATFORM_FILES = contract.platformFiles;
 // Largest source file the platform writes or edits (agent, code editor, Visual Edits).

@@ -21,12 +21,13 @@ COPY resources/project-template/src/lib/promobuilder.ts resources/project-templa
 COPY resources/project-template/src/vitest-env.d.ts /template/src/vitest-env.d.ts
 # The other kinds of project build with the app template's node_modules: only their allowed packages.
 COPY resources/deck-template/package.json /template/kinds/deck/package.json
+COPY resources/deck-template/src/deck/validate.ts resources/deck-template/src/deck/validate.test.ts /template/kinds/deck/src/deck/
 WORKDIR /app
 COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev
 COPY .docker/builder/visual/ /app/visual/
 COPY .docker/builder/checks/ /app/checks/
-COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs /app/
+COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs .docker/builder/data-sources.mjs /app/
 USER node
 ENV NODE_ENV=production PORT=8080
 EXPOSE 8080
