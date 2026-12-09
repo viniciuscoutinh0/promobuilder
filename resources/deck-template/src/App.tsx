@@ -1,5 +1,7 @@
 import { Spinner } from "@/components/ui/spinner"
 import deck from "@/deck"
+import { ExportView } from "@/deck/export"
+import { isExportPage } from "@/deck/export-data"
 import { PresenterWindow } from "@/deck/presenter-window"
 import { useLoadedDeck } from "@/deck/use-deck"
 import { Viewer } from "@/deck/viewer"
@@ -27,7 +29,13 @@ const App = () => {
     )
   }
 
-  return isPresenterWindow ? <PresenterWindow slides={loaded.slides} dataDate={loaded.dataDate} /> : <Viewer slides={loaded.slides} dataDate={loaded.dataDate} />
+  if (isExportPage()) return <ExportView deck={deck} slides={loaded.slides} dataDate={loaded.dataDate} />
+
+  return isPresenterWindow ? (
+    <PresenterWindow slides={loaded.slides} dataDate={loaded.dataDate} />
+  ) : (
+    <Viewer slides={loaded.slides} dataDate={loaded.dataDate} title={deck.title} />
+  )
 }
 
 export default App

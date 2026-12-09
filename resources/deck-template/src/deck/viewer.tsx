@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, LayoutGrid, Maximize, Minimize, Presentation } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Downloads } from "@/deck/downloads"
 import { FitToParent } from "@/deck/frame"
 import { keyAction, openPresenterWindow, ownsInput } from "@/deck/navigation"
 import { Overview } from "@/deck/overview"
@@ -25,7 +26,7 @@ function useFullscreen() {
 }
 
 /** The deck on screen: one slide at a time, keyboard and click to move, overview and presenter window. */
-export function Viewer({ slides, dataDate }: { slides: ResolvedSlide[]; dataDate: string }) {
+export function Viewer({ slides, dataDate, title }: { slides: ResolvedSlide[]; dataDate: string; title: string }) {
   const { index, goTo } = useSlidePosition(slides.length)
   const [overview, setOverview] = useState(false)
   const { fullscreen, toggle } = useFullscreen()
@@ -93,6 +94,7 @@ export function Viewer({ slides, dataDate }: { slides: ResolvedSlide[]; dataDate
         <Button variant="ghost" size="icon-sm" aria-label="Tela do apresentador (P)" title="Tela do apresentador (P)" onClick={() => openPresenterWindow(index)}>
           <Presentation />
         </Button>
+        <Downloads title={title} />
         <Button variant="ghost" size="icon-sm" aria-label={fullscreen ? "Sair da tela cheia (F)" : "Tela cheia (F)"} title={fullscreen ? "Sair da tela cheia (F)" : "Tela cheia (F)"} onClick={toggle}>
           {fullscreen ? <Minimize /> : <Maximize />}
         </Button>
