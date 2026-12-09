@@ -34,10 +34,15 @@ final readonly class ExportTokens
     }
 
     /**
-     * The export token the request carries, in the deck contract's export header.
+     * The export token the request carries, in the deck contract's export header. Only on nginx's
+     * export port: a request to another port may still name an app's host and reach its routes.
      */
     public static function fromRequest(Request $request): ?string
     {
+        if ((int) $request->server('SERVER_PORT') !== ExporterClient::NGINX_EXPORT_PORT) {
+            return null;
+        }
+
         $token = (string) $request->headers->get(DeckContract::exportTokenHeader());
 
         return $token === '' ? null : $token;

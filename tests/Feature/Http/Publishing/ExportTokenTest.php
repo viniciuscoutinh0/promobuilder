@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\Auth\ExportTokens;
 use App\Services\Decks\DeckContract;
+use App\Services\Exports\ExporterClient;
 
 // Routes bind the apps domain at boot: phpunit.xml sets PROMOBUILDER_APPS_DOMAIN=apps.test.
 usesTemporaryAppDatabases();
@@ -27,9 +28,10 @@ function exportToken(Project $project, ?User $user = null): string
     return app(ExportTokens::class)->issue($project->publishedVersion, $user ?? $project->owner);
 }
 
-function deckHost(Project $project, string $path): string
+// The exporter reaches the deck on nginx's export port.
+function deckHost(Project $project, string $path, int $port = ExporterClient::NGINX_EXPORT_PORT): string
 {
-    return "http://{$project->slug}.apps.test{$path}";
+    return "http://{$project->slug}.apps.test:{$port}{$path}";
 }
 
 it('opens the published deck to the exporter with a token, naming the version of the token', function (): void {
@@ -85,4 +87,11 @@ it('never takes a token as the session cookie of the app', function (): void {
     $project = publishedDeck();
 
     $this->withUnencryptedCookie('pb_app', exportToken($project))->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
+});
+
+it('ignores a token that reaches the deck through another port', function (): void {
+    $project = publishedDeck();
+
+    $this->withHeaders([DeckContract::exportTokenHeader() => exportToken($project)])->get(deckHost($project, '/__pb/check', 80))
+        ->assertUnauthorized();
 });

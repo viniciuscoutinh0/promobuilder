@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import JSZip from "jszip";
 import { contract } from "./contract.mjs";
-import { buildPptx, VALUE_SIZES } from "./pptx.mjs";
+import { buildPptx, THEME_COLORS, VALUE_SIZES } from "./pptx.mjs";
 
 const palette = {
   background: "FFFFFF",
@@ -71,6 +71,12 @@ test("writes editable text, native charts with their data and the notes", async 
   const picture = await read(`ppt/slides/slide${custom + 1}.xml`);
   assert.match(picture, /<p:pic>/);
   assert.doesNotMatch(picture, /Mapa<\/a:t>/);
+});
+
+test("draws with colors the deck's theme defines", () => {
+  // A deck's index.css and design-tokens.css are the app template's, replaced on every build.
+  const css = ["index.css", "design-tokens.css"].map((file) => readFileSync(new URL(`../../resources/project-template/src/${file}`, import.meta.url), "utf8")).join("\n");
+  for (const name of THEME_COLORS) assert.match(css, new RegExp(`--${name}:`), name);
 });
 
 test("has a value size for every number of indicators a slide may show", () => {

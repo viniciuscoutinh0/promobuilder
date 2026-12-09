@@ -1,5 +1,7 @@
 // Opens the published deck in Chromium as the exporter (ADR 0016) and turns it into a PDF or an
-// editable .pptx. The page only reaches the deck's own host: every other request is refused.
+// editable .pptx. The page only reaches the deck's own host: every other request is refused. A
+// redirect of the page itself (the token refused, nginx sending to the login) is followed by
+// Chromium without asking route(), so the page must end on the deck's host.
 import { contract } from "./contract.mjs";
 import { deckUnavailable, timeout, unsupported } from "./errors.mjs";
 import { buildPptx, THEME_COLORS } from "./pptx.mjs";
@@ -38,8 +40,8 @@ export async function render(browser, { url, token, format }, deadline) {
     page.setDefaultTimeout(0);
 
     const response = await page.goto(url, { waitUntil: "load" });
-    if (!response || !response.ok()) {
-      throw deckUnavailable(`HTTP ${response?.status() ?? "no response"}`);
+    if (!response || !response.ok() || new URL(page.url()).host !== host) {
+      throw deckUnavailable(`HTTP ${response?.status() ?? "no response"} at ${page.url()}`);
     }
 
     await page.waitForFunction((name) => window[name] !== undefined, EXPORT_GLOBAL);
