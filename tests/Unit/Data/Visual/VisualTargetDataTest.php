@@ -24,3 +24,21 @@ it('rejects marks that do not point at a component file of the project', functio
     'no column' => 'src/pages/Index.tsx:3',
     'garbage' => 'qualquer coisa',
 ]);
+
+it('reads the data-deck-field mark of a text of a deck slide', function (): void {
+    $target = VisualTargetData::fromSrc('src/deck.ts#slides.3.before.bullets.0');
+
+    expect($target->path)->toBe('src/deck.ts')
+        ->and($target->field)->toBe('slides.3.before.bullets.0')
+        ->and($target->isDeckField())->toBeTrue()
+        ->and($target->src())->toBe('src/deck.ts#slides.3.before.bullets.0');
+});
+
+it('rejects deck marks that are not a plain path in deck.ts', function (string $src): void {
+    expect(VisualTargetData::fromSrc($src))->toBeNull();
+})->with([
+    'other file' => 'src/App.tsx#slides.0.title',
+    'proto' => 'src/deck.ts#slides.__proto__',
+    'empty' => 'src/deck.ts#',
+    'brackets' => 'src/deck.ts#slides[0].title',
+]);

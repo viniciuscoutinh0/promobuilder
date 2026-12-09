@@ -13,6 +13,7 @@ import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, K
 import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles } from "./email-files.mjs";
+import { applyField as applyDeckField, inspectField as inspectDeckField } from "./visual/deck-fields.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -301,14 +302,21 @@ async function check({ project, sha, kind }) {
 }
 
 function visualEdit(url, payload) {
-  const { source, line, column, text, className } = payload ?? {};
-  if (typeof source !== "string" || !Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0) {
+  const { source, line, column, field, text, className } = payload ?? {};
+  // A deck field ("slides.3.title" of src/deck.ts) instead of a JSX element's position.
+  const isField = typeof field === "string";
+  if (typeof source !== "string" || (!isField && (!Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0))) {
     return [422, { ok: false, reason: "invalid", message: "Invalid visual edit request." }];
   }
   if ((text !== undefined && typeof text !== "string") || (className !== undefined && typeof className !== "string")) {
     return [422, { ok: false, reason: "invalid", message: "Text and classes must be strings." }];
   }
   try {
+    if (isField) {
+      return url === "/visual/inspect"
+        ? [200, { ok: true, element: inspectDeckField(source, field) }]
+        : [200, { ok: true, source: applyDeckField(source, field, text) }];
+    }
     return url === "/visual/inspect"
       ? [200, { ok: true, element: inspectElement(source, line, column) }]
       : [200, { ok: true, source: applyVisualEdit(source, line, column, { text, className }) }];

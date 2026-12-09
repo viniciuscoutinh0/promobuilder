@@ -118,7 +118,11 @@ final readonly class BuilderClient
         try {
             $response = $this->http()
                 ->timeout(30)
-                ->post($endpoint, ['source' => $source, 'line' => $target->line, 'column' => $target->column, ...$changes]);
+                ->post($endpoint, [
+                    'source' => $source,
+                    ...($target->isDeckField() ? ['field' => $target->field] : ['line' => $target->line, 'column' => $target->column]),
+                    ...$changes,
+                ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }

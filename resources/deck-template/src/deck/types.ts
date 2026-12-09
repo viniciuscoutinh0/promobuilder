@@ -114,12 +114,16 @@ export type Deck = {
 }
 
 /** A slide ready to draw: its data loaded and long tables split into pages. */
-export type ResolvedSlide =
+export type ResolvedSlide = (
   | Exclude<Slide, NumbersSlide | ChartSlide | TableSlide>
   | (Omit<NumbersSlide, "kpis"> & { kpis: Kpi[] })
   | (Omit<ChartSlide, "data"> & { data: Rows })
-  | (Omit<TableSlide, "data"> & { data: Rows; page?: { index: number; count: number } })
+  | (Omit<TableSlide, "data"> & { data: Rows; page?: { index: number; count: number }; firstRow?: number })
   | { layout: "error"; title: string; message: string; notes?: string }
+) & {
+  /** Position of the slide in deck.slides, for Visual Edits (a long table fills several slides). */
+  source?: number
+}
 
 /** Types the deck and keeps its literal layouts checked. */
 export function defineDeck(deck: Deck): Deck {

@@ -85,3 +85,15 @@ it('refuses an element picked from an older version', function (): void {
         ->toThrow(PreviewOutdated::class);
     Http::assertNothingSent();
 });
+
+it('edits a text of a deck slide in src/deck.ts as a visual version', function (): void {
+    $this->workspace->writeFile($this->project, 'src/deck.ts', "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Antes\" }] })\n");
+    Http::fake(['builder.test/visual/apply' => Http::response(['ok' => true, 'source' => "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Depois\" }] })\n"])]);
+
+    $version = app(ApplyVisualEdit::class)->handle($this->project, $this->project->owner, VisualTargetData::fromSrc('src/deck.ts#slides.0.title'), $this->project->current_version_id, 'Depois', null);
+
+    expect($version->source)->toBe(VersionSource::Visual)
+        ->and($this->workspace->readFile($this->project, 'src/deck.ts'))->toContain('"Depois"')
+        ->and($this->project->owner->refresh()->nakanoTransactions()->count())->toBe(0);
+    Http::assertSent(fn (Request $request): bool => $request['field'] === 'slides.0.title' && $request['text'] === 'Depois' && ! isset($request['line']));
+});

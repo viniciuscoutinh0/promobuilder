@@ -84,6 +84,6 @@ export function SlideFrame({
   )
 }
 
-export function SlideTitle({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cn("font-heading text-5xl leading-tight font-semibold tracking-tight text-balance", className)}>{children}</h2>
+export function SlideTitle({ children, className, ...mark }: { children: ReactNode; className?: string; "data-deck-field"?: string }) {
+  return <h2 {...mark} className={cn("font-heading text-5xl leading-tight font-semibold tracking-tight text-balance", className)}>{children}</h2>
 }

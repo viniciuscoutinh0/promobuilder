@@ -7,7 +7,8 @@ import MagicString from "magic-string";
 import { elementName, parse, walk } from "./parse.mjs";
 
 export const ATTRIBUTE = "data-src";
-const SKIPPED_DIRS = ["src/components/ui/"];
+// src/deck/ holds the deck's platform layouts: their texts carry data-deck-field marks instead.
+const SKIPPED_DIRS = ["src/components/ui/", "src/deck/"];
 
 export function markSource(code, relativePath) {
   const ast = parse(code);

@@ -262,6 +262,12 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O Chromium do exportador só abre o host do deck: os outros pedidos são recusados, e todo nome resolve para o nginx.
   - O estado de cada exportação fica no cache, e o arquivo fica em `storage/app/deck-exports` por 5 minutos. Um comando agendado apaga os arquivos vencidos.
   - O botão de baixar só aparece no deck publicado: `/_api/exports` existe só no host de apps.
+- **Implementação (17d):**
+  - No preview, cada texto dos layouts leva `data-deck-field` com o caminho do valor no objeto do deck (`slides.3.title`, `slides.2.before.bullets.0`, `slides.4.data.13.loja`). O deck publicado e a exportação saem sem marcas. As páginas de uma tabela longa guardam a linha inicial, para o caminho apontar a linha certa.
+  - Os layouts em `src/deck/` não recebem `data-src`: o clique num texto do slide vai para o `deck.ts`, não para o layout.
+  - O seletor manda `src/deck.ts#<caminho>`. O builder anda pelo objeto do `export default` e edita a string literal (ou template sem expressões) com recast; o resto do arquivo fica como estava. A plataforma commita como versão `visual`, com as mesmas travas de versão dos apps.
+  - Um passo que é código (função, chamada, variável, spread) ou uma folha que não é texto (número) não tem texto editável: o painel oferece só o pedido à IA, com o slide do `deck.ts` como contexto.
+  - Decks criados antes da 17d têm os layouts antigos, sem marcas: o clique não encontra campos.
 - **Implementação (17e):**
   - Tabelas `deck_schedules` (projeto, dono, frequência, dia da semana ou do mês, hora, formatos, próxima execução), `deck_schedule_users`, `deck_schedule_groups` e `deck_deliveries` (agendamento, versão, quem pediu o reenvio, situação, tentativas, motivo, destinatários, data).
   - A hora é escolhida no horário de Brasília e a próxima execução fica em UTC. O dia do mês vai até 28, que todo mês tem.

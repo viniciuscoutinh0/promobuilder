@@ -14,6 +14,8 @@ export default defineConfig({
   root,
   base: "/",
   plugins: [...(visualEdits ? [visualSourcePlugin(root)] : []), react(), tailwindcss()],
+  // Decks mark their texts with data-deck-field only in the preview (src/deck/fields.ts).
+  define: { "import.meta.env.VITE_PB_VISUAL_EDITS": JSON.stringify(visualEdits ? "1" : "") },
   resolve: {
     alias: { "@": path.resolve(root, "src") },
   },

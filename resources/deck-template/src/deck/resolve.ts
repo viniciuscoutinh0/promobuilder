@@ -21,6 +21,7 @@ export function paginateTable(slide: Extract<ResolvedSlide, { layout: "table" }>
     ...slide,
     data: slide.data.slice(index * MAX_TABLE_ROWS, (index + 1) * MAX_TABLE_ROWS),
     page: { index: index + 1, count },
+    firstRow: index * MAX_TABLE_ROWS,
   }))
 }
 
@@ -47,5 +48,6 @@ async function resolveSlide(slide: Slide): Promise<ResolvedSlide[]> {
  * the deck shows and stays the same while presenting.
  */
 export async function resolveSlides(slides: Slide[]): Promise<ResolvedSlide[]> {
-  return (await Promise.all(slides.map(resolveSlide))).flat()
+  const resolved = await Promise.all(slides.map(async (slide, source) => (await resolveSlide(slide)).map((item) => ({ ...item, source }))))
+  return resolved.flat()
 }
