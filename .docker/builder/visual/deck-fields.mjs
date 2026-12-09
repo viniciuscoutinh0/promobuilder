@@ -5,19 +5,20 @@ import recast from "recast";
 import { parse as babelParse } from "@babel/parser";
 import { PARSER_OPTIONS } from "./parse.mjs";
 import { VisualEditError } from "./edit.mjs";
+import { DECK } from "../contract.mjs";
 
 const b = recast.types.builders;
 const MAX_SNIPPET_LINES = 60;
 // "slides.3.title", "slides.2.before.bullets.0": property names and array indexes only.
 // Names are looked up in the source's syntax tree, never on a JavaScript object.
-const PATH = /^[A-Za-z_][A-Za-z0-9_]{0,31}(\.(?:[A-Za-z_][A-Za-z0-9_]{0,31}|\d{1,4})){0,8}$/;
+const PATH = new RegExp(DECK.field.pattern);
 const WRAPPERS = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "ParenthesizedExpression", "TSTypeAssertion"]);
 
 function parseFile(source) {
   try {
     return recast.parse(source, { parser: { parse: (code) => babelParse(code, { ...PARSER_OPTIONS, tokens: true }) } });
   } catch (error) {
-    throw new VisualEditError("unparsable", `src/deck.ts could not be parsed: ${error.message}`);
+    throw new VisualEditError("unparsable", `${DECK.source} could not be parsed: ${error.message}`);
   }
 }
 
@@ -41,7 +42,7 @@ function deckObject(ast) {
   }
   if (node?.type === "CallExpression" && node.arguments.length === 1) node = unwrap(node.arguments[0]);
   if (node?.type !== "ObjectExpression") {
-    throw new VisualEditError("not_found", "src/deck.ts has no default export with the deck's object.");
+    throw new VisualEditError("not_found", `${DECK.source} has no default export with the deck's object.`);
   }
   return node;
 }
@@ -96,7 +97,7 @@ function locate(source, path) {
       // A function, call or variable: the value is built in code or loaded from data.
       return { ast, slide, holder: null };
     }
-    if (index === 1 && steps[0] === "slides") slide = node;
+    if (index === 1) slide = node;
   }
 
   return { ast, slide, holder, leaf: node };
@@ -122,13 +123,7 @@ function snippet(source, node, picked) {
 
 export function inspectField(source, path) {
   const { slide, holder, leaf } = locate(source, path);
-  return {
-    tag: "deck",
-    text: holder === null ? null : literalText(leaf),
-    classEditable: false,
-    className: null,
-    snippet: snippet(source, slide ?? leaf, leaf),
-  };
+  return { text: holder === null ? null : literalText(leaf), snippet: snippet(source, slide ?? leaf, leaf) };
 }
 
 export function applyField(source, path, text) {

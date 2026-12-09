@@ -2,18 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Enums\DeckExportFormat;
 use App\Services\Exports\DeckExports;
 use Illuminate\Support\Facades\Storage;
 
-it('deletes deck exports older than the five minutes they are kept', function (): void {
+it('deletes the exports past the time they are kept, and files no export claims', function (): void {
     Storage::fake('local');
-    $disk = Storage::disk('local');
-    $disk->put(DeckExports::DIRECTORY.'/antigo.pptx', 'x');
-    touch($disk->path(DeckExports::DIRECTORY.'/antigo.pptx'), now()->subSeconds(DeckExports::KEEP_SECONDS + 1)->getTimestamp());
-    $disk->put(DeckExports::DIRECTORY.'/novo.pdf', 'x');
+    $exports = app(DeckExports::class);
+    $old = $exports->done($exports->start(1, 1, 1, DeckExportFormat::Pptx), 'ANTIGO');
+    $this->travel(DeckExports::KEEP_SECONDS + 1)->seconds();
+    $new = $exports->done($exports->start(1, 1, 1, DeckExportFormat::Pdf), 'NOVO');
+    Storage::disk('local')->put('deck-exports/01JORPHAN0000000000000000.pdf', 'x');
 
     $this->artisan('promobuilder:prune-deck-exports')->assertSuccessful();
 
-    expect($disk->exists(DeckExports::DIRECTORY.'/antigo.pptx'))->toBeFalse()
-        ->and($disk->exists(DeckExports::DIRECTORY.'/novo.pdf'))->toBeTrue();
+    expect($exports->download($new, 'novo.pdf'))->not->toBeNull()
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+    $this->travelBack();
+    expect($exports->download($old, 'antigo.pptx'))->toBeNull();
 });

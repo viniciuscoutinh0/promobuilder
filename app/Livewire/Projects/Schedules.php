@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
-use App\Actions\Decks\ResendDeckDelivery;
+use App\Actions\Decks\StartDeckDelivery;
 use App\Enums\DeckExportFormat;
 use App\Enums\DeckFrequency;
 use App\Exceptions\Decks\DeliveryInFlight;
@@ -13,8 +13,7 @@ use App\Models\DeckSchedule;
 use App\Models\Group;
 use App\Models\Project;
 use App\Models\User;
-use App\Queries\Decks\DeckAudienceQuery;
-use App\Services\Decks\DeckScheduleClock;
+use App\Queries\Apps\AppAudienceQuery;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,7 +39,7 @@ final class Schedules extends Component
     #[Locked]
     public ?int $editingId = null;
 
-    public string $frequency = 'weekly';
+    public string $frequency = DeckFrequency::Weekly->value;
 
     public int $weekday = 1;
 
@@ -55,12 +54,13 @@ final class Schedules extends Component
     public array $groupIds = [];
 
     /** @var list<string> */
-    public array $formats = ['pptx', 'pdf'];
+    public array $formats = [];
 
     public function mount(Project $project): void
     {
         $this->project = $project;
         $this->authorize('manageDeckSchedules', $project);
+        $this->formats = $this->allFormats();
     }
 
     /**
@@ -87,7 +87,7 @@ final class Schedules extends Component
     #[Computed]
     public function audienceUsers(): Collection
     {
-        return app(DeckAudienceQuery::class)->users($this->project)->orderBy('name')->get(['id', 'name', 'email']);
+        return app(AppAudienceQuery::class)->users($this->project)->orderBy('name')->get(['id', 'name', 'email']);
     }
 
     /**
@@ -96,12 +96,13 @@ final class Schedules extends Component
     #[Computed]
     public function audienceGroups(): Collection
     {
-        return app(DeckAudienceQuery::class)->groups($this->project)->orderBy('name')->get(['id', 'name']);
+        return app(AppAudienceQuery::class)->groups($this->project)->orderBy('name')->get(['id', 'name']);
     }
 
     public function create(): void
     {
-        $this->reset('editingId', 'frequency', 'weekday', 'monthDay', 'time', 'userIds', 'groupIds', 'formats');
+        $this->reset('editingId', 'frequency', 'weekday', 'monthDay', 'time', 'userIds', 'groupIds');
+        $this->formats = $this->allFormats();
         $this->resetErrorBag();
         Flux::modal('deck-schedule')->show();
     }
@@ -117,27 +118,26 @@ final class Schedules extends Component
         $this->time = $schedule->time;
         $this->userIds = $schedule->users->modelKeys();
         $this->groupIds = $schedule->groups->modelKeys();
-        $this->formats = $schedule->formats;
+        $this->formats = $schedule->formats->map(fn (DeckExportFormat $format): string => $format->value)->all();
         $this->resetErrorBag();
         Flux::modal('deck-schedule')->show();
     }
 
-    public function save(DeckScheduleClock $clock): void
+    public function save(): void
     {
         if (! $this->allowed('manageDeckSchedules')) {
             return;
         }
 
-        $audience = app(DeckAudienceQuery::class);
         $data = $this->validate([
             'frequency' => ['required', Rule::enum(DeckFrequency::class)],
-            'weekday' => ['required_if:frequency,weekly', 'integer', 'between:1,7'],
-            'monthDay' => ['required_if:frequency,monthly', 'integer', 'between:1,28'],
+            'weekday' => ['required_if:frequency,'.DeckFrequency::Weekly->value, 'integer', Rule::in(array_keys(DeckSchedule::WEEKDAYS))],
+            'monthDay' => ['required_if:frequency,'.DeckFrequency::Monthly->value, 'integer', 'between:1,'.DeckSchedule::LAST_MONTH_DAY],
             'time' => ['required', 'date_format:H:i'],
             'userIds' => ['array', 'required_without:groupIds'],
-            'userIds.*' => ['integer', Rule::in($audience->users($this->project)->pluck('id')->all())],
+            'userIds.*' => ['integer', Rule::in($this->audienceUsers->modelKeys())],
             'groupIds' => ['array'],
-            'groupIds.*' => ['integer', Rule::in($audience->groups($this->project)->pluck('id')->all())],
+            'groupIds.*' => ['integer', Rule::in($this->audienceGroups->modelKeys())],
             'formats' => ['required', 'array', 'min:1'],
             'formats.*' => [Rule::enum(DeckExportFormat::class)],
         ], [
@@ -151,7 +151,7 @@ final class Schedules extends Component
         $weekday = $frequency === DeckFrequency::Weekly ? (int) $data['weekday'] : null;
         $monthDay = $frequency === DeckFrequency::Monthly ? (int) $data['monthDay'] : null;
 
-        DB::transaction(function () use ($data, $frequency, $weekday, $monthDay, $clock): void {
+        DB::transaction(function () use ($data, $frequency, $weekday, $monthDay): void {
             $schedule = $this->editingId === null ? new DeckSchedule(['project_id' => $this->project->id]) : $this->project->deckSchedules()->findOrFail($this->editingId);
 
             $schedule->fill([
@@ -162,8 +162,9 @@ final class Schedules extends Component
                 'month_day' => $monthDay,
                 'time' => $data['time'],
                 'formats' => array_values(array_unique($data['formats'])),
-                'next_run_at' => $clock->next($frequency, $data['time'], $weekday, $monthDay, now()->toImmutable()),
-            ])->save();
+            ]);
+            $schedule->next_run_at = $schedule->nextRunAfter(now()->toImmutable());
+            $schedule->save();
 
             $schedule->users()->sync($data['userIds'] ?? []);
             $schedule->groups()->sync($data['groupIds'] ?? []);
@@ -185,7 +186,7 @@ final class Schedules extends Component
         Flux::toast('Agendamento excluído.');
     }
 
-    public function resend(int $id, ResendDeckDelivery $resend): void
+    public function resend(int $id, StartDeckDelivery $start): void
     {
         if (! $this->allowed('manageDeckSchedules')) {
             return;
@@ -194,7 +195,7 @@ final class Schedules extends Component
         /** @var User $user */
         $user = Auth::user();
         try {
-            $resend->handle($this->project->deckSchedules()->findOrFail($id), $user);
+            $start->handle($this->project->deckSchedules()->findOrFail($id), $user);
         } catch (DeliveryInFlight $exception) {
             Flux::toast($exception->getMessage(), variant: 'warning');
 
@@ -205,23 +206,19 @@ final class Schedules extends Component
         Flux::toast('Entrega a caminho. Ela aparece no histórico.');
     }
 
-    public function summary(DeckSchedule $schedule): string
-    {
-        $days = [1 => 'segunda', 2 => 'terça', 3 => 'quarta', 4 => 'quinta', 5 => 'sexta', 6 => 'sábado', 7 => 'domingo'];
-
-        return match ($schedule->frequency) {
-            DeckFrequency::Daily => "Todo dia às {$schedule->time}",
-            DeckFrequency::Weekly => 'Toda '.($days[$schedule->weekday] ?? '').($schedule->weekday >= 6 ? '' : '-feira')." às {$schedule->time}",
-            DeckFrequency::Monthly => "Todo dia {$schedule->month_day} do mês às {$schedule->time}",
-        };
-    }
-
     public function render(): View
     {
         return view('livewire.projects.schedules', [
             'frequencies' => DeckFrequency::cases(),
-            'weekdays' => [1 => 'Segunda', 2 => 'Terça', 3 => 'Quarta', 4 => 'Quinta', 5 => 'Sexta', 6 => 'Sábado', 7 => 'Domingo'],
-            'timezone' => DeckScheduleClock::TIMEZONE,
+            'exportFormats' => DeckExportFormat::cases(),
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function allFormats(): array
+    {
+        return array_column(DeckExportFormat::cases(), 'value');
     }
 }

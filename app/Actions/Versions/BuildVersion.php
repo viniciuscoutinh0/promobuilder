@@ -29,7 +29,7 @@ final readonly class BuildVersion
         private PreparePreviewDatabase $prepareDatabase,
         private FailBuild $failBuild,
         private EmailTemplateCompiler $emails,
-        private CheckDeckDataSources $checkDeckDataSources,
+        private CheckDataSources $checkDataSources,
     ) {}
 
     public function handle(Version $version): Version
@@ -51,8 +51,8 @@ final readonly class BuildVersion
 
         if ($failure === null) {
             try {
-                if ($result->dataSources !== null) {
-                    $this->checkDeckDataSources->handle($project, $result->dataSources);
+                if ($project->kind->checksDataSourcesOnBuild()) {
+                    $this->checkDataSources->handle($project, $result->dataSources);
                 }
                 // Before the database: a refused template leaves the preview schema as it was.
                 $emailTemplates = array_map(fn (EmailTemplateData $template): array => $template->toStored(), $this->emails->compile($result->emails));

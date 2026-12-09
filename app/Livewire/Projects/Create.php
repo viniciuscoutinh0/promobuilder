@@ -57,28 +57,7 @@ final class Create extends Component
      * App or presentation, fixed once the project exists (ADR 0014). A string, so a tampered value
      * fails validation instead of the enum cast.
      */
-    public string $kind = 'app';
-
-    /**
-     * @var list<array{label: string, icon: string, prompt: string}>
-     */
-    public const array DECK_SUGGESTIONS = [
-        ['label' => 'Resultado do mês', 'icon' => 'chart-bar', 'prompt' => 'Uma apresentação do resultado do mês: vendas por loja contra a meta, os destaques e os pontos de atenção.'],
-        ['label' => 'Reunião semanal', 'icon' => 'calendar-days', 'prompt' => 'Uma apresentação para a reunião semanal de vendas, com os números da semana e a comparação com a semana anterior.'],
-        ['label' => 'Projeto', 'icon' => 'flag', 'prompt' => 'Uma apresentação de status de projeto: objetivo, cronograma, o que foi entregue, riscos e próximos passos.'],
-        ['label' => 'Treinamento', 'icon' => 'academic-cap', 'prompt' => 'Uma apresentação de treinamento para as lojas sobre o novo processo de trocas, passo a passo.'],
-    ];
-
-    /**
-     * @var list<array{label: string, icon: string, prompt: string}>
-     */
-    public const array SUGGESTIONS = [
-        ['label' => 'Painel', 'icon' => 'chart-bar', 'prompt' => 'Um painel de vendas por loja com metas do mês e evolução por semana.'],
-        ['label' => 'Ferramenta interna', 'icon' => 'wrench-screwdriver', 'prompt' => 'Uma ferramenta interna para a equipe registrar e acompanhar pedidos de manutenção das lojas.'],
-        ['label' => 'Formulário', 'icon' => 'clipboard-document-list', 'prompt' => 'Um formulário de checklist de abertura de loja, com fotos e assinatura do gerente.'],
-        ['label' => 'Relatório', 'icon' => 'document-chart-bar', 'prompt' => 'Um relatório de rupturas de estoque por loja e por fornecedor, com exportação para Excel.'],
-        ['label' => 'Cadastro', 'icon' => 'rectangle-stack', 'prompt' => 'Um cadastro de fornecedores com contatos, prazos de entrega e busca.'],
-    ];
+    public string $kind = ProjectKind::App->value;
 
     /**
      * @return array<string, mixed>
@@ -130,7 +109,7 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds, ProjectKind::from($this->kind));
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), ProjectKind::from($this->kind), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
         } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
 
@@ -157,14 +136,24 @@ final class Create extends Component
         return null;
     }
 
+    private function skillPickerKind(): ProjectKind
+    {
+        return $this->selectedKind();
+    }
+
+    private function selectedKind(): ProjectKind
+    {
+        return ProjectKind::tryFrom($this->kind) ?? ProjectKind::App;
+    }
+
     public function render(): View
     {
-        $deck = $this->kind === ProjectKind::Deck->value;
+        $kind = $this->selectedKind();
 
         return view('livewire.projects.create', [
             'kinds' => ProjectKind::cases(),
-            'suggestions' => $deck ? self::DECK_SUGGESTIONS : self::SUGGESTIONS,
-            'placeholder' => $deck ? 'Descreva a apresentação que você quer montar…' : 'Descreva o app que você quer construir…',
+            'suggestions' => $kind->suggestions(),
+            'placeholder' => $kind->promptPlaceholder(),
         ]);
     }
 }

@@ -43,7 +43,7 @@ function Body({ slide }: { slide: ResolvedSlide }) {
     case "error":
       return (
         <div className="flex flex-1 flex-col gap-10">
-          <SlideTitle {...(slide.untitled ? {} : field(slide, "title"))}>{slide.title}</SlideTitle>
+          {slide.title && <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>}
           <p role="alert" className="flex max-w-4xl items-start gap-4 rounded-lg bg-pf-danger-bg p-8 text-2xl text-pf-danger-texto">
             <CircleAlert className="mt-1 size-7 shrink-0" aria-hidden="true" />
             {slide.message}
@@ -53,7 +53,7 @@ function Body({ slide }: { slide: ResolvedSlide }) {
   }
 }
 
-/** One slide of the deck at its design size (1280 × 720). */
+/** One slide of the deck at its design size. */
 export function SlideView({ slide, number, count, dataDate }: { slide: ResolvedSlide; number: number; count: number; dataDate: string }) {
   return (
     <SlideFrame number={number} count={count} dataDate={dataDate} logo={slide.layout !== "cover"}>

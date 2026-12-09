@@ -12,13 +12,13 @@ use App\Enums\ProjectKind;
 final readonly class SkillMarkdownData
 {
     /**
-     * @param  list<ProjectKind>  $types  kinds of project the skill serves (ADR 0014); apps when the frontmatter names none
+     * @param  list<ProjectKind>  $types  kinds of project the skill serves (ADR 0014)
      */
     public function __construct(
         public string $name,
         public string $description,
         public string $body,
-        public array $types = [ProjectKind::App],
+        public array $types,
     ) {}
 
     public function serves(ProjectKind $kind): bool

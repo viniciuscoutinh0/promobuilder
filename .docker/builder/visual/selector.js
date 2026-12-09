@@ -5,20 +5,21 @@
   var ORIGIN = "__PLATFORM_ORIGIN__";
   // Version this preview was built from: marks of other versions point at other code.
   var VERSION = Number("__VERSION__");
+  // A deck's texts carry their field in the deck's source instead of a JSX position (ADR 0015).
+  var FIELD = "__DECK_FIELD_ATTRIBUTE__";
+  var DECK_SOURCE = "__DECK_SOURCE__";
   if (window.parent === window || ORIGIN === "*") return;
   var enabled = false;
   var box = null;
 
-  // The nearest element with a source mark: a JSX position (data-src) or a deck field
-  // (data-deck-field, the path of a text in src/deck.ts).
   function marked(node) {
-    while (node && node.nodeType === 1 && !node.hasAttribute("data-src") && !node.hasAttribute("data-deck-field")) node = node.parentElement;
+    while (node && node.nodeType === 1 && !node.hasAttribute("data-src") && !node.hasAttribute(FIELD)) node = node.parentElement;
     return node && node.nodeType === 1 ? node : null;
   }
 
   function source(node) {
-    var field = node.getAttribute("data-deck-field");
-    return field !== null ? "src/deck.ts#" + field : String(node.getAttribute("data-src"));
+    var field = node.getAttribute(FIELD);
+    return field !== null ? DECK_SOURCE + "#" + field : String(node.getAttribute("data-src")).slice(0, 300);
   }
 
   function outline(node) {
@@ -60,7 +61,7 @@
     event.stopPropagation();
     window.parent.postMessage({
       type: "promobuilder:element-selected",
-      src: source(node).slice(0, 300),
+      src: source(node),
       tag: node.tagName.toLowerCase(),
       version: VERSION,
     }, ORIGIN);

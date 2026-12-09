@@ -37,9 +37,6 @@ final class ProjectFactory extends Factory
         ];
     }
 
-    /**
-     * A presentation (ADR 0014).
-     */
     public function deck(): static
     {
         return $this->state(['kind' => ProjectKind::Deck]);

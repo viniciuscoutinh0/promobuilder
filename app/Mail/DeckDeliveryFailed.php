@@ -15,7 +15,7 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Tells a schedule's owner that a delivery failed twice and nobody received it (ADR 0017).
+ * Tells a schedule's owner that a delivery gave up, and how many got it first (ADR 0017).
  */
 final class DeckDeliveryFailed extends Mailable implements ShouldQueue
 {
@@ -39,7 +39,8 @@ final class DeckDeliveryFailed extends Mailable implements ShouldQueue
             'markdownProjectName' => self::plain($project->name),
             'reason' => $reason,
             'markdownReason' => self::plain($reason),
-            'sentCount' => count($this->delivery->sent_to ?? []),
+            'attempts' => $this->delivery->attempts,
+            'sentCount' => $this->delivery->sentCount(),
         ]);
     }
 }

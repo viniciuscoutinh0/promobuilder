@@ -21,8 +21,8 @@ final readonly class BuildResultData
         public array $queries = [],
         /** @var array<string, string> emails/: file name (.html or .json) => contents */
         public array $emails = [],
-        /** @var array{queries: list<string>, datasets: list<string>}|null company data a presentation's code names; null for apps */
-        public ?array $dataSources = null,
+        /** @var array{queries: list<string>, datasets: list<string>} company data the project's code names */
+        public array $dataSources = ['queries' => [], 'datasets' => []],
     ) {}
 
     /**
@@ -41,9 +41,7 @@ final readonly class BuildResultData
             migrations: self::files($payload['db']['migrations'] ?? null),
             queries: self::files($payload['db']['queries'] ?? null),
             emails: self::files($payload['emails'] ?? null),
-            dataSources: is_array($payload['dataSources'] ?? null)
-                ? ['queries' => self::names($payload['dataSources']['queries'] ?? null), 'datasets' => self::names($payload['dataSources']['datasets'] ?? null)]
-                : null,
+            dataSources: ['queries' => self::names($payload['dataSources']['queries'] ?? null), 'datasets' => self::names($payload['dataSources']['datasets'] ?? null)],
         );
     }
 

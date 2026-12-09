@@ -1,96 +1,73 @@
 // Opens the published deck in Chromium as the exporter (ADR 0016) and turns it into a PDF or an
 // editable .pptx. The page only reaches the deck's own host: every other request is refused.
-import { buildPptx } from "./pptx.mjs";
+import { contract } from "./contract.mjs";
+import { deckUnavailable, timeout, unsupported } from "./errors.mjs";
+import { buildPptx, THEME_COLORS } from "./pptx.mjs";
 
-export const EXPORT_HEADER = "X-PB-Export";
-
-/** CSS variables of the theme the .pptx needs, read as hex colors from the page. */
-const PALETTE = [
-  "background",
-  "foreground",
-  "muted-foreground",
-  "border",
-  "card",
-  "chart-1",
-  "chart-2",
-  "chart-3",
-  "chart-4",
-  "chart-5",
-  "pf-brand",
-  "pf-brand-tint",
-  "pf-brand-line",
-  "pf-green-strong",
-  "pf-danger-texto",
-  "pf-danger-bg",
-];
-
-export class ExportError extends Error {}
-
-export class TimeoutExceeded extends Error {
-  constructor() {
-    super("A exportação passou do tempo limite.");
-  }
-}
+const { global: EXPORT_GLOBAL, slideAttribute: SLIDE_ATTRIBUTE, tokenHeader: TOKEN_HEADER } = contract.export;
 
 /**
  * @param {import("playwright").Browser} browser
- * @param {{ url: string, token: string, format: "pptx" | "pdf", timeoutMs: number }} job
+ * @param {{ url: string, token: string, format: "pptx" | "pdf" }} job
+ * @param {number} deadline epoch milliseconds the file must be ready by
  * @returns {Promise<Buffer>}
  */
-export async function render(browser, { url, token, format, timeoutMs }) {
+export async function render(browser, { url, token, format }, deadline) {
   const host = new URL(url).host;
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
+    viewport: { width: contract.slide.width, height: contract.slide.height },
     deviceScaleFactor: 2,
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
-    extraHTTPHeaders: { [EXPORT_HEADER]: token },
+    extraHTTPHeaders: { [TOKEN_HEADER]: token },
     serviceWorkers: "block",
   });
 
-  // At the time limit the context closes, and every step still waiting on it fails.
+  // The one time limit: at the deadline the context closes, and every step still waiting on it fails.
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
     context.close().catch(() => {});
-  }, timeoutMs);
+  }, deadline - Date.now());
 
   try {
     await context.route("**/*", (route) => (new URL(route.request().url()).host === host ? route.continue() : route.abort("blockedbyclient")));
     // route() does not see WebSockets: a deck never needs one.
     await context.routeWebSocket(/.*/, (socket) => socket.close());
     const page = await context.newPage();
-    page.setDefaultTimeout(timeoutMs);
+    page.setDefaultTimeout(0);
 
     const response = await page.goto(url, { waitUntil: "load" });
     if (!response || !response.ok()) {
-      throw new ExportError(`O deck publicado não abriu para a exportação (HTTP ${response?.status() ?? "sem resposta"}).`);
+      throw deckUnavailable(`HTTP ${response?.status() ?? "no response"}`);
     }
 
-    await page.waitForFunction(() => window.__PB_DECK_EXPORT__ !== undefined);
+    await page.waitForFunction((name) => window[name] !== undefined, EXPORT_GLOBAL);
     await page.evaluate(() => document.fonts.ready);
 
     if (format === "pdf") {
       return await page.pdf({ preferCSSPageSize: true, printBackground: true });
     }
 
-    const deck = await page.evaluate(() => window.__PB_DECK_EXPORT__);
-    const palette = await page.evaluate(readPalette, PALETTE);
-    const pictures = { wordmark: await picture(page, `/brand/${deck.theme === "escuro" ? "wordmark-branco" : "wordmark"}.png`), images: {}, shots: {} };
+    const deck = await page.evaluate((name) => window[name], EXPORT_GLOBAL);
+    const palette = await page.evaluate(readPalette, THEME_COLORS);
+    const missing = THEME_COLORS.filter((name) => !palette[name]);
+    if (missing.length > 0) throw unsupported(`theme without ${missing.join(", ")}`);
 
+    const pictures = { wordmark: await picture(page, await page.evaluate(visibleWordmark, contract.export.wordmarkAttribute)), images: {}, shots: {} };
     for (const [index, slide] of deck.slides.entries()) {
       if (slide.layout === "image") {
         pictures.images[index] = await picture(page, slide.image);
       }
       if (slide.layout === "custom") {
-        const shot = await page.locator(`[data-export-slide="${index}"]`).screenshot({ type: "png" });
+        const shot = await page.locator(`[${SLIDE_ATTRIBUTE}="${index}"]`).screenshot({ type: "png" });
         pictures.shots[index] = `data:image/png;base64,${shot.toString("base64")}`;
       }
     }
 
     return await buildPptx(deck, palette, pictures);
   } catch (error) {
-    if (timedOut) throw new TimeoutExceeded();
+    if (timedOut) throw timeout();
     throw error;
   } finally {
     clearTimeout(timer);
@@ -98,8 +75,14 @@ export async function render(browser, { url, token, format, timeoutMs }) {
   }
 }
 
-/** A file of the deck as a data URL with its size, or undefined when it does not load. */
+// Runs in the page: the logo as the deck's theme shows it (red on light, white on dark).
+function visibleWordmark(attribute) {
+  return [...document.querySelectorAll(`img[${attribute}]`)].find((image) => image.offsetParent !== null)?.getAttribute("src") ?? undefined;
+}
+
+/** A file of the deck as a data URL with its size, or undefined when there is none or it does not load. */
 async function picture(page, path) {
+  if (!path) return undefined;
   return page.evaluate(async (src) => {
     const response = await fetch(src, { credentials: "same-origin" }).catch(() => null);
     if (!response?.ok) return undefined;

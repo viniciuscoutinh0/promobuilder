@@ -5,14 +5,19 @@ declare(strict_types=1);
 use App\Actions\Auth\ResolveExportGrant;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\HostKind;
+use App\Exceptions\Exports\ExportFailed;
 use App\Jobs\ExportDeckJob;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Auth\ExportTokens;
+use App\Services\Decks\DeckContract;
 use App\Services\Exports\DeckExports;
+use App\Services\Exports\ExporterClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -73,13 +78,15 @@ it('exports the published version as the person who asks, through a token only t
     $file = exportsApi($project, 'GET', "/{$id}/file")->assertOk();
     expect($file->streamedContent())->toBe('PPTX-BYTES')
         ->and($file->headers->get('Content-Disposition'))->toContain('Resultado semanal.pptx')
-        ->and($sent['url'])->toBe('http://resultado.apps.test:8081/?exportar')
-        ->and($sent['format'])->toBe('pptx');
+        ->and($sent['url'])->toBe('http://resultado.apps.test:'.ExporterClient::NGINX_EXPORT_PORT.'/?'.DeckContract::exportQuery())
+        ->and($sent['format'])->toBe('pptx')
+        // The exporter stops first, so its own answer arrives before the connection is cut.
+        ->and($sent['timeoutMs'])->toBeLessThan(ExporterClient::TIMEOUT_SECONDS * 1000);
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer '.str_repeat('e', 64)));
 
-    [$user, $version] = app(ResolveExportGrant::class)->handle($project, $sent['token']);
-    expect($user->is($project->owner))->toBeTrue()
-        ->and($version->is($project->publishedVersion))->toBeTrue();
+    $grant = app(ResolveExportGrant::class)->handle($project, $sent['token']);
+    expect($grant->user->is($project->owner))->toBeTrue()
+        ->and($grant->version->is($project->publishedVersion))->toBeTrue();
 });
 
 it('gives the same file for five minutes, then exports again with fresh data', function (): void {
@@ -109,25 +116,38 @@ it('keeps each person\'s export to that person', function (): void {
     exportsApi($project, 'GET', "/{$id}/file", user: $editor)->assertNotFound();
 });
 
-it('fails with a clear message when the export takes longer than allowed or the exporter is down', function (): void {
+it('tells the person why the exporter failed, from the code it answers', function (string $answer, int $status, ExportFailed $failure): void {
     $project = liveDeck();
-    exporterAnswers(['{"error":"A exportação passou do tempo limite."}', 504], ['{"error":"boom"}', 500]);
+    exporterAnswers([$answer, $status]);
 
-    $slow = exportsApi($project, 'POST', '', ['format' => 'pptx'])->json('id');
-    exportsApi($project, 'GET', "/{$slow}")->assertJson(['status' => 'failed', 'message' => 'A exportação passou de 120 segundos. Tente de novo; se continuar, reduza os dados dos slides.']);
+    $id = exportsApi($project, 'POST', '', ['format' => 'pptx'])->json('id');
 
-    $broken = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
-    exportsApi($project, 'GET', "/{$broken}")->assertJson(['status' => 'failed']);
-    exportsApi($project, 'GET', "/{$broken}/file")->assertNotFound();
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => $failure->getMessage()]);
+    exportsApi($project, 'GET', "/{$id}/file")->assertNotFound();
+})->with([
+    'past its time limit' => ['{"error":"timeout"}', 504, ExportFailed::tookTooLong()],
+    'the deck did not open' => ['{"error":"deck_unavailable"}', 502, ExportFailed::deckDidNotOpen()],
+    'a deck it cannot draw' => ['{"error":"unsupported_deck"}', 422, ExportFailed::unsupportedDeck()],
+    'a crash' => ['{"error":"failed"}', 500, ExportFailed::unexpected()],
+    'no code at all' => ['Bad Gateway', 502, ExportFailed::unexpected()],
+]);
+
+it('tells the person the exporter is down when it does not answer', function (): void {
+    $project = liveDeck();
+    Http::fake(['exporter.test/export' => fn () => throw new ConnectionException('cURL error 7: Failed to connect')]);
+
+    $id = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
+
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => ExportFailed::unavailable()->getMessage()]);
 });
 
-it('runs each export as a job on the queue with the 120 s limit', function (): void {
+it('runs each export as a job on the exports queue', function (): void {
     Queue::fake();
     $project = liveDeck();
 
-    exportsApi($project, 'POST', '', ['format' => 'pptx'])->assertAccepted()->assertJson(['status' => 'queued']);
+    $id = exportsApi($project, 'POST', '', ['format' => 'pptx'])->assertAccepted()->assertJson(['status' => 'queued'])->json('id');
 
-    Queue::assertPushedOn('exports', ExportDeckJob::class, fn (ExportDeckJob $job): bool => $job->timeout === 120 && $job->tries === 1);
+    Queue::assertPushedOn(ExportDeckJob::QUEUE, ExportDeckJob::class, fn (ExportDeckJob $job): bool => $job->exportId === $id);
 });
 
 it('refuses an unknown format, people without access to the deck, and the exporter\'s own token', function (): void {
@@ -142,18 +162,34 @@ it('refuses an unknown format, people without access to the deck, and the export
         ->assertForbidden();
 
     $token = app(ExportTokens::class)->issue($project->publishedVersion, $project->owner);
-    $this->withHeaders([ExportTokens::HEADER => $token, 'X-PromoBuilder' => '1', 'Accept' => 'application/json'])
+    $this->withHeaders([DeckContract::exportTokenHeader() => $token, 'X-PromoBuilder' => '1', 'Accept' => 'application/json'])
         ->postJson('http://resultado.apps.test/_api/exports', ['format' => 'pdf'])
         ->assertForbidden();
 });
 
-it('tells the deck an export the queue lost has failed, so it stops waiting', function (): void {
+it('tells the deck an export the queue lost has failed, so it stops waiting, and asks again', function (): void {
     Queue::fake();
     $project = liveDeck();
 
     $id = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
-    $this->travel(DeckExports::STALE_SECONDS + 1)->seconds();
+    $this->travel(DeckExports::staleSeconds() + 1)->seconds();
 
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => ExportFailed::lost()->getMessage()]);
+    expect(exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id'))->not->toBe($id);
+});
+
+it('does not export once the deck stopped waiting for it', function (): void {
+    Queue::fake();
+    Http::fake();
+    $project = liveDeck();
+
+    $id = exportsApi($project, 'POST', '', ['format' => 'pdf'])->json('id');
+    $this->travel(DeckExports::staleSeconds() + 1)->seconds();
+    exportsApi($project, 'GET', "/{$id}");
+
+    app()->call([new ExportDeckJob($id), 'handle']);
+
+    Http::assertNothingSent();
     exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed']);
 });
 
@@ -166,11 +202,13 @@ it('names the downloaded file after the deck without characters a file name cann
     expect(exportsApi($project, 'GET', "/{$id}/file")->assertOk()->headers->get('Content-Disposition'))->toContain('Vendas Sul Norte 2026.pdf');
 });
 
-it('reports a failure that is not about time as one', function (): void {
+it('reports a failure of its own and tells the person the export failed', function (): void {
+    Exceptions::fake();
     $project = liveDeck();
     Http::fake(['exporter.test/export' => fn () => throw new RuntimeException('unexpected')]);
 
     $id = exportsApi($project, 'POST', '', ['format' => 'pptx'])->json('id');
 
-    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => 'A exportação falhou. Tente de novo em alguns minutos.']);
+    exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => ExportFailed::unexpected()->getMessage()]);
+    Exceptions::assertReported(RuntimeException::class);
 });

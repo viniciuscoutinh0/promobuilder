@@ -1,20 +1,19 @@
 // Download of the published deck as .pptx or PDF (ADR 0016): the platform exports it on the server,
 // as the person who asks. Managed by the platform: do not edit.
+import contract from "@/deck/contract.json"
 import { downloadName } from "@/deck/export-data"
 
-export type ExportFormat = "pptx" | "pdf"
+export type ExportFormat = keyof typeof contract.export.formats
 
+// The platform ends every export, done or failed, so the page asks until it hears which.
 type ExportStatus = { id: string; status: "queued" | "running" | "done" | "failed"; message?: string }
 
 const headers = { Accept: "application/json", "X-PromoBuilder": "1" }
 const POLL_MS = 1000
-// The platform gives up on an export after 120 s; past this the page stops asking.
-const MAX_POLLS = 180
 
 async function json<T>(response: Response): Promise<T> {
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(payload?.error?.message ?? "Não foi possível baixar a apresentação.")
-  return payload as T
+  if (!response.ok) throw new Error("Não foi possível baixar a apresentação. Tente de novo.")
+  return (await response.json()) as T
 }
 
 /** The formats the deck may be downloaded in; none where downloads do not exist (the preview). */
@@ -37,15 +36,14 @@ export async function downloadDeck(format: ExportFormat, fallbackName: string): 
     }),
   )
 
-  for (let polls = 0; status.status === "queued" || status.status === "running"; polls++) {
-    if (polls >= MAX_POLLS) throw new Error("A exportação está demorando demais. Tente de novo.")
+  while (status.status === "queued" || status.status === "running") {
     await wait(POLL_MS)
     status = await json<ExportStatus>(await fetch(`/_api/exports/${status.id}`, { credentials: "same-origin", headers }))
   }
 
   if (status.status === "failed") throw new Error(status.message ?? "Não foi possível exportar a apresentação.")
 
-  const file = await fetch(`/_api/exports/${status.id}/file`, { credentials: "same-origin", headers: { "X-PromoBuilder": "1" } })
+  const file = await fetch(`/_api/exports/${status.id}/file`, { credentials: "same-origin", headers })
   if (!file.ok) throw new Error("O arquivo da apresentação expirou. Tente de novo.")
 
   const url = URL.createObjectURL(await file.blob())

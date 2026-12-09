@@ -1,21 +1,19 @@
-import type { DataSource, ResolvedSlide, Rows, Slide } from "@/deck/types"
+import contract from "@/deck/contract.json"
+import type { ChartSlide, DataSource, NumbersSlide, ResolvedSlide, Rows, Slide, TableSlide } from "@/deck/types"
 
 /** Most rows a table slide shows; the rest continue on the next slides. */
-export const MAX_TABLE_ROWS = 12
+export const MAX_TABLE_ROWS = contract.limits.tableRows
 
-async function load<T>(source: DataSource<T>): Promise<T> {
-  return typeof source === "function" ? (source as () => Promise<T>)() : source
-}
+/** A slide before its position in deck.slides is known. */
+type Unplaced = ResolvedSlide extends infer S ? (S extends unknown ? Omit<S, "source"> : never) : never
 
-function failure(slide: Slide, error: unknown): ResolvedSlide {
-  const title = "title" in slide && slide.title ? slide.title : "Slide"
+function failure(slide: { title: string; notes?: string }, error: unknown): Unplaced {
   const detail = error instanceof Error ? error.message : String(error)
-  // "Slide" is made up: it has no field in deck.ts to edit.
-  return { layout: "error", title, untitled: !("title" in slide && slide.title), message: `Não foi possível carregar os dados deste slide. ${detail}`.trim(), notes: slide.notes }
+  return { layout: "error", title: slide.title, message: `Não foi possível carregar os dados deste slide. ${detail}`.trim(), notes: slide.notes }
 }
 
 /** A table of more than MAX_TABLE_ROWS rows becomes one slide per page, same title and columns. */
-export function paginateTable(slide: Extract<ResolvedSlide, { layout: "table" }>): ResolvedSlide[] {
+function paginateTable(slide: Extract<Unplaced, { layout: "table" }>): Unplaced[] {
   if (slide.data.length <= MAX_TABLE_ROWS) return [slide]
   const count = Math.ceil(slide.data.length / MAX_TABLE_ROWS)
   return Array.from({ length: count }, (_, index) => ({
@@ -26,18 +24,26 @@ export function paginateTable(slide: Extract<ResolvedSlide, { layout: "table" }>
   }))
 }
 
-async function resolveSlide(slide: Slide): Promise<ResolvedSlide[]> {
+async function load<T>(source: DataSource<T>): Promise<T> {
+  return typeof source === "function" ? (source as () => Promise<T>)() : source
+}
+
+async function loadSlide(slide: NumbersSlide | ChartSlide | TableSlide): Promise<Unplaced[]> {
+  switch (slide.layout) {
+    case "numbers":
+      // Loaded indicators skip the build's validation: past the limit they are left out.
+      return [{ ...slide, kpis: (await load(slide.kpis)).slice(0, contract.limits.kpis) }]
+    case "chart":
+      return [{ ...slide, data: await load<Rows>(slide.data) }]
+    case "table":
+      return paginateTable({ ...slide, data: await load<Rows>(slide.data) })
+  }
+}
+
+async function resolveSlide(slide: Slide): Promise<Unplaced[]> {
+  if (slide.layout !== "numbers" && slide.layout !== "chart" && slide.layout !== "table") return [slide]
   try {
-    switch (slide.layout) {
-      case "numbers":
-        return [{ ...slide, kpis: await load(slide.kpis) }]
-      case "chart":
-        return [{ ...slide, data: await load<Rows>(slide.data) }]
-      case "table":
-        return paginateTable({ ...slide, data: await load<Rows>(slide.data) })
-      default:
-        return [slide]
-    }
+    return await loadSlide(slide)
   } catch (error) {
     // One slide whose data failed must not take the whole deck down.
     return [failure(slide, error)]
@@ -49,6 +55,6 @@ async function resolveSlide(slide: Slide): Promise<ResolvedSlide[]> {
  * the deck shows and stays the same while presenting.
  */
 export async function resolveSlides(slides: Slide[]): Promise<ResolvedSlide[]> {
-  const resolved = await Promise.all(slides.map(async (slide, source) => (await resolveSlide(slide)).map((item) => ({ ...item, source }))))
+  const resolved = await Promise.all(slides.map(async (slide, source) => (await resolveSlide(slide)).map((item) => ({ ...item, source }) as ResolvedSlide)))
   return resolved.flat()
 }

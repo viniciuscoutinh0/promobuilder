@@ -4,18 +4,20 @@ import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } fro
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { field } from "@/deck/fields"
 import { SlideTitle } from "@/deck/frame"
-import { formatCell, formatDelta, formatNumber } from "@/deck/format"
-import type { ChartSlide, Kpi, NumbersSlide, ResolvedSlide, Rows } from "@/deck/types"
+import contract from "@/deck/contract.json"
+import { formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import type { Kpi, ResolvedSlide } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
 type Resolved<L extends ResolvedSlide["layout"]> = Extract<ResolvedSlide, { layout: L }>
+type Placed = Pick<ResolvedSlide, "source">
 
-function Caption({ children, slide }: { children?: string; slide: object }) {
+function Caption({ children, slide }: { children?: string; slide: Placed }) {
   return children ? <p {...field(slide, "caption")} className="text-lg text-muted-foreground">{children}</p> : null
 }
 
-function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: object; path: string }) {
-  const good = kpi.delta === undefined || kpi.delta === 0 ? null : kpi.delta > 0 === (kpi.higherIsBetter ?? true)
+function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: Placed; path: string }) {
+  const good = kpiTone(kpi)
   const Trend = (kpi.delta ?? 0) < 0 ? TrendingDown : TrendingUp
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-lg bg-muted p-8">
@@ -32,15 +34,22 @@ function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: ob
   )
 }
 
-export function Numbers({ slide }: { slide: Omit<NumbersSlide, "kpis"> & { kpis: Kpi[] } }) {
-  // Up to 4 indicators: more than that stops reading as a headline.
-  const kpis = slide.kpis.slice(0, 4)
-  // The more cards side by side, the smaller the number, so "R$ 48,2 mi" fits a quarter of the slide.
-  const size = kpis.length >= 4 ? "text-5xl" : kpis.length === 3 ? "text-6xl" : "text-7xl"
+// By how many cards sit side by side, up to the contract's limit: the more cards, the smaller the
+// number, so "R$ 48,2 mi" fits a quarter of the slide.
+export const KPI_GRID: Record<number, { columns: string; size: string }> = {
+  1: { columns: "grid-cols-2", size: "text-7xl" },
+  2: { columns: "grid-cols-2", size: "text-7xl" },
+  3: { columns: "grid-cols-3", size: "text-6xl" },
+  4: { columns: "grid-cols-4", size: "text-5xl" },
+}
+
+export function Numbers({ slide }: { slide: Resolved<"numbers"> }) {
+  const { kpis } = slide
+  const { columns, size } = KPI_GRID[Math.max(kpis.length, 1)]
   return (
     <div className="flex flex-1 flex-col gap-12">
       <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
-      <div className={cn("grid gap-6", kpis.length === 4 ? "grid-cols-4" : kpis.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cn("grid gap-6", columns)}>
         {kpis.map((kpi, index) => (
           <KpiCard key={index} kpi={kpi} size={size} slide={slide} path={`kpis.${index}`} />
         ))}
@@ -50,9 +59,10 @@ export function Numbers({ slide }: { slide: Omit<NumbersSlide, "kpis"> & { kpis:
   )
 }
 
-const color = (index: number) => `var(--chart-${(index % 5) + 1})`
+// The design system's chart colors, --chart-1 to --chart-N, repeated past the last one.
+const color = (index: number) => `var(--chart-${(index % contract.limits.chartColors) + 1})`
 
-function ChartBody({ slide }: { slide: Omit<ChartSlide, "data"> & { data: Rows } }) {
+function ChartBody({ slide }: { slide: Resolved<"chart"> }) {
   const config: ChartConfig = Object.fromEntries(slide.series.map((series, index) => [series.key, { label: series.label, color: color(index) }]))
   const tick = (value: unknown) => (typeof value === "number" ? formatNumber(value, slide.format, { compact: true }) : String(value))
   const axes = [
@@ -61,10 +71,6 @@ function ChartBody({ slide }: { slide: Omit<ChartSlide, "data"> & { data: Rows }
     <YAxis key="y" tickLine={false} axisLine={false} tickMargin={12} fontSize={16} width={120} tickFormatter={tick} />,
   ]
   const legend = slide.series.length > 1 ? <ChartLegend content={<ChartLegendContent className="text-base" />} /> : null
-
-  if (slide.series.length === 0) {
-    return <p className="text-2xl text-muted-foreground">Este gráfico não tem séries.</p>
-  }
 
   if (slide.chart === "pie" || slide.chart === "donut") {
     const series = slide.series[0]

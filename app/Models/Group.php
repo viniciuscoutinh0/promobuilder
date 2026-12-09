@@ -33,16 +33,6 @@ final class Group extends Model
     }
 
     /**
-     * Published apps chosen for this group (project_app_groups).
-     *
-     * @return BelongsToMany<Project, $this>
-     */
-    public function appProjects(): BelongsToMany
-    {
-        return $this->belongsToMany(Project::class, 'project_app_groups');
-    }
-
-    /**
      * @return BelongsToMany<DeckSchedule, $this>
      */
     public function deckSchedules(): BelongsToMany

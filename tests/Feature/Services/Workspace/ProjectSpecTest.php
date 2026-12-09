@@ -9,20 +9,23 @@ use App\Services\Workspace\ProjectWorkspace;
 
 usesTemporaryWorkspaces();
 
-it('checks exactly the sections the planning skill asks for, in its order', function (): void {
+it('checks exactly the sections the planning skill asks for, in its order', function (ProjectKind $kind, int $block): void {
     $skill = (string) file_get_contents(resource_path('agent-skills/planning/SKILL.md'));
-    preg_match('/```markdown\n(.*?)```/s', $skill, $template);
-    preg_match_all('/^## (.+)$/m', $template[1] ?? '', $headings);
+    preg_match_all('/```markdown\n(.*?)```/s', $skill, $templates);
+    preg_match_all('/^## (.+)$/m', $templates[1][$block] ?? '', $headings);
 
-    expect($headings[1])->toBe(ProjectSpec::SECTIONS);
-});
+    expect($headings[1])->toBe($kind->specSections());
+})->with([
+    'app' => [ProjectKind::App, 0],
+    'presentation' => [ProjectKind::Deck, 1],
+]);
 
 it('accepts a spec only when it has every section as a heading', function (): void {
     $spec = app(ProjectSpec::class);
-    $complete = "# App\n\n".collect(ProjectSpec::SECTIONS)->map(fn (string $section): string => "## {$section}\nTexto.")->implode("\n\n");
+    $complete = "# App\n\n".collect(ProjectKind::App->specSections())->map(fn (string $section): string => "## {$section}\nTexto.")->implode("\n\n");
 
-    expect($spec->hasEverySection($complete))->toBeTrue()
-        ->and($spec->hasEverySection(str_replace('## '.ProjectSpec::ASSUMED_DECISIONS, ProjectSpec::ASSUMED_DECISIONS, $complete)))->toBeFalse();
+    expect($spec->hasEverySection($complete, ProjectKind::App))->toBeTrue()
+        ->and($spec->hasEverySection(str_replace('## '.ProjectSpec::ASSUMED_DECISIONS, ProjectSpec::ASSUMED_DECISIONS, $complete), ProjectKind::App))->toBeFalse();
 });
 
 it('opens the pending draft for a planning run and takes back what the run wrote, leaving the project as it was', function (): void {
@@ -45,16 +48,8 @@ it('opens the pending draft for a planning run and takes back what the run wrote
 
 it('checks the sections of the outline of a presentation', function (): void {
     $spec = app(ProjectSpec::class);
-    $outline = "# Resultado\n\n".collect(ProjectSpec::DECK_SECTIONS)->map(fn (string $section): string => "## {$section}\nTexto.")->implode("\n\n");
+    $outline = "# Resultado\n\n".collect(ProjectKind::Deck->specSections())->map(fn (string $section): string => "## {$section}\nTexto.")->implode("\n\n");
 
     expect($spec->hasEverySection($outline, ProjectKind::Deck))->toBeTrue()
-        ->and($spec->hasEverySection($outline))->toBeFalse();
-});
-
-it('describes in the planning skill the outline sections the platform checks', function (): void {
-    $skill = file_get_contents(resource_path('agent-skills/planning/SKILL.md'));
-
-    foreach (ProjectSpec::DECK_SECTIONS as $section) {
-        expect($skill)->toContain("## {$section}");
-    }
+        ->and($spec->hasEverySection($outline, ProjectKind::App))->toBeFalse();
 });

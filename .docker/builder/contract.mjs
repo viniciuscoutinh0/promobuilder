@@ -3,17 +3,29 @@
 import { readFileSync } from "node:fs";
 
 const contract = JSON.parse(readFileSync(new URL("./contract.json", import.meta.url), "utf8"));
+// What the platform, the builder and the deck template agree on about a presentation. The image
+// keeps it at the same path relative to this folder as the repository.
+export const DECK = JSON.parse(readFileSync(new URL("../../resources/deck-template/src/deck/contract.json", import.meta.url), "utf8"));
 
 export const ID_PATTERN = new RegExp(`^${contract.publicIdPattern}$`);
 // Root-level files a build tool would load and execute; removed from every export.
 export const BUILD_CONFIG_PATTERN = new RegExp(contract.buildConfigPattern, "i");
 // Kinds of project (ADR 0014): each builds with the packages of its own template.
 export const PROJECT_KINDS = contract.projectKinds;
-// Files of one kind of project that are always the platform's copy, like PLATFORM_FILES: the
-// deck's rules and the test that checks src/deck.ts against them (ADR 0015).
+// Files of one kind of project that are always the platform's copy, like PLATFORM_FILES: a
+// presentation's layouts, presenter and rules (ADR 0015). A path ending in "/" is a folder.
 export const KIND_PLATFORM_FILES = contract.kindPlatformFiles;
 // SDK, its test fake and test types: always the platform's copy, never the project's.
 export const PLATFORM_FILES = contract.platformFiles;
+
+// Every path the builder replaces with the platform's copy in a project of that kind.
+function platformPaths(kind) {
+  return [...PLATFORM_FILES, ...(KIND_PLATFORM_FILES[kind] ?? [])];
+}
+
+export function isPlatformPath(file, kind) {
+  return platformPaths(kind).some((platform) => file === platform || (platform.endsWith("/") && file.startsWith(platform)));
+}
 // Largest source file the platform writes or edits (agent, code editor, Visual Edits).
 export const MAX_SOURCE_BYTES = contract.maxSourceBytes;
 // Database files of the app (migrations and queries), applied by the platform after the build. The

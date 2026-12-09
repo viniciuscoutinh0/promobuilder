@@ -63,16 +63,6 @@ final class User extends Authenticatable
     }
 
     /**
-     * Published apps chosen for this person (project_app_users).
-     *
-     * @return BelongsToMany<Project, $this>
-     */
-    public function appProjects(): BelongsToMany
-    {
-        return $this->belongsToMany(Project::class, 'project_app_users');
-    }
-
-    /**
      * @return BelongsToMany<DeckSchedule, $this>
      */
     public function deckSchedules(): BelongsToMany

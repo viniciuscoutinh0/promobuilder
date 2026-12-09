@@ -44,14 +44,14 @@ it('lists in every other template only packages the app template installs, at th
     expect(array_diff_assoc($listed, $installed))->toBe([]);
 })->with(array_values(array_filter(ProjectKind::cases(), fn (ProjectKind $kind): bool => $kind !== ProjectKind::App)));
 
-it('ships every file the builder replaces in a kind of project with the template of that kind', function (): void {
+it('starts every project of a kind with the files the builder replaces in it', function (): void {
     foreach (BuilderContract::kindPlatformFiles() as $kind => $files) {
+        $kind = ProjectKind::from($kind);
         foreach ($files as $file) {
-            expect(ProjectKind::from($kind)->templatePath().'/'.$file)->toBeFile();
+            $shared = in_array($file, $kind->sharedTemplateFiles(), true) && file_exists(ProjectKind::App->templatePath().'/'.$file);
+            expect($shared || file_exists($kind->templatePath().'/'.$file))->toBeTrue("{$kind->value}: {$file}");
         }
     }
-
-    expect(BuilderContract::kindPlatformFiles())->toHaveKey('deck');
 });
 
 it('reads every build answer of the builder', function (string $name, bool $succeeded, ?BuildFailure $failure): void {
@@ -87,7 +87,7 @@ it('reads the steps of a check', function (): void {
 
 it('reads an inspected element and a refusal', function (): void {
     $visual = builderFixtures()['visual'];
-    $element = VisualElementData::fromResponse(VisualTargetData::fromSrc("src/App.tsx:{$visual['line']}:{$visual['column']}"), $visual['inspect']['element']);
+    $element = VisualElementData::fromResponse(VisualTargetData::fromSrc("src/App.tsx:{$visual['line']}:{$visual['column']}", ProjectKind::App), $visual['inspect']['element']);
 
     expect([$element->tag, $element->text, $element->classEditable, $element->className])->toBe(['h1', 'Pedidos', true, 'text-2xl'])
         ->and($element->snippet)->toBe($visual['inspect']['element']['snippet'])

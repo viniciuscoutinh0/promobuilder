@@ -26,8 +26,9 @@ services:
       - builder
 
   # Deck exports (ADR 0016) on their own queue: a download never waits behind an agent's answer.
+  # Each job's own $timeout overrides --timeout; the queues are guarded by tests/Feature/Jobs/ExportDeckJobTest.php.
   builder_export_worker:
-    command: php artisan queue:work redis --queue=exports --sleep=1 --tries=1 --timeout=150
+    command: php artisan queue:work redis --queue=exports,deliveries --sleep=1 --tries=1 --timeout=150
     restart: unless-stopped
     depends_on:
       - builder_php

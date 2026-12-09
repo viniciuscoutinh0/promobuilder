@@ -1,3 +1,6 @@
+@use('App\Enums\DeckFrequency')
+@use('App\Models\DeckSchedule')
+
 <div class="h-full overflow-y-auto p-4">
     <div class="mx-auto max-w-3xl space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -22,11 +25,11 @@
             <flux:card wire:key="schedule-{{ $schedule->id }}" class="space-y-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="space-y-1">
-                        <flux:heading>{{ $this->summary($schedule) }}</flux:heading>
+                        <flux:heading>{{ $schedule->summary() }}</flux:heading>
                         <flux:text size="sm">
-                            {{ collect($schedule->formats)->map(fn ($format) => $format === 'pdf' ? 'PDF' : '.pptx')->implode(' e ') }}
+                            {{ $schedule->formats->map(fn ($format) => $format->label())->implode(' e ') }}
                             · com o acesso de {{ $schedule->owner?->name ?? 'ninguém (salve de novo)' }}
-                            · próxima em {{ $schedule->next_run_at->setTimezone($timezone)->format('d/m H:i') }}
+                            · próxima em {{ $schedule->next_run_at->setTimezone(DeckSchedule::TIMEZONE)->format('d/m H:i') }}
                         </flux:text>
                         <div class="flex flex-wrap gap-1 pt-1">
                             @foreach ($schedule->users as $user)
@@ -55,7 +58,7 @@
                             @foreach ($schedule->deliveries as $delivery)
                                 <flux:table.row :key="'delivery-'.$delivery->id">
                                     <flux:table.cell class="whitespace-nowrap">
-                                        {{ $delivery->created_at->setTimezone($timezone)->format('d/m H:i') }}
+                                        {{ $delivery->created_at->setTimezone(DeckSchedule::TIMEZONE)->format('d/m H:i') }}
                                         @if ($delivery->requested_by)
                                             <flux:text size="sm" inline>· à mão</flux:text>
                                         @endif
@@ -64,8 +67,8 @@
                                     <flux:table.cell class="whitespace-normal">
                                         @if ($delivery->failure)
                                             {{ $delivery->failure }}
-                                        @elseif ($delivery->recipients > 0)
-                                            {{ $delivery->recipients === 1 ? '1 destinatário' : $delivery->recipients.' destinatários' }}
+                                        @elseif ($delivery->sentCount() > 0)
+                                            {{ $delivery->sentCount() === 1 ? '1 destinatário' : $delivery->sentCount().' destinatários' }}
                                         @endif
                                     </flux:table.cell>
                                 </flux:table.row>
@@ -90,15 +93,15 @@
             </flux:radio.group>
 
             <div class="grid grid-cols-2 gap-4">
-                @if ($frequency === 'weekly')
+                @if ($frequency === DeckFrequency::Weekly->value)
                     <flux:select variant="listbox" wire:model="weekday" label="Dia da semana">
-                        @foreach ($weekdays as $value => $label)
+                        @foreach (DeckSchedule::WEEKDAYS as $value => $label)
                             <flux:select.option :value="$value">{{ $label }}</flux:select.option>
                         @endforeach
                     </flux:select>
-                @elseif ($frequency === 'monthly')
-                    <flux:select variant="listbox" wire:model="monthDay" label="Dia do mês" description="Até o dia 28, que todo mês tem.">
-                        @foreach (range(1, 28) as $day)
+                @elseif ($frequency === DeckFrequency::Monthly->value)
+                    <flux:select variant="listbox" wire:model="monthDay" label="Dia do mês" description="Até o dia {{ DeckSchedule::LAST_MONTH_DAY }}, que todo mês tem.">
+                        @foreach (range(1, DeckSchedule::LAST_MONTH_DAY) as $day)
                             <flux:select.option :value="$day">{{ $day }}</flux:select.option>
                         @endforeach
                     </flux:select>
@@ -125,8 +128,9 @@
             @endforeach
 
             <flux:checkbox.group wire:model="formats" label="Arquivos">
-                <flux:checkbox value="pptx" label=".pptx" description="Editável no PowerPoint." />
-                <flux:checkbox value="pdf" label="PDF" description="Igual à tela." />
+                @foreach ($exportFormats as $format)
+                    <flux:checkbox :value="$format->value" :label="$format->label()" :description="$format->description()" />
+                @endforeach
             </flux:checkbox.group>
 
             <flux:text size="sm">Ao salvar, as entregas passam a sair com o seu acesso.</flux:text>

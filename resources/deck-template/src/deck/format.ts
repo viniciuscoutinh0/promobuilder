@@ -1,4 +1,4 @@
-import type { NumberFormat } from "@/deck/types"
+import type { Kpi, NumberFormat } from "@/deck/types"
 
 const options: Record<NumberFormat, Intl.NumberFormatOptions> = {
   number: { maximumFractionDigits: 1 },
@@ -33,6 +33,11 @@ export function formatDelta(delta: number): string {
   if (delta > 0) return `+${text}`
   if (delta < 0) return `−${text}`
   return text
+}
+
+/** Whether the indicator's change is good news (true), bad news (false) or no change (null). */
+export function kpiTone(kpi: Kpi): boolean | null {
+  return kpi.delta === undefined || kpi.delta === 0 ? null : kpi.delta > 0 === (kpi.higherIsBetter ?? true)
 }
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" })

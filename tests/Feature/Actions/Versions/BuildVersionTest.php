@@ -249,4 +249,13 @@ describe('presentation data', function (): void {
 
         expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
     });
+
+    it("leaves an app's company data to the gateway", function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['margem'], 'datasets' => []]])]);
+        $version = Version::factory()->pendingBuild()->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
+    });
 });

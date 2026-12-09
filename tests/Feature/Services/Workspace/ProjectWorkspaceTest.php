@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectKind;
 use App\Exceptions\Workspace\InvalidWorkspacePath;
 use App\Models\Project;
 use App\Services\Builder\BuilderContract;
@@ -20,6 +21,33 @@ it('initializes a repository from the template with one commit', function (): vo
         ->and($workspace->head($project))->toBe($sha)
         ->and($workspace->listFiles($project))->toContain('package.json', 'src/App.tsx')
         ->and($workspace->listFiles($project))->not->toContain('node_modules/react/package.json');
+});
+
+it('starts a presentation with the files it shares with the app template and its own', function (): void {
+    $project = Project::factory()->deck()->create();
+    $workspace = app(ProjectWorkspace::class);
+
+    $workspace->initialize($project);
+
+    expect($workspace->listFiles($project))->toContain('src/deck.ts', 'src/deck/contract.json', 'src/lib/promobuilder.ts', 'tsconfig.app.json', 'public/brand/wordmark.png')
+        ->not->toContain('src/pages/Index.tsx')
+        ->and($workspace->readFile($project, 'src/index.css'))->toBe(File::get(resource_path('project-template/src/index.css')));
+});
+
+it('keeps the files a presentation shares with the app template only in the app template', function (): void {
+    foreach (ProjectKind::Deck->sharedTemplateFiles() as $file) {
+        expect(resource_path("project-template/{$file}"))->toBeReadableFile()
+            ->and(file_exists(resource_path("deck-template/{$file}")))->toBeFalse();
+    }
+});
+
+it("protects a presentation's platform code only in presentations", function (): void {
+    $workspace = app(ProjectWorkspace::class);
+
+    expect($workspace->isProtected('src/deck/layouts/text.tsx', ProjectKind::Deck))->toBeTrue()
+        ->and($workspace->isProtected('src/App.tsx', ProjectKind::Deck))->toBeTrue()
+        ->and($workspace->isProtected('src/deck.ts', ProjectKind::Deck))->toBeFalse()
+        ->and($workspace->isProtected('src/deck/layouts/text.tsx', ProjectKind::App))->toBeFalse();
 });
 
 it('commits written files and returns null when nothing changed', function (): void {
@@ -166,11 +194,11 @@ it('lists the files changed between two commits', function (): void {
 });
 
 it('protects every build tool config file name, not only the template ones', function (string $path): void {
-    expect(app(ProjectWorkspace::class)->isProtected($path))->toBeTrue();
+    expect(app(ProjectWorkspace::class)->isProtected($path, ProjectKind::App))->toBeTrue();
 })->with(['vite.config.js', 'vite.config.mjs', 'vite.config.cts', 'postcss.config.js', 'postcss.config.cjs', 'tailwind.config.ts', 'babel.config.js', '.babelrc', '.postcssrc.json']);
 
 it('keeps ordinary source files writable', function (string $path): void {
-    expect(app(ProjectWorkspace::class)->isProtected($path))->toBeFalse();
+    expect(app(ProjectWorkspace::class)->isProtected($path, ProjectKind::App))->toBeFalse();
 })->with(['src/vite.config.ts.md', 'src/lib/config.ts', 'index.html', 'app.config.json', 'src/App.tsx']);
 
 it('snapshots the working tree, new files included, without committing it', function (): void {

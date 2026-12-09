@@ -5,84 +5,93 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Actions\Decks\DeliverDeck;
+use App\Actions\Decks\FailDeckDelivery;
 use App\Enums\DeckDeliveryStatus;
+use App\Enums\DeckExportFormat;
 use App\Exceptions\Decks\DeliveryFailed;
-use App\Exceptions\Exports\ExportFailed;
-use App\Mail\DeckDeliveryFailed;
 use App\Models\DeckDelivery;
+use App\Services\Exports\ExporterClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Queue\TimeoutExceededException;
 use Throwable;
 
 /**
- * Runs one deck delivery. A failure tries again once after RETRY_MINUTES; a second failure sends
- * nothing and tells the schedule's owner why (ADR 0017).
+ * Runs a deck delivery. A retryable failure tries once more ten minutes later; the second failure,
+ * or one that would fail the same way again, sends nothing more and tells the owner (ADR 0017).
  */
 final class DeliverDeckJob implements ShouldQueue
 {
     use Queueable;
 
-    public const int RETRY_MINUTES = 10;
+    /** Processed by the exports worker after the downloads people wait for on screen. */
+    public const string QUEUE = 'deliveries';
 
-    public const int MAX_ATTEMPTS = 2;
+    public const int RETRY_AFTER_SECONDS = 600;
 
-    public int $tries = 1;
+    private const int MAILING_SECONDS = 80;
 
-    // One export per format (ExporterClient waits up to 110 s each) plus the mails. Overrides the
-    // exports worker's --timeout; under the redis retry_after.
-    public int $timeout = 300;
+    public int $tries = 2;
+
+    public int $timeout;
 
     public bool $failOnTimeout = true;
 
     public function __construct(public readonly int $deliveryId)
     {
-        $this->onQueue(ExportDeckJob::QUEUE);
+        $this->timeout = self::timeoutSeconds();
+        $this->onQueue(self::QUEUE);
     }
 
-    public function handle(DeliverDeck $deliver): void
+    /**
+     * One export per format, each bounded by the exporter client, then the mails.
+     */
+    public static function timeoutSeconds(): int
+    {
+        return count(DeckExportFormat::cases()) * ExporterClient::TIMEOUT_SECONDS + self::MAILING_SECONDS;
+    }
+
+    public function handle(DeliverDeck $deliver, FailDeckDelivery $fail): void
     {
         $delivery = DeckDelivery::query()->find($this->deliveryId);
 
-        if ($delivery === null || in_array($delivery->status, [DeckDeliveryStatus::Sent, DeckDeliveryStatus::Failed], true)) {
+        if ($delivery === null || $delivery->status->isFinal()) {
             return;
         }
 
-        $delivery->increment('attempts');
+        $delivery->update(['attempts' => $this->attempts()]);
 
         try {
             $deliver->handle($delivery);
-        } catch (DeliveryFailed|ExportFailed $exception) {
-            $this->fail($delivery, $exception->getMessage());
+        } catch (DeliveryFailed $exception) {
+            $this->tryFailed($delivery, $exception, $fail);
         } catch (Throwable $exception) {
             report($exception);
-            $this->fail($delivery, ExportFailed::unexpected()->getMessage());
+            $this->tryFailed($delivery, DeliveryFailed::unexpected(), $fail);
         }
     }
 
+    /**
+     * Only the time limit or a crashed worker gets here: handle() catches every failure.
+     */
     public function failed(?Throwable $exception): void
     {
         $delivery = DeckDelivery::query()->find($this->deliveryId);
 
-        if ($delivery !== null && ! in_array($delivery->status, [DeckDeliveryStatus::Sent, DeckDeliveryStatus::Failed], true)) {
-            $this->fail($delivery, ExportFailed::tookTooLong()->getMessage());
+        if ($delivery !== null && ! $delivery->status->isFinal()) {
+            app(FailDeckDelivery::class)->handle($delivery, $exception instanceof TimeoutExceededException ? DeliveryFailed::timedOut() : DeliveryFailed::unexpected());
         }
     }
 
-    private function fail(DeckDelivery $delivery, string $reason): void
+    private function tryFailed(DeckDelivery $delivery, DeliveryFailed $exception, FailDeckDelivery $fail): void
     {
-        if ($delivery->attempts < self::MAX_ATTEMPTS) {
-            $delivery->update(['status' => DeckDeliveryStatus::Retrying, 'failure' => $reason]);
-            self::dispatch($delivery->id)->delay(now()->addMinutes(self::RETRY_MINUTES));
+        if (! $exception->retryable || $this->attempts() >= $this->tries) {
+            $fail->handle($delivery, $exception);
 
             return;
         }
 
-        $delivery->update(['status' => DeckDeliveryStatus::Failed, 'failure' => $reason]);
-        $owner = $delivery->schedule->owner;
-
-        if ($owner !== null) {
-            Mail::to($owner)->queue(new DeckDeliveryFailed($delivery));
-        }
+        $delivery->update(['status' => DeckDeliveryStatus::Retrying, 'failure' => $exception->getMessage()]);
+        $this->release(self::RETRY_AFTER_SECONDS);
     }
 }

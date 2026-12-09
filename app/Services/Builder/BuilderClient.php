@@ -8,7 +8,6 @@ use App\Data\Builder\BuildResultData;
 use App\Data\Builder\CheckResultData;
 use App\Data\Visual\VisualElementData;
 use App\Data\Visual\VisualTargetData;
-use App\Enums\ProjectKind;
 use App\Enums\VisualRefusal;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
@@ -60,18 +59,18 @@ final readonly class BuilderClient
     /**
      * Type check, tests and lint of a commit, run in the isolated checker container.
      */
-    public function check(string $projectPublicId, string $sha, ProjectKind $kind = ProjectKind::App): CheckResultData
+    public function check(Project $project, string $sha): CheckResultData
     {
         try {
             $response = $this->http()
                 ->timeout((int) config('services.builder.check_timeout'))
-                ->post('/check', ['project' => $projectPublicId, 'sha' => $sha, 'kind' => $kind->value]);
+                ->post('/check', ['project' => $project->public_id, 'sha' => $sha, 'kind' => $project->kind->value]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }
 
         if ($response->status() === 429) {
-            throw ChecksBusy::forProject($projectPublicId);
+            throw ChecksBusy::forProject($project->public_id);
         }
 
         if ($response->failed()) {
@@ -120,7 +119,7 @@ final readonly class BuilderClient
                 ->timeout(30)
                 ->post($endpoint, [
                     'source' => $source,
-                    ...($target->isDeckField() ? ['field' => $target->field] : ['line' => $target->line, 'column' => $target->column]),
+                    ...$target->location(),
                     ...$changes,
                 ]);
         } catch (ConnectionException $exception) {

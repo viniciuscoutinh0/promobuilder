@@ -27,7 +27,7 @@ final readonly class AskAiAboutElement
         $prompt = $target->isDeckField()
             ? QuotedBlock::fence(
                 "{$instruction}\n\nTexto selecionado no preview: o campo {$target->field} do deck em {$target->path}.",
-                'o slide atual em src/deck.ts',
+                "o slide atual em {$target->path}",
                 $element->snippet,
                 'ts',
             )

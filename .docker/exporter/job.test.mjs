@@ -1,25 +1,27 @@
-// Pure logic: node --test job.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { contract } from "./contract.mjs";
 import { parseJob } from "./job.mjs";
 
 const token = "t".repeat(64);
+const view = `http://vendas.apps.promofarma.int:8081/?${contract.export.query}`;
 
-test("takes the export view of a deck with a token and a format", () => {
-  assert.deepEqual(parseJob({ url: "http://vendas.apps.promofarma.int:8081/?exportar", token, format: "pptx" }), {
-    url: "http://vendas.apps.promofarma.int:8081/?exportar",
-    token,
-    format: "pptx",
-  });
+test("takes the export view of a deck with a token, a format and a time limit", () => {
+  assert.deepEqual(parseJob({ url: view, token, format: "pptx", timeoutMs: 100_000 }), { url: view, token, format: "pptx", timeoutMs: 100_000 });
 });
 
-test("refuses other addresses, schemes, formats and tokens", () => {
+test("refuses other addresses, schemes, formats, tokens and time limits", () => {
+  const job = { url: view, token, format: "pdf", timeoutMs: 100_000 };
   for (const body of [
-    { url: "http://vendas.apps.promofarma.int:8081/", token, format: "pdf" },
-    { url: "file:///etc/passwd?exportar", token, format: "pdf" },
-    { url: "http://user:pass@vendas.apps.promofarma.int/?exportar", token, format: "pdf" },
-    { url: "http://vendas.apps.promofarma.int/?exportar", token, format: "docx" },
-    { url: "http://vendas.apps.promofarma.int/?exportar", token: "short", format: "pdf" },
+    { ...job, url: "http://vendas.apps.promofarma.int:8081/" },
+    { ...job, url: `file:///etc/passwd?${contract.export.query}` },
+    { ...job, url: `http://user:pass@vendas.apps.promofarma.int/?${contract.export.query}` },
+    { ...job, format: "docx" },
+    { ...job, format: "toString" },
+    { ...job, token: "short" },
+    { ...job, timeoutMs: undefined },
+    { ...job, timeoutMs: 0 },
+    { ...job, timeoutMs: "100000" },
     null,
   ]) {
     assert.equal(parseJob(body), null);

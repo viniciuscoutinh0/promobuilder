@@ -1,12 +1,11 @@
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { FitToParent } from "@/deck/frame"
 import { formatElapsed } from "@/deck/format"
-import { keyAction, ownsInput } from "@/deck/navigation"
 import { SlideView } from "@/deck/slide"
 import type { ResolvedSlide } from "@/deck/types"
-import { useSlidePosition } from "@/deck/use-deck"
+import { useDeckKeys, useSlidePosition } from "@/deck/use-deck"
 
 function useTimer() {
   const [elapsed, setElapsed] = useState(0)
@@ -37,20 +36,22 @@ export function PresenterWindow({ slides, dataDate }: { slides: ResolvedSlide[];
 
   useEffect(() => {
     document.title = "Tela do apresentador"
-    const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (ownsInput(event.target, event.key)) return
-      const action = keyAction(event.key)
-      if (action === "next") goTo(index + 1)
-      else if (action === "previous") goTo(index - 1)
-      else if (action === "first") goTo(0)
-      else if (action === "last") goTo(slides.length - 1)
-      else return
-      event.preventDefault()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [goTo, index, slides.length])
+  }, [])
+
+  // Only moving: the overview, fullscreen and presenter keys belong to the main window.
+  useDeckKeys(
+    useCallback(
+      (action) => {
+        if (action === "next") goTo(index + 1)
+        else if (action === "previous") goTo(index - 1)
+        else if (action === "first") goTo(0)
+        else if (action === "last") goTo(slides.length - 1)
+        else return false
+        return true
+      },
+      [goTo, index, slides.length],
+    ),
+  )
 
   return (
     <main className="grid h-dvh grid-cols-[3fr_2fr] grid-rows-[auto_1fr] gap-4 bg-pf-grafite p-4 text-white">

@@ -8,6 +8,7 @@ use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Auth\ExportTokens;
+use App\Services\Decks\DeckContract;
 
 // Routes bind the apps domain at boot: phpunit.xml sets PROMOBUILDER_APPS_DOMAIN=apps.test.
 usesTemporaryAppDatabases();
@@ -34,7 +35,7 @@ function deckHost(Project $project, string $path): string
 it('opens the published deck to the exporter with a token, naming the version of the token', function (): void {
     $project = publishedDeck();
 
-    $this->withHeaders([ExportTokens::HEADER => exportToken($project)])->get(deckHost($project, '/__pb/check'))
+    $this->withHeaders([DeckContract::exportTokenHeader() => exportToken($project)])->get(deckHost($project, '/__pb/check'))
         ->assertNoContent()
         ->assertHeader('X-App-Project', $project->public_id)
         ->assertHeader('X-App-Version', '4');
@@ -45,12 +46,12 @@ it('refuses a token of another project, an expired one and a forged one', functi
     $other = Project::factory()->deck()->create(['slug' => 'outro-deck']);
     app(PublishVersion::class)->handle(Version::factory()->for($other)->create(), $other->owner);
 
-    $this->withHeaders([ExportTokens::HEADER => exportToken($other->refresh())])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
-    $this->withHeaders([ExportTokens::HEADER => 'forged'])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
+    $this->withHeaders([DeckContract::exportTokenHeader() => exportToken($other->refresh())])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
+    $this->withHeaders([DeckContract::exportTokenHeader() => 'forged'])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
 
     $token = exportToken($project);
     $this->travel(ExportTokens::TTL_SECONDS + 1)->seconds();
-    $this->withHeaders([ExportTokens::HEADER => $token])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
+    $this->withHeaders([DeckContract::exportTokenHeader() => $token])->get(deckHost($project, '/__pb/check'))->assertUnauthorized();
 });
 
 it('refuses a token once another version is published or its person lost access', function (): void {
@@ -61,15 +62,15 @@ it('refuses a token once another version is published or its person lost access'
     $editorToken = exportToken($project, $editor);
 
     $membership->delete();
-    $this->withHeaders([ExportTokens::HEADER => $editorToken])->get(deckHost($project, '/__pb/check'))->assertForbidden();
+    $this->withHeaders([DeckContract::exportTokenHeader() => $editorToken])->get(deckHost($project, '/__pb/check'))->assertForbidden();
 
     app(PublishVersion::class)->handle(Version::factory()->for($project)->create(['number' => 5]), $project->owner);
-    $this->withHeaders([ExportTokens::HEADER => $token])->get(deckHost($project, '/__pb/check'))->assertForbidden();
+    $this->withHeaders([DeckContract::exportTokenHeader() => $token])->get(deckHost($project, '/__pb/check'))->assertForbidden();
 });
 
 it('lets the exporter read the data of the deck as its person, and nothing else', function (): void {
     $project = publishedDeck();
-    $headers = [ExportTokens::HEADER => exportToken($project), 'X-PromoBuilder' => '1', 'Accept' => 'application/json'];
+    $headers = [DeckContract::exportTokenHeader() => exportToken($project), 'X-PromoBuilder' => '1', 'Accept' => 'application/json'];
 
     $this->withHeaders($headers)->getJson(deckHost($project, '/_api/me'))
         ->assertOk()

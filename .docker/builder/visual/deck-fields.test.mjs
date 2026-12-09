@@ -43,7 +43,6 @@ test("reads the text of a literal field and the slide around it", () => {
   const field = inspectField(DECK, "slides.0.title");
 
   assert.equal(field.text, "Resultado de novembro");
-  assert.equal(field.classEditable, false);
   assert.match(field.snippet, /layout: "cover"/);
   assert.equal(inspectField(DECK, "slides.0.subtitle").text, "Vendas contra a meta");
   assert.equal(inspectField(DECK, "slides.2.title").text, "Ruptura");
@@ -58,9 +57,9 @@ test("changes only that string in deck.ts", () => {
 });
 
 test("keeps quotes and line breaks of the new text inside the string", () => {
-  const changed = applyField(DECK, "slides.2.before.value", 'Meta "batida"');
+  const changed = applyField(DECK, "slides.2.before.value", 'Meta "batida"\nde novo');
 
-  assert.match(changed, /value: "Meta \\"batida\\""/);
+  assert.match(changed, /value: "Meta \\"batida\\"\\nde novo"/);
 });
 
 test("has no text for fields that come from code or are numbers", () => {
@@ -74,6 +73,7 @@ test("refuses fields that do not exist and paths it does not know", () => {
   assert.throws(() => inspectField(DECK, "slides.9.title"), (error) => error.reason === "not_found");
   assert.throws(() => inspectField(DECK, "slides.0.nope"), (error) => error.reason === "not_found");
   assert.throws(() => inspectField(DECK, "slides[0].title"), (error) => error.reason === "not_found");
+  assert.throws(() => inspectField(DECK, "title"), (error) => error.reason === "not_found");
   assert.throws(() => inspectField("export const x = 1", "slides.0.title"), (error) => error.reason === "not_found");
 });
 

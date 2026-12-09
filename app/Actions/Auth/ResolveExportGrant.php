@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions\Auth;
 
+use App\Data\Auth\ExportGrantData;
 use App\Enums\HostKind;
-use App\Exceptions\Auth\HostAccessDenied;
-use App\Exceptions\Auth\HostSessionInvalid;
+use App\Exceptions\Apps\AppForbidden;
+use App\Exceptions\Apps\AppUnauthenticated;
 use App\Models\Project;
-use App\Models\User;
-use App\Models\Version;
 use App\Services\Auth\ExportTokens;
 
 /**
@@ -21,26 +20,21 @@ final readonly class ResolveExportGrant
     public function __construct(private ExportTokens $tokens) {}
 
     /**
-     * @return array{User, Version}
-     *
-     * @throws HostSessionInvalid when the token is no export token of this project.
-     * @throws HostAccessDenied when its person may no longer open the deck, or its version is no longer published.
+     * @throws AppUnauthenticated when the token is no export token of this project.
+     * @throws AppForbidden when its person may no longer open the deck, or its version is no longer published.
      */
-    public function handle(Project $project, string $token): array
+    public function handle(Project $project, string $token): ExportGrantData
     {
         $grant = $this->tokens->find($token);
 
-        if ($grant === null || $grant->projectId !== $project->id) {
-            throw HostSessionInvalid::invalidToken(HostKind::App);
+        if ($grant === null || $grant->version->project_id !== $project->id) {
+            throw AppUnauthenticated::exportTokenInvalid();
         }
 
-        $user = User::query()->find($grant->userId);
-        $version = $project->publishedVersion()->first();
-
-        if ($user === null || ! $user->can(HostKind::App->ability(), $project) || $version?->id !== $grant->versionId) {
-            throw HostAccessDenied::notAllowed(HostKind::App);
+        if (! $grant->user->can(HostKind::App->ability(), $project) || $project->published_version_id !== $grant->version->id) {
+            throw AppForbidden::noAccess();
         }
 
-        return [$user, $version];
+        return $grant;
     }
 }

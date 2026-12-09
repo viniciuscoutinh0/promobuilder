@@ -22,7 +22,7 @@ Schedule::command('promobuilder:prune-email-sends')
     ->withoutOverlapping()
     ->onOneServer();
 
-// Deck exports are kept five minutes per version and person (ADR 0016).
+// Deck export files no download serves any more (DeckExports::KEEP_SECONDS, ADR 0016).
 Schedule::command('promobuilder:prune-deck-exports')
     ->everyFiveMinutes()
     ->withoutOverlapping()

@@ -1,14 +1,15 @@
 // Vite plugin for preview builds only: marks every JSX element of the project's own code with
 // data-src="file:line:column" (line 1-based, column 0-based, as Babel reports them), so a click in
 // the preview maps back to the source. shadcn/ui primitives are skipped: the mark of the place
-// that uses them reaches the DOM through their props.
+// that uses them reaches the DOM through their props. So is the platform's code of the kind of
+// project, which every build replaces (a deck's layouts mark their texts with deck fields instead).
 import path from "node:path";
 import MagicString from "magic-string";
+import { isPlatformPath } from "../contract.mjs";
 import { elementName, parse, walk } from "./parse.mjs";
 
 export const ATTRIBUTE = "data-src";
-// src/deck/ holds the deck's platform layouts: their texts carry data-deck-field marks instead.
-const SKIPPED_DIRS = ["src/components/ui/", "src/deck/"];
+const UI_DIR = "src/components/ui/";
 
 export function markSource(code, relativePath) {
   const ast = parse(code);
@@ -37,7 +38,7 @@ export function markSource(code, relativePath) {
   return changed ? { code: output.toString(), map: output.generateMap({ hires: true, source: relativePath }) } : null;
 }
 
-export function visualSourcePlugin(root) {
+export function visualSourcePlugin(root, kind) {
   const sourceRoot = path.join(root, "src") + path.sep;
 
   return {
@@ -49,7 +50,7 @@ export function visualSourcePlugin(root) {
         return null;
       }
       const relativePath = path.relative(root, file).split(path.sep).join("/");
-      if (SKIPPED_DIRS.some((dir) => relativePath.startsWith(dir))) {
+      if (relativePath.startsWith(UI_DIR) || isPlatformPath(relativePath, kind)) {
         return null;
       }
       return markSource(code, relativePath);

@@ -37,22 +37,14 @@ it('lists to each kind of project only its skills, apps when a skill names no ki
     $names = fn (ProjectKind $kind): array => array_map(fn ($skill) => $skill->name, app(PlatformSkills::class)->forKind($kind));
 
     expect($names(ProjectKind::App))->toBe(['design-system', 'forms'])
-        ->and($names(ProjectKind::Deck))->toBe(['deck-layouts', 'design-system'])
-        ->and(app(PlatformSkills::class)->body('forms', ProjectKind::Deck))->toBeNull()
-        ->and(app(PlatformSkills::class)->body('deck-layouts', ProjectKind::Deck))->toBe('Body');
+        ->and($names(ProjectKind::Deck))->toBe(['deck-layouts', 'design-system']);
 });
 
 it('returns the body of a skill without its frontmatter', function (): void {
     skill('forms', "---\nname: forms\ndescription: Build forms.\n---\n\n# Forms\nUse zod.\n");
 
-    expect(app(PlatformSkills::class)->body('forms'))->toBe("# Forms\nUse zod.");
+    expect(app(PlatformSkills::class)->all()[0]->body)->toBe("# Forms\nUse zod.");
 });
-
-it('returns null for a skill that does not exist', function (string $name): void {
-    skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
-
-    expect(app(PlatformSkills::class)->body($name))->toBeNull();
-})->with(['missing', '']);
 
 it('rejects a skill file that is not well formed', function (string $contents): void {
     skill('forms', $contents);

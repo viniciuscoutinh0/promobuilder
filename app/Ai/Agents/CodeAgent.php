@@ -20,7 +20,6 @@ use App\Ai\Tools\WriteFile;
 use App\Data\Chat\InterviewData;
 use App\Data\Skills\SkillMarkdownData;
 use App\Enums\PlatformSkill;
-use App\Enums\ProjectKind;
 use App\Models\AgentSkill;
 use App\Models\Project;
 use App\Queries\AppData\AppSchemaSummaryQuery;
@@ -69,6 +68,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
     /** @var Collection<int, AgentSkill>|null */
     private ?Collection $catalogSkills = null;
 
+    /** @var list<SkillMarkdownData>|null */
+    private ?array $platformSkills = null;
+
     /** @var list<Closure(StepResponse): void> */
     private array $stepListeners = [];
 
@@ -93,9 +95,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         $knowledge = trim((string) $this->project->knowledge);
 
         $catalog = app(ProjectDataCatalogQuery::class)->handle($this->project);
-        $emails = $this->project->emailsEnabled();
 
-        return view('ai.code-agent', [
+        return view("ai.code-agent.{$this->project->kind->value}", [
             'projectName' => $this->project->name,
             'files' => $files,
             'knowledge' => $knowledge,
@@ -104,13 +105,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
             'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
-            // While the emails are off the agent never hears of them: a screen it built could not send.
-            'skills' => array_values(array_filter(
-                app(PlatformSkills::class)->forKind($this->project->kind),
-                fn (SkillMarkdownData $skill): bool => $emails || $skill->name !== PlatformSkill::Email->value,
-            )),
-            'emails' => $emails,
-            'deck' => $this->project->kind === ProjectKind::Deck,
+            'skills' => $this->platformSkills(),
+            'emails' => $this->project->emailsEnabled(),
             'deckLayoutsSkill' => PlatformSkill::DeckLayouts->value,
             'deckDataSkill' => PlatformSkill::DeckData->value,
             'emailSkill' => PlatformSkill::Email->value,
@@ -136,6 +132,20 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'spec' => $this->excerpt(app(ProjectSpec::class)->read($this->project), self::MAX_SPEC_CHARS),
             'design' => $this->excerpt($this->workspace->readIfExists($this->project, 'DESIGN.md'), self::MAX_DESIGN_CHARS),
         ])->render();
+    }
+
+    /**
+     * The platform skills of the project's kind. While the emails are off the agent never hears of
+     * them: a screen it built could not send.
+     *
+     * @return list<SkillMarkdownData>
+     */
+    private function platformSkills(): array
+    {
+        return $this->platformSkills ??= array_values(array_filter(
+            app(PlatformSkills::class)->forKind($this->project->kind),
+            fn (SkillMarkdownData $skill): bool => $this->project->emailsEnabled() || $skill->name !== PlatformSkill::Email->value,
+        ));
     }
 
     private function excerpt(?string $contents, int $limit): ?string
@@ -177,7 +187,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             new ReadFile($this->project, $this->workspace),
             new ReadUpload($this->project),
             new SearchUploads($this->project),
-            new LoadSkill(app(PlatformSkills::class), $this->catalogSkills()->merge($this->requestSkills)->unique('id'), $this->project->kind),
+            new LoadSkill($this->platformSkills(), $this->catalogSkills()->merge($this->requestSkills)->unique('id')),
         ];
 
         if ($this->interview->policy->planning) {

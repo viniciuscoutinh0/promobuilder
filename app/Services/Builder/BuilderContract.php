@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Builder;
 
+use App\Enums\ProjectKind;
+
 /**
  * What the platform and the builder agree on, read from the file the builder ships with
  * (.docker/builder/contract.json): one copy for both sides instead of two that drift.
@@ -40,14 +42,28 @@ final class BuilderContract
     }
 
     /**
-     * Files the builder always replaces with the platform's copy in one kind of project, by kind
-     * (the deck's rules and their test, ADR 0015).
+     * Files the builder always replaces with the platform's copy in one kind of project, by kind:
+     * a presentation's layouts, presenter and rules (ADR 0015). A path ending in "/" is a folder.
      *
      * @return array<string, list<string>>
      */
     public static function kindPlatformFiles(): array
     {
         return self::contract()['kindPlatformFiles'];
+    }
+
+    /**
+     * Whether the builder replaces the file with the platform's copy in a project of that kind.
+     */
+    public static function isPlatformPath(string $path, ProjectKind $kind): bool
+    {
+        foreach ([...self::platformFiles(), ...self::kindPlatformFiles()[$kind->value] ?? []] as $platform) {
+            if ($path === $platform || (str_ends_with($platform, '/') && str_starts_with($path, $platform))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

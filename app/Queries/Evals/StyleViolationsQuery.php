@@ -29,7 +29,7 @@ final readonly class StyleViolationsQuery
         $tokens = config('promobuilder.design_tokens.css_file');
         $files = array_filter(
             $this->workspace->listFiles($project),
-            fn (string $file): bool => AppCodePaths::isAgentOwned($file)
+            fn (string $file): bool => AppCodePaths::isAgentOwned($file, $project->kind)
                 && $file !== $tokens
                 && preg_match('/\.(tsx?|css)$/', $file) === 1,
         );

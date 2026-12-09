@@ -60,20 +60,6 @@ final readonly class PlatformSkills
         return array_map(fn (SkillMarkdownData $skill): string => $skill->name, $this->all());
     }
 
-    /**
-     * The instructions of a skill, or null when none has that name (for that kind of project, when given).
-     */
-    public function body(string $name, ?ProjectKind $kind = null): ?string
-    {
-        foreach ($kind === null ? $this->all() : $this->forKind($kind) as $skill) {
-            if ($skill->name === $name) {
-                return $skill->body;
-            }
-        }
-
-        return null;
-    }
-
     private function parse(string $directory, string $contents): SkillMarkdownData
     {
         try {

@@ -1,7 +1,8 @@
 import type { ComponentType } from "react"
+import type { Theme } from "@/lib/theme"
 
 // The deck is data (ADR 0015): src/deck.ts lists the slides, and the layouts in src/deck/layouts
-// draw them. The same list feeds the presenter here and, later, the .pptx export.
+// draw them. The same list feeds the presenter and the export.
 
 /** A table row: column name to value. */
 export type Rows = Record<string, string | number | null>[]
@@ -25,7 +26,9 @@ export type Kpi = {
   higherIsBetter?: boolean
 }
 
-export type ChartKind = "bar" | "line" | "area" | "pie" | "donut"
+export const CHARTS = ["bar", "line", "area", "pie", "donut"] as const
+
+export type ChartKind = (typeof CHARTS)[number]
 
 export type Series = { key: string; label: string }
 
@@ -104,12 +107,12 @@ export type Slide =
   | ClosingSlide
   | CustomSlide
 
-export type Layout = Slide["layout"]
+export const LAYOUTS = ["cover", "section", "bullets", "numbers", "chart", "table", "two-columns", "comparison", "image", "quote", "closing", "custom"] as const satisfies readonly Slide["layout"][]
 
 export type Deck = {
   title: string
   /** One theme for the whole deck. Light unless DESIGN.md asks for dark. */
-  theme?: "claro" | "escuro"
+  theme?: Theme
   slides: Slide[]
 }
 
@@ -119,10 +122,10 @@ export type ResolvedSlide = (
   | (Omit<NumbersSlide, "kpis"> & { kpis: Kpi[] })
   | (Omit<ChartSlide, "data"> & { data: Rows })
   | (Omit<TableSlide, "data"> & { data: Rows; page?: { index: number; count: number }; firstRow?: number })
-  | { layout: "error"; title: string; untitled?: boolean; message: string; notes?: string }
+  | { layout: "error"; title: string; message: string; notes?: string }
 ) & {
   /** Position of the slide in deck.slides, for Visual Edits (a long table fills several slides). */
-  source?: number
+  source: number
 }
 
 /** Types the deck and keeps its literal layouts checked. */
