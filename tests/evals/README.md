@@ -16,6 +16,7 @@ To try another model, override `PROMOBUILDER_MODEL_CODE` / `PROMOBUILDER_MODEL_S
 
 ```yaml
 name: Cadastro de produtos          # required
+kind: deck                          # optional: the kind of project, app (default) or deck
 plan: true                          # optional: the first prompt goes in the planning mode
 prompts:                            # required, sent in order
   - Crie um cadastro de produtos...
@@ -34,4 +35,5 @@ every expectation holds. Keep expectations loose: they catch a missing feature, 
 
 When the agent asks a round of questions (planning mode, or a vague prompt), the eval answers with
 the recommended options, as a person who agrees with all of them would. A planning case then sends
-"Gerar app" and also needs a SPEC.md with every section of the `planning` skill.
+"Gerar app" and also needs a SPEC.md with every section of the `planning` skill (for a deck, the
+sections of its outline).

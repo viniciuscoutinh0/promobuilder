@@ -1,0 +1,10 @@
+name: Refazer a apresentação anexada
+kind: deck
+files:
+  - fixtures/resultado-trimestre.pptx
+prompts:
+  - 'Refaça a apresentação anexada no padrão da Promofarma, mantendo o conteúdo e os números.'
+expect:
+  files: ['src/deck.ts']
+  contains: ['Joinville']
+  absent: ['/react-router-dom/']

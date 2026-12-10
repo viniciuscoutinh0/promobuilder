@@ -80,7 +80,7 @@
                 @elseif ($presentation === \App\Enums\MessagePresentation::Questions)
                     <x-chat.questionnaire :message="$message" :interactive="$this->canEdit && $openRoundId === $message->id" />
                 @elseif ($presentation === \App\Enums\MessagePresentation::SpecDraft)
-                    <x-chat.spec-card :message="$message" :actionable="$this->canEdit && $pendingDraftId === $message->id" />
+                    <x-chat.spec-card :message="$message" :kind="$project->kind" :actionable="$this->canEdit && $pendingDraftId === $message->id" />
                 @else
                     <div wire:key="answer-{{ $message->id }}" class="max-w-[85%] space-y-2">
                         <x-chat.activity :message="$message" />

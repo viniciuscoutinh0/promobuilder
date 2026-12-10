@@ -27,7 +27,7 @@ final readonly class DeliverAppEmail
      */
     public function handle(string $sendId, RenderedEmailData $email): void
     {
-        $send = EmailSend::query()->with(['project:id,name,emails_enabled_at', 'user:id,name,email'])->find($sendId);
+        $send = EmailSend::query()->with(['project:id,name,kind,emails_enabled_at', 'user:id,name,email'])->find($sendId);
 
         // Deleted with its project, or already handled by an earlier run.
         if ($send === null || $send->status->isFinal()) {

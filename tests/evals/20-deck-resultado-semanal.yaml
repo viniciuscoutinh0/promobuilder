@@ -1,0 +1,10 @@
+name: Apresentação do resultado semanal de vendas por loja
+kind: deck
+plan: true
+prompts:
+  - 'Quero uma apresentação do resultado semanal de vendas por loja para a reunião de segunda com os gerentes.'
+datasets: [vendas, loja]
+expect:
+  files: ['SPEC.md', 'src/deck.ts']
+  contains: ['pb.api.dataset']
+  absent: ['/react-router-dom/', '/pb\.(?:auth|db)\./']

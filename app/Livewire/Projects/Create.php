@@ -6,6 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Projects\StartProjectFromPrompt;
 use App\Data\Chat\ChatRequestData;
+use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
@@ -16,6 +17,7 @@ use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
@@ -52,15 +54,18 @@ final class Create extends Component
     public bool $planMode = true;
 
     /**
-     * @var list<array{label: string, icon: string, prompt: string}>
+     * App or presentation, fixed once the project exists (ADR 0014). A string, so a tampered value
+     * fails validation instead of the enum cast.
      */
-    public const array SUGGESTIONS = [
-        ['label' => 'Painel', 'icon' => 'chart-bar', 'prompt' => 'Um painel de vendas por loja com metas do mês e evolução por semana.'],
-        ['label' => 'Ferramenta interna', 'icon' => 'wrench-screwdriver', 'prompt' => 'Uma ferramenta interna para a equipe registrar e acompanhar pedidos de manutenção das lojas.'],
-        ['label' => 'Formulário', 'icon' => 'clipboard-document-list', 'prompt' => 'Um formulário de checklist de abertura de loja, com fotos e assinatura do gerente.'],
-        ['label' => 'Relatório', 'icon' => 'document-chart-bar', 'prompt' => 'Um relatório de rupturas de estoque por loja e por fornecedor, com exportação para Excel.'],
-        ['label' => 'Cadastro', 'icon' => 'rectangle-stack', 'prompt' => 'Um cadastro de fornecedores com contatos, prazos de entrega e busca.'],
-    ];
+    public string $kind = ProjectKind::App->value;
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function rules(): array
+    {
+        return ['kind' => ['required', Rule::enum(ProjectKind::class)]];
+    }
 
     #[Computed]
     public function canCreate(): bool
@@ -104,7 +109,7 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), ProjectKind::from($this->kind), $this->prompt, $this->planMode, $this->attachments, $this->skillIds);
         } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
 
@@ -131,8 +136,24 @@ final class Create extends Component
         return null;
     }
 
+    private function skillPickerKind(): ProjectKind
+    {
+        return $this->selectedKind();
+    }
+
+    private function selectedKind(): ProjectKind
+    {
+        return ProjectKind::tryFrom($this->kind) ?? ProjectKind::App;
+    }
+
     public function render(): View
     {
-        return view('livewire.projects.create', ['suggestions' => self::SUGGESTIONS]);
+        $kind = $this->selectedKind();
+
+        return view('livewire.projects.create', [
+            'kinds' => ProjectKind::cases(),
+            'suggestions' => $kind->suggestions(),
+            'placeholder' => $kind->promptPlaceholder(),
+        ]);
     }
 }

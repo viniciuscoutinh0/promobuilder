@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./design-tokens.css";
 
-/* Dark theme: only data-tema="escuro" on <html>, set by src/lib/theme.ts. Apps are light otherwise. */
+/* Dark theme: only data-tema="escuro" on <html>, set by src/lib/theme.ts. Light otherwise. */
 @custom-variant dark (&:where([data-tema="escuro"], [data-tema="escuro"] *));
 
 :root[data-tema="escuro"] {

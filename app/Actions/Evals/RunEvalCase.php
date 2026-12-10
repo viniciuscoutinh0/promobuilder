@@ -91,7 +91,7 @@ final readonly class RunEvalCase
         }
 
         $started = microtime(true);
-        $project = $this->createProject->handle($user, "Eval: {$case->name}");
+        $project = $this->createProject->handle($user, "Eval: {$case->name}", $case->kind);
 
         foreach ($datasets as $dataset) {
             $project->dataGrants()->create([
@@ -141,8 +141,8 @@ final readonly class RunEvalCase
             seconds: round(microtime(true) - $started, 1),
             error: $error,
             styleViolations: count($this->styleViolations->handle($project)),
-            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project)),
-            finalChecksOk: $this->finalChecks($project->public_id, $this->workspace->head($project)),
+            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project), $project->kind),
+            finalChecksOk: $this->finalChecks($project, $this->workspace->head($project)),
             testTampering: $this->testTampering->handle($project),
             rounds: $interview['rounds'],
             questions: $interview['questions'],
@@ -210,7 +210,7 @@ final readonly class RunEvalCase
         $specOk = null;
 
         if ($case->plan) {
-            $specOk = $this->spec->hasEverySection($this->spec->read($project) ?? '');
+            $specOk = $this->spec->hasEverySection($this->spec->read($project) ?? '', $project->kind);
         }
 
         return [
@@ -220,10 +220,10 @@ final readonly class RunEvalCase
         ];
     }
 
-    private function finalChecks(string $projectPublicId, string $sha): ?bool
+    private function finalChecks(Project $project, string $sha): ?bool
     {
         try {
-            return $this->builder->check($projectPublicId, $sha)->passed;
+            return $this->builder->check($project, $sha)->passed;
         } catch (BuilderException) {
             return null;
         }

@@ -12,6 +12,7 @@ use App\Data\Chat\InterviewData;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\PlatformSkill;
+use App\Enums\ProjectKind;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Header;
 use App\Models\AgentSkill;
@@ -201,10 +202,27 @@ it('lists the skills and gives the agent the tool that loads them', function ():
     $tools = array_map(fn ($tool) => $tool->name(), iterator_to_array($agent->tools()));
 
     $instructions = $agent->instructions();
-    foreach (app(PlatformSkills::class)->names() as $name) {
-        expect($instructions)->toContain("- {$name}: ");
+    foreach (app(PlatformSkills::class)->forKind(ProjectKind::App) as $skill) {
+        expect($instructions)->toContain("- {$skill->name}: ");
     }
-    expect($tools)->toContain(LoadSkill::NAME);
+    expect($instructions)->not->toContain('- deck-layouts: ')
+        ->and($tools)->toContain(LoadSkill::NAME);
+});
+
+it('lists to a presentation only the skills of presentations', function (): void {
+    $project = Project::factory()->deck()->create(['emails_enabled_at' => now()]);
+    app(ProjectWorkspace::class)->initialize($project);
+
+    $instructions = codeAgent($project)->instructions();
+
+    expect($instructions)->toContain('- deck-layouts: ')
+        ->toContain('- deck-data: ')
+        ->toContain('- design-system: ')
+        ->toContain('- company-datasets: ')
+        ->not->toContain('- crud-page: ')
+        ->not->toContain('- forms: ')
+        ->not->toContain('- email: ')
+        ->not->toContain('- permissions: ');
 });
 
 it('tells the agent about the app emails only while they are on', function (): void {
@@ -263,8 +281,8 @@ it('lists the uploaded files and offers the tools that read them, also when plan
         ->and($tools(true))->toContain('read_upload', 'search_uploads');
 });
 
-it('names in its instructions only tools it has and platform skills that ship', function (bool $planning): void {
-    $project = Project::factory()->create(['emails_enabled_at' => now()]);
+it('names in its instructions only tools it has and platform skills that ship', function (bool $planning, ProjectKind $kind): void {
+    $project = Project::factory()->create(['emails_enabled_at' => now(), 'kind' => $kind]);
     app(ProjectWorkspace::class)->initialize($project);
     $agent = codeAgent($project, new Interview(new InterviewData(allowed: true, planning: $planning)));
 
@@ -272,12 +290,12 @@ it('names in its instructions only tools it has and platform skills that ship', 
     $named = array_values(array_diff(array_unique($matches[1]), ['any']));
     $buildingAgent = codeAgent($project, new Interview(new InterviewData(allowed: true)));
     $tools = array_map(fn (AgentTool $tool): string => $tool->name(), [...$buildingAgent->tools(), ...$agent->tools()]);
-    $skills = app(PlatformSkills::class)->names();
+    $skills = array_map(fn ($skill): string => $skill->name, app(PlatformSkills::class)->forKind($kind));
 
     expect($named)->not->toBeEmpty()
         ->and(array_values(array_diff($named, $tools, $skills)))->toBe([])
-        ->and(array_values(array_diff(array_column(PlatformSkill::cases(), 'value'), $skills)))->toBe([]);
-})->with(['building' => [false], 'planning' => [true]]);
+        ->and(array_values(array_diff(array_column(PlatformSkill::cases(), 'value'), app(PlatformSkills::class)->names())))->toBe([]);
+})->with(['building' => [false], 'planning' => [true]])->with([ProjectKind::App, ProjectKind::Deck]);
 
 it('labels each tool call for the chat, and an unknown one as reading', function (): void {
     $project = Project::factory()->create();
@@ -286,4 +304,29 @@ it('labels each tool call for the chat, and an unknown one as reading', function
 
     expect($agent->activityLabel(WriteFile::NAME, ['path' => 'src/App.tsx']))->toBe('Editando src/App.tsx')
         ->and($agent->activityLabel('unknown_tool', []))->toBe(AgentTool::READING_FILES);
+});
+
+it('briefs a presentation agent on slides as data, read-only data and the outline', function (): void {
+    $project = Project::factory()->deck()->create(['emails_enabled_at' => now()]);
+    app(ProjectWorkspace::class)->initialize($project);
+    app(ProjectWorkspace::class)->writeFile($project, 'SPEC.md', "# Resultado\n\n## Roteiro\n1. Capa (cover)");
+
+    $instructions = codeAgent($project)->instructions();
+
+    expect($instructions)->toContain('src/deck.ts')
+        ->toContain('`'.PlatformSkill::DeckLayouts->value.'`')
+        ->toContain('only reads data')
+        ->toContain("the presentation's outline")
+        ->toContain('1. Capa (cover)')
+        ->not->toContain('register new routes')
+        ->not->toContain('## App emails')
+        ->not->toContain('`'.PlatformSkill::Permissions->value.'`');
+});
+
+it('keeps the app prompt free of presentation instructions', function (): void {
+    $project = Project::factory()->create();
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect(codeAgent($project)->instructions())->not->toContain('src/deck.ts')
+        ->toContain("All text shown to the app's users");
 });

@@ -1,7 +1,9 @@
 {
   "publicIdPattern": "[0-9a-z]{26}",
   "buildConfigPattern": "^(?:(?:vite|vitest|postcss|tailwind|babel|rollup|rolldown|esbuild)\\.config\\.[a-z]+|\\.babelrc(?:\\.[a-z]+)?|\\.postcssrc(?:\\.[a-z]+)?)$",
+  "projectKinds": ["app", "deck"],
   "platformFiles": ["src/lib/promobuilder.ts", "src/lib/promobuilder-fake.ts", "src/vitest-env.d.ts"],
+  "kindPlatformFiles": { "deck": ["src/deck/", "src/App.tsx", "src/main.tsx", "src/lib/theme.ts", "src/index.css", "src/design-tokens.css"] },
   "maxSourceBytes": 200000,
   "appConfig": { "file": "app.config.json", "maxBytes": 64000 },
   "checker": { "maxArchiveBytes": 31457280, "skippedDirs": ["node_modules", "public", "db"] },

@@ -1,12 +1,12 @@
 {{-- A planning answer: its summary and, when it wrote one, the spec draft with its state (ADR 0006).
-     Editors decide a pending draft: edit it, discard it, or approve it and build the app. --}}
-@props(['message', 'actionable' => false])
+     Editors decide a pending draft: edit it, discard it, or approve it and build the project. --}}
+@props(['message', 'kind', 'actionable' => false])
 
 <flux:card body="inset" variant="soft" size="sm" class="w-full">
     <flux:card.header>
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-white">
-                <flux:icon.document-text variant="mini" class="size-4 shrink-0" /> Spec do app
+                <flux:icon.document-text variant="mini" class="size-4 shrink-0" /> {{ $kind->specTitle() }}
             </div>
             @if ($message->spec_state !== null)
                 <flux:badge size="sm" :color="$message->spec_state->color()">{{ $message->spec_state->label() }}</flux:badge>
@@ -33,7 +33,7 @@
                     <flux:button size="sm" variant="ghost" icon="trash" wire:click="discardSpec"
                         wire:confirm="Descartar este rascunho? O projeto continua como está.">Descartar</flux:button>
                     <flux:button size="sm" icon="pencil-square" wire:click="editSpec">Editar</flux:button>
-                    <flux:button size="sm" variant="primary" icon="sparkles" wire:click="approveSpec">Aprovar e gerar app</flux:button>
+                    <flux:button size="sm" variant="primary" icon="sparkles" wire:click="approveSpec">{{ $kind->approveSpecLabel() }}</flux:button>
                 </div>
             @endif
         </flux:card.body>

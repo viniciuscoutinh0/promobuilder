@@ -35,6 +35,8 @@ final readonly class BuilderClient
                     'sha' => $version->commit_sha,
                     'version' => $version->number,
                     'checks' => $project->buildRunsChecks(),
+                    // The builder allows the packages of this kind's template (ADR 0014).
+                    'kind' => $project->kind->value,
                 ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
@@ -57,18 +59,18 @@ final readonly class BuilderClient
     /**
      * Type check, tests and lint of a commit, run in the isolated checker container.
      */
-    public function check(string $projectPublicId, string $sha): CheckResultData
+    public function check(Project $project, string $sha): CheckResultData
     {
         try {
             $response = $this->http()
                 ->timeout((int) config('services.builder.check_timeout'))
-                ->post('/check', ['project' => $projectPublicId, 'sha' => $sha]);
+                ->post('/check', ['project' => $project->public_id, 'sha' => $sha, 'kind' => $project->kind->value]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }
 
         if ($response->status() === 429) {
-            throw ChecksBusy::forProject($projectPublicId);
+            throw ChecksBusy::forProject($project->public_id);
         }
 
         if ($response->failed()) {
@@ -115,7 +117,11 @@ final readonly class BuilderClient
         try {
             $response = $this->http()
                 ->timeout(30)
-                ->post($endpoint, ['source' => $source, 'line' => $target->line, 'column' => $target->column, ...$changes]);
+                ->post($endpoint, [
+                    'source' => $source,
+                    ...$target->location(),
+                    ...$changes,
+                ]);
         } catch (ConnectionException $exception) {
             throw BuilderUnavailable::because($exception->getMessage(), $exception);
         }

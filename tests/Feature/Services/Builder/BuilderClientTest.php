@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Data\Visual\VisualTargetData;
 use App\Enums\BuildFailure;
+use App\Enums\ProjectKind;
 use App\Enums\VisualRefusal;
 use App\Exceptions\Builder\BuildAlreadyRunning;
 use App\Exceptions\Builder\BuilderUnavailable;
@@ -40,7 +41,8 @@ it('sends the commit to the builder and maps the result', function (): void {
         ->and($result->log)->toBe('Syntax error');
     Http::assertSent(fn (Request $request): bool => $request['project'] === $version->project->public_id
         && $request['sha'] === $version->commit_sha
-        && $request['version'] === 3);
+        && $request['version'] === 3
+        && $request['kind'] === 'app');
 });
 
 it('never hands a failure of an unknown kind to the agent', function (): void {
@@ -70,7 +72,7 @@ it('asks the builder to describe an element of a file', function (): void {
     Http::fake(['builder.test/visual/inspect' => Http::response(['ok' => true, 'element' => [
         'tag' => 'h1', 'text' => 'Pedidos', 'classEditable' => true, 'className' => 'text-2xl', 'snippet' => '<h1>Pedidos</h1>',
     ]])]);
-    $target = VisualTargetData::fromSrc('src/pages/Index.tsx:7:6');
+    $target = VisualTargetData::fromSrc('src/pages/Index.tsx:7:6', ProjectKind::App);
 
     $element = app(BuilderClient::class)->inspectElement('source', $target);
 
@@ -82,7 +84,7 @@ it('asks the builder to describe an element of a file', function (): void {
 it('asks the builder to change an element and returns the new file', function (): void {
     Http::fake(['builder.test/visual/apply' => Http::response(['ok' => true, 'source' => 'new source'])]);
 
-    $source = app(BuilderClient::class)->applyVisualEdit('old', VisualTargetData::fromSrc('src/App.tsx:3:2'), 'Oi', null);
+    $source = app(BuilderClient::class)->applyVisualEdit('old', VisualTargetData::fromSrc('src/App.tsx:3:2', ProjectKind::App), 'Oi', null);
 
     expect($source)->toBe('new source');
     Http::assertSent(fn (Request $request): bool => $request['text'] === 'Oi' && ! array_key_exists('className', $request->data()));
@@ -91,14 +93,14 @@ it('asks the builder to change an element and returns the new file', function ()
 it('reports edits the builder cannot make', function (): void {
     Http::fake(['builder.test/visual/*' => Http::response(['ok' => false, 'reason' => 'not_found', 'message' => 'No JSX element'])]);
 
-    expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2')))
+    expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2', ProjectKind::App)))
         ->toThrow(fn (VisualEditUnsupported $exception) => expect($exception->reason)->toBe(VisualRefusal::NotFound));
 });
 
 it('treats a refusal without a known reason, or a builder error, as the builder being unavailable', function (array $body, int $status): void {
     Http::fake(['builder.test/visual/*' => Http::response($body, $status)]);
 
-    expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2')))
+    expect(fn () => app(BuilderClient::class)->inspectElement('x', VisualTargetData::fromSrc('src/App.tsx:3:2', ProjectKind::App)))
         ->toThrow(BuilderUnavailable::class);
 })->with([
     'unknown reason' => [['ok' => false, 'reason' => 'failed', 'message' => 'x'], 200],
@@ -120,21 +122,34 @@ it('checks a commit and maps each step', function (): void {
         ['name' => 'tests', 'ok' => false, 'output' => 'FAIL src/a.test.ts'],
     ]])]);
 
-    $result = app(BuilderClient::class)->check('abc', str_repeat('a', 40));
+    $project = Project::factory()->create(['public_id' => 'abc']);
+
+    $result = app(BuilderClient::class)->check($project, str_repeat('a', 40));
 
     expect($result->passed)->toBeFalse()
         ->and($result->steps[1]->output)->toBe('FAIL src/a.test.ts');
-    Http::assertSent(fn (Request $request): bool => $request['project'] === 'abc' && $request['sha'] === str_repeat('a', 40));
+    Http::assertSent(fn (Request $request): bool => $request['project'] === 'abc' && $request['sha'] === str_repeat('a', 40) && $request['kind'] === 'app');
 });
 
 it('tells when the checker is busy with another project', function (): void {
     Http::fake(['builder.test/check' => Http::response(['ok' => false, 'busy' => true, 'steps' => []], 429)]);
 
-    expect(fn () => app(BuilderClient::class)->check('abc', str_repeat('a', 40)))->toThrow(ChecksBusy::class);
+    expect(fn () => app(BuilderClient::class)->check(Project::factory()->create(), str_repeat('a', 40)))->toThrow(ChecksBusy::class);
 });
 
 it('reports the checker as unavailable when the check cannot run', function (): void {
     Http::fake(['builder.test/check' => Http::response(['ok' => false, 'error' => 'down'], 502)]);
 
-    expect(fn () => app(BuilderClient::class)->check('abc', str_repeat('a', 40)))->toThrow(BuilderUnavailable::class, 'HTTP 502: down');
+    expect(fn () => app(BuilderClient::class)->check(Project::factory()->create(), str_repeat('a', 40)))->toThrow(BuilderUnavailable::class, 'HTTP 502: down');
+});
+
+it('tells the builder the kind of the project, so it builds with the packages of that kind', function (): void {
+    Http::fake(['builder.test/*' => Http::response(['ok' => true, 'log' => '', 'steps' => []])]);
+    $version = Version::factory()->for(Project::factory()->deck())->create();
+
+    app(BuilderClient::class)->build($version->project, $version);
+    app(BuilderClient::class)->check($version->project, str_repeat('a', 40));
+
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/build') && $request['kind'] === 'deck');
+    Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/check') && $request['kind'] === 'deck');
 });

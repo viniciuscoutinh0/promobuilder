@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Actions\DesignTokens\GenerateDesignTokensCss;
+use App\Enums\ProjectKind;
 use App\Exceptions\DesignTokens\DesignTokensException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -17,14 +18,11 @@ final class SyncDesignTokens extends Command
     protected $signature = 'promobuilder:sync-design-tokens
         {--check : Only check that the template CSS matches the snapshot}';
 
-    protected $description = 'Generate the project template design token CSS from the Promofarma tokens snapshot';
+    protected $description = 'Generate the design token CSS of the project template from the Promofarma tokens snapshot';
 
     public function handle(GenerateDesignTokensCss $generate): int
     {
-        $snapshot = (string) config('promobuilder.design_tokens.snapshot_path');
-        $target = rtrim((string) config('promobuilder.template_path'), '/').'/'.config('promobuilder.design_tokens.css_file');
-
-        $tokens = json_decode((string) File::get($snapshot), true);
+        $tokens = json_decode((string) File::get((string) config('promobuilder.design_tokens.snapshot_path')), true);
 
         try {
             $css = $generate->handle(is_array($tokens) ? $tokens : []);
@@ -34,9 +32,10 @@ final class SyncDesignTokens extends Command
             return self::FAILURE;
         }
 
+        $target = rtrim(ProjectKind::sharedTemplatePath(), '/').'/'.config('promobuilder.design_tokens.css_file');
+
         if ($this->option('check')) {
-            $current = File::exists($target) ? File::get($target) : null;
-            if ($current !== $css) {
+            if ((File::exists($target) ? File::get($target) : null) !== $css) {
                 $this->components->error("{$target} está desatualizado. Rode php artisan promobuilder:sync-design-tokens.");
 
                 return self::FAILURE;

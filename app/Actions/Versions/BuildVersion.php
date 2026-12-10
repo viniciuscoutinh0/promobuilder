@@ -15,6 +15,7 @@ use App\Exceptions\AppData\InvalidAppManifest;
 use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
 use App\Exceptions\Emails\InvalidEmailTemplate;
+use App\Exceptions\HouseData\DataSourceNotApproved;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 use App\Services\Builder\BuilderContract;
@@ -28,6 +29,7 @@ final readonly class BuildVersion
         private PreparePreviewDatabase $prepareDatabase,
         private FailBuild $failBuild,
         private EmailTemplateCompiler $emails,
+        private CheckDataSources $checkDataSources,
     ) {}
 
     public function handle(Version $version): Version
@@ -49,12 +51,18 @@ final readonly class BuildVersion
 
         if ($failure === null) {
             try {
+                if ($project->kind->checksDataSourcesOnBuild()) {
+                    $this->checkDataSources->handle($project, $result->dataSources);
+                }
                 // Before the database: a refused template leaves the preview schema as it was.
                 $emailTemplates = array_map(fn (EmailTemplateData $template): array => $template->toStored(), $this->emails->compile($result->emails));
-                $manifest = AppManifestData::fromJson($result->appConfig);
+                $manifest = AppManifestData::fromJson($result->appConfig)->checkedFor($project->kind);
                 $prepared = $this->prepareDatabase->handle($project, $manifest, $result->migrations, $result->queries);
                 $appConfig = $prepared->manifest->toArray();
                 $appMigrations = $prepared->migrations;
+            } catch (DataSourceNotApproved $exception) {
+                $failure = BuildFailure::Code;
+                $log = trim($log."\n\nCompany data: ".$exception->getMessage());
             } catch (InvalidEmailTemplate $exception) {
                 $failure = BuildFailure::Code;
                 $log = trim($log."\n\nInvalid email template ".$exception->getMessage());

@@ -9,7 +9,9 @@ use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
 use App\Jobs\GenerateChangeJob;
+use App\Models\NamedQuery;
 use App\Models\Project;
+use App\Models\ProjectDataGrant;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
@@ -143,6 +145,23 @@ it('fails the build as a code failure when an email template is invalid, before 
 describe('app database', function (): void {
     usesTemporaryAppDatabases();
 
+    it('builds a presentation with a read-only table and an app with every access', function (string $kind, string $config): void {
+        $tables = 'CREATE TABLE metas (id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT) STRICT;';
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'appConfig' => $config, 'db' => ['migrations' => [
+            '001_metas.sql' => $tables,
+            '002_tarefas.sql' => str_replace('metas', 'tarefas', $tables),
+            '003_avisos.sql' => str_replace('metas', 'avisos', $tables),
+        ]]])]);
+        $version = Version::factory()->for(Project::factory()->state(['kind' => $kind]))->pendingBuild()->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
+    })->with([
+        'deck' => ['deck', '{"tables": {"metas": {"access": "read-only"}, "tarefas": {"access": "read-only"}, "avisos": {"access": "read-only"}}}'],
+        'app' => ['app', '{"tables": {"metas": {"access": "read-only"}, "tarefas": {"access": "per-user"}, "avisos": {"access": "shared"}}}'],
+    ]);
+
     $tasks = 'CREATE TABLE tasks (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;';
 
     it('applies the migrations to the preview database and keeps them for publishing', function () use ($tasks): void {
@@ -219,4 +238,53 @@ it('keeps older projects on the type check alone', function (): void {
     app(BuildVersion::class)->handle($version);
 
     Http::assertSent(fn (Request $request): bool => $request['checks'] === false);
+});
+
+describe('presentation data', function (): void {
+    it('fails a presentation that names company data the project may not use, so the agent fixes it', function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana', 'margem'], 'datasets' => ['lojas']]])]);
+        $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
+        $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
+        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+            ->and($version->build_failure)->toBe(BuildFailure::Code)
+            ->and($version->build_log)->toContain('"margem"')
+            ->and($version->build_log)->toContain('"lojas"')
+            ->and($version->build_log)->not->toContain('"vendas_por_semana"');
+    });
+
+    it('builds a presentation whose company data is all approved', function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana'], 'datasets' => []]])]);
+        $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
+        $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
+        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
+    });
+
+    it('fails a presentation that declares a table it may not have, so the agent fixes it', function (string $access): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'appConfig' => "{\"tables\": {\"metas\": {\"access\": \"{$access}\"}}}"])]);
+        $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+            ->and($version->build_failure)->toBe(BuildFailure::Code)
+            ->and($version->build_log)->toContain("Table \"metas\" is \"{$access}\", and a deck only allows \"read-only\" tables.")
+            ->and($version->app_config)->toBeNull();
+    })->with(['per-user', 'shared']);
+
+    it("leaves an app's company data to the gateway", function (): void {
+        Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['margem'], 'datasets' => []]])]);
+        $version = Version::factory()->pendingBuild()->create();
+
+        app(BuildVersion::class)->handle($version);
+
+        expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
+    });
 });

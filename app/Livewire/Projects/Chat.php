@@ -25,6 +25,7 @@ use App\Enums\FeedbackReason;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Enums\ProjectFileStatus;
+use App\Enums\ProjectKind;
 use App\Events\GenerationUpdated;
 use App\Events\VersionUpdated;
 use App\Exceptions\Feedback\CannotRateMessage;
@@ -551,6 +552,11 @@ final class Chat extends Component
     private function skillPickerProject(): Project
     {
         return $this->project;
+    }
+
+    private function skillPickerKind(): ProjectKind
+    {
+        return $this->project->kind;
     }
 
     public function render(): View

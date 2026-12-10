@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Publishing;
 
+use App\Actions\Auth\ResolveExportGrant;
 use App\Actions\Auth\ResolveServedBuild;
 use App\Enums\HostKind;
+use App\Exceptions\Apps\AppException;
 use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
+use App\Services\Auth\ExportTokens;
 use App\Services\Auth\HostCookie;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +34,7 @@ final class PublishedAppController
 
     public const string VERSION_HEADER = 'X-App-Version';
 
-    public function check(Request $request, string $slug, ResolveServedBuild $resolve): Response
+    public function check(Request $request, string $slug, ResolveServedBuild $resolve, ResolveExportGrant $resolveExport): Response
     {
         // 403, not 404: nginx then sends the user to the platform, which explains what is missing.
         $project = HostKind::App->findProject($slug);
@@ -40,12 +43,19 @@ final class PublishedAppController
             return response()->noContent(403);
         }
 
+        $exportToken = ExportTokens::fromRequest($request);
+
         try {
-            $version = $resolve->handle(HostKind::App, $project, (string) $request->cookie(HostCookie::name(HostKind::App)));
+            // The exporter (ADR 0016): only nginx's internal export port passes its header on.
+            $version = $exportToken !== null
+                ? $resolveExport->handle($project, $exportToken)->version->number
+                : $resolve->handle(HostKind::App, $project, (string) $request->cookie(HostCookie::name(HostKind::App)));
         } catch (HostSessionInvalid) {
             return response()->noContent(401);
         } catch (HostAccessDenied) {
             return response()->noContent(403);
+        } catch (AppException $exception) {
+            return response()->noContent($exception->status());
         }
 
         if ($version === null) {

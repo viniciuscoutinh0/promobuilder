@@ -103,7 +103,7 @@ final class Skills extends Component
     #[Computed]
     public function platform(): array
     {
-        return app(PlatformSkills::class)->all();
+        return app(PlatformSkills::class)->forKind($this->project->kind);
     }
 
     public function toggle(int $id, ActivateProjectSkill $activate, DeactivateProjectSkill $deactivate): void

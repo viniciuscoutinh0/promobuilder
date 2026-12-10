@@ -1,6 +1,7 @@
 ---
 name: testing
 description: Load before writing or changing logic, data handling, hooks, zod schemas, calculations or business rules (test first), and whenever run_checks reports a failing test.
+types: [app, deck]
 ---
 
 # Test first

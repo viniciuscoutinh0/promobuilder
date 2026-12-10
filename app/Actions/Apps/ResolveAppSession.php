@@ -13,6 +13,8 @@ use App\Exceptions\Apps\AppUnauthenticated;
 use App\Exceptions\Auth\HostAccessDenied;
 use App\Exceptions\Auth\HostSessionInvalid;
 use App\Models\Project;
+use App\Models\User;
+use App\Models\Version;
 use App\Queries\Apps\AppRolesQuery;
 
 /**
@@ -20,7 +22,10 @@ use App\Queries\Apps\AppRolesQuery;
  */
 final readonly class ResolveAppSession
 {
-    public function __construct(private ResolveHostUser $resolveUser, private AppRolesQuery $roles) {}
+    public function __construct(
+        private ResolveHostUser $resolveUser,
+        private AppRolesQuery $roles,
+    ) {}
 
     public function handle(HostKind $host, Project $project, string $token): AppContextData
     {
@@ -40,6 +45,15 @@ final readonly class ResolveAppSession
             throw AppForbidden::notPublished();
         }
 
+        return $this->forUser($host, $project, $user, $version);
+    }
+
+    /**
+     * The context of a person already known to the host: the session above, or an export token's
+     * person on the published version (AuthenticateAppRequest).
+     */
+    public function forUser(HostKind $host, Project $project, User $user, ?Version $version): AppContextData
+    {
         $manifest = $version?->manifest() ?? AppManifestData::fromArray(null);
         $environment = $host->environment();
 

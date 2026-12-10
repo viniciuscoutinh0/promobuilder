@@ -34,6 +34,7 @@ it('checks the current files, edits not committed yet included', function (): vo
         ->and($output)->toContain('Tests  3 passed (3)');
     Http::assertSent(function (HttpRequest $request): bool {
         return $request['project'] === $this->project->public_id
+            && $request['kind'] === $this->project->kind->value
             && $request['sha'] !== $this->head
             && in_array('src/lib/total.ts', $this->workspace->changedFiles($this->project, $this->head, $request['sha']), true);
     });

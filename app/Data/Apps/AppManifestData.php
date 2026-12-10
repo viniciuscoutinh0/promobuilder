@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Data\Apps;
 
 use App\Data\AppData\CompiledQueryData;
+use App\Enums\ProjectKind;
 use App\Enums\TableAccess;
 use App\Exceptions\AppData\InvalidAppManifest;
 use App\Models\User;
@@ -117,6 +118,26 @@ final readonly class AppManifestData
     public function hasRole(string $role): bool
     {
         return in_array($role, $this->roleNames(), true);
+    }
+
+    /**
+     * @throws InvalidAppManifest when a table has an access the project's kind does not allow
+     */
+    public function checkedFor(ProjectKind $kind): self
+    {
+        $allowed = array_map(
+            fn (TableAccess $access): string => "\"{$access->value}\"",
+            array_values(array_filter(TableAccess::cases(), $kind->allowsTableAccess(...))),
+        );
+
+        foreach ($this->tables as $name => $rules) {
+            if (! $kind->allowsTableAccess($rules->access)) {
+                throw InvalidAppManifest::because("Table \"{$name}\" is \"{$rules->access->value}\", and a {$kind->value} only allows "
+                    .implode(' or ', $allowed).' tables.');
+            }
+        }
+
+        return $this;
     }
 
     public function table(string $table): ?AppTableRulesData

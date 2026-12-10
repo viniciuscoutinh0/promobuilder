@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectKind;
 use App\Exceptions\Evals\InvalidEvalCase;
 use App\Services\Evals\EvalCases;
 use Illuminate\Support\Facades\File;
@@ -66,7 +67,18 @@ it('rejects a case file that is not a valid case', function (string $contents): 
     'prompt not text' => ["name: Vendas\nprompts: [{a: b}]\n"],
     'expectation not a list' => ["name: Vendas\nprompts: [Crie]\nexpect:\n  contains: Vendas\n"],
     'absent not a regex' => ["name: Vendas\nprompts: [Crie]\nexpect:\n  absent: ['/[unclosed/']\n"],
+    'unknown kind' => ["name: Vendas\nkind: planilha\nprompts: [Crie]\n"],
 ]);
+
+it('reads the kind of project a case creates, an app unless it says otherwise', function (): void {
+    File::put($this->casesPath.'/01-vendas.yaml', "name: Vendas\nprompts: [Crie vendas]\n");
+    File::put($this->casesPath.'/02-resultado.yaml', "name: Resultado\nkind: deck\nprompts: [Monte o resultado]\n");
+
+    $cases = app(EvalCases::class)->load($this->casesPath);
+
+    expect($cases[0]->kind)->toBe(ProjectKind::App)
+        ->and($cases[1]->kind)->toBe(ProjectKind::Deck);
+});
 
 it('ships only valid cases', function (): void {
     $cases = app(EvalCases::class)->load(base_path('tests/evals'));

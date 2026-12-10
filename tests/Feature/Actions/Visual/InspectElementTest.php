@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Visual\InspectElement;
 use App\Data\Visual\VisualTargetData;
 use App\Enums\BuildStatus;
+use App\Enums\ProjectKind;
 use App\Exceptions\Visual\PreviewOutdated;
 use App\Jobs\BuildVersionJob;
 use App\Services\Workspace\ProjectWorkspace;
@@ -19,7 +20,7 @@ beforeEach(function (): void {
     Queue::fake([BuildVersionJob::class]);
     $this->project = projectFromTemplate();
     $this->project->currentVersion->update(['build_status' => BuildStatus::Succeeded]);
-    $this->target = VisualTargetData::fromSrc('src/pages/Index.tsx:5:6');
+    $this->target = VisualTargetData::fromSrc('src/pages/Index.tsx:5:6', ProjectKind::App);
 });
 
 it('describes the element from the current source of the file', function (): void {

@@ -19,12 +19,22 @@ RUN npm ci --no-audit --no-fund && chown -R node:node /template
 COPY .docker/builder/vite.platform.config.mjs .docker/builder/vitest.platform.config.mjs .docker/builder/vitest.setup.mjs /template/
 COPY resources/project-template/src/lib/promobuilder.ts resources/project-template/src/lib/promobuilder-fake.ts /template/src/lib/
 COPY resources/project-template/src/vitest-env.d.ts /template/src/vitest-env.d.ts
+# Every kind of project builds with the app template's node_modules. What differs per kind: the
+# packages it may use and its platform files (kindPlatformFiles in contract.json; the builder refuses
+# to start without them).
+# A kind's files are laid out as a new project of that kind starts: the app template's src first,
+# then the kind's own template over it.
+COPY resources/project-template/package.json /template/kinds/app/package.json
+COPY resources/project-template/src/ /template/kinds/deck/src/
+COPY resources/deck-template/ /template/kinds/deck/
 WORKDIR /app
 COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev
 COPY .docker/builder/visual/ /app/visual/
 COPY .docker/builder/checks/ /app/checks/
-COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs /app/
+COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs .docker/builder/data-sources.mjs /app/
+# Where contract.mjs reads it, as in the repository: ../../resources from this folder.
+COPY resources/deck-template/src/deck/contract.json /resources/deck-template/src/deck/contract.json
 USER node
 ENV NODE_ENV=production PORT=8080
 EXPOSE 8080

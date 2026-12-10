@@ -133,7 +133,7 @@
                         <iframe x-ref="frame{{ $index }}" @if ($index === 0) src="{{ $previewEntryUrl }}" @endif title="Preview do projeto"
                             @class(['t-preview-frame bg-white', 'is-active' => $index === 0]) x-bind:class="{ 'is-active': active === {{ $index }} }"
                             x-bind:inert="active !== {{ $index }}" x-bind:aria-hidden="active !== {{ $index }} ? 'true' : 'false'"
-                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads" allow="fullscreen"></iframe>
                     @endforeach
                 </div>
             </div>
@@ -162,10 +162,17 @@
             <div class="h-full overflow-y-auto" x-show="section === '{{ App\Enums\ProjectSection::CompanyData->value }}'" x-cloak>
                 <livewire:projects.data-access :project="$project" lazy />
             </div>
-            <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
-                <livewire:projects.emails :project="$project" lazy />
-            </div>
-            @if ($this->canManageRoles)
+            @if (in_array(App\Enums\ProjectSection::Emails, $this->sections, true))
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Emails->value }}'" x-cloak>
+                    <livewire:projects.emails :project="$project" lazy />
+                </div>
+            @endif
+            @if (in_array(App\Enums\ProjectSection::Schedules, $this->sections, true))
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Schedules->value }}'" x-cloak>
+                    <livewire:projects.schedules :project="$project" lazy />
+                </div>
+            @endif
+            @if (in_array(App\Enums\ProjectSection::Roles, $this->sections, true))
                 <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Roles->value }}'" x-cloak>
                     <livewire:projects.roles :project="$project" lazy />
                 </div>

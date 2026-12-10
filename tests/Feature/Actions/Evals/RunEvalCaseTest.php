@@ -8,6 +8,7 @@ use App\Data\Evals\EvalCaseData;
 use App\Enums\GrantStatus;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
+use App\Enums\ProjectKind;
 use App\Events\GenerationUpdated;
 use App\Events\VersionUpdated;
 use App\Exceptions\Evals\EvalProviderUnavailable;
@@ -40,6 +41,7 @@ function evalCase(array $overrides = []): EvalCaseData
         'slug' => '01-produtos',
         'name' => 'Cadastro de produtos',
         'prompts' => ['Crie um cadastro de produtos'],
+        'kind' => ProjectKind::App,
     ], $overrides));
 }
 
@@ -159,6 +161,24 @@ it('runs a planning case: answers each round with the recommended options and bu
         ->and($result->questions)->toBe(2)
         ->and($result->specOk)->toBeTrue()
         ->and($result->passed())->toBeTrue();
+});
+
+it('runs a presentation case in a presentation, with its outline and its checks', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    $outline = "# Resultado\n\n## Objetivo\nx\n\n## Público e reunião\nx\n\n## Roteiro\n1. Capa\n\n## Dados\nx\n\n## Fora do escopo\nx\n\n## Decisões assumidas\nNenhuma.";
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'SPEC.md', 'content' => $outline]),
+        'Roteiro pronto.',
+        new ToolCall('call_2', 'write_file', ['path' => 'src/deck.ts', 'content' => 'export default {}']),
+        'Apresentação pronta.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(['plan' => true, 'kind' => ProjectKind::Deck]), User::factory()->create());
+
+    expect(Project::query()->sole()->kind)->toBe(ProjectKind::Deck)
+        ->and($result->specOk)->toBeTrue()
+        ->and($result->passed())->toBeTrue();
+    Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/check') && $request['kind'] === 'deck');
 });
 
 it('answers a round the agent asks outside the planning mode too', function (): void {
@@ -357,4 +377,18 @@ it('uploads the case files to the project and attaches them to the first prompt'
         ->and($file->status)->toBe(ProjectFileStatus::Ready)
         ->and(Message::query()->where('role', MessageRole::User->value)->oldest('id')->first()->attachments)->toBe([$file->id]);
     CodeAgent::assertPrompted(fn ($agentPrompt): bool => str_contains($agentPrompt->prompt, 'lojas.csv'));
+});
+
+it('counts and checks only the code the agent wrote in a presentation, not the platform files it ships with', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/data/vendas.ts', 'content' => 'export const vendas = 1;']),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/data/vendas.test.ts', 'content' => 'test']),
+        'Pronto.',
+    ]);
+
+    $result = app(RunEvalCase::class)->handle(evalCase(['kind' => ProjectKind::Deck, 'expectAbsent' => ['/pb\.db\./']]), User::factory()->create());
+
+    expect($result->testFiles)->toBe(1)
+        ->and($result->failedExpectations)->toBe([]);
 });

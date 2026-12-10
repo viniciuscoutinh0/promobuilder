@@ -10,7 +10,8 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * A SKILL.md: a YAML frontmatter with name and description, then the instructions.
+ * A SKILL.md: a YAML frontmatter with name and description, then the instructions. Other frontmatter
+ * fields are left to whoever reads the skill.
  */
 final readonly class SkillMarkdown
 {
@@ -46,6 +47,6 @@ final readonly class SkillMarkdown
             throw MalformedSkillMarkdown::because('the body is empty.');
         }
 
-        return new SkillMarkdownData(trim($name), trim($description), $body);
+        return new SkillMarkdownData(trim($name), trim($description), $body, $meta);
     }
 }

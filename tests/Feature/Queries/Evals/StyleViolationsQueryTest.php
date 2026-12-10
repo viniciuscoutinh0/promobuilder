@@ -44,3 +44,10 @@ it('leaves out the shadcn components and the generated design tokens of the temp
 
     expect(app(StyleViolationsQuery::class)->handle($this->project))->toBe([]);
 });
+
+it('leaves out the platform code a presentation ships with', function (): void {
+    $deck = Project::factory()->deck()->create();
+    app(ProjectWorkspace::class)->initialize($deck);
+
+    expect(app(StyleViolationsQuery::class)->handle($deck))->toBe([]);
+});

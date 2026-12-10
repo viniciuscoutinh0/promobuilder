@@ -145,9 +145,16 @@ final readonly class SkillPackageReader
     private function skill(string $contents): SkillMarkdownData
     {
         try {
-            return $this->markdown->parse($contents);
+            $skill = $this->markdown->parse($contents);
         } catch (MalformedSkillMarkdown $exception) {
             throw InvalidSkillPackage::malformedSkillFile($exception->getMessage());
         }
+
+        // A catalog skill serves every kind of project; only the platform's own skills pick theirs.
+        if (array_key_exists('types', $skill->frontmatter)) {
+            throw InvalidSkillPackage::declaresTypes();
+        }
+
+        return $skill;
     }
 }

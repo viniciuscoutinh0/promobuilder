@@ -76,3 +76,12 @@ it('lets a viewer see the skills but not turn them on', function (): void {
 
     expect($project->agentSkills()->count())->toBe(0);
 });
+
+it('lists to a presentation only the platform skills of presentations', function (): void {
+    $project = Project::factory()->deck()->create();
+
+    Livewire::actingAs($project->owner)->test(Skills::class, ['project' => $project])
+        ->assertSee('deck-layouts')
+        ->assertSee('design-system')
+        ->assertDontSee('crud-page');
+});

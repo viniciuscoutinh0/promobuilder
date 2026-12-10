@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Data\Evals;
 
+use App\Enums\ProjectKind;
+use App\Enums\ProjectSection;
 use App\Exceptions\Evals\InvalidEvalCase;
 
 /**
@@ -25,6 +27,8 @@ final readonly class EvalCaseData
         public string $slug,
         public string $name,
         public array $prompts,
+        /** The kind of project the case creates (ADR 0014); an app when the case names none. */
+        public ProjectKind $kind,
         public array $datasets = [],
         public array $expectFiles = [],
         public array $expectContains = [],
@@ -60,17 +64,29 @@ final readonly class EvalCaseData
             throw InvalidEvalCase::for($slug, '"expect" must be a mapping.');
         }
 
+        $kind = ProjectKind::tryFrom(is_string($data['kind'] ?? null) ? $data['kind'] : '');
+        if (array_key_exists('kind', $data) && $kind === null) {
+            throw InvalidEvalCase::for($slug, '"kind" must be one of: '.implode(', ', array_column(ProjectKind::cases(), 'value')).'.');
+        }
+        $kind ??= ProjectKind::App;
+
+        $emails = ($data['emails'] ?? false) === true;
+        if ($emails && ! $kind->serves(ProjectSection::Emails)) {
+            throw InvalidEvalCase::for($slug, "\"emails\" is not available for a {$kind->value} project.");
+        }
+
         return new self(
             $slug,
             $name,
             $prompts,
+            $kind,
             self::texts($slug, 'datasets', $data['datasets'] ?? []),
             self::texts($slug, 'expect.files', $expect['files'] ?? []),
             self::texts($slug, 'expect.contains', $expect['contains'] ?? []),
             ($data['plan'] ?? false) === true,
             self::texts($slug, 'files', $data['files'] ?? []),
             self::texts($slug, 'skills', $data['skills'] ?? []),
-            ($data['emails'] ?? false) === true,
+            $emails,
             self::texts($slug, 'expect.config', $expect['config'] ?? []),
             self::patterns($slug, self::texts($slug, 'expect.absent', $expect['absent'] ?? [])),
         );

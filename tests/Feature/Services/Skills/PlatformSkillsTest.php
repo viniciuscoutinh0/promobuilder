@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectKind;
 use App\Exceptions\Skills\InvalidPlatformSkill;
 use App\Services\Skills\PlatformSkills;
 use Illuminate\Support\Facades\File;
@@ -29,17 +30,21 @@ it('lists every skill by name with its description', function (): void {
     ]);
 });
 
+it('lists to each kind of project only its skills, apps when a skill names no kind', function (): void {
+    skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
+    skill('deck-layouts', "---\nname: deck-layouts\ndescription: Slides.\ntypes: [deck]\n---\nBody\n");
+    skill('design-system', "---\nname: design-system\ndescription: Look.\ntypes: [app, deck]\n---\nBody\n");
+    $names = fn (ProjectKind $kind): array => array_map(fn ($skill) => $skill->name, app(PlatformSkills::class)->forKind($kind));
+
+    expect($names(ProjectKind::App))->toBe(['design-system', 'forms'])
+        ->and($names(ProjectKind::Deck))->toBe(['deck-layouts', 'design-system']);
+});
+
 it('returns the body of a skill without its frontmatter', function (): void {
     skill('forms', "---\nname: forms\ndescription: Build forms.\n---\n\n# Forms\nUse zod.\n");
 
-    expect(app(PlatformSkills::class)->body('forms'))->toBe("# Forms\nUse zod.");
+    expect(app(PlatformSkills::class)->all()[0]->body)->toBe("# Forms\nUse zod.");
 });
-
-it('returns null for a skill that does not exist', function (string $name): void {
-    skill('forms', "---\nname: forms\ndescription: Build forms.\n---\nBody\n");
-
-    expect(app(PlatformSkills::class)->body($name))->toBeNull();
-})->with(['missing', '']);
 
 it('rejects a skill file that is not well formed', function (string $contents): void {
     skill('forms', $contents);
@@ -51,6 +56,8 @@ it('rejects a skill file that is not well formed', function (string $contents): 
     'no description' => ["---\nname: forms\n---\nBody\n"],
     'empty body' => ["---\nname: forms\ndescription: x\n---\n\n"],
     'invalid yaml' => ["---\nname: [forms\n---\nBody\n"],
+    'unknown kind of project' => ["---\nname: forms\ndescription: x\ntypes: [planilha]\n---\nBody\n"],
+    'kinds not a list' => ["---\nname: forms\ndescription: x\ntypes: app\n---\nBody\n"],
 ]);
 
 it('ships only skills that parse, one per folder', function (): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Projects;
 
 use App\Actions\Versions\RecordVersion;
+use App\Enums\ProjectKind;
 use App\Enums\VersionSource;
 use App\Models\Project;
 use App\Models\User;
@@ -20,13 +21,14 @@ final readonly class CreateProject
 
     private const int MAX_SLUG_BASE = 50;
 
-    public function handle(User $owner, string $name): Project
+    public function handle(User $owner, string $name, ProjectKind $kind): Project
     {
         $project = Project::query()->create([
             'public_id' => Str::lower((string) Str::ulid()),
             'owner_id' => $owner->id,
             'name' => $name,
             'slug' => $this->uniqueSlug($name),
+            'kind' => $kind,
             'template_version' => Project::CHECKED_TEMPLATE_VERSION,
         ]);
 

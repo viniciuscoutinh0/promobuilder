@@ -9,9 +9,13 @@ namespace App\Data\Skills;
  */
 final readonly class SkillMarkdownData
 {
+    /**
+     * @param  array<array-key, mixed>  $frontmatter  every field of the frontmatter, name and description included
+     */
     public function __construct(
         public string $name,
         public string $description,
         public string $body,
+        public array $frontmatter = [],
     ) {}
 }

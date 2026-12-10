@@ -6,10 +6,10 @@ namespace App\Ai\Tools;
 
 use App\Ai\Skills\CatalogSkillPrompt;
 use App\Ai\Tools\Concerns\MapsToolErrors;
+use App\Data\Skills\SkillMarkdownData;
 use App\Exceptions\Agent\ToolFailed;
 use App\Models\AgentSkill;
 use App\Models\AgentSkillReference;
-use App\Services\Skills\PlatformSkills;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Collection;
 use Laravel\Ai\Tools\Request;
@@ -25,10 +25,11 @@ final readonly class LoadSkill implements AgentTool
     public const string NAME = 'load_skill';
 
     /**
+     * @param  list<SkillMarkdownData>  $platform  Platform skills this run may load.
      * @param  Collection<int, AgentSkill>  $catalog  Catalog skills this run may load, queried withReferencePaths().
      */
     public function __construct(
-        private PlatformSkills $skills,
+        private array $platform,
         private Collection $catalog,
     ) {}
 
@@ -52,10 +53,10 @@ final readonly class LoadSkill implements AgentTool
         $name = (string) $request['name'];
         $reference = trim((string) ($request['reference'] ?? ''));
         // Platform skills win a name clash: a catalog name is checked against them only when it is saved.
-        $body = $this->skills->body($name);
-
-        if ($body !== null) {
-            return $reference === '' ? $body : throw ToolFailed::because("the skill \"{$name}\" has no references.");
+        foreach ($this->platform as $platform) {
+            if ($platform->name === $name) {
+                return $reference === '' ? $platform->body : throw ToolFailed::because("the skill \"{$name}\" has no references.");
+            }
         }
 
         $skill = $this->catalog->firstWhere('name', $name);
@@ -91,7 +92,7 @@ final readonly class LoadSkill implements AgentTool
     private function available(): string
     {
         return implode(', ', [
-            ...$this->skills->names(),
+            ...array_map(fn (SkillMarkdownData $skill): string => $skill->name, $this->platform),
             ...$this->catalog->pluck('name')->all(),
         ]);
     }

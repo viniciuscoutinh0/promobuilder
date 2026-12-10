@@ -11,6 +11,7 @@ use App\Actions\Nakanos\EnsureNakanos;
 use App\Actions\Skills\ResolveMessageSkills;
 use App\Data\Chat\ChatRequestData;
 use App\Data\Projects\StartedProjectData;
+use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Models\Project;
 use App\Models\User;
@@ -38,13 +39,13 @@ final readonly class StartProjectFromPrompt
      *
      * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
      */
-    public function handle(User $owner, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
+    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
     {
         $this->ensureNakanos->handle($owner);
         // Checked before anything is created, so a refused skill leaves no empty project behind.
         $skills = $this->resolveSkills->handle($owner, $skills);
 
-        $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt));
+        $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt), $kind);
         $stored = $this->storeUploads->handle($project, $owner, $uploads);
 
         // The first request runs right away and must see the text of its attachments; the queued

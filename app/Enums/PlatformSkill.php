@@ -16,6 +16,8 @@ enum PlatformSkill: string
     case SqliteData = 'sqlite-data';
     case CompanyDatasets = 'company-datasets';
     case Permissions = 'permissions';
+    case DeckLayouts = 'deck-layouts';
+    case DeckData = 'deck-data';
 
     /** Listed only while the project's emails are on (ADR 0012). */
     case Email = 'email';

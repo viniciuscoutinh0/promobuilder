@@ -33,9 +33,19 @@ enum ProjectRole: string
         return array_map(fn (self $role): string => $role->value, self::shareable());
     }
 
+    /**
+     * The roles that chat, edit the code and publish.
+     *
+     * @return list<self>
+     */
+    public static function editing(): array
+    {
+        return [self::Owner, self::Editor];
+    }
+
     public function canEdit(): bool
     {
-        return $this !== self::Viewer;
+        return in_array($this, self::editing(), true);
     }
 
     public function label(): string
