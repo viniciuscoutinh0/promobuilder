@@ -39,17 +39,4 @@ enum ProjectSection: string
             self::Schedules => 'calendar-days',
         };
     }
-
-    /**
-     * Whether the section exists for a kind of project: a presentation sends no emails and has no
-     * app roles (docs/design.md, "Modo apresentação").
-     */
-    public function serves(ProjectKind $kind): bool
-    {
-        return match ($this) {
-            self::Emails, self::Roles => $kind === ProjectKind::App,
-            self::Schedules => $kind === ProjectKind::Deck,
-            default => true,
-        };
-    }
 }

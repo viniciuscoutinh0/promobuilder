@@ -1,7 +1,6 @@
-// The company data a presentation's code names (pb.api.query("x") and pb.api.dataset("x")), read
-// from an exported commit for the platform, which fails the build when the project may not use one
-// of them (docs/design.md, "Modo apresentação"). The gateway refuses them anyway; the build says so
-// before anyone presents the deck.
+// The company data a project's code names (pb.api.query("x") and pb.api.dataset("x")), read from an
+// exported commit for the platform, which decides by the kind of project whether the build fails
+// on one the project may not use (docs/design.md, "Modo apresentação").
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -16,20 +15,19 @@ const MAX_FILE_BYTES = 1_000_000;
 
 async function sourceFiles(dir, found = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    // Never follow a committed symlink.
     if (entry.isSymbolicLink()) continue;
     const full = path.join(dir, entry.name);
+    if (found.length >= MAX_FILES) break;
     if (entry.isDirectory()) await sourceFiles(full, found);
     else if (entry.isFile() && SOURCE.test(entry.name)) found.push(full);
-    if (found.length > MAX_FILES) break;
   }
   return found;
 }
 
-// {queries: [names], datasets: [names]}, sorted and without repeats. `skip` lists files relative to
-// the project that are not the project's own code (the SDK, whose comments show example names).
-export async function readDataSources(directory, skip = []) {
-  const skipped = new Set(skip.map((file) => path.join(directory, file)));
+// {queries: [names], datasets: [names]}, sorted and without repeats. Files for which
+// isPlatform(path relative to the project) holds are not the project's own code (the SDK, whose
+// comments show example names).
+export async function readDataSources(directory, isPlatform) {
   const sources = { query: new Set(), dataset: new Set() };
   const src = path.join(directory, "src");
   try {
@@ -37,8 +35,8 @@ export async function readDataSources(directory, skip = []) {
   } catch {
     return { queries: [], datasets: [] };
   }
-  for (const file of (await sourceFiles(src)).slice(0, MAX_FILES)) {
-    if (skipped.has(file) || (await lstat(file)).size > MAX_FILE_BYTES) continue;
+  for (const file of await sourceFiles(src)) {
+    if (isPlatform(path.relative(directory, file)) || (await lstat(file)).size > MAX_FILE_BYTES) continue;
     const code = (await readFile(file, "utf8")).replace(COMMENTS, "$1");
     for (const match of code.matchAll(CALL)) sources[match[1]].add(match[3]);
   }

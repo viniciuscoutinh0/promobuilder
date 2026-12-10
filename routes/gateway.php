@@ -8,13 +8,15 @@ use App\Http\Controllers\Apps\AppRoleController;
 use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
+use App\Http\Middleware\RefuseExportToken;
 use App\Services\AppData\AppSchemaRules;
 use Illuminate\Support\Facades\Route;
 
 // Gateway of the generated apps (SDK in src/lib/promobuilder.ts of the template), loaded under
-// /_api of the preview host and of the published app host.
+// /_api of the preview host and of the published app host. The routes the exporter reads a
+// published deck's data through (ADR 0016) drop RefuseExportToken; every other one refuses it.
 
-Route::get('/me', MeController::class)->name('me');
+Route::get('/me', MeController::class)->withoutMiddleware(RefuseExportToken::class)->name('me');
 
 // The app's roles and who holds them (ADR 0013).
 Route::prefix('roles')->name('roles.')->group(function (): void {
@@ -26,9 +28,11 @@ Route::prefix('roles')->name('roles.')->group(function (): void {
 
 Route::get('/datasets/{dataset}', [HouseDataController::class, 'dataset'])
     ->where('dataset', GrantableKind::NAME)
+    ->withoutMiddleware(RefuseExportToken::class)
     ->name('datasets.list');
 Route::post('/queries/{query}', [HouseDataController::class, 'query'])
     ->where('query', GrantableKind::NAME)
+    ->withoutMiddleware(RefuseExportToken::class)
     ->name('queries.run');
 
 // The app's emails, from the templates its version froze (ADR 0012).
@@ -39,15 +43,16 @@ Route::get('/emails/{email}', [AppEmailController::class, 'status'])->where('ema
 Route::prefix('db')->name('db.')->group(function (): void {
     Route::post('/queries/{query}', [TableController::class, 'query'])
         ->where('query', AppSchemaRules::NAME)
+        ->withoutMiddleware(RefuseExportToken::class)
         ->name('queries.run');
 
     Route::prefix('tables/{table}')
         ->where(['table' => AppSchemaRules::NAME, 'id' => '[1-9][0-9]{0,17}'])
         ->name('tables.')
         ->group(function (): void {
-            Route::get('/', [TableController::class, 'index'])->name('index');
+            Route::get('/', [TableController::class, 'index'])->withoutMiddleware(RefuseExportToken::class)->name('index');
             Route::post('/', [TableController::class, 'store'])->name('store');
-            Route::get('/{id}', [TableController::class, 'show'])->name('show');
+            Route::get('/{id}', [TableController::class, 'show'])->withoutMiddleware(RefuseExportToken::class)->name('show');
             Route::patch('/{id}', [TableController::class, 'update'])->name('update');
             Route::delete('/{id}', [TableController::class, 'destroy'])->name('destroy');
         });

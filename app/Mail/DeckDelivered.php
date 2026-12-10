@@ -7,7 +7,6 @@ namespace App\Mail;
 use App\Enums\DeckExportFormat;
 use App\Mail\Concerns\EscapesMarkdown;
 use App\Models\DeckSchedule;
-use App\Services\Decks\DeckScheduleClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Mail\Attachment;
 use Illuminate\Mail\Mailable;
@@ -23,7 +22,7 @@ final class DeckDelivered extends Mailable
     use EscapesMarkdown;
 
     /**
-     * @param  array<string, string>  $files  format => contents
+     * @param  list<array{format: DeckExportFormat, contents: string}>  $files
      */
     public function __construct(public DeckSchedule $schedule, public array $files, public CarbonImmutable $sentAt) {}
 
@@ -35,13 +34,14 @@ final class DeckDelivered extends Mailable
     public function content(): Content
     {
         $project = $this->schedule->project;
+        $ownerName = (string) $this->schedule->owner?->name;
 
         return new Content(markdown: 'mail.decks.delivered', text: 'mail.decks.delivered-text', with: [
             'url' => route('apps.open', ['project' => $project->slug]),
             'projectName' => $project->name,
             'markdownProjectName' => self::plain($project->name),
-            'ownerName' => (string) $this->schedule->owner?->name,
-            'markdownOwnerName' => self::plain((string) $this->schedule->owner?->name),
+            'ownerName' => $ownerName,
+            'markdownOwnerName' => self::plain($ownerName),
             'date' => $this->date(),
         ]);
     }
@@ -51,18 +51,15 @@ final class DeckDelivered extends Mailable
      */
     public function attachments(): array
     {
-        $name = trim((string) preg_replace('/[\x00-\x1f\x7f\s]+/', ' ', str_replace(['/', '\\', '"'], ' ', $this->schedule->project->name))) ?: 'apresentacao';
-
-        return array_values(array_map(
-            fn (string $format, string $contents): Attachment => Attachment::fromData(fn (): string => $contents, "{$name}.{$format}")
-                ->withMime(DeckExportFormat::from($format)->mimeType()),
-            array_keys($this->files),
+        return array_map(
+            fn (array $file): Attachment => Attachment::fromData(fn (): string => $file['contents'], $this->schedule->project->deckFileName($file['format']))
+                ->withMime($file['format']->mimeType()),
             $this->files,
-        ));
+        );
     }
 
     private function date(): string
     {
-        return $this->sentAt->setTimezone(DeckScheduleClock::TIMEZONE)->format('d/m/Y');
+        return $this->sentAt->setTimezone(DeckSchedule::TIMEZONE)->format('d/m/Y');
     }
 }

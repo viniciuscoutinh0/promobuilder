@@ -5,29 +5,32 @@ declare(strict_types=1);
 namespace App\Actions\Decks;
 
 use App\Enums\DeckDeliveryStatus;
+use App\Enums\DeckExportFormat;
 use App\Exceptions\Decks\DeliveryFailed;
 use App\Exceptions\Exports\ExportFailed;
 use App\Mail\DeckDelivered;
 use App\Models\DeckDelivery;
-use App\Queries\Decks\DeckAudienceQuery;
+use App\Models\User;
+use App\Models\Version;
+use App\Queries\Apps\AppAudienceQuery;
 use App\Services\Exports\ExporterClient;
 use Illuminate\Support\Facades\Mail;
-use Throwable;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * One delivery of a deck schedule (ADR 0017): the published version, exported once per format
- * with the access of the schedule's owner, sent to every recipient who still opens the deck.
+ * One try of a deck delivery (ADR 0017): the published version, exported once per format with the
+ * access of the schedule's owner, sent to every recipient who still opens the deck and did not get
+ * it on an earlier try.
  */
 final readonly class DeliverDeck
 {
     public function __construct(
         private ExporterClient $exporter,
-        private DeckAudienceQuery $audience,
+        private AppAudienceQuery $audience,
     ) {}
 
     /**
      * @throws DeliveryFailed
-     * @throws ExportFailed
      */
     public function handle(DeckDelivery $delivery): void
     {
@@ -40,8 +43,8 @@ final readonly class DeliverDeck
             throw DeliveryFailed::notPublished();
         }
 
-        // The owner answers for what is sent: they must still open the deck and still manage it.
-        if ($owner === null || ! $owner->can('openApp', $project) || ! $owner->can('manageDeckSchedules', $project)) {
+        // The owner answers for what is sent. Who manages the schedules also opens the deck.
+        if ($owner === null || ! $owner->can('manageDeckSchedules', $project)) {
             throw DeliveryFailed::ownerLostAccess($owner?->name);
         }
 
@@ -52,33 +55,49 @@ final readonly class DeliverDeck
         }
 
         $sent = $delivery->sent_to ?? [];
-        $pending = $recipients->reject(fn ($recipient): bool => in_array($recipient->id, $sent, true));
+        $pending = $recipients->reject(fn (User $recipient): bool => in_array($recipient->id, $sent, true));
 
-        $files = [];
-        foreach ($schedule->exportFormats() as $format) {
-            $files[$format->value] = $this->exporter->export($version, $owner, $format);
-        }
+        if ($pending->isNotEmpty()) {
+            $files = $this->export($version, $owner, $schedule->formats->all());
+            $delivery->update(['version_id' => $version->id]);
 
-        $delivery->update(['version_id' => $version->id]);
-
-        try {
             foreach ($pending as $recipient) {
                 // One mail each: no recipient sees the others.
-                Mail::to($recipient)->send(new DeckDelivered($schedule, $files, now()->toImmutable()));
+                $this->send($recipient, new DeckDelivered($schedule, $files, now()->toImmutable()));
                 $sent[] = $recipient->id;
-                $delivery->update(['sent_to' => $sent, 'recipients' => count($sent)]);
+                $delivery->update(['sent_to' => $sent]);
             }
-        } catch (Throwable $exception) {
-            report($exception);
-
-            throw DeliveryFailed::mailFailed();
         }
 
-        $delivery->update([
-            'status' => DeckDeliveryStatus::Sent,
-            'recipients' => count($sent),
-            'delivered_at' => now(),
-            'failure' => null,
-        ]);
+        $delivery->update(['status' => DeckDeliveryStatus::Sent, 'delivered_at' => now(), 'failure' => null]);
+    }
+
+    /**
+     * @param  list<DeckExportFormat>  $formats
+     * @return list<array{format: DeckExportFormat, contents: string}>
+     *
+     * @throws DeliveryFailed
+     */
+    private function export(Version $version, User $owner, array $formats): array
+    {
+        try {
+            return array_map(fn (DeckExportFormat $format): array => ['format' => $format, 'contents' => $this->exporter->export($version, $owner, $format)], $formats);
+        } catch (ExportFailed $exception) {
+            throw DeliveryFailed::exportFailed($exception);
+        }
+    }
+
+    /**
+     * @throws DeliveryFailed
+     */
+    private function send(User $recipient, DeckDelivered $mail): void
+    {
+        try {
+            Mail::to($recipient)->send($mail);
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            throw DeliveryFailed::mailFailed($exception);
+        }
     }
 }

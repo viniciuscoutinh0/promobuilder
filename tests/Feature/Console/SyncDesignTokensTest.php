@@ -2,25 +2,24 @@
 
 declare(strict_types=1);
 
+use App\Enums\ProjectKind;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
     $this->root = temporaryDirectory('promobuilder-tokens-');
     File::ensureDirectoryExists($this->root.'/template/src');
-    File::ensureDirectoryExists($this->root.'/deck/src');
     File::put($this->root.'/tokens.json', json_encode([
         'name' => 'Promofarma',
         'color' => ['themes' => [['id' => 'claro']], 'tokens' => [['name' => 'marca', 'value' => '#E3001B']]],
     ]));
-    config()->set('promobuilder.templates', ['app' => $this->root.'/template', 'deck' => $this->root.'/deck']);
+    config()->set('promobuilder.templates.app', $this->root.'/template');
     config()->set('promobuilder.design_tokens.snapshot_path', $this->root.'/tokens.json');
 });
 
-it('writes the CSS of every template from the snapshot', function (): void {
+it('writes the CSS of the template from the snapshot', function (): void {
     $this->artisan('promobuilder:sync-design-tokens')->assertSuccessful();
 
-    expect(File::get($this->root.'/template/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;')
-        ->and(File::get($this->root.'/deck/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;');
+    expect(File::get($this->root.'/template/src/design-tokens.css'))->toContain('--pf-marca: #E3001B;');
 });
 
 it('only checks with --check, failing while the CSS is out of date', function (): void {
@@ -40,10 +39,20 @@ it('fails with the reason when the snapshot is invalid', function (): void {
 });
 
 it('keeps the template CSS in sync with the shipped snapshot', function (): void {
-    config()->set('promobuilder.templates', ['app' => resource_path('project-template'), 'deck' => resource_path('deck-template')]);
+    config()->set('promobuilder.templates.app', resource_path('project-template'));
     config()->set('promobuilder.design_tokens.snapshot_path', resource_path('design-tokens/tokens.json'));
 
     $this->artisan('promobuilder:sync-design-tokens --check')->assertSuccessful();
+});
+
+it('writes the token CSS every kind sharing the app stylesheet uses', function (): void {
+    $sharing = array_filter(ProjectKind::cases(), fn (ProjectKind $kind): bool => in_array('src/index.css', $kind->sharedTemplateFiles(), true));
+
+    expect($sharing)->not->toBeEmpty();
+
+    foreach ($sharing as $kind) {
+        expect($kind->sharedTemplateFiles())->toContain(config('promobuilder.design_tokens.css_file'));
+    }
 });
 
 it('loads the first font of every family of the shipped snapshot in the template', function (string $template): void {

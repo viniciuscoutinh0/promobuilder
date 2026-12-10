@@ -141,7 +141,7 @@ final readonly class RunEvalCase
             seconds: round(microtime(true) - $started, 1),
             error: $error,
             styleViolations: count($this->styleViolations->handle($project)),
-            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project)),
+            testFiles: AppCodePaths::countTests($this->workspace->listFiles($project), $project->kind),
             finalChecksOk: $this->finalChecks($project, $this->workspace->head($project)),
             testTampering: $this->testTampering->handle($project),
             rounds: $interview['rounds'],
@@ -223,7 +223,7 @@ final readonly class RunEvalCase
     private function finalChecks(Project $project, string $sha): ?bool
     {
         try {
-            return $this->builder->check($project->public_id, $sha, $project->kind)->passed;
+            return $this->builder->check($project, $sha)->passed;
         } catch (BuilderException) {
             return null;
         }

@@ -20,16 +20,6 @@ final readonly class ProjectSpec
      */
     public const string ASSUMED_DECISIONS = 'Decisões assumidas';
 
-    /**
-     * The sections the planning skill asks for (resources/agent-skills/planning/SKILL.md), in order.
-     */
-    public const array SECTIONS = ['Objetivo', 'Quem usa e acesso', 'Telas e fluxos', 'Dados', 'Regras de negócio', 'Fora do escopo', self::ASSUMED_DECISIONS];
-
-    /**
-     * The sections of a presentation's SPEC.md, its outline (roteiro) of slides (ADR 0015).
-     */
-    public const array DECK_SECTIONS = ['Objetivo', 'Público e reunião', 'Roteiro', 'Dados', 'Fora do escopo', self::ASSUMED_DECISIONS];
-
     public function __construct(private ProjectWorkspace $workspace) {}
 
     public function read(Project $project): ?string
@@ -40,9 +30,9 @@ final readonly class ProjectSpec
     /**
      * Whether the spec has every section of its kind of project as a level-2 heading.
      */
-    public function hasEverySection(string $spec, ProjectKind $kind = ProjectKind::App): bool
+    public function hasEverySection(string $spec, ProjectKind $kind): bool
     {
-        foreach ($kind === ProjectKind::Deck ? self::DECK_SECTIONS : self::SECTIONS as $section) {
+        foreach ($kind->specSections() as $section) {
             if (preg_match('/^## '.preg_quote($section, '/').'\s*$/mu', $spec) !== 1) {
                 return false;
             }

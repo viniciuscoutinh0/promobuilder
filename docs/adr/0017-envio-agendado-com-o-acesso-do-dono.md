@@ -11,7 +11,7 @@ Um agendamento manda o deck exportado por e-mail para várias pessoas. Os dados 
 - Cada entrega gera um arquivo só, com o acesso do dono do agendamento, e todos os destinatários recebem o mesmo arquivo.
 - Só pode ser destinatário quem já tem acesso ao deck publicado, e a tela de agendamento avisa que todos recebem os dados como o dono os vê.
 - O deck não tem tabelas `per-user`, então o conteúdo depende só dos papéis e escopos do dono.
-- Sempre a versão publicada. Uma falha tenta de novo uma vez depois de 10 minutos; se falhar outra vez, ninguém recebe, o dono é avisado e o histórico marca a falha.
+- Sempre a versão publicada. Uma falha que pode passar tenta de novo uma vez depois de 10 minutos; se falhar outra vez, ou se não passa com o tempo, quem ainda não recebeu não recebe, o dono é avisado e o histórico marca a falha.
 
 ## Consequências
 

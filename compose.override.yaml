@@ -28,7 +28,7 @@ services:
   builder_export_worker:
     <<: *dev-code
     pull_policy: never
-    command: php artisan queue:listen redis --queue=exports --sleep=1 --tries=1 --timeout=150
+    command: php artisan queue:listen redis --queue=exports,deliveries --sleep=1 --tries=1 --timeout=150
 
   builder_reverb:
     <<: *dev-code

@@ -14,8 +14,8 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Makes the file of one deck export (ADR 0016). One try within 120 s: a person waits on the screen,
- * and asking again starts a new export.
+ * Makes the file of one deck export (ADR 0016). One try: a person waits on the screen, and asking
+ * again starts a new export.
  */
 final class ExportDeckJob implements ShouldQueue
 {
@@ -23,30 +23,41 @@ final class ExportDeckJob implements ShouldQueue
 
     public const string QUEUE = 'exports';
 
+    /** The exporter's call and a little to store the file. */
+    public const int TIMEOUT_SECONDS = ExporterClient::TIMEOUT_SECONDS + 10;
+
     public int $tries = 1;
 
-    public int $timeout = 120;
+    public int $timeout = self::TIMEOUT_SECONDS;
 
     public bool $failOnTimeout = true;
 
     public function __construct(public readonly string $exportId)
     {
-        // Their own queue and worker: an export never waits behind an agent's long answer.
+        // Its own queue and worker: an export never waits behind an agent's long answer.
         $this->onQueue(self::QUEUE);
     }
 
     public function handle(DeckExports $exports, ExporterClient $exporter): void
     {
         $export = $exports->find($this->exportId);
-        $version = $export === null ? null : Version::query()->find($export->versionId);
-        $user = $export === null ? null : User::query()->find($export->userId);
 
-        if ($export === null) {
+        // Gone, or already given up on: the page stopped waiting.
+        if ($export === null || $export->status->isFinal()) {
             return;
         }
 
-        if ($version === null || $user === null) {
-            $exports->failed($export, 'A versão publicada mudou. Recarregue a apresentação e tente de novo.');
+        $version = Version::query()->find($export->versionId);
+        $user = User::query()->find($export->userId);
+
+        if ($version === null) {
+            $exports->failed($export, ExportFailed::versionGone());
+
+            return;
+        }
+
+        if ($user === null) {
+            $exports->failed($export, ExportFailed::userGone());
 
             return;
         }
@@ -56,21 +67,23 @@ final class ExportDeckJob implements ShouldQueue
         try {
             $exports->done($export, $exporter->export($version, $user, $export->format));
         } catch (ExportFailed $exception) {
-            $exports->failed($export, $exception->getMessage());
+            $exports->failed($export, $exception);
         } catch (Throwable $exception) {
             report($exception);
-            $exports->failed($export, ExportFailed::unexpected()->getMessage());
+            $exports->failed($export, ExportFailed::unexpected());
         }
     }
 
+    /**
+     * Past the time limit the worker kills handle() before it records anything.
+     */
     public function failed(?Throwable $exception): void
     {
         $exports = app(DeckExports::class);
         $export = $exports->find($this->exportId);
 
-        // Only the time limit gets here: every other failure is caught in handle().
         if ($export !== null && ! $export->status->isFinal()) {
-            $exports->failed($export, ExportFailed::tookTooLong()->getMessage());
+            $exports->failed($export, ExportFailed::tookTooLong());
         }
     }
 }

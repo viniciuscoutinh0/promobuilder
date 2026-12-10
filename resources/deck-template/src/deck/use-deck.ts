@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { formatDataDate } from "@/deck/format"
-import { clamp, hashOf, slideFromHash, SYNC_CHANNEL, type SyncMessage } from "@/deck/navigation"
+import { clamp, hashOf, keyAction, ownsInput, slideFromHash, SYNC_CHANNEL, type KeyAction, type SyncMessage } from "@/deck/navigation"
 import { resolveSlides } from "@/deck/resolve"
 import type { Deck, ResolvedSlide } from "@/deck/types"
 
@@ -65,4 +65,22 @@ export function useSlidePosition(count: number) {
   }, [count, goTo, show])
 
   return { index, goTo }
+}
+
+/**
+ * The deck's keys: the action of each key goes to onAction, unless a modifier is held or the key
+ * belongs to the element it was pressed on. onAction returns false for an action it does not take,
+ * and the key then keeps its default.
+ */
+export function useDeckKeys(onAction: (action: NonNullable<KeyAction>, key: string) => boolean) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (ownsInput(event.target, event.key)) return
+      const action = keyAction(event.key)
+      if (action !== null && onAction(action, event.key)) event.preventDefault()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onAction])
 }

@@ -18,7 +18,7 @@ final class SyncDesignTokens extends Command
     protected $signature = 'promobuilder:sync-design-tokens
         {--check : Only check that the template CSS matches the snapshot}';
 
-    protected $description = 'Generate the design token CSS of every project template from the Promofarma tokens snapshot';
+    protected $description = 'Generate the design token CSS of the project template from the Promofarma tokens snapshot';
 
     public function handle(GenerateDesignTokensCss $generate): int
     {
@@ -32,19 +32,12 @@ final class SyncDesignTokens extends Command
             return self::FAILURE;
         }
 
-        // Every kind of project gets the same design system (ADR 0014).
-        $targets = array_map(
-            fn (ProjectKind $kind): string => rtrim($kind->templatePath(), '/').'/'.config('promobuilder.design_tokens.css_file'),
-            ProjectKind::cases(),
-        );
+        $target = rtrim(ProjectKind::sharedTemplatePath(), '/').'/'.config('promobuilder.design_tokens.css_file');
 
         if ($this->option('check')) {
-            $stale = array_filter($targets, fn (string $target): bool => (File::exists($target) ? File::get($target) : null) !== $css);
-            foreach ($stale as $target) {
+            if ((File::exists($target) ? File::get($target) : null) !== $css) {
                 $this->components->error("{$target} está desatualizado. Rode php artisan promobuilder:sync-design-tokens.");
-            }
 
-            if ($stale !== []) {
                 return self::FAILURE;
             }
 
@@ -53,10 +46,8 @@ final class SyncDesignTokens extends Command
             return self::SUCCESS;
         }
 
-        foreach ($targets as $target) {
-            File::put($target, $css);
-            $this->components->info("Gerado {$target}.");
-        }
+        File::put($target, $css);
+        $this->components->info("Gerado {$target}.");
 
         return self::SUCCESS;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Concerns;
 
 use App\Actions\Skills\ResolveMessageSkills;
+use App\Enums\ProjectKind;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Models\AgentSkill;
@@ -30,7 +31,7 @@ trait TagsSkills
     #[Computed]
     public function skillPicker(): array
     {
-        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->skillPickerProject());
+        return app(SkillPickerQuery::class)->handle(Auth::user(), $this->skillPickerKind(), $this->skillPickerProject());
     }
 
     /**
@@ -76,6 +77,11 @@ trait TagsSkills
      * The project whose active skills the picker marks, or null before there is one.
      */
     abstract private function skillPickerProject(): ?Project;
+
+    /**
+     * The kind of project whose platform skills the picker lists.
+     */
+    abstract private function skillPickerKind(): ProjectKind;
 
     /**
      * A tagged skill was turned off or restricted after it was picked: drop the tags and say so.

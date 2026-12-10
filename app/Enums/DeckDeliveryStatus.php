@@ -7,10 +7,25 @@ namespace App\Enums;
 enum DeckDeliveryStatus: string
 {
     case Pending = 'pending';
-    /** Failed once: tries again after DeliverDeckJob::RETRY_MINUTES. */
+    /** Failed once and waits for its second try. */
     case Retrying = 'retrying';
     case Sent = 'sent';
     case Failed = 'failed';
+
+    /**
+     * On its way: a schedule has at most one delivery in these.
+     *
+     * @return list<self>
+     */
+    public static function inFlight(): array
+    {
+        return [self::Pending, self::Retrying];
+    }
+
+    public function isFinal(): bool
+    {
+        return ! in_array($this, self::inFlight(), true);
+    }
 
     public function label(): string
     {

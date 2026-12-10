@@ -6,7 +6,7 @@ types: [deck]
 
 # Slides and layouts
 
-A presentation is data: `src/deck.ts` lists the slides, and the platform's layouts draw them in 16:9 with the Promofarma design, the footer (logo, data date, slide number), the presenter, the overview and the presenter window. You write only `src/deck.ts`, the data loaders in `src/data/` and their tests. Never edit `src/deck/*`, `src/App.tsx` or `src/main.tsx`, and never create pages or routes: they are the platform's.
+A presentation is data: `src/deck.ts` lists the slides, and the platform's layouts draw them in 16:9 with the Promofarma design, the footer (logo, data date, slide number), the presenter, the overview and the presenter window. You write only `src/deck.ts`, the data loaders in `src/data/` and their tests. Never edit `src/deck/*`, `src/App.tsx`, `src/main.tsx`, `src/lib/theme.ts`, `src/index.css` or `src/design-tokens.css`, and never create pages or routes: they are the platform's.
 
 ## The file
 ```ts

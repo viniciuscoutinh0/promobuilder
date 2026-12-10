@@ -43,7 +43,7 @@ final readonly class UnmetEvalExpectationsQuery
 
         $source = implode("\n", array_map(
             fn (string $file): string => $this->workspace->readFile($project, $file),
-            array_values(array_filter($files, AppCodePaths::isAgentOwned(...))),
+            array_values(array_filter($files, fn (string $file): bool => AppCodePaths::isAgentOwned($file, $project->kind))),
         ));
 
         foreach ($case->expectContains as $text) {

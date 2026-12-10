@@ -9,6 +9,7 @@ use App\Exceptions\Exports\ExportFailed;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\Auth\ExportTokens;
+use App\Services\Decks\DeckContract;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -20,8 +21,14 @@ final readonly class ExporterClient
     /** nginx's internal export port of the apps server: the export token counts only there. */
     public const int NGINX_EXPORT_PORT = 8081;
 
-    /** Under the job's 120 s, so a slow export ends as a clear failure. */
-    private const int TIMEOUT_SECONDS = 110;
+    /**
+     * The longest one export takes, from the request to the file. The export and delivery jobs,
+     * the export token and the user's message derive from it.
+     */
+    public const int TIMEOUT_SECONDS = 110;
+
+    /** The exporter stops this much earlier, so its "timeout" answer arrives before the connection is cut. */
+    private const int EXPORTER_MARGIN_SECONDS = 10;
 
     public function __construct(private ExportTokens $tokens) {}
 
@@ -32,8 +39,7 @@ final readonly class ExporterClient
      */
     public function export(Version $version, User $user, DeckExportFormat $format): string
     {
-        $project = $version->project;
-        $url = "http://{$project->slug}.".config('promobuilder.apps_domain').':'.self::NGINX_EXPORT_PORT.'/?exportar';
+        $url = "http://{$version->project->slug}.".config('promobuilder.apps_domain').':'.self::NGINX_EXPORT_PORT.'/?'.DeckContract::exportQuery();
 
         try {
             $response = Http::withToken((string) config('services.exporter.token'))
@@ -42,23 +48,24 @@ final readonly class ExporterClient
                     'url' => $url,
                     'token' => $this->tokens->issue($version, $user),
                     'format' => $format->value,
+                    'timeoutMs' => (self::TIMEOUT_SECONDS - self::EXPORTER_MARGIN_SECONDS) * 1000,
                 ]);
         } catch (ConnectionException $exception) {
-            throw str_contains($exception->getMessage(), 'timed out') ? ExportFailed::tookTooLong() : ExportFailed::unavailable($exception);
+            throw ExportFailed::unavailable($exception);
         }
 
-        if ($response->status() === 504) {
-            throw ExportFailed::tookTooLong();
+        if ($response->successful()) {
+            return $response->body();
         }
 
-        if ($response->status() === 422) {
-            throw ExportFailed::refused((string) ($response->json('error') ?? 'o deck publicado não abriu.'));
-        }
+        $errors = DeckContract::exportErrors();
 
-        if (! $response->successful()) {
-            throw ExportFailed::unavailable();
-        }
-
-        return $response->body();
+        // Any other code is the platform's or the exporter's fault.
+        throw match ($response->json('error')) {
+            $errors['timeout'] => ExportFailed::tookTooLong(),
+            $errors['deckUnavailable'] => ExportFailed::deckDidNotOpen(),
+            $errors['unsupportedDeck'] => ExportFailed::unsupportedDeck(),
+            default => ExportFailed::unexpected(),
+        };
     }
 }

@@ -7,6 +7,7 @@ use App\Actions\Visual\ApplyVisualEdit;
 use App\Data\Visual\VisualTargetData;
 use App\Enums\BuildStatus;
 use App\Enums\MessageStatus;
+use App\Enums\ProjectKind;
 use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Exceptions\Visual\PreviewOutdated;
@@ -25,7 +26,7 @@ beforeEach(function (): void {
     $this->project = projectFromTemplate();
     $this->project->currentVersion->update(['build_status' => BuildStatus::Succeeded]);
     $this->workspace = app(ProjectWorkspace::class);
-    $this->target = VisualTargetData::fromSrc('src/pages/Index.tsx:5:6');
+    $this->target = VisualTargetData::fromSrc('src/pages/Index.tsx:5:6', ProjectKind::App);
 });
 
 it('saves the edit as a visual version and rebuilds', function (): void {
@@ -84,4 +85,16 @@ it('refuses an element picked from an older version', function (): void {
     expect(fn () => app(ApplyVisualEdit::class)->handle($this->project->refresh(), $this->project->owner, $this->target, $picked, 'x', null))
         ->toThrow(PreviewOutdated::class);
     Http::assertNothingSent();
+});
+
+it('edits a text of a deck slide in src/deck.ts as a visual version', function (): void {
+    $this->workspace->writeFile($this->project, 'src/deck.ts', "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Antes\" }] })\n");
+    Http::fake(['builder.test/visual/apply' => Http::response(['ok' => true, 'source' => "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Depois\" }] })\n"])]);
+
+    $version = app(ApplyVisualEdit::class)->handle($this->project, $this->project->owner, VisualTargetData::fromSrc('src/deck.ts#slides.0.title', ProjectKind::Deck), $this->project->current_version_id, 'Depois', null);
+
+    expect($version->source)->toBe(VersionSource::Visual)
+        ->and($this->workspace->readFile($this->project, 'src/deck.ts'))->toContain('"Depois"')
+        ->and($this->project->owner->refresh()->nakanoTransactions()->count())->toBe(0);
+    Http::assertSent(fn (Request $request): bool => $request['field'] === 'slides.0.title' && $request['text'] === 'Depois' && ! isset($request['line']));
 });

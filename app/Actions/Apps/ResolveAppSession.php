@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Apps;
 
-use App\Actions\Auth\ResolveExportGrant;
 use App\Actions\Auth\ResolveHostUser;
 use App\Data\Apps\AppContextData;
 use App\Data\Apps\AppManifestData;
@@ -26,24 +25,7 @@ final readonly class ResolveAppSession
     public function __construct(
         private ResolveHostUser $resolveUser,
         private AppRolesQuery $roles,
-        private ResolveExportGrant $resolveExport,
     ) {}
-
-    /**
-     * The exporter reading a published deck as the person of its token (ADR 0016).
-     */
-    public function export(Project $project, string $token): AppContextData
-    {
-        try {
-            [$user, $version] = $this->resolveExport->handle($project, $token);
-        } catch (HostSessionInvalid) {
-            throw AppUnauthenticated::sessionMissing();
-        } catch (HostAccessDenied) {
-            throw AppForbidden::noAccess();
-        }
-
-        return $this->context(HostKind::App, $project, $user, $version);
-    }
 
     public function handle(HostKind $host, Project $project, string $token): AppContextData
     {
@@ -63,10 +45,14 @@ final readonly class ResolveAppSession
             throw AppForbidden::notPublished();
         }
 
-        return $this->context($host, $project, $user, $version);
+        return $this->forUser($host, $project, $user, $version);
     }
 
-    private function context(HostKind $host, Project $project, User $user, ?Version $version): AppContextData
+    /**
+     * The context of a person already known to the host: the session above, or an export token's
+     * person on the published version (AuthenticateAppRequest).
+     */
+    public function forUser(HostKind $host, Project $project, User $user, ?Version $version): AppContextData
     {
         $manifest = $version?->manifest() ?? AppManifestData::fromArray(null);
         $environment = $host->environment();

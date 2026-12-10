@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use App\Enums\AppAccess;
 use App\Enums\AppEnvironment;
-use App\Enums\ProjectKind;
 use App\Enums\ProjectRole;
+use App\Enums\ProjectSection;
 use App\Models\Project;
 use App\Models\User;
+use App\Queries\Apps\AppAudienceQuery;
 
 final class ProjectPolicy
 {
@@ -48,8 +48,7 @@ final class ProjectPolicy
      */
     public function manageEmails(User $user, Project $project): bool
     {
-        // A presentation sends no emails (docs/design.md, "Modo apresentação").
-        return $project->kind === ProjectKind::App && $this->isOwner($user, $project);
+        return $project->kind->serves(ProjectSection::Emails) && $this->isOwner($user, $project);
     }
 
     /**
@@ -77,20 +76,19 @@ final class ProjectPolicy
     }
 
     /**
-     * Mais → Papéis: the owner sees and changes who holds the app's roles, without the app's own screen (ADR 0013).
-     */
-    /**
      * The deck's schedules (ADR 0017): its owner and editors, like the rest of the deck's work.
      */
     public function manageDeckSchedules(User $user, Project $project): bool
     {
-        return $project->kind === ProjectKind::Deck && ($this->roleOf($user, $project)?->canEdit() ?? false);
+        return $project->kind->serves(ProjectSection::Schedules) && ($this->roleOf($user, $project)?->canEdit() ?? false);
     }
 
+    /**
+     * Mais → Papéis: the owner sees and changes who holds the app's roles, without the app's own screen (ADR 0013).
+     */
     public function manageAppRoles(User $user, Project $project): bool
     {
-        // A presentation has no app roles (docs/design.md, "Modo apresentação").
-        return $project->kind === ProjectKind::App && $this->isOwner($user, $project);
+        return $project->kind->serves(ProjectSection::Roles) && $this->isOwner($user, $project);
     }
 
     /**
@@ -99,19 +97,7 @@ final class ProjectPolicy
      */
     public function openApp(User $user, Project $project): bool
     {
-        if ($user->is_admin || $project->app_access === AppAccess::Company) {
-            return true;
-        }
-
-        if ($this->roleOf($user, $project)?->canEdit() ?? false) {
-            return true;
-        }
-
-        if ($project->appUsers()->whereKey($user->id)->exists()) {
-            return true;
-        }
-
-        return $project->appGroups()->whereHas('users', fn ($users) => $users->whereKey($user->id))->exists();
+        return app(AppAudienceQuery::class)->opens($user, $project);
     }
 
     /**

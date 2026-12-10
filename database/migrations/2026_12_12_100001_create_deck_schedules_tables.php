@@ -22,9 +22,9 @@ return new class extends Migration
             $table->string('frequency', 16);
             // 1 (Monday) to 7, for weekly schedules.
             $table->unsignedTinyInteger('weekday')->nullable();
-            // 1 to 28, for monthly schedules.
+            // 1 to DeckSchedule::LAST_MONTH_DAY, for monthly schedules.
             $table->unsignedTinyInteger('month_day')->nullable();
-            // HH:MM in America/Sao_Paulo.
+            // HH:MM in DeckSchedule::TIMEZONE.
             $table->string('time', 5);
             $table->json('formats');
             $table->timestamp('next_run_at')->index();
@@ -51,7 +51,6 @@ return new class extends Migration
             $table->string('status', 16);
             $table->unsignedTinyInteger('attempts')->default(0);
             $table->text('failure')->nullable();
-            $table->unsignedInteger('recipients')->default(0);
             // Who already got this delivery: a retry after a partial send skips them.
             $table->json('sent_to')->nullable();
             $table->timestamp('delivered_at')->nullable();

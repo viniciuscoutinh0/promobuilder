@@ -19,7 +19,7 @@ it('creates the project with its owner, repository and first version', function 
     Queue::fake([BuildVersionJob::class]);
     $owner = User::factory()->creator()->create();
 
-    $project = app(CreateProject::class)->handle($owner, 'Painel de Vendas');
+    $project = app(CreateProject::class)->handle($owner, 'Painel de Vendas', ProjectKind::App);
 
     expect($project->slug)->toBe('painel-de-vendas')
         ->and($project->public_id)->toMatch('/^[0-9a-z]{26}$/')
@@ -34,7 +34,7 @@ it('gives each project a unique slug', function (): void {
     Queue::fake([BuildVersionJob::class]);
     Project::factory()->create(['slug' => 'painel']);
 
-    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel', ProjectKind::App);
 
     expect($project->slug)->toBe('painel-2');
 });
@@ -42,9 +42,9 @@ it('gives each project a unique slug', function (): void {
 it('keeps the slug a valid subdomain of the published app, unique suffix included', function (): void {
     Queue::fake([BuildVersionJob::class]);
     $name = str_repeat('Relatório consolidado de vendas por loja ', 3);
-    $first = app(CreateProject::class)->handle(User::factory()->create(), $name);
+    $first = app(CreateProject::class)->handle(User::factory()->create(), $name, ProjectKind::App);
 
-    $second = app(CreateProject::class)->handle(User::factory()->create(), $name);
+    $second = app(CreateProject::class)->handle(User::factory()->create(), $name, ProjectKind::App);
 
     // What the {slug} of the published app's host accepts.
     expect($first->slug)->toMatch('/^'.HostKind::App->subdomainPattern().'$/')
@@ -55,7 +55,7 @@ it('keeps the slug a valid subdomain of the published app, unique suffix include
 it('runs tests and lint in the builds of new projects', function (): void {
     Queue::fake([BuildVersionJob::class]);
 
-    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel', ProjectKind::App);
 
     expect($project->buildRunsChecks())->toBeTrue();
 });
@@ -63,7 +63,7 @@ it('runs tests and lint in the builds of new projects', function (): void {
 it('creates an app from the app template by default', function (): void {
     Queue::fake([BuildVersionJob::class]);
 
-    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel');
+    $project = app(CreateProject::class)->handle(User::factory()->create(), 'Painel', ProjectKind::App);
 
     expect($project->kind)->toBe(ProjectKind::App)
         ->and(File::exists(app(ProjectWorkspace::class)->path($project).'/src/App.tsx'))->toBeTrue()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Decks\FailLostDeckDeliveries;
 use App\Actions\Decks\RunDueDeckSchedules;
 use Illuminate\Console\Command;
 
@@ -13,13 +14,14 @@ final class RunDeckSchedules extends Command
     protected $signature = 'promobuilder:run-deck-schedules';
 
     /** @var string */
-    protected $description = 'Start the scheduled deck deliveries whose time came';
+    protected $description = 'Fail the lost deck deliveries and start the scheduled ones whose time came';
 
-    public function handle(RunDueDeckSchedules $run): int
+    public function handle(FailLostDeckDeliveries $failLost, RunDueDeckSchedules $run): int
     {
-        $count = $run->handle();
+        $lost = $failLost->handle();
+        $started = $run->handle();
 
-        $this->components->info("Started {$count} deck deliveries.");
+        $this->components->info("Started {$started} deck deliveries, failed {$lost} lost ones.");
 
         return self::SUCCESS;
     }
