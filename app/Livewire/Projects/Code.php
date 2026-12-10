@@ -100,7 +100,7 @@ final class Code extends Component
             path: $path,
             content: $content,
             language: $this->language($path),
-            read_only: ! $this->canEdit || $workspace->isProtected($path),
+            read_only: ! $this->canEdit || $workspace->isProtected($path, $this->project->kind),
         );
     }
 

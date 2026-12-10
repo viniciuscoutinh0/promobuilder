@@ -24,7 +24,7 @@ test("lists the company queries and datasets the code names, once each", async (
     "src/lib/promobuilder.ts": '// const { data } = await pb.api.query<Row>("example_in_a_comment")',
   });
   try {
-    assert.deepEqual(await readDataSources(directory, ["src/lib/promobuilder.ts"]), { queries: ["nested_type", "vendas_por_semana"], datasets: ["lojas"] });
+    assert.deepEqual(await readDataSources(directory, (file) => file === "src/lib/promobuilder.ts"), { queries: ["nested_type", "vendas_por_semana"], datasets: ["lojas"] });
   } finally {
     await rm(directory, { recursive: true });
   }
@@ -33,7 +33,7 @@ test("lists the company queries and datasets the code names, once each", async (
 test("reads nothing from a project without src", async () => {
   const directory = await project({ "README.md": "x" });
   try {
-    assert.deepEqual(await readDataSources(directory), { queries: [], datasets: [] });
+    assert.deepEqual(await readDataSources(directory, () => false), { queries: [], datasets: [] });
   } finally {
     await rm(directory, { recursive: true });
   }

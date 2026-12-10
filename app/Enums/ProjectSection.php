@@ -14,6 +14,7 @@ enum ProjectSection: string
     case Database = 'banco';
     case Emails = 'emails';
     case Roles = 'papeis';
+    case Schedules = 'agendamento';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum ProjectSection: string
             self::CompanyData => 'Dados da empresa',
             self::Emails => 'E-mails',
             self::Roles => 'Papéis',
+            self::Schedules => 'Agendamento',
         };
     }
 
@@ -34,15 +36,7 @@ enum ProjectSection: string
             self::CompanyData => 'building-office-2',
             self::Emails => 'envelope',
             self::Roles => 'key',
+            self::Schedules => 'calendar-days',
         };
-    }
-
-    /**
-     * Whether the section exists for a kind of project: a presentation sends no emails and has no
-     * app roles (docs/design.md, "Modo apresentação").
-     */
-    public function serves(ProjectKind $kind): bool
-    {
-        return $kind === ProjectKind::App || ! in_array($this, [self::Emails, self::Roles], true);
     }
 }

@@ -27,6 +27,17 @@ describe("resolveSlides", () => {
     expect(pages[2].layout === "table" && pages[2].data).toEqual([{ loja: `Loja ${MAX_TABLE_ROWS * 2 + 1}` }])
   })
 
+  it("keeps the position of each slide in deck.slides, also across table pages", async () => {
+    const slides = await resolveSlides([
+      { layout: "cover", title: "Capa" },
+      { layout: "table", title: "Lojas", columns: [{ key: "loja", label: "Loja" }], data: rows(MAX_TABLE_ROWS + 1) },
+      { layout: "closing", title: "Fim" },
+    ])
+
+    expect(slides.map((slide) => slide.source)).toEqual([0, 1, 1, 2])
+    expect(slides[2]).toMatchObject({ firstRow: MAX_TABLE_ROWS })
+  })
+
   it("keeps a short table on one slide", async () => {
     const [table] = await resolveSlides([{ layout: "table", title: "Lojas", columns: [{ key: "loja", label: "Loja" }], data: rows(MAX_TABLE_ROWS) }])
 

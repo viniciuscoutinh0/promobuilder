@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\File;
 /**
  * The coding agent's skills: instructions for one kind of task, kept out of the system prompt
  * until the agent asks for them (ADR 0001). Each lives in <name>/SKILL.md with a YAML frontmatter
- * holding its name and a description that tells the agent when to load it.
+ * holding its name, a description that tells the agent when to load it and the kinds of project it
+ * serves (`types: [app, deck]`, apps when left out; ADR 0014).
  *
  * They ship with the code, so a malformed one is a bug of the release, not of the request: it throws
  * InvalidPlatformSkill.
@@ -49,7 +50,7 @@ final readonly class PlatformSkills
      */
     public function forKind(ProjectKind $kind): array
     {
-        return array_values(array_filter($this->all(), fn (SkillMarkdownData $skill): bool => $skill->serves($kind)));
+        return array_values(array_filter($this->all(), fn (SkillMarkdownData $skill): bool => in_array($kind, $this->types($skill), true)));
     }
 
     /**
@@ -58,20 +59,6 @@ final readonly class PlatformSkills
     public function names(): array
     {
         return array_map(fn (SkillMarkdownData $skill): string => $skill->name, $this->all());
-    }
-
-    /**
-     * The instructions of a skill, or null when none has that name (for that kind of project, when given).
-     */
-    public function body(string $name, ?ProjectKind $kind = null): ?string
-    {
-        foreach ($kind === null ? $this->all() : $this->forKind($kind) as $skill) {
-            if ($skill->name === $name) {
-                return $skill->body;
-            }
-        }
-
-        return null;
     }
 
     private function parse(string $directory, string $contents): SkillMarkdownData
@@ -86,6 +73,32 @@ final readonly class PlatformSkills
             throw InvalidPlatformSkill::for($directory, '"name" must match the directory name.');
         }
 
+        $this->types($skill);
+
         return $skill;
+    }
+
+    /**
+     * @return list<ProjectKind>
+     *
+     * @throws InvalidPlatformSkill
+     */
+    private function types(SkillMarkdownData $skill): array
+    {
+        $types = $skill->frontmatter['types'] ?? null;
+
+        if ($types === null) {
+            return [ProjectKind::App];
+        }
+
+        if (! is_array($types) || ! array_is_list($types) || $types === []) {
+            throw InvalidPlatformSkill::for($skill->name, '"types" must be a list of project kinds, e.g. [app, deck].');
+        }
+
+        return array_map(
+            fn (mixed $type): ProjectKind => (is_string($type) ? ProjectKind::tryFrom($type) : null)
+                ?? throw InvalidPlatformSkill::for($skill->name, '"types" may only name '.implode(', ', array_column(ProjectKind::cases(), 'value')).'.'),
+            $types,
+        );
     }
 }

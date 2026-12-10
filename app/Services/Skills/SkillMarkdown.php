@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Skills;
 
 use App\Data\Skills\SkillMarkdownData;
-use App\Enums\ProjectKind;
 use App\Exceptions\Skills\MalformedSkillMarkdown;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * A SKILL.md: a YAML frontmatter with name, description and optionally the kinds of project it
- * serves (`types: [app, deck]`, ADR 0014), then the instructions.
+ * A SKILL.md: a YAML frontmatter with name and description, then the instructions. Other frontmatter
+ * fields are left to whoever reads the skill.
  */
 final readonly class SkillMarkdown
 {
@@ -48,28 +47,6 @@ final readonly class SkillMarkdown
             throw MalformedSkillMarkdown::because('the body is empty.');
         }
 
-        return new SkillMarkdownData(trim($name), trim($description), $body, $this->types($meta['types'] ?? null));
-    }
-
-    /**
-     * @return list<ProjectKind>
-     *
-     * @throws MalformedSkillMarkdown
-     */
-    private function types(mixed $types): array
-    {
-        if ($types === null) {
-            return [ProjectKind::App];
-        }
-
-        if (! is_array($types) || ! array_is_list($types) || $types === []) {
-            throw MalformedSkillMarkdown::because('"types" must be a list of project kinds, e.g. [app, deck].');
-        }
-
-        return array_map(
-            fn (mixed $type): ProjectKind => (is_string($type) ? ProjectKind::tryFrom($type) : null)
-                ?? throw MalformedSkillMarkdown::because('"types" may only name '.implode(', ', array_column(ProjectKind::cases(), 'value')).'.'),
-            $types,
-        );
+        return new SkillMarkdownData(trim($name), trim($description), $body, $meta);
     }
 }

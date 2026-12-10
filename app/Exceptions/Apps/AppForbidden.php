@@ -29,6 +29,11 @@ final class AppForbidden extends AppException
         return new self('Only the roles that manage "'.$table.'" write '.implode(', ', $columns).'. Leave them out for everyone else.');
     }
 
+    public static function exportReadsOnly(): self
+    {
+        return new self('An export only reads the data of the deck.');
+    }
+
     public static function notPublished(): self
     {
         return new self('This app is not published.');

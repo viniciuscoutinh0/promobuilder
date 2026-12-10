@@ -30,6 +30,21 @@ return [
     ],
 
     /*
+    | Files of the app template another kind of project starts with, under the same path: its own
+    | template holds only what differs, so the stack, the design system and the SDK stay one copy.
+    | A path ending in "/" is a folder.
+    */
+    'shared_template_files' => [
+        'deck' => [
+            '.gitignore', '.oxlintrc.json', 'components.json', 'public/brand/',
+            'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', 'vite.config.ts',
+            'src/index.css', 'src/design-tokens.css', 'src/vitest-env.d.ts',
+            'src/lib/promobuilder.ts', 'src/lib/promobuilder-fake.ts', 'src/lib/theme.ts', 'src/lib/utils.ts',
+            'src/components/ui/button.tsx', 'src/components/ui/chart.tsx', 'src/components/ui/spinner.tsx', 'src/components/ui/table.tsx',
+        ],
+    ],
+
+    /*
     | One Git repository per project, shared with the builder container.
     */
     'workspaces_path' => env('PROMOBUILDER_WORKSPACES_PATH', storage_path('app/workspaces')),

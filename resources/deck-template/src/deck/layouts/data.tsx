@@ -2,56 +2,67 @@ import { TrendingDown, TrendingUp } from "lucide-react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { field } from "@/deck/fields"
 import { SlideTitle } from "@/deck/frame"
-import { formatCell, formatDelta, formatNumber } from "@/deck/format"
-import type { ChartSlide, Kpi, NumbersSlide, ResolvedSlide, Rows } from "@/deck/types"
+import contract from "@/deck/contract.json"
+import { columnAlign, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import type { Kpi, ResolvedSlide } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
 type Resolved<L extends ResolvedSlide["layout"]> = Extract<ResolvedSlide, { layout: L }>
+type Placed = Pick<ResolvedSlide, "source">
 
-function Caption({ children }: { children?: string }) {
-  return children ? <p className="text-lg text-muted-foreground">{children}</p> : null
+function Caption({ children, slide }: { children?: string; slide: Placed }) {
+  return children ? <p {...field(slide, "caption")} className="text-lg text-muted-foreground">{children}</p> : null
 }
 
-function KpiCard({ kpi, size }: { kpi: Kpi; size: string }) {
-  const good = kpi.delta === undefined || kpi.delta === 0 ? null : kpi.delta > 0 === (kpi.higherIsBetter ?? true)
+function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: Placed; path: string }) {
+  const good = kpiTone(kpi)
   const Trend = (kpi.delta ?? 0) < 0 ? TrendingDown : TrendingUp
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-lg bg-muted p-8">
-      <p className="text-xl text-muted-foreground">{kpi.label}</p>
-      <p className={cn("font-heading font-semibold tracking-tight whitespace-nowrap tabular-nums", size)}>{formatNumber(kpi.value, kpi.format, { compact: true })}</p>
+      <p {...field(slide, `${path}.label`)} className="text-xl text-muted-foreground">{kpi.label}</p>
+      <p {...field(slide, `${path}.value`)} className={cn("font-heading font-semibold tracking-tight whitespace-nowrap tabular-nums", size)}>{formatNumber(kpi.value, kpi.format, { compact: true })}</p>
       {kpi.delta !== undefined && (
         <p className={cn("flex items-center gap-2 text-xl font-medium", good === true && "text-pf-green-strong", good === false && "text-pf-danger-texto")}>
           <Trend className="size-6" aria-hidden="true" />
           <span className="tabular-nums">{formatDelta(kpi.delta)}</span>
-          {kpi.deltaLabel && <span className="font-normal text-muted-foreground">{kpi.deltaLabel}</span>}
+          {kpi.deltaLabel && <span {...field(slide, `${path}.deltaLabel`)} className="font-normal text-muted-foreground">{kpi.deltaLabel}</span>}
         </p>
       )}
     </div>
   )
 }
 
-export function Numbers({ slide }: { slide: Omit<NumbersSlide, "kpis"> & { kpis: Kpi[] } }) {
-  // Up to 4 indicators: more than that stops reading as a headline.
-  const kpis = slide.kpis.slice(0, 4)
-  // The more cards side by side, the smaller the number, so "R$ 48,2 mi" fits a quarter of the slide.
-  const size = kpis.length >= 4 ? "text-5xl" : kpis.length === 3 ? "text-6xl" : "text-7xl"
+// By how many cards sit side by side, up to the contract's limit: the more cards, the smaller the
+// number, so "R$ 48,2 mi" fits a quarter of the slide.
+export const KPI_GRID: Record<number, { columns: string; size: string }> = {
+  1: { columns: "grid-cols-2", size: "text-7xl" },
+  2: { columns: "grid-cols-2", size: "text-7xl" },
+  3: { columns: "grid-cols-3", size: "text-6xl" },
+  4: { columns: "grid-cols-4", size: "text-5xl" },
+}
+
+export function Numbers({ slide }: { slide: Resolved<"numbers"> }) {
+  const { kpis } = slide
+  const { columns, size } = KPI_GRID[Math.max(kpis.length, 1)]
   return (
     <div className="flex flex-1 flex-col gap-12">
-      <SlideTitle>{slide.title}</SlideTitle>
-      <div className={cn("grid gap-6", kpis.length === 4 ? "grid-cols-4" : kpis.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
+      <div className={cn("grid gap-6", columns)}>
         {kpis.map((kpi, index) => (
-          <KpiCard key={index} kpi={kpi} size={size} />
+          <KpiCard key={index} kpi={kpi} size={size} slide={slide} path={`kpis.${index}`} />
         ))}
       </div>
-      <Caption>{slide.caption}</Caption>
+      <Caption slide={slide}>{slide.caption}</Caption>
     </div>
   )
 }
 
-const color = (index: number) => `var(--chart-${(index % 5) + 1})`
+// The design system's chart colors, --chart-1 to --chart-N, repeated past the last one.
+const color = (index: number) => `var(--chart-${(index % contract.limits.chartColors) + 1})`
 
-function ChartBody({ slide }: { slide: Omit<ChartSlide, "data"> & { data: Rows } }) {
+function ChartBody({ slide }: { slide: Resolved<"chart"> }) {
   const config: ChartConfig = Object.fromEntries(slide.series.map((series, index) => [series.key, { label: series.label, color: color(index) }]))
   const tick = (value: unknown) => (typeof value === "number" ? formatNumber(value, slide.format, { compact: true }) : String(value))
   const axes = [
@@ -60,10 +71,6 @@ function ChartBody({ slide }: { slide: Omit<ChartSlide, "data"> & { data: Rows }
     <YAxis key="y" tickLine={false} axisLine={false} tickMargin={12} fontSize={16} width={120} tickFormatter={tick} />,
   ]
   const legend = slide.series.length > 1 ? <ChartLegend content={<ChartLegendContent className="text-base" />} /> : null
-
-  if (slide.series.length === 0) {
-    return <p className="text-2xl text-muted-foreground">Este gráfico não tem séries.</p>
-  }
 
   if (slide.chart === "pie" || slide.chart === "donut") {
     const series = slide.series[0]
@@ -133,29 +140,29 @@ function ChartBody({ slide }: { slide: Omit<ChartSlide, "data"> & { data: Rows }
 export function Chart({ slide }: { slide: Resolved<"chart"> }) {
   return (
     <div className="flex flex-1 flex-col gap-8">
-      <SlideTitle>{slide.title}</SlideTitle>
+      <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
       <div className="min-h-0 flex-1">
         <ChartBody slide={slide} />
       </div>
-      <Caption>{slide.caption}</Caption>
+      <Caption slide={slide}>{slide.caption}</Caption>
     </div>
   )
 }
 
 export function DataTable({ slide }: { slide: Resolved<"table"> }) {
-  const align = (column: (typeof slide.columns)[number]) => (column.align ?? (column.format ? "right" : "left")) === "right" ? "text-right" : "text-left"
+  const align = (column: (typeof slide.columns)[number]) => (columnAlign(column) === "right" ? "text-right" : "text-left")
   return (
     <div className="flex flex-1 flex-col gap-8">
       <SlideTitle>
-        {slide.title}
+        <span {...field(slide, "title")}>{slide.title}</span>
         {slide.page && <span className="ms-4 text-3xl font-normal text-muted-foreground tabular-nums">{slide.page.index}/{slide.page.count}</span>}
       </SlideTitle>
       <div className="overflow-hidden rounded-lg ring-1 ring-foreground/10">
         <Table className="text-lg">
           <TableHeader className="bg-muted">
             <TableRow>
-              {slide.columns.map((column) => (
-                <TableHead key={column.key} className={cn("h-11 px-5 text-base text-muted-foreground", align(column))}>
+              {slide.columns.map((column, index) => (
+                <TableHead key={column.key} {...field(slide, `columns.${index}.label`)} className={cn("h-11 px-5 text-base text-muted-foreground", align(column))}>
                   {column.label}
                 </TableHead>
               ))}
@@ -165,7 +172,7 @@ export function DataTable({ slide }: { slide: Resolved<"table"> }) {
             {slide.data.map((row, index) => (
               <TableRow key={index}>
                 {slide.columns.map((column) => (
-                  <TableCell key={column.key} className={cn("px-5 py-2.5", align(column))}>
+                  <TableCell key={column.key} {...field(slide, `data.${(slide.firstRow ?? 0) + index}.${column.key}`)} className={cn("px-5 py-2.5", align(column))}>
                     {formatCell(row[column.key], column.format)}
                   </TableCell>
                 ))}
@@ -174,7 +181,7 @@ export function DataTable({ slide }: { slide: Resolved<"table"> }) {
           </TableBody>
         </Table>
       </div>
-      <Caption>{slide.caption}</Caption>
+      <Caption slide={slide}>{slide.caption}</Caption>
     </div>
   )
 }

@@ -83,7 +83,7 @@ final class VisualEdit extends Component
             return;
         }
 
-        $target = VisualTargetData::fromSrc($src);
+        $target = VisualTargetData::fromSrc($src, $this->project->kind);
 
         if ($target === null) {
             Flux::toast('Esse elemento não vem do código do projeto.', variant: 'warning');
@@ -202,11 +202,11 @@ final class VisualEdit extends Component
 
     public function render(): View
     {
-        return view('livewire.projects.visual-edit');
+        return view('livewire.projects.visual-edit', ['deckField' => $this->target()?->isDeckField() ?? false]);
     }
 
     private function target(): ?VisualTargetData
     {
-        return $this->src === null ? null : VisualTargetData::fromSrc($this->src);
+        return $this->src === null ? null : VisualTargetData::fromSrc($this->src, $this->project->kind);
     }
 }

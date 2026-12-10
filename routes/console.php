@@ -21,3 +21,15 @@ Schedule::command('promobuilder:prune-email-sends')
     ->dailyAt('03:15')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Deck export files no download serves any more (DeckExports::KEEP_SECONDS, ADR 0016).
+Schedule::command('promobuilder:prune-deck-exports')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Scheduled deck deliveries (ADR 0017).
+Schedule::command('promobuilder:run-deck-schedules')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();

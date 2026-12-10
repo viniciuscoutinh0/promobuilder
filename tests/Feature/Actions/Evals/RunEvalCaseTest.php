@@ -41,6 +41,7 @@ function evalCase(array $overrides = []): EvalCaseData
         'slug' => '01-produtos',
         'name' => 'Cadastro de produtos',
         'prompts' => ['Crie um cadastro de produtos'],
+        'kind' => ProjectKind::App,
     ], $overrides));
 }
 

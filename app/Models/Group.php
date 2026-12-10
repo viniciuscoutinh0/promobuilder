@@ -31,4 +31,12 @@ final class Group extends Model
             'can_create_projects' => 'bool',
         ];
     }
+
+    /**
+     * @return BelongsToMany<DeckSchedule, $this>
+     */
+    public function deckSchedules(): BelongsToMany
+    {
+        return $this->belongsToMany(DeckSchedule::class, 'deck_schedule_groups');
+    }
 }

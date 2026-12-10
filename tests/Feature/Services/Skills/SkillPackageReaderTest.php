@@ -71,6 +71,7 @@ it('refuses a package it cannot use', function (array $files, SkillPackageProble
     'no SKILL.md' => [['README.md' => 'oi'], SkillPackageProblem::MissingSkillFile, null],
     'no description' => [['SKILL.md' => "---\nname: x\n---\nCorpo\n"], SkillPackageProblem::MalformedSkillFile, '"description" is required.'],
     'empty body' => [['SKILL.md' => "---\nname: x\ndescription: y\n---\n\n"], SkillPackageProblem::MalformedSkillFile, 'the body is empty.'],
+    'kinds of project' => [['SKILL.md' => "---\nname: x\ndescription: y\ntypes: [deck]\n---\nCorpo\n"], SkillPackageProblem::DeclaresTypes, null],
     'SKILL.md too large' => [['SKILL.md' => VALID_SKILL.str_repeat('a', SkillPackageLimits::MAX_BODY_BYTES)], SkillPackageProblem::SkillFileTooLarge, 'SKILL.md'],
     'reference too large' => [['SKILL.md' => VALID_SKILL, 'references/big.md' => str_repeat('a', SkillPackageLimits::MAX_REFERENCE_BYTES + 1)], SkillPackageProblem::ReferenceTooLarge, 'references/big.md'],
     'too many references' => [['SKILL.md' => VALID_SKILL] + array_combine(
