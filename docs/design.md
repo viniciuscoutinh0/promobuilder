@@ -214,8 +214,8 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - **Tipo de projeto:** a tela "Novo" escolhe **App** ou **Apresentação**. O tipo (`projects.kind`: `app` ou `deck`) fica fixo depois da criação. Cada tipo tem template, prompt do agente e lista de pacotes permitidos próprios. A lista de projetos mostra o tipo com um ícone. Quem cria apps também cria apresentações (ADR 0014).
 - **Template:** `resources/deck-template`, sem CRUD, formulários nem e-mail. Traz os layouts, o apresentador e o SDK só de leitura.
 - **Deck como dados:** o agente escreve `src/deck.ts`, uma lista tipada de slides com layout, campos, dados e notas. Os layouts do template desenham cada slide. O layout `custom` (TSX livre) é a saída de emergência e sai como imagem na exportação (ADR 0015).
-- **Layouts da primeira versão:** capa, divisória de seção, título com tópicos, destaque de números (até 4 indicadores com variação), gráfico, tabela (até 12 linhas; mais que isso continua em outro slide), duas colunas, comparação (antes e depois ou A contra B), imagem com texto, citação ou mensagem-chave, encerramento e `custom`. Todos em 16:9, com rodapé de logo, número do slide e data dos dados.
-- **Visual:** design system Promofarma. O deck é claro por padrão. O tema escuro vale para o deck inteiro, escolhido no `DESIGN.md` quando a pessoa pede, sem botão de troca. A exportação segue o tema do deck.
+- **Layouts da primeira versão:** capa, divisória de seção, título com tópicos, destaque de números (até 4 indicadores com variação), gráfico, tabela (até 12 linhas; mais que isso continua em outro slide), duas colunas, comparação (antes e depois ou A contra B), imagem com texto, citação ou mensagem-chave, encerramento e `custom`. Todos em 16:9, com rodapé de número do slide e data dos dados (a fatia 18 levou o logo para um selo no topo).
+- **Visual:** o padrão das apresentações da Promofarma, com um fundo por slide (claro, escuro ou vermelho; ADR 0018, fatia 18). Os slides de conteúdo são claros por padrão; o tema escuro, escolhido no `DESIGN.md` quando a pessoa pede, muda o fundo padrão deles. A exportação pinta cada slide com o seu fundo.
 - **Limite:** 40 slides por deck.
 - **Dados:** o deck lê datasets e queries da empresa e planilhas importadas (que viram tabelas no banco do projeto). O deck só lê: sem tabelas `per-user`, formulários nem e-mails do app. No deck web os dados são vivos; no arquivo exportado ficam congelados, com a data dos dados no rodapé.
 - **Apresentador:** tela cheia, teclado e clique, endereço por slide (`#/3`), visão geral em miniaturas e notas. A tela do apresentador abre numa segunda janela do mesmo navegador, sincronizada com a principal, com timer, próximo slide e notas. Controle remoto pelo celular fica fora.
@@ -280,6 +280,11 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - `DeliverDeckJob` roda na fila `deliveries`, no mesmo worker das exportações (que vêm antes). Ele exporta cada formato uma vez, com o mesmo cliente do download, e manda um e-mail por destinatário: ninguém vê os outros.
   - Os destinatários são as pessoas e os membros dos grupos do agendamento que ainda abrem o deck publicado no momento da entrega. O painel só oferece quem abre o deck, e o servidor recusa os outros.
   - Uma falha que pode passar (exportação, servidor de e-mail) marca "Tentando de novo" e repete a entrega 10 minutos depois; quem já recebeu não recebe de novo. A segunda falha, ou uma que não passa com o tempo, marca "Falhou" e avisa o dono por e-mail com o motivo.
+- **Visual das apresentações (fatia 18, ADR 0018):**
+  - O deck segue o padrão das apresentações da Promofarma: selo do logo no topo, quarto de círculo e quadrados arredondados no canto inferior direito (maiores na capa e no encerramento), cards arredondados, faixa vermelha com o recado do slide e rodapé com o texto do deck, a data dos dados e o número do slide. A fonte continua Geist.
+  - Cada slide tem um fundo (`tone`: `claro`, `escuro` ou `vermelho`). Sem `tone`, capa e encerramento são vermelhos, a seção é preta e o resto segue o `theme` do deck. As cores ficam em `src/deck/tones.css`.
+  - Layouts novos: `cards` (2 a 4 cards numerados, com destaque opcional), `steps` (2 a 4 números com "›" entre eles, o último em destaque), `stats` (um número grande e 1 a 4 menores) e `tags` (1 a 3 grupos com até 24 etiquetas). Campos novos: `eyebrow`, `highlight`, `note` nos indicadores, `tag` na seção e `footer` no deck.
+  - O exportador lê as cores de um slide de cada fundo, desenha o selo, as formas e o rodapé em cada slide do `.pptx` e busca os dois logos pelo caminho do `contract.json`.
 
 ### Autenticação e autorização
 
@@ -388,6 +393,7 @@ Cada fatia é utilizável sozinha.
 15. **E-mails do app.** 15a: menu Mais. 15b: provedores no admin. 15c: ligar no projeto. 15d: templates congelados no build. 15e: envio pelo gateway. 15f: anexos. 15g: log, status e limpeza. 15h: avisos de falha. 15i: skill do agente e eval. ADR 0012.
 16. **Papéis e regras de acesso dos apps.** 16a: perfil do Entra. 16b: papéis e atribuições. 16c: regras `managedBy` e `managerColumns` em `per-user`. 16d: Mais → Papéis. 16e: skill `permissions` e eval. 16f: `managerColumns` em `shared`. 16g: regras com `match`, sem papel e com escopo. 16h: eval do gestor do setor. ADR 0013.
 17. **Modo apresentação.** 17a: tipo de projeto, template do deck, layouts e apresentador (deck ao vivo, sem exportação). 17b: agente, skills por tipo, roteiro no `SPEC.md`, validação do `deck.ts` no build e evals. 17c: serviço de exportação, token do gateway e download no deck publicado. 17d: Visual Edits no `deck.ts`. 17e: agendamento e entregas. Detalhe na seção "Modo apresentação". ADRs 0014 a 0017.
+18. **Visual das apresentações.** Fundo por slide, selo, formas do canto, faixa de destaque e os layouts `cards`, `steps`, `stats` e `tags`, no web e no `.pptx`. Detalhe na seção "Modo apresentação". ADR 0018.
 
 ### Fatia 1 em detalhe
 

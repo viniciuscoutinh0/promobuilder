@@ -1,44 +1,55 @@
 // Builds the editable .pptx of a deck from the data the export view hands over (ADR 0016): text
 // stays text, the chart kinds become native charts with their data inside, and a custom slide
-// comes as the picture the exporter took of it. Pure: no browser, no network.
+// comes as the picture the exporter took of it. Each slide is drawn on its own background (tone),
+// with the colors the page's tones.css gives that background. Pure: no browser, no network.
+//
+// Positions mirror the template's layouts (src/deck/frame.tsx and src/deck/layouts), in the slide's
+// CSS pixels: change them together.
 import PptxGenJS from "pptxgenjs";
 import { contract } from "./contract.mjs";
 import { unsupported } from "./errors.mjs";
 
 // The slide's CSS pixels to inches: PowerPoint counts 96 px per inch.
-const PX = 1 / 96;
-const W = contract.slide.width * PX;
-const H = contract.slide.height * PX;
-const PAD_X = 64 * PX;
-const TOP = 56 * PX;
-const FOOTER_H = 64 * PX;
-const BODY_BOTTOM = H - FOOTER_H;
-const CONTENT_W = W - 2 * PAD_X;
+const IN = (px) => px / 96;
 // CSS pixels to points.
 const pt = (px) => px * 0.75;
 
-// Font size of an indicator's value by how many sit side by side, up to the contract's limit: a
-// little under the screen, since where Geist is not installed (the person's PowerPoint) the
-// fallback font is wider.
-export const VALUE_SIZES = [64, 60, 48, 40];
+const W = contract.slide.width;
+const H = contract.slide.height;
+const { padX: PAD_X, top: TOP, footer: FOOTER, seal: SEAL } = contract.slide.frame;
+const BODY_BOTTOM = H - FOOTER;
+const CONTENT_W = W - 2 * PAD_X;
+// Between a slide's blocks (heading, content, highlight band).
+const GAP = 28;
+
 const FONT = "Geist";
 
 const CHART_COLORS = Array.from({ length: contract.limits.chartColors }, (_, index) => `chart-${index + 1}`);
 
-/** The CSS variables of the deck's theme the slides are drawn with, read from the page (render.mjs). */
-export const THEME_COLORS = [
+/** The CSS variables of each background (src/deck/tones.css) the slides are drawn with, read from the page (render.mjs). */
+export const TONE_COLORS = [
   "background",
   "foreground",
   "muted-foreground",
-  "border",
   "card",
+  "card-foreground",
+  "border",
+  "primary",
   ...CHART_COLORS,
-  "pf-brand",
-  "pf-brand-tint",
-  "pf-brand-line",
-  "pf-green-strong",
-  "pf-danger-texto",
-  "pf-danger-bg",
+  "deck-eyebrow",
+  "deck-band",
+  "deck-band-foreground",
+  "deck-current",
+  "deck-current-foreground",
+  "deck-shape-1",
+  "deck-shape-2",
+  "deck-shape-3",
+  "deck-logo",
+  "deck-chip",
+  "deck-good",
+  "deck-bad",
+  "deck-error",
+  "deck-error-foreground",
 ];
 
 // The template's chart kinds (ChartKind in types.ts) as pptxgenjs names them.
@@ -50,11 +61,12 @@ const NUMBER_FORMATS = { currency: '"R$" #,##0', percent: "0.0%", number: "#,##0
 
 /**
  * @param {object} deck what window.__PB_DECK_EXPORT__ holds
- * @param {Record<string, string>} palette CSS colors of the deck's theme as hex without "#"
- * @param {{ wordmark?: {data: string, width: number, height: number}, images?: Record<number, {data: string, width: number, height: number}>, shots?: Record<number, string> }} pictures
+ * @param {Record<string, Record<string, string>>} palettes by background, the CSS colors as hex without "#"
+ * @param {{ wordmarks?: { red?: Picture, white?: Picture }, images?: Record<number, Picture>, shots?: Record<number, string> }} pictures
+ * @typedef {{data: string, width: number, height: number}} Picture
  * @returns {Promise<Buffer>}
  */
-export async function buildPptx(deck, palette, pictures = {}) {
+export async function buildPptx(deck, palettes, pictures = {}) {
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.title;
@@ -62,9 +74,10 @@ export async function buildPptx(deck, palette, pictures = {}) {
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
 
   const count = deck.slides.length;
-  const chartColors = CHART_COLORS.map((name) => palette[name]);
 
   deck.slides.forEach((data, index) => {
+    const palette = Object.hasOwn(palettes, data.tone) ? palettes[data.tone] : undefined;
+    if (!palette) throw unsupported(`slide ${index + 1} has the unknown background "${data.tone}"`);
     const slide = pptx.addSlide();
     slide.background = { color: palette.background };
     if (data.notes) slide.addNotes(data.notes);
@@ -72,123 +85,192 @@ export async function buildPptx(deck, palette, pictures = {}) {
     if (data.layout === "custom") {
       const shot = pictures.shots?.[index];
       if (!shot) throw new Error(`custom slide ${index + 1} has no picture`);
-      // The picture already holds the footer.
-      slide.addImage({ data: shot, x: 0, y: 0, w: W, h: H, altText: data.title ?? `Slide ${index + 1}` });
+      // The picture already holds the frame.
+      slide.addImage({ data: shot, x: 0, y: 0, w: IN(W), h: IN(H), altText: data.title ?? `Slide ${index + 1}` });
       return;
     }
 
     const layout = Object.hasOwn(LAYOUTS, data.layout) ? LAYOUTS[data.layout] : undefined;
     if (!layout) throw unsupported(`slide ${index + 1} has the unknown layout "${data.layout}"`);
-    layout(slide, data, { palette, chartColors, pictures, index });
-    footer(slide, deck, index, count, palette, data.layout === "cover" ? undefined : pictures.wordmark);
+    shapes(slide, palette, data.hero);
+    seal(slide, pictures.wordmarks?.[data.wordmark], palette);
+    const c = { slide, palette, pictures, index };
+    const bottom = layout(c, data);
+    if (data.highlight && bottom !== undefined) band(c, data.highlight, bottom + GAP, palette["deck-band"]);
+    text(slide, `${deck.footer}    ${index + 1} / ${count}`, { x: PAD_X, y: BODY_BOTTOM, w: 900, h: FOOTER, size: 14, color: palette.foreground, valign: "middle" });
   });
 
   return pptx.write({ outputType: "nodebuffer" });
 }
 
-function footer(slide, deck, index, count, palette, wordmark) {
-  const y = BODY_BOTTOM;
-  if (wordmark) {
-    const h = 20 * PX;
-    slide.addImage({ data: wordmark.data, x: PAD_X, y: y + (FOOTER_H - h) / 2, h, w: (h * wordmark.width) / wordmark.height, altText: "Promofarma" });
-  }
-  slide.addText(
-    [
-      { text: deck.dataDate, options: { breakLine: false } },
-      { text: `      ${index + 1} / ${count}` },
-    ],
-    { x: W / 2, y, w: W / 2 - PAD_X, h: FOOTER_H, align: "right", valign: "middle", fontFace: FONT, fontSize: pt(14), color: palette["muted-foreground"] },
-  );
+/** A text box at CSS pixel positions, without padding, so it lines up with the shapes. */
+function text(slide, value, { x, y, w, h, size, bold = false, color, align = "left", valign = "top", fit = true, ...rest }) {
+  slide.addText(value, { x: IN(x), y: IN(y), w: IN(w), h: IN(h), fontFace: FONT, fontSize: pt(size), bold, color, align, valign, margin: 0, ...(fit ? { fit: "shrink" } : {}), ...rest });
 }
 
-function title(slide, text, palette, extra = {}) {
-  slide.addText(text, {
-    x: PAD_X,
-    y: TOP,
-    w: CONTENT_W,
-    h: 1.2,
-    fontFace: FONT,
-    fontSize: pt(48),
-    bold: true,
-    color: palette.foreground,
-    valign: "top",
-    fit: "shrink",
-    margin: 0,
-    ...extra,
+function card(slide, { x, y, w, h, color, radius = 12 }) {
+  slide.addShape("roundRect", { x: IN(x), y: IN(y), w: IN(w), h: IN(h), fill: { color }, line: { type: "none" }, rectRadius: IN(radius) });
+}
+
+function shapes(slide, palette, hero) {
+  const { content, hero: big } = contract.slide.shapes;
+  const set = hero ? big : content;
+  const r = IN(set.circle);
+  slide.addShape("custGeom", {
+    x: IN(W - set.circle),
+    y: IN(H - set.circle),
+    w: r,
+    h: r,
+    fill: { color: palette["deck-shape-2"] },
+    line: { type: "none" },
+    points: [{ x: r, y: 0 }, { x: r, y: r }, { x: 0, y: r }, { x: 0, y: r, curve: { type: "arc", wR: r, hR: r, stAng: 180, swAng: 90 } }, { close: true }],
   });
-  return TOP + 1.2 + 0.35;
+  set.squares.forEach((square) => {
+    card(slide, { x: square.x, y: square.y, w: square.size, h: square.size, color: palette[square.color], radius: square.size / 4 });
+  });
 }
 
-function caption(slide, text, palette) {
-  if (!text) return;
-  slide.addText(text, { x: PAD_X, y: BODY_BOTTOM - 0.55, w: CONTENT_W, h: 0.5, fontFace: FONT, fontSize: pt(16), color: palette["muted-foreground"], valign: "bottom", margin: 0 });
+/** The Promofarma seal at the top, with the logo the page chose for the slide's background. */
+function seal(slide, logo, palette) {
+  const h = 20;
+  const w = logo ? (h * logo.width) / logo.height : 130;
+  card(slide, { x: PAD_X, y: SEAL.top, w: w + 28, h: SEAL.height, color: palette["deck-logo"], radius: 8 });
+  if (logo) slide.addImage({ data: logo.data, x: IN(PAD_X + 14), y: IN(SEAL.top + (SEAL.height - h) / 2), w: IN(w), h: IN(h), altText: "Promofarma" });
 }
 
-function bulletRuns(bullets, palette, size = 28) {
-  return bullets.map((text) => ({ text, options: { bullet: { indent: 24 }, breakLine: true, fontSize: pt(size), color: palette.foreground, paraSpaceAfter: 10 } }));
+function eyebrow(slide, value, y, palette) {
+  text(slide, value.toLocaleUpperCase("pt-BR"), { x: PAD_X, y, w: 900, h: 20, size: 13, bold: true, color: palette["deck-eyebrow"], charSpacing: 2, fit: false });
 }
 
-/** Text of one side of "two-columns" and "comparison", top to bottom. */
-function side(slide, data, box, palette, accent) {
+/** The eyebrow and title of a content slide; returns where the content starts. */
+function heading({ slide, palette }, data, title = data.title) {
+  let y = TOP;
+  if (data.eyebrow) {
+    eyebrow(slide, data.eyebrow, y, palette);
+    y += 28;
+  }
+  text(slide, title, { x: PAD_X, y, w: CONTENT_W, h: 56, size: 42, bold: true, color: palette.foreground, valign: "middle" });
+  return y + 56 + GAP;
+}
+
+/** A label in a filled rounded box sized to its text: the highlight band, the section's tag. */
+function band({ slide, palette }, value, y, color, maxW = CONTENT_W * 0.72) {
+  // Geist bold at 18 px averages under 11 px a character. Past the widest band the text wraps, as on screen.
+  const wide = value.length * 11 + 44;
+  const w = Math.min(maxW, wide);
+  const lines = Math.ceil(wide / maxW);
+  slide.addText(value, {
+    shape: "roundRect",
+    rectRadius: IN(8),
+    x: IN(PAD_X),
+    y: IN(y),
+    w: IN(w),
+    h: IN(48 + (lines - 1) * 26),
+    fill: { color },
+    fontFace: FONT,
+    fontSize: pt(18),
+    bold: true,
+    color: palette["deck-band-foreground"],
+    valign: "middle",
+    margin: [15, 15, 0, 0],
+  });
+}
+
+function caption(slide, value, y, palette) {
+  if (value) text(slide, value, { x: PAD_X, y, w: CONTENT_W, h: 24, size: 16, color: palette["muted-foreground"] });
+}
+
+function bulletRuns(bullets, color, size) {
+  return bullets.map((value) => ({ text: value, options: { bullet: { indent: 22 }, breakLine: true, fontSize: pt(size), color, paraSpaceAfter: 8 } }));
+}
+
+/** The colors of a card, as tones.css [data-current] remaps them: a current one is highlighted, and its text follows. */
+function panel(palette, current = false) {
+  if (!current) return { fill: palette.card, fg: palette["card-foreground"], muted: palette["muted-foreground"], accent: palette.primary };
+  const fg = palette["deck-current-foreground"];
+  return { fill: palette["deck-current"], fg, muted: fg, accent: fg };
+}
+
+/** One side of "two-columns" and "comparison": a card with heading, number, text and bullets. */
+function side({ slide, palette }, data, box, current = false) {
+  const { fill, fg, muted } = panel(palette, current);
+  card(slide, { ...box, color: fill });
   const runs = [];
-  if (data.heading) runs.push({ text: data.heading, options: { bold: true, fontSize: pt(28), color: accent ?? palette.foreground, breakLine: true, paraSpaceAfter: 8 } });
-  if (data.value) runs.push({ text: data.value, options: { bold: true, fontFace: FONT, fontSize: pt(56), color: palette.foreground, breakLine: true, paraSpaceAfter: 8 } });
-  if (data.text) runs.push({ text: data.text, options: { fontSize: pt(24), color: palette["muted-foreground"], breakLine: true, paraSpaceAfter: 8 } });
-  if (data.bullets?.length) runs.push(...bulletRuns(data.bullets, palette, 24));
-  if (runs.length === 0) return;
-  // pptxgenjs measures text margins in points.
-  slide.addText(runs, { ...box, fontFace: FONT, valign: "top", fit: "shrink", margin: 18 });
+  if (data.heading) runs.push({ text: data.heading, options: { bold: true, fontSize: pt(24), color: fg, breakLine: true, paraSpaceAfter: 8 } });
+  if (data.value) runs.push({ text: data.value, options: { bold: true, fontSize: pt(48), color: fg, breakLine: true, paraSpaceAfter: 8 } });
+  if (data.text) runs.push({ text: data.text, options: { fontSize: pt(20), color: muted, breakLine: true, paraSpaceAfter: 8 } });
+  if (data.bullets?.length) runs.push(...bulletRuns(data.bullets, fg, 20));
+  if (runs.length > 0) slide.addText(runs, { x: IN(box.x), y: IN(box.y), w: IN(box.w), h: IN(box.h), fontFace: FONT, valign: "top", fit: "shrink", margin: pt(32) });
 }
 
+/** Room left for the content above the highlight band and the caption. */
+const roomBelow = (data) => (data.highlight ? 48 + GAP : 0) + (data.caption ? 24 + 20 : 0);
+
+function columns(n, gap = 16, x = PAD_X, width = CONTENT_W) {
+  const w = (width - gap * (n - 1)) / n;
+  return Array.from({ length: n }, (_, i) => ({ x: x + i * (w + gap), w }));
+}
+
+// Each layout draws its content and returns where it ends, for the highlight band under it.
 const LAYOUTS = {
-  cover(slide, data, { palette, pictures }) {
-    if (pictures.wordmark) {
-      const h = 40 * PX;
-      slide.addImage({ data: pictures.wordmark.data, x: PAD_X, y: TOP, h, w: (h * pictures.wordmark.width) / pictures.wordmark.height, altText: "Promofarma" });
-    }
-    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 2, fontFace: FONT, fontSize: pt(72), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.3, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(30), color: palette["muted-foreground"], valign: "top", margin: 0 });
+  cover({ slide, palette }, data) {
+    if (data.eyebrow) eyebrow(slide, data.eyebrow, 236, palette);
+    text(slide, data.title, { x: PAD_X, y: 264, w: 760, h: 150, size: 64, bold: true, color: palette.foreground });
+    if (data.subtitle) text(slide, data.subtitle, { x: PAD_X, y: 430, w: 680, h: 64, size: 24, color: palette.foreground });
     const meta = [data.author, data.date].filter(Boolean).join(" · ");
-    if (meta) slide.addText(meta, { x: PAD_X, y: 5.6, w: CONTENT_W, h: 0.5, fontFace: FONT, fontSize: pt(20), color: palette["muted-foreground"], margin: 0 });
+    if (meta) text(slide, meta, { x: PAD_X, y: 506, w: 680, h: 28, size: 18, color: palette.foreground });
   },
 
-  section(slide, data, { palette }) {
-    if (data.number !== undefined) slide.addText(String(data.number).padStart(2, "0"), { x: PAD_X, y: 1.6, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(72), bold: true, color: palette["pf-brand"], margin: 0 });
-    slide.addText(data.title, { x: PAD_X, y: 2.7, w: CONTENT_W, h: 1.6, fontFace: FONT, fontSize: pt(60), bold: true, color: palette.foreground, valign: "top", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.4, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(28), color: palette["muted-foreground"], valign: "top", margin: 0 });
+  closing({ slide, palette }, data) {
+    if (data.eyebrow) eyebrow(slide, data.eyebrow, 236, palette);
+    text(slide, data.title, { x: PAD_X, y: 264, w: 760, h: 150, size: 64, bold: true, color: palette.foreground });
+    if (data.subtitle) text(slide, data.subtitle, { x: PAD_X, y: 430, w: 680, h: 64, size: 24, color: palette.foreground });
+    if (data.contact) text(slide, data.contact, { x: PAD_X, y: 506, w: 680, h: 28, size: 20, bold: true, color: palette.foreground });
   },
 
-  bullets(slide, data, { palette }) {
-    const y = title(slide, data.title, palette);
-    slide.addText(bulletRuns(data.bullets, palette), { x: PAD_X, y, w: CONTENT_W, h: BODY_BOTTOM - y - 0.2, fontFace: FONT, valign: "top", fit: "shrink", margin: 0 });
+  section(c, data) {
+    const { slide, palette } = c;
+    if (data.eyebrow) eyebrow(slide, data.eyebrow, 200, palette);
+    if (data.numberText) text(slide, data.numberText, { x: PAD_X, y: 236, w: 400, h: 100, size: 96, bold: true, color: palette.primary, fit: false });
+    text(slide, data.title, { x: PAD_X, y: 344, w: CONTENT_W, h: 70, size: 52, bold: true, color: palette.foreground });
+    if (data.subtitle) text(slide, data.subtitle, { x: PAD_X, y: 424, w: CONTENT_W, h: 30, size: 20, color: palette.foreground });
+    if (data.tag) band(c, data.tag, 478, palette["deck-band"]);
   },
 
-  numbers(slide, data, { palette }) {
-    const y = title(slide, data.title, palette);
-    const { kpis } = data;
-    const gap = 0.3;
-    const w = (CONTENT_W - gap * (kpis.length - 1)) / Math.max(kpis.length, 1);
-    const h = Math.min(2.6, BODY_BOTTOM - y - 0.8);
-    const valueSize = VALUE_SIZES[kpis.length - 1];
-    kpis.forEach((kpi, i) => {
-      const x = PAD_X + i * (w + gap);
-      slide.addShape("rect", { x, y, w, h, fill: { color: palette.card }, line: { color: palette.border, width: 1 } });
+  bullets(c, data) {
+    const y = heading(c, data);
+    const h = BODY_BOTTOM - y - roomBelow(data);
+    c.slide.addText(bulletRuns(data.bullets, c.palette.foreground, 26), { x: IN(PAD_X), y: IN(y), w: IN(920), h: IN(h), fontFace: FONT, valign: "top", fit: "shrink", margin: 0 });
+    return y + Math.min(h, data.bullets.length * 44);
+  },
+
+  numbers(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data);
+    const { kpis, valueSize } = data;
+    const h = 190;
+    columns(data.perRow).slice(0, kpis.length).forEach(({ x, w }, i) => {
+      const kpi = kpis[i];
+      card(slide, { x, y, w, h, color: palette.card });
+      const tone = kpi.good === null ? palette["card-foreground"] : kpi.good ? palette["deck-good"] : palette["deck-bad"];
       const runs = [
-        { text: kpi.label, options: { fontSize: pt(22), color: palette["muted-foreground"], breakLine: true, paraSpaceAfter: 6 } },
-        { text: kpi.text, options: { fontFace: FONT, fontSize: pt(valueSize), bold: true, color: palette.foreground, breakLine: true, paraSpaceAfter: 6 } },
+        { text: kpi.label, options: { fontSize: pt(18), bold: true, color: palette["card-foreground"], breakLine: true, paraSpaceAfter: 6 } },
+        { text: kpi.text, options: { fontSize: pt(valueSize), bold: true, color: kpi.good === false ? palette["deck-bad"] : palette["card-foreground"], breakLine: true, paraSpaceAfter: 6 } },
       ];
       if (kpi.deltaText) {
-        const color = kpi.good === null ? palette["muted-foreground"] : kpi.good ? palette["pf-green-strong"] : palette["pf-danger-texto"];
-        runs.push({ text: kpi.deltaText, options: { fontSize: pt(22), bold: true, color } });
-        if (kpi.deltaLabel) runs.push({ text: ` ${kpi.deltaLabel}`, options: { fontSize: pt(20), color: palette["muted-foreground"] } });
+        runs.push({ text: kpi.deltaText, options: { fontSize: pt(16), bold: true, color: tone } });
+        runs.push({ text: kpi.deltaLabel ? ` ${kpi.deltaLabel}` : "", options: { fontSize: pt(16), color: palette["muted-foreground"], breakLine: true } });
       }
-      slide.addText(runs, { x, y, w, h, fontFace: FONT, valign: "middle", fit: "shrink", margin: 16 });
+      if (kpi.note) runs.push({ text: kpi.note, options: { fontSize: pt(16), color: palette["muted-foreground"] } });
+      slide.addText(runs, { x: IN(x), y: IN(y), w: IN(w), h: IN(h), fontFace: FONT, valign: "top", fit: "shrink", margin: pt(24) });
     });
-    caption(slide, data.caption, palette);
+    caption(slide, data.caption, y + h + 20, palette);
+    return y + h + (data.caption ? 44 : 0);
   },
 
-  chart(slide, data, { palette, chartColors }) {
-    const y = title(slide, data.title, palette);
+  chart(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data);
     const type = Object.hasOwn(CHART_TYPES, data.chart) ? CHART_TYPES[data.chart] : undefined;
     if (!type) throw unsupported(`chart "${data.chart}" of "${data.title}" is not a known kind`);
     const round = data.chart === "pie" || data.chart === "donut";
@@ -196,25 +278,29 @@ const LAYOUTS = {
     const labels = data.data.map((row) => String(row[data.x] ?? ""));
     const chartData = series.map((s) => ({ name: s.label, labels, values: data.data.map((row) => Number(row[s.key]) || 0) }));
     const formatCode = NUMBER_FORMATS[data.format ?? "number"];
-    const bottom = data.caption ? BODY_BOTTOM - 0.6 : BODY_BOTTOM - 0.1;
+    const chartColors = CHART_COLORS.map((name) => palette[name]);
+    const bottom = BODY_BOTTOM - roomBelow(data);
+    const labeled = data.valueLabels;
     slide.addChart(type, chartData, {
-      x: PAD_X,
-      y,
-      w: CONTENT_W,
-      h: bottom - y,
+      x: IN(PAD_X),
+      y: IN(y),
+      w: IN(CONTENT_W),
+      h: IN(bottom - y),
       chartColors: round ? chartColors : chartColors.slice(0, series.length),
       showLegend: round || series.length > 1,
       legendPos: "b",
       legendFontFace: FONT,
-      legendFontSize: pt(16),
-      legendColor: palette["muted-foreground"],
+      legendFontSize: pt(14),
+      legendColor: palette.foreground,
       catAxisLabelColor: palette["muted-foreground"],
       catAxisLabelFontFace: FONT,
-      catAxisLabelFontSize: pt(16),
+      catAxisLabelFontSize: pt(14),
+      catAxisLineShow: false,
       valAxisLabelColor: palette["muted-foreground"],
       valAxisLabelFontFace: FONT,
-      valAxisLabelFontSize: pt(16),
+      valAxisLabelFontSize: pt(14),
       valAxisLabelFormatCode: formatCode,
+      valAxisLineShow: false,
       // Like the screen: bars and areas grow from zero.
       ...(round || data.chart === "line" ? {} : { valAxisMinVal: 0 }),
       valGridLine: { color: palette.border, size: 1 },
@@ -223,78 +309,232 @@ const LAYOUTS = {
       lineDataSymbol: "none",
       barGapWidthPct: 60,
       holeSize: 60,
+      showValue: labeled,
+      dataLabelPosition: labeled ? "outEnd" : undefined,
+      dataLabelFontFace: FONT,
+      dataLabelFontSize: pt(12),
       showPercent: round,
       dataLabelColor: palette.foreground,
       dataLabelFormatCode: round ? "0%" : formatCode,
     });
-    caption(slide, data.caption, palette);
+    caption(slide, data.caption, bottom + 20, palette);
+    return bottom + (data.caption ? 44 : 0);
   },
 
-  table(slide, data, { palette }) {
-    const pageText = data.page ? ` (${data.page.index}/${data.page.count})` : "";
-    const y = title(slide, `${data.title}${pageText}`, palette);
+  table(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data, data.pageTitle);
+    const none = { type: "none" };
+    // Rows apart, as on screen: a border of the slide's background between them.
+    const gapBorder = { pt: 4, color: palette.background };
     const header = data.columns.map((column) => ({
       text: column.label,
-      options: { bold: true, color: palette["muted-foreground"], align: column.align, border: [{ type: "none" }, { type: "none" }, { pt: 1, color: palette.border }, { type: "none" }] },
+      options: { bold: true, color: palette.foreground, fontSize: pt(16), align: column.align, border: [none, none, gapBorder, none] },
     }));
     const rows = data.cells.map((cells) =>
-      cells.map((text, i) => ({ text, options: { color: palette.foreground, align: data.columns[i].align, border: [{ type: "none" }, { type: "none" }, { pt: 0.5, color: palette.border }, { type: "none" }] } })),
+      cells.map((value, i) => ({
+        text: value,
+        options: { color: palette["card-foreground"], bold: i === 0, fill: { color: palette.card }, align: data.columns[i].align, border: [gapBorder, none, gapBorder, none] },
+      })),
     );
-    slide.addTable([header, ...rows], { x: PAD_X, y, w: CONTENT_W, fontFace: FONT, fontSize: pt(20), rowH: 0.38, valign: "middle", margin: [2, 6, 2, 6] });
-    caption(slide, data.caption, palette);
+    const rowH = data.rowHeight;
+    slide.addTable([header, ...rows], { x: IN(PAD_X), y: IN(y - 4), w: IN(CONTENT_W), fontFace: FONT, fontSize: pt(data.compact ? 15 : 18), rowH: IN(rowH), valign: "middle", margin: [0, IN(14), 0, IN(14)] });
+    const end = y - 4 + rowH * (rows.length + 1);
+    caption(slide, data.caption, end + 16, palette);
+    return end + (data.caption ? 40 : 0);
   },
 
-  "two-columns"(slide, data, { palette }) {
-    const y = title(slide, data.title, palette);
-    const gap = 0.4;
-    const w = (CONTENT_W - gap) / 2;
-    const h = BODY_BOTTOM - y - 0.2;
-    side(slide, data.left, { x: PAD_X, y, w, h }, palette);
-    side(slide, data.right, { x: PAD_X + w + gap, y, w, h }, palette);
+  "two-columns"(c, data) {
+    const y = heading(c, data);
+    const h = Math.min(300, BODY_BOTTOM - y - roomBelow(data));
+    const [left, right] = columns(2, 24);
+    side(c, data.left, { ...left, y, h });
+    side(c, data.right, { ...right, y, h });
+    return y + h;
   },
 
-  comparison(slide, data, { palette }) {
-    const y = title(slide, data.title, palette);
-    const gap = 0.4;
-    const w = (CONTENT_W - gap) / 2;
-    const h = BODY_BOTTOM - y - 0.2;
-    slide.addShape("rect", { x: PAD_X, y, w, h, fill: { color: palette.card }, line: { color: palette.border, width: 1 } });
-    slide.addShape("rect", { x: PAD_X + w + gap, y, w, h, fill: { color: palette["pf-brand-tint"] }, line: { color: palette["pf-brand-line"], width: 1 } });
-    side(slide, data.before, { x: PAD_X, y, w, h }, palette, palette["muted-foreground"]);
-    side(slide, data.after, { x: PAD_X + w + gap, y, w, h }, palette, palette["pf-brand"]);
+  comparison(c, data) {
+    const y = heading(c, data);
+    const h = Math.min(300, BODY_BOTTOM - y - roomBelow(data));
+    const arrow = 48;
+    const w = (CONTENT_W - arrow) / 2;
+    side(c, data.before, { x: PAD_X, y, w, h });
+    text(c.slide, "›", { x: PAD_X + w, y, w: arrow, h, size: 36, color: c.palette["muted-foreground"], align: "center", valign: "middle", fit: false });
+    side(c, data.after, { x: PAD_X + w + arrow, y, w, h }, true);
+    return y + h;
   },
 
-  image(slide, data, { palette, pictures, index }) {
-    const y = title(slide, data.title, palette);
-    const gap = 0.4;
-    const w = (CONTENT_W - gap) / 2;
-    const h = BODY_BOTTOM - y - 0.2;
+  cards(c, data) {
+    const { slide, palette } = c;
+    let y = heading(c, data);
+    if (data.text) {
+      text(slide, data.text, { x: PAD_X, y: y - 12, w: 920, h: 56, size: 20, color: palette.foreground });
+      y += 56;
+    }
+    const h = 214;
+    columns(data.items.length).forEach(({ x, w }, i) => {
+      const item = data.items[i];
+      const { fill, fg, muted, accent } = panel(palette, item.current);
+      card(slide, { x, y, w, h, color: fill });
+      text(slide, item.number, { x: x + 24, y: y + 24, w: 80, h: 34, size: 32, bold: true, color: accent, fit: false });
+      if (item.meta) text(slide, item.meta, { x: x + w - 124, y: y + 30, w: 100, h: 24, size: 16, bold: true, color: muted, align: "right" });
+      text(slide, item.title, { x: x + 24, y: y + 70, w: w - 48, h: 56, size: 22, bold: true, color: fg });
+      if (item.text) text(slide, item.text, { x: x + 24, y: y + 128, w: w - 48, h: 68, size: 16, color: muted });
+    });
+    return y + h;
+  },
+
+  steps(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data);
+    const h = 180;
+    const arrow = 40;
+    const n = data.steps.length;
+    const w = (CONTENT_W - arrow * (n - 1)) / n;
+    data.steps.forEach((step, i) => {
+      const x = PAD_X + i * (w + arrow);
+      const { fill, fg, muted, accent } = panel(palette, step.role === "result");
+      if (i > 0) text(slide, "›", { x: x - arrow, y, w: arrow, h, size: 28, color: palette["muted-foreground"], align: "center", valign: "middle", fit: false });
+      card(slide, { x, y, w, h, color: fill });
+      text(slide, step.value, { x: x + 24, y: y + 22, w: w - 48, h: 56, size: 44, bold: true, color: step.role === "start" ? fg : accent });
+      text(slide, step.label, { x: x + 24, y: y + 84, w: w - 48, h: 26, size: 18, bold: true, color: fg });
+      if (step.text) text(slide, step.text, { x: x + 24, y: y + 114, w: w - 48, h: 48, size: 16, color: muted });
+    });
+    return y + h;
+  },
+
+  stats(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data);
+    const gap = 16;
+    const mainW = ((CONTENT_W - gap) * 3) / 8;
+    const per = data.perRow;
+    const rows = Math.ceil(data.items.length / per);
+    const itemH = 120;
+    const h = rows * itemH + (rows - 1) * gap;
+    const main = panel(palette, true);
+    card(slide, { x: PAD_X, y, w: mainW, h, color: main.fill });
+    const fg = main.fg;
+    text(slide, data.main.value, { x: PAD_X + 32, y: y + 32, w: mainW - 64, h: 80, size: 72, bold: true, color: fg });
+    text(slide, data.main.label, { x: PAD_X + 32, y: y + 124, w: mainW - 64, h: Math.max(32, h - 156), size: 20, color: fg });
+    const grid = columns(per, gap, PAD_X + mainW + gap, CONTENT_W - mainW - gap);
+    data.items.forEach((item, i) => {
+      const { x, w } = grid[i % per];
+      const top = y + Math.floor(i / per) * (itemH + gap);
+      const { fill, fg: itemFg, muted } = panel(palette);
+      card(slide, { x, y: top, w, h: itemH, color: fill });
+      text(slide, item.value, { x: x + 24, y: top + 20, w: w - 48, h: 44, size: 40, bold: true, color: itemFg });
+      text(slide, item.label, { x: x + 24, y: top + 70, w: w - 48, h: 40, size: 16, color: muted });
+    });
+    return y + h;
+  },
+
+  tags(c, data) {
+    const { slide, palette } = c;
+    const y = heading(c, data);
+    let bottom = y;
+    columns(data.groups.length).forEach(({ x, w }, i) => {
+      const group = data.groups[i];
+      const chips = [];
+      let cx = 0;
+      let row = 0;
+      for (const tag of group.tags) {
+        const cw = Math.max(44, tag.length * 9 + 24);
+        if (cx > 0 && cx + cw > w - 48) {
+          cx = 0;
+          row += 1;
+        }
+        chips.push({ tag, dx: cx, row, cw });
+        cx += cw + 8;
+      }
+      const headerH = 48 + (group.text ? 48 : 0) + (group.label ? 28 : 0);
+      const h = 24 + headerH + (row + 1) * 40 + 16;
+      card(slide, { x, y, w, h, color: palette.card });
+      const runs = [];
+      if (group.value) runs.push({ text: group.value, options: { fontSize: pt(40), bold: true, color: palette.primary } });
+      runs.push({ text: group.value ? ` ${group.heading}` : group.heading, options: { fontSize: pt(20), bold: true, color: palette["card-foreground"] } });
+      slide.addText(runs, { x: IN(x + 24), y: IN(y + 20), w: IN(w - 48), h: IN(48), fontFace: FONT, valign: "bottom", margin: 0 });
+      let top = y + 72;
+      if (group.text) {
+        text(slide, group.text, { x: x + 24, y: top, w: w - 48, h: 44, size: 16, color: palette["muted-foreground"] });
+        top += 48;
+      }
+      if (group.label) {
+        text(slide, group.label, { x: x + 24, y: top + 4, w: w - 48, h: 20, size: 14, bold: true, color: palette["muted-foreground"] });
+        top += 28;
+      }
+      for (const chip of chips) {
+        slide.addText(chip.tag, {
+          shape: "roundRect",
+          rectRadius: IN(6),
+          x: IN(x + 24 + chip.dx),
+          y: IN(top + chip.row * 40),
+          w: IN(chip.cw),
+          h: IN(32),
+          fill: { color: palette["deck-chip"] },
+          fontFace: FONT,
+          fontSize: pt(14),
+          bold: true,
+          color: palette["card-foreground"],
+          align: "center",
+          valign: "middle",
+          margin: 0,
+        });
+      }
+      bottom = Math.max(bottom, y + h);
+    });
+    return bottom;
+  },
+
+  image(c, data) {
+    const { slide, palette, pictures, index } = c;
+    const y = heading(c, data);
+    const h = BODY_BOTTOM - y - roomBelow(data) - 24;
+    const imageW = CONTENT_W * 0.48;
     const imageLeft = (data.imageSide ?? "left") === "left";
     const picture = pictures.images?.[index];
+    const imageX = imageLeft ? PAD_X : PAD_X + CONTENT_W - imageW;
     if (picture) {
-      const scale = Math.min(w / picture.width, h / picture.height);
-      const pw = picture.width * scale;
-      const ph = picture.height * scale;
-      const x = imageLeft ? PAD_X : PAD_X + w + gap;
-      slide.addImage({ data: picture.data, x: x + (w - pw) / 2, y: y + (h - ph) / 2, w: pw, h: ph, altText: data.alt });
+      // Covers its box, cropped like object-cover on screen.
+      slide.addImage({ data: picture.data, x: IN(imageX), y: IN(y), w: IN(imageW), h: IN(h), altText: data.alt, sizing: { type: "cover", w: IN(imageW), h: IN(h) } });
     }
-    side(slide, { text: data.text, bullets: data.bullets }, { x: imageLeft ? PAD_X + w + gap : PAD_X, y, w, h }, palette);
+    const textX = imageLeft ? PAD_X + imageW + 40 : PAD_X;
+    const runs = [];
+    if (data.text) runs.push({ text: data.text, options: { fontSize: pt(24), color: palette["muted-foreground"], breakLine: true, paraSpaceAfter: 10 } });
+    if (data.bullets?.length) runs.push(...bulletRuns(data.bullets, palette.foreground, 24));
+    if (runs.length > 0) slide.addText(runs, { x: IN(textX), y: IN(y), w: IN(CONTENT_W - imageW - 40), h: IN(h), fontFace: FONT, valign: "middle", fit: "shrink", margin: 0 });
+    return y + h;
   },
 
-  quote(slide, data, { palette }) {
-    slide.addText(`“${data.quote}”`, { x: PAD_X + 0.6, y: 1.2, w: CONTENT_W - 1.2, h: 3.6, fontFace: FONT, fontSize: pt(48), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
+  quote({ slide, palette }, data) {
+    if (data.eyebrow) eyebrow(slide, data.eyebrow, 200, palette);
+    slide.addText(
+      [
+        { text: "“", options: { color: palette.primary } },
+        { text: data.quote, options: { color: palette.foreground } },
+        { text: "”", options: { color: palette.primary } },
+      ],
+      { x: IN(PAD_X), y: IN(232), w: IN(920), h: IN(220), fontFace: FONT, fontSize: pt(44), bold: true, valign: "top", fit: "shrink", margin: 0 },
+    );
     const by = [data.author, data.role].filter(Boolean).join(" · ");
-    if (by) slide.addText(by, { x: PAD_X + 0.6, y: 5, w: CONTENT_W - 1.2, h: 0.6, fontFace: FONT, fontSize: pt(24), color: palette["muted-foreground"], margin: 0 });
+    if (by) text(slide, by, { x: PAD_X, y: 470, w: 920, h: 30, size: 20, color: palette.foreground });
   },
 
-  closing(slide, data, { palette }) {
-    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 1.6, fontFace: FONT, fontSize: pt(72), bold: true, color: palette.foreground, align: "center", valign: "bottom", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 3.9, w: CONTENT_W, h: 0.9, fontFace: FONT, fontSize: pt(28), color: palette["muted-foreground"], align: "center", margin: 0 });
-    if (data.contact) slide.addText(data.contact, { x: PAD_X, y: 4.9, w: CONTENT_W, h: 0.6, fontFace: FONT, fontSize: pt(22), color: palette["pf-brand"], align: "center", margin: 0 });
-  },
-
-  error(slide, data, { palette }) {
-    const y = title(slide, data.title, palette);
-    slide.addText(data.message, { x: PAD_X, y, w: CONTENT_W, h: 1.4, fontFace: FONT, fontSize: pt(24), color: palette["pf-danger-texto"], fill: { color: palette["pf-danger-bg"] }, valign: "middle", margin: 20 });
+  error(c, data) {
+    const y = heading(c, data);
+    c.slide.addText(data.message, {
+      shape: "roundRect",
+      rectRadius: IN(12),
+      x: IN(PAD_X),
+      y: IN(y),
+      w: IN(896),
+      h: IN(120),
+      fontFace: FONT,
+      fontSize: pt(24),
+      color: c.palette["deck-error-foreground"],
+      fill: { color: c.palette["deck-error"] },
+      valign: "middle",
+      margin: pt(32),
+    });
   },
 };

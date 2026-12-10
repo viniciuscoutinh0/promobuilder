@@ -1,11 +1,21 @@
 import contract from "@/deck/contract.json"
-import type { ChartSlide, DataSource, NumbersSlide, ResolvedSlide, Rows, Slide, TableSlide } from "@/deck/types"
+import { isHero } from "@/deck/look"
+import type { ChartSlide, DataSource, NumbersSlide, ResolvedSlide, Rows, Slide, TableSlide, Tone } from "@/deck/types"
+import type { Theme } from "@/lib/theme"
 
 /** Most rows a table slide shows; the rest continue on the next slides. */
 export const MAX_TABLE_ROWS = contract.limits.tableRows
 
-/** A slide before its position in deck.slides is known. */
-type Unplaced = ResolvedSlide extends infer S ? (S extends unknown ? Omit<S, "source"> : never) : never
+/** A slide before its position in deck.slides and its background are known. */
+type Unplaced = ResolvedSlide extends infer S ? (S extends unknown ? Omit<S, "source" | "tone"> : never) : never
+
+/** The slide's background: its own, else red on the cover and closing, black on a section, the deck's theme elsewhere. */
+export function toneOf(slide: Slide, theme: Theme = "claro"): Tone {
+  if (slide.tone) return slide.tone
+  if (isHero(slide.layout)) return "vermelho"
+  if (slide.layout === "section") return "escuro"
+  return theme
+}
 
 function failure(slide: { title: string; notes?: string }, error: unknown): Unplaced {
   const detail = error instanceof Error ? error.message : String(error)
@@ -54,7 +64,9 @@ async function resolveSlide(slide: Slide): Promise<Unplaced[]> {
  * Loads the data of every slide at once, so the slide count (with the table pages) is known before
  * the deck shows and stays the same while presenting.
  */
-export async function resolveSlides(slides: Slide[]): Promise<ResolvedSlide[]> {
-  const resolved = await Promise.all(slides.map(async (slide, source) => (await resolveSlide(slide)).map((item) => ({ ...item, source }) as ResolvedSlide)))
+export async function resolveSlides(slides: Slide[], theme?: Theme): Promise<ResolvedSlide[]> {
+  const resolved = await Promise.all(
+    slides.map(async (slide, source) => (await resolveSlide(slide)).map((item) => ({ ...item, source, tone: toneOf(slide, theme) }) as ResolvedSlide)),
+  )
   return resolved.flat()
 }

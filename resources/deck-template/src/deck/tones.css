@@ -1,0 +1,106 @@
+/*
+ * The three backgrounds of a slide (Tone in types.ts), from the Promofarma presentation design:
+ * light gray, black and red. Each sets the design system's variables inside its slide, so the
+ * layouts' classes (bg-card, text-muted-foreground, the charts' --chart-N) follow the slide's
+ * background, plus the deck's own --deck-* colors. The exporter reads the same variables from a
+ * slide of each background to color the .pptx (.docker/exporter/pptx.mjs, TONE_COLORS).
+ * Managed by the platform: do not edit.
+ */
+[data-tone="claro"] {
+  --background: #f2f2f2;
+  --foreground: #333333;
+  --muted: #ebebeb;
+  --muted-foreground: #666666;
+  --card: #ffffff;
+  --card-foreground: #333333;
+  --border: #e0e0e0;
+  --primary: #c10000;
+  --chart-1: #c10000;
+  --chart-2: #b3b3b3;
+  --chart-3: #940000;
+  --chart-4: #666666;
+  --chart-5: #ffd9d9;
+  --deck-eyebrow: #c10000;
+  --deck-band: #c10000;
+  --deck-band-foreground: #ffffff;
+  --deck-current: #c10000;
+  --deck-current-foreground: #ffffff;
+  --deck-shape-1: #940000;
+  --deck-shape-2: #c10000;
+  --deck-shape-3: #940000;
+  --deck-logo: #c10000;
+  --deck-chip: #f2f2f2;
+  --deck-good: #1a7f37;
+  --deck-bad: #c10000;
+  --deck-error: #ffd9d9;
+  --deck-error-foreground: #940000;
+}
+
+[data-tone="escuro"] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --muted: #1f1f1f;
+  --muted-foreground: #b3b3b3;
+  --card: #2b2b2b;
+  --card-foreground: #ffffff;
+  --border: #3a3a3a;
+  --primary: #ed0000;
+  --chart-1: #ed0000;
+  --chart-2: #808080;
+  --chart-3: #ffd9d9;
+  --chart-4: #b3b3b3;
+  --chart-5: #940000;
+  --deck-eyebrow: #b3b3b3;
+  --deck-band: #c10000;
+  --deck-band-foreground: #ffffff;
+  --deck-current: #c10000;
+  --deck-current-foreground: #ffffff;
+  --deck-shape-1: #c10000;
+  --deck-shape-2: #ed0000;
+  --deck-shape-3: #c10000;
+  --deck-logo: #c10000;
+  --deck-chip: #3a3a3a;
+  --deck-good: #4ade80;
+  --deck-bad: #ff6b6b;
+  --deck-error: #3a0000;
+  --deck-error-foreground: #ffd9d9;
+}
+
+[data-tone="vermelho"] {
+  --background: #c10000;
+  --foreground: #ffffff;
+  --muted: #a30000;
+  --muted-foreground: #ffd9d9;
+  --card: #940000;
+  --card-foreground: #ffffff;
+  --border: #a30000;
+  --primary: #ffffff;
+  --chart-1: #ffffff;
+  --chart-2: #ffd9d9;
+  --chart-3: #940000;
+  --chart-4: #ed0000;
+  --chart-5: #333333;
+  --deck-eyebrow: #ffffff;
+  --deck-band: #940000;
+  --deck-band-foreground: #ffffff;
+  --deck-current: #ffffff;
+  --deck-current-foreground: #c10000;
+  --deck-shape-1: #ed0000;
+  --deck-shape-2: #940000;
+  --deck-shape-3: #940000;
+  --deck-logo: #ffffff;
+  --deck-chip: #940000;
+  --deck-good: #ffffff;
+  --deck-bad: #ffffff;
+  --deck-error: #940000;
+  --deck-error-foreground: #ffffff;
+}
+
+/* A highlighted panel (data-current: the agenda item, the result of a chain, the "after" side) uses its
+   background's highlight colors, and everything drawn inside it follows. */
+[data-tone] [data-current] {
+  --card: var(--deck-current);
+  --card-foreground: var(--deck-current-foreground);
+  --muted-foreground: var(--deck-current-foreground);
+  --primary: var(--deck-current-foreground);
+}

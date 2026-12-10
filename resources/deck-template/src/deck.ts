@@ -4,15 +4,23 @@ import { defineDeck } from "@/deck/types"
 // This example shows the layouts with fixed numbers; a real deck loads them from the company's data.
 export default defineDeck({
   title: "Apresentação de exemplo",
-  theme: "claro",
+  footer: "Promofarma · Resultado de novembro · Dezembro de 2026",
   slides: [
     {
       layout: "cover",
+      eyebrow: "Diretoria Comercial · Dezembro de 2026",
       title: "Resultado de novembro",
       subtitle: "Vendas das lojas contra a meta do mês",
-      author: "Diretoria Comercial",
-      date: "Dezembro de 2026",
       notes: "Abrir agradecendo a presença. Hoje: números do mês, destaques e próximos passos.",
+    },
+    {
+      layout: "cards",
+      title: "Pauta",
+      items: [
+        { title: "O mês em números", text: "Faturamento, meta, ticket e rupturas.", meta: "10 min" },
+        { title: "Vendas por semana", text: "Onde passamos a meta.", meta: "10 min" },
+        { title: "Próximos passos", text: "O que muda em dezembro.", meta: "10 min" },
+      ],
     },
     {
       layout: "numbers",
@@ -23,6 +31,7 @@ export default defineDeck({
         { label: "Ticket médio", value: 87.4, format: "currency", delta: 0.021, deltaLabel: "vs. outubro" },
         { label: "Rupturas", value: 0.046, format: "percent", delta: -0.12, deltaLabel: "vs. outubro", higherIsBetter: false },
       ],
+      highlight: "Meta batida pelo terceiro mês seguido",
       notes: "Meta batida pelo terceiro mês seguido. Ruptura caiu 12%.",
     },
     {
@@ -45,6 +54,7 @@ export default defineDeck({
     },
     {
       layout: "table",
+      tone: "escuro",
       title: "Lojas com maior crescimento",
       columns: [
         { key: "loja", label: "Loja" },
@@ -60,6 +70,15 @@ export default defineDeck({
       ],
     },
     {
+      layout: "steps",
+      title: "Margem: o caminho até a meta",
+      steps: [
+        { value: "37,2%", label: "Margem hoje", text: "novembro de 2026" },
+        { value: "+1,5 p.p.", label: "Mix de canais", text: "frete e taxas por canal" },
+        { value: "39,7%", label: "Meta", text: "dezembro de 2026" },
+      ],
+    },
+    {
       layout: "comparison",
       title: "Ruptura de estoque",
       before: { heading: "Outubro", value: "5,2%", bullets: ["Reposição semanal", "Pedido manual"] },
@@ -72,6 +91,7 @@ export default defineDeck({
     },
     {
       layout: "closing",
+      eyebrow: "Próxima reunião em janeiro",
       title: "Obrigado",
       subtitle: "Perguntas?",
     },

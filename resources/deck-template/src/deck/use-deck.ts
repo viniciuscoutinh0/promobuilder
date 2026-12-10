@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { formatDataDate } from "@/deck/format"
+import { footerLine, formatDataDate } from "@/deck/format"
 import { clamp, hashOf, keyAction, ownsInput, slideFromHash, SYNC_CHANNEL, type KeyAction, type SyncMessage } from "@/deck/navigation"
 import { resolveSlides } from "@/deck/resolve"
 import type { Deck, ResolvedSlide } from "@/deck/types"
 
-export type LoadedDeck = { status: "loading" } | { status: "ready"; slides: ResolvedSlide[]; dataDate: string }
+export type LoadedDeck = { status: "loading" } | { status: "ready"; slides: ResolvedSlide[]; dataDate: string; footer: string }
 
-/** The deck's slides with their data loaded, and when the data was read. */
+/** The deck's slides with their data loaded, when the data was read and the footer line that says so. */
 export function useLoadedDeck(deck: Deck): LoadedDeck {
   const [loaded, setLoaded] = useState<LoadedDeck>({ status: "loading" })
 
   useEffect(() => {
     let active = true
-    resolveSlides(deck.slides).then((slides) => {
-      if (active) setLoaded({ status: "ready", slides, dataDate: formatDataDate(new Date()) })
+    resolveSlides(deck.slides, deck.theme).then((slides) => {
+      const dataDate = formatDataDate(new Date())
+      if (active) setLoaded({ status: "ready", slides, dataDate, footer: footerLine(deck, dataDate) })
     })
     return () => {
       active = false

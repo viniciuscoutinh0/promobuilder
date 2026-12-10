@@ -33,9 +33,9 @@ const App = () => {
   }
 
   return isPresenterWindow ? (
-    <PresenterWindow slides={loaded.slides} dataDate={loaded.dataDate} />
+    <PresenterWindow slides={loaded.slides} footer={loaded.footer} />
   ) : (
-    <Viewer slides={loaded.slides} dataDate={loaded.dataDate} title={deck.title} />
+    <Viewer slides={loaded.slides} footer={loaded.footer} title={deck.title} />
   )
 }
 

@@ -56,4 +56,23 @@ describe("resolveSlides", () => {
     expect(failed.layout === "error" && failed.message).toContain("Consulta fora do ar.")
     expect(closing.layout).toBe("closing")
   })
+
+  it("gives every slide a background: red cover and closing, black section, the deck's theme elsewhere", async () => {
+    const slides: Slide[] = [
+      { layout: "cover", title: "Capa" },
+      { layout: "section", title: "Parte 1" },
+      { layout: "bullets", title: "Pontos", bullets: ["Um"] },
+      { layout: "bullets", title: "Pontos", bullets: ["Um"], tone: "vermelho" },
+      { layout: "closing", title: "Fim" },
+    ]
+
+    expect((await resolveSlides(slides)).map((slide) => slide.tone)).toEqual(["vermelho", "escuro", "claro", "vermelho", "vermelho"])
+    expect((await resolveSlides(slides, "escuro")).map((slide) => slide.tone)).toEqual(["vermelho", "escuro", "escuro", "vermelho", "vermelho"])
+  })
+
+  it("keeps the background of a slide whose data failed", async () => {
+    const [failed] = await resolveSlides([{ layout: "chart", title: "Vendas", chart: "bar", x: "loja", series: [{ key: "v", label: "V" }], data: async () => Promise.reject(new Error("x")), tone: "escuro" }])
+
+    expect(failed).toMatchObject({ layout: "error", tone: "escuro" })
+  })
 })
