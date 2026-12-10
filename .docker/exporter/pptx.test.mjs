@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import JSZip from "jszip";
 import { contract } from "./contract.mjs";
-import { buildPptx, TONE_COLORS, VALUE_SIZES } from "./pptx.mjs";
+import { buildPptx, TONE_COLORS } from "./pptx.mjs";
 
 // A distinct color per variable and background, so a test can tell which background drew a slide.
 const BACKGROUNDS = { claro: "F2F2F2", escuro: "000000", vermelho: "C10000" };
@@ -113,10 +113,6 @@ test("draws with colors every background defines", () => {
   }
 });
 
-test("has a value size for every number of indicators a slide may show", () => {
-  assert.equal(VALUE_SIZES.length, contract.limits.kpis);
-});
-
 test("fails on a layout, a chart or a background it does not know instead of drawing an empty slide", async () => {
   const fails = (slide) => assert.rejects(buildPptx({ ...deck, slides: [{ tone: "claro", ...slide }] }, palettes), { code: contract.export.errors.unsupportedDeck });
   await fails({ layout: "timeline", title: "Marcos" });
@@ -127,7 +123,8 @@ test("fails on a layout, a chart or a background it does not know instead of dra
 test("fits a full page of table rows, its caption and its highlight above the footer", async () => {
   const columns = [{ key: "loja", label: "Loja", align: "left" }];
   const cells = Array.from({ length: contract.limits.tableRows }, (_, i) => [`Loja ${i + 1}`]);
-  const table = { layout: "table", tone: "claro", title: "Lojas", columns, cells, caption: "Fonte: vendas", highlight: "Centro lidera" };
+  // As the page hands over a full page (look.ts tableRows): compact rows.
+  const table = { layout: "table", tone: "claro", hero: false, wordmark: "white", title: "Lojas", columns, cells, rowHeight: contract.table.compactRowHeight, compact: true, caption: "Fonte: vendas", highlight: "Centro lidera" };
   const { zip } = await open(await buildPptx({ ...deck, slides: [table] }, palettes, { wordmarks }));
   const xml = await zip.file("ppt/slides/slide1.xml").async("string");
 

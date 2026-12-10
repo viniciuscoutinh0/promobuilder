@@ -10,12 +10,13 @@
   "slide": {
     "width": 1280,
     "height": 720,
+    "frame": { "padX": 84, "top": 112, "footer": 72, "seal": { "top": 40, "height": 40 } },
     "shapes": {
-      "content": { "circle": 148, "squares": [{ "x": 1026, "y": 640, "size": 80 }] },
-      "hero": { "circle": 346, "squares": [{ "x": 874, "y": 560, "size": 160 }, { "x": 1133, "y": 88, "size": 106 }] }
+      "content": { "circle": 148, "squares": [{ "x": 1026, "y": 640, "size": 80, "color": "deck-shape-1" }] },
+      "hero": { "circle": 346, "squares": [{ "x": 874, "y": 560, "size": 160, "color": "deck-shape-1" }, { "x": 1133, "y": 88, "size": 106, "color": "deck-shape-3" }] }
     }
   },
-  "brand": { "wordmark": "/brand/wordmark.png", "wordmarkWhite": "/brand/wordmark-branco.png" },
+  "brand": { "wordmarks": { "red": "/brand/wordmark.png", "white": "/brand/wordmark-branco.png" } },
   "export": {
     "query": "exportar",
     "global": "__PB_DECK_EXPORT__",

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import contract from "@/deck/contract.json"
+import { sealWordmark } from "@/deck/look"
 import type { Tone } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
@@ -40,11 +41,11 @@ export function Scaled({ scale, children }: { scale: number; children: ReactNode
   )
 }
 
-/** The Promofarma seal at the top of every slide: white logo on red, or red logo on white over a red slide. */
 export function LogoSeal({ tone }: { tone: Tone }) {
+  const { padX, seal } = contract.slide.frame
   return (
-    <div className="absolute top-10 left-[84px] flex h-10 items-center rounded-lg bg-(--deck-logo) px-3.5">
-      <img src={tone === "vermelho" ? contract.brand.wordmark : contract.brand.wordmarkWhite} alt="Promofarma" className="h-5 w-auto" />
+    <div className="absolute flex items-center rounded-lg bg-(--deck-logo) px-3.5" style={{ left: padX, top: seal.top, height: seal.height }}>
+      <img src={contract.brand.wordmarks[sealWordmark(tone)]} alt="Promofarma" className="h-5 w-auto" />
     </div>
   )
 }
@@ -62,8 +63,8 @@ function Shapes({ hero }: { hero: boolean }) {
       {shapes.squares.map((square, index) => (
         <div
           key={index}
-          className={cn("absolute rounded-[25%]", index === 0 ? "bg-(--deck-shape-1)" : "bg-(--deck-shape-3)")}
-          style={{ left: square.x, top: square.y, width: square.size, height: square.size }}
+          className="absolute rounded-[25%]"
+          style={{ left: square.x, top: square.y, width: square.size, height: square.size, background: `var(--${square.color})` }}
         />
       ))}
     </div>
@@ -81,7 +82,6 @@ export function SlideFrame({
   children,
 }: {
   tone: Tone
-  /** The cover and closing: larger shapes. */
   hero?: boolean
   number: number
   count: number
@@ -89,18 +89,21 @@ export function SlideFrame({
   className?: string
   children: ReactNode
 }) {
+  const { padX, top, footer: footerHeight } = contract.slide.frame
   return (
     <section
       aria-roledescription="slide"
       aria-label={`Slide ${number} de ${count}`}
-      data-tone={tone}
+      {...{ [contract.export.toneAttribute]: tone }}
       className={cn("relative isolate overflow-hidden bg-background font-sans text-foreground", className)}
       style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT }}
     >
       <Shapes hero={hero} />
       <LogoSeal tone={tone} />
-      <div className="absolute inset-x-[84px] top-[112px] bottom-[72px] flex flex-col">{children}</div>
-      <footer className="absolute bottom-0 left-[84px] flex h-[72px] items-center gap-4 text-sm text-foreground/80">
+      <div className="absolute flex flex-col" style={{ left: padX, right: padX, top, bottom: footerHeight }}>
+        {children}
+      </div>
+      <footer className="absolute bottom-0 flex items-center gap-4 text-sm text-foreground/80" style={{ left: padX, height: footerHeight }}>
         <span>{footer}</span>
         <span className="tabular-nums">
           {number} / {count}
@@ -110,13 +113,17 @@ export function SlideFrame({
   )
 }
 
-/** A short line in capitals above a title. */
 export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
   return <p {...props} className={cn("text-[13px] font-semibold tracking-[0.2em] text-(--deck-eyebrow) uppercase", className)} />
 }
 
 export function SlideTitle({ className, ...props }: ComponentProps<"h2">) {
   return <h2 {...props} className={cn("font-heading text-[42px] leading-tight font-bold tracking-tight text-balance", className)} />
+}
+
+/** A card of a layout; a current one is highlighted, and the text inside follows (tones.css). */
+export function Panel({ current = false, className, ...props }: ComponentProps<"div"> & { current?: boolean }) {
+  return <div {...props} data-current={current || undefined} className={cn("rounded-xl bg-card text-card-foreground", className)} />
 }
 
 /** The slide's message in a band under the content. */

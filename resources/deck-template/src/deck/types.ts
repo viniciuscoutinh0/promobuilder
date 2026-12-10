@@ -65,7 +65,7 @@ type SlideBase = {
 }
 
 /** A slide with content under its title. */
-type ContentBase = SlideBase & {
+export type ContentBase = SlideBase & {
   /** The slide's message in a red band under the content, e.g. "Meta EBITDA para 2027: 4%". */
   highlight?: string
 }

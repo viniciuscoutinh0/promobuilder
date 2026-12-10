@@ -1,5 +1,6 @@
 import { CircleAlert } from "lucide-react"
 import { SlideFrame } from "@/deck/frame"
+import { isHero } from "@/deck/look"
 import { Cards, Stats, Steps, Tags } from "@/deck/layouts/blocks"
 import { Chart, DataTable, Numbers } from "@/deck/layouts/data"
 import { Bullets, Closing, Comparison, Cover, Heading, Image, Quote, Section, TwoColumns } from "@/deck/layouts/text"
@@ -65,7 +66,7 @@ function Body({ slide }: { slide: ResolvedSlide }) {
 /** One slide of the deck at its design size. */
 export function SlideView({ slide, number, count, footer }: { slide: ResolvedSlide; number: number; count: number; footer: string }) {
   return (
-    <SlideFrame tone={slide.tone} hero={slide.layout === "cover" || slide.layout === "closing"} number={number} count={count} footer={footer}>
+    <SlideFrame tone={slide.tone} hero={isHero(slide.layout)} number={number} count={count} footer={footer}>
       <Body slide={slide} />
     </SlideFrame>
   )

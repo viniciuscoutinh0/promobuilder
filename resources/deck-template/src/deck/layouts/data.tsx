@@ -4,6 +4,7 @@ import { field } from "@/deck/fields"
 import { ContentSlide } from "@/deck/layouts/text"
 import contract from "@/deck/contract.json"
 import { columnAlign, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import { kpiLayout, pageTitle, showsValueLabels, tableRows } from "@/deck/look"
 import type { Kpi, Resolved, ResolvedSlide } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
@@ -13,12 +14,12 @@ function Caption({ children, slide }: { children?: string; slide: Placed }) {
   return children ? <p {...field(slide, "caption")} className="text-base text-muted-foreground">{children}</p> : null
 }
 
-function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: Placed; path: string }) {
+function KpiCard({ kpi, valueSize, slide, path }: { kpi: Kpi; valueSize: number; slide: Placed; path: string }) {
   const good = kpiTone(kpi)
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-6 text-card-foreground">
       <p {...field(slide, `${path}.label`)} className="text-lg font-semibold">{kpi.label}</p>
-      <p {...field(slide, `${path}.value`)} className={cn("font-heading font-bold tracking-tight whitespace-nowrap tabular-nums", size, good === false && "text-(--deck-bad)")}>
+      <p {...field(slide, `${path}.value`)} className={cn("font-heading leading-none font-bold tracking-tight whitespace-nowrap tabular-nums", good === false && "text-(--deck-bad)")} style={{ fontSize: valueSize }}>
         {formatNumber(kpi.value, kpi.format, { compact: true })}
       </p>
       {(kpi.delta !== undefined || kpi.note) && (
@@ -38,23 +39,14 @@ function KpiCard({ kpi, size, slide, path }: { kpi: Kpi; size: string; slide: Pl
   )
 }
 
-// By how many cards sit side by side, up to the contract's limit: the more cards, the smaller the
-// number, so "R$ 48,2 mi" fits a quarter of the slide.
-export const KPI_GRID: Record<number, { columns: string; size: string }> = {
-  1: { columns: "grid-cols-2", size: "text-6xl" },
-  2: { columns: "grid-cols-2", size: "text-6xl" },
-  3: { columns: "grid-cols-3", size: "text-5xl" },
-  4: { columns: "grid-cols-4", size: "text-[40px]" },
-}
-
 export function Numbers({ slide }: { slide: Resolved<"numbers"> }) {
   const { kpis } = slide
-  const { columns, size } = KPI_GRID[Math.max(kpis.length, 1)]
+  const { perRow, valueSize } = kpiLayout(kpis.length)
   return (
     <ContentSlide slide={slide} title={slide.title}>
-      <div className={cn("grid gap-4", columns)}>
+      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
         {kpis.map((kpi, index) => (
-          <KpiCard key={index} kpi={kpi} size={size} slide={slide} path={`kpis.${index}`} />
+          <KpiCard key={index} kpi={kpi} valueSize={valueSize} slide={slide} path={`kpis.${index}`} />
         ))}
       </div>
       <Caption slide={slide}>{slide.caption}</Caption>
@@ -73,8 +65,7 @@ function ChartBody({ slide }: { slide: Resolved<"chart"> }) {
     <XAxis key="x" dataKey={slide.x} tickLine={false} axisLine={false} tickMargin={12} fontSize={16} />,
     <YAxis key="y" tickLine={false} axisLine={false} tickMargin={12} fontSize={16} width={120} tickFormatter={tick} />,
   ]
-  // Values over the bars, as long as they fit.
-  const labeled = slide.data.length * slide.series.length <= contract.limits.barLabels
+  const labeled = showsValueLabels(slide)
   const legend = slide.series.length > 1 ? <ChartLegend content={<ChartLegendContent className="text-base" />} /> : null
 
   if (slide.chart === "pie" || slide.chart === "donut") {
@@ -157,13 +148,11 @@ export function Chart({ slide }: { slide: Resolved<"chart"> }) {
 
 export function DataTable({ slide }: { slide: Resolved<"table"> }) {
   const align = (column: (typeof slide.columns)[number]) => (columnAlign(column) === "right" ? "text-right" : "text-left")
-  const title = slide.page ? `${slide.title} (${slide.page.index}/${slide.page.count})` : slide.title
-  // Shorter rows and smaller text on a long page, so it fits above the footer (the exporter does the same).
-  const { rowHeight, compactRowHeight, compactFrom } = contract.table
-  const compact = slide.data.length >= compactFrom
+  const title = pageTitle(slide)
+  const rows = tableRows(slide.data.length)
   return (
     <ContentSlide slide={slide} title={title} className="gap-5">
-      <table className={cn("w-full border-separate", compact ? "border-spacing-y-0.5 text-[15px]" : "border-spacing-y-1 text-lg")}>
+      <table className={cn("w-full border-separate", rows.compact ? "border-spacing-y-0.5 text-[15px]" : "border-spacing-y-1 text-lg")}>
         <thead>
           <tr>
             {slide.columns.map((column, index) => (
@@ -175,7 +164,7 @@ export function DataTable({ slide }: { slide: Resolved<"table"> }) {
         </thead>
         <tbody>
           {slide.data.map((row, index) => (
-            <tr key={index} className="bg-card text-card-foreground" style={{ height: compact ? compactRowHeight : rowHeight }}>
+            <tr key={index} className="bg-card text-card-foreground" style={{ height: rows.height }}>
               {slide.columns.map((column, columnIndex) => (
                 <td
                   key={column.key}

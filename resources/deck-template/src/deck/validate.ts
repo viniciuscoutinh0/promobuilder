@@ -3,8 +3,6 @@
 import contract from "@/deck/contract.json"
 import { CHARTS, LAYOUTS, TONES, type Deck, type Slide } from "@/deck/types"
 
-export const MAX_SLIDES = contract.limits.slides
-export const MAX_KPIS = contract.limits.kpis
 const LIMITS = contract.limits
 
 const filled = (value: unknown) => typeof value === "string" && value.trim() !== ""
@@ -35,7 +33,7 @@ function slideProblems(slide: Slide): string[] {
     case "numbers":
       return [
         ...textProblems(fields, ["title"]),
-        ...(Array.isArray(slide.kpis) && (slide.kpis.length === 0 || slide.kpis.length > MAX_KPIS) ? [`"kpis" must have 1 to ${MAX_KPIS} indicators`] : []),
+        ...(Array.isArray(slide.kpis) && !counted(slide.kpis, 1, LIMITS.kpis) ? [`"kpis" must have 1 to ${LIMITS.kpis} indicators`] : []),
       ]
     case "chart":
       return [
@@ -105,7 +103,7 @@ export function validateDeck(deck: Deck): string[] {
   const problems: string[] = []
   if (!filled(deck.title)) problems.push('the deck "title" is empty')
   if (deck.slides.length === 0) problems.push("the deck has no slides")
-  if (deck.slides.length > MAX_SLIDES) problems.push(`the deck has ${deck.slides.length} slides; the limit is ${MAX_SLIDES}`)
+  if (deck.slides.length > LIMITS.slides) problems.push(`the deck has ${deck.slides.length} slides; the limit is ${LIMITS.slides}`)
   deck.slides.forEach((slide, index) => {
     for (const problem of slideProblems(slide)) problems.push(`slide ${index + 1} (${String(slide.layout)}): ${problem}`)
   })

@@ -62,7 +62,7 @@ export async function render(browser, { url, token, format }, deadline) {
     }
 
     const pictures = {
-      wordmarks: { red: await picture(page, contract.brand.wordmark), white: await picture(page, contract.brand.wordmarkWhite) },
+      wordmarks: { red: await picture(page, contract.brand.wordmarks.red), white: await picture(page, contract.brand.wordmarks.white) },
       images: {},
       shots: {},
     };

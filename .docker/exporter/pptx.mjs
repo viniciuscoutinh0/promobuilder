@@ -16,15 +16,12 @@ const pt = (px) => px * 0.75;
 
 const W = contract.slide.width;
 const H = contract.slide.height;
-const PAD_X = 84;
-const TOP = 112;
-const BODY_BOTTOM = H - 72;
+const { padX: PAD_X, top: TOP, footer: FOOTER, seal: SEAL } = contract.slide.frame;
+const BODY_BOTTOM = H - FOOTER;
 const CONTENT_W = W - 2 * PAD_X;
 // Between a slide's blocks (heading, content, highlight band).
 const GAP = 28;
 
-// Font size of an indicator's value by how many sit side by side, up to the contract's limit.
-export const VALUE_SIZES = [60, 60, 48, 40];
 const FONT = "Geist";
 
 const CHART_COLORS = Array.from({ length: contract.limits.chartColors }, (_, index) => `chart-${index + 1}`);
@@ -95,13 +92,12 @@ export async function buildPptx(deck, palettes, pictures = {}) {
 
     const layout = Object.hasOwn(LAYOUTS, data.layout) ? LAYOUTS[data.layout] : undefined;
     if (!layout) throw unsupported(`slide ${index + 1} has the unknown layout "${data.layout}"`);
-    const hero = data.layout === "cover" || data.layout === "closing";
-    shapes(slide, palette, hero);
-    seal(slide, data.tone, palette, pictures.wordmarks);
+    shapes(slide, palette, data.hero);
+    seal(slide, pictures.wordmarks?.[data.wordmark], palette);
     const c = { slide, palette, pictures, index };
     const bottom = layout(c, data);
     if (data.highlight && bottom !== undefined) band(c, data.highlight, bottom + GAP, palette["deck-band"]);
-    text(slide, `${deck.footer}    ${index + 1} / ${count}`, { x: PAD_X, y: BODY_BOTTOM, w: 900, h: 72, size: 14, color: palette.foreground, valign: "middle" });
+    text(slide, `${deck.footer}    ${index + 1} / ${count}`, { x: PAD_X, y: BODY_BOTTOM, w: 900, h: FOOTER, size: 14, color: palette.foreground, valign: "middle" });
   });
 
   return pptx.write({ outputType: "nodebuffer" });
@@ -112,12 +108,10 @@ function text(slide, value, { x, y, w, h, size, bold = false, color, align = "le
   slide.addText(value, { x: IN(x), y: IN(y), w: IN(w), h: IN(h), fontFace: FONT, fontSize: pt(size), bold, color, align, valign, margin: 0, ...(fit ? { fit: "shrink" } : {}), ...rest });
 }
 
-/** A filled rounded rectangle, the cards of the layouts. */
 function card(slide, { x, y, w, h, color, radius = 12 }) {
   slide.addShape("roundRect", { x: IN(x), y: IN(y), w: IN(w), h: IN(h), fill: { color }, line: { type: "none" }, rectRadius: IN(radius) });
 }
 
-/** The corner motif: a quarter circle in the bottom right corner and rounded squares beside it. */
 function shapes(slide, palette, hero) {
   const { content, hero: big } = contract.slide.shapes;
   const set = hero ? big : content;
@@ -131,21 +125,19 @@ function shapes(slide, palette, hero) {
     line: { type: "none" },
     points: [{ x: r, y: 0 }, { x: r, y: r }, { x: 0, y: r }, { x: 0, y: r, curve: { type: "arc", wR: r, hR: r, stAng: 180, swAng: 90 } }, { close: true }],
   });
-  set.squares.forEach((square, i) => {
-    card(slide, { x: square.x, y: square.y, w: square.size, h: square.size, color: palette[i === 0 ? "deck-shape-1" : "deck-shape-3"], radius: square.size / 4 });
+  set.squares.forEach((square) => {
+    card(slide, { x: square.x, y: square.y, w: square.size, h: square.size, color: palette[square.color], radius: square.size / 4 });
   });
 }
 
-/** The Promofarma seal at the top: white logo on red, or red logo on white over a red slide. */
-function seal(slide, tone, palette, wordmarks = {}) {
-  const logo = tone === "vermelho" ? wordmarks.red : wordmarks.white;
+/** The Promofarma seal at the top, with the logo the page chose for the slide's background. */
+function seal(slide, logo, palette) {
   const h = 20;
   const w = logo ? (h * logo.width) / logo.height : 130;
-  card(slide, { x: PAD_X, y: 40, w: w + 28, h: 40, color: palette["deck-logo"], radius: 8 });
-  if (logo) slide.addImage({ data: logo.data, x: IN(PAD_X + 14), y: IN(50), w: IN(w), h: IN(h), altText: "Promofarma" });
+  card(slide, { x: PAD_X, y: SEAL.top, w: w + 28, h: SEAL.height, color: palette["deck-logo"], radius: 8 });
+  if (logo) slide.addImage({ data: logo.data, x: IN(PAD_X + 14), y: IN(SEAL.top + (SEAL.height - h) / 2), w: IN(w), h: IN(h), altText: "Promofarma" });
 }
 
-/** A short line in capitals above a title. */
 function eyebrow(slide, value, y, palette) {
   text(slide, value.toLocaleUpperCase("pt-BR"), { x: PAD_X, y, w: 900, h: 20, size: 13, bold: true, color: palette["deck-eyebrow"], charSpacing: 2, fit: false });
 }
@@ -192,11 +184,17 @@ function bulletRuns(bullets, color, size) {
   return bullets.map((value) => ({ text: value, options: { bullet: { indent: 22 }, breakLine: true, fontSize: pt(size), color, paraSpaceAfter: 8 } }));
 }
 
+/** The colors of a card, as tones.css [data-current] remaps them: a current one is highlighted, and its text follows. */
+function panel(palette, current = false) {
+  if (!current) return { fill: palette.card, fg: palette["card-foreground"], muted: palette["muted-foreground"], accent: palette.primary };
+  const fg = palette["deck-current-foreground"];
+  return { fill: palette["deck-current"], fg, muted: fg, accent: fg };
+}
+
 /** One side of "two-columns" and "comparison": a card with heading, number, text and bullets. */
 function side({ slide, palette }, data, box, current = false) {
-  const fg = current ? palette["deck-current-foreground"] : palette["card-foreground"];
-  const muted = current ? fg : palette["muted-foreground"];
-  card(slide, { ...box, color: current ? palette["deck-current"] : palette.card });
+  const { fill, fg, muted } = panel(palette, current);
+  card(slide, { ...box, color: fill });
   const runs = [];
   if (data.heading) runs.push({ text: data.heading, options: { bold: true, fontSize: pt(24), color: fg, breakLine: true, paraSpaceAfter: 8 } });
   if (data.value) runs.push({ text: data.value, options: { bold: true, fontSize: pt(48), color: fg, breakLine: true, paraSpaceAfter: 8 } });
@@ -208,9 +206,6 @@ function side({ slide, palette }, data, box, current = false) {
 /** Room left for the content above the highlight band and the caption. */
 const roomBelow = (data) => (data.highlight ? 48 + GAP : 0) + (data.caption ? 24 + 20 : 0);
 
-const ordinal = (index) => String(index + 1).padStart(2, "0");
-
-/** x of each of n columns of the content width, with the gap between them. */
 function columns(n, gap = 16, x = PAD_X, width = CONTENT_W) {
   const w = (width - gap * (n - 1)) / n;
   return Array.from({ length: n }, (_, i) => ({ x: x + i * (w + gap), w }));
@@ -236,7 +231,7 @@ const LAYOUTS = {
   section(c, data) {
     const { slide, palette } = c;
     if (data.eyebrow) eyebrow(slide, data.eyebrow, 200, palette);
-    if (data.number !== undefined) text(slide, String(data.number).padStart(2, "0"), { x: PAD_X, y: 236, w: 400, h: 100, size: 96, bold: true, color: palette.primary, fit: false });
+    if (data.numberText) text(slide, data.numberText, { x: PAD_X, y: 236, w: 400, h: 100, size: 96, bold: true, color: palette.primary, fit: false });
     text(slide, data.title, { x: PAD_X, y: 344, w: CONTENT_W, h: 70, size: 52, bold: true, color: palette.foreground });
     if (data.subtitle) text(slide, data.subtitle, { x: PAD_X, y: 424, w: CONTENT_W, h: 30, size: 20, color: palette.foreground });
     if (data.tag) band(c, data.tag, 478, palette["deck-band"]);
@@ -252,10 +247,9 @@ const LAYOUTS = {
   numbers(c, data) {
     const { slide, palette } = c;
     const y = heading(c, data);
-    const { kpis } = data;
+    const { kpis, valueSize } = data;
     const h = 190;
-    const valueSize = VALUE_SIZES[kpis.length - 1];
-    columns(Math.max(kpis.length, kpis.length === 1 ? 2 : 1)).slice(0, kpis.length).forEach(({ x, w }, i) => {
+    columns(data.perRow).slice(0, kpis.length).forEach(({ x, w }, i) => {
       const kpi = kpis[i];
       card(slide, { x, y, w, h, color: palette.card });
       const tone = kpi.good === null ? palette["card-foreground"] : kpi.good ? palette["deck-good"] : palette["deck-bad"];
@@ -286,7 +280,7 @@ const LAYOUTS = {
     const formatCode = NUMBER_FORMATS[data.format ?? "number"];
     const chartColors = CHART_COLORS.map((name) => palette[name]);
     const bottom = BODY_BOTTOM - roomBelow(data);
-    const labeled = data.chart === "bar" && data.data.length * series.length <= contract.limits.barLabels;
+    const labeled = data.valueLabels;
     slide.addChart(type, chartData, {
       x: IN(PAD_X),
       y: IN(y),
@@ -329,8 +323,7 @@ const LAYOUTS = {
 
   table(c, data) {
     const { slide, palette } = c;
-    const pageText = data.page ? ` (${data.page.index}/${data.page.count})` : "";
-    const y = heading(c, data, `${data.title}${pageText}`);
+    const y = heading(c, data, data.pageTitle);
     const none = { type: "none" };
     // Rows apart, as on screen: a border of the slide's background between them.
     const gapBorder = { pt: 4, color: palette.background };
@@ -344,11 +337,8 @@ const LAYOUTS = {
         options: { color: palette["card-foreground"], bold: i === 0, fill: { color: palette.card }, align: data.columns[i].align, border: [gapBorder, none, gapBorder, none] },
       })),
     );
-    // As on screen: shorter rows and smaller text on a long page, so it fits above the footer.
-    const { rowHeight, compactRowHeight, compactFrom } = contract.table;
-    const compact = rows.length >= compactFrom;
-    const rowH = compact ? compactRowHeight : rowHeight;
-    slide.addTable([header, ...rows], { x: IN(PAD_X), y: IN(y - 4), w: IN(CONTENT_W), fontFace: FONT, fontSize: pt(compact ? 15 : 18), rowH: IN(rowH), valign: "middle", margin: [0, IN(14), 0, IN(14)] });
+    const rowH = data.rowHeight;
+    slide.addTable([header, ...rows], { x: IN(PAD_X), y: IN(y - 4), w: IN(CONTENT_W), fontFace: FONT, fontSize: pt(data.compact ? 15 : 18), rowH: IN(rowH), valign: "middle", margin: [0, IN(14), 0, IN(14)] });
     const end = y - 4 + rowH * (rows.length + 1);
     caption(slide, data.caption, end + 16, palette);
     return end + (data.caption ? 40 : 0);
@@ -384,13 +374,12 @@ const LAYOUTS = {
     const h = 214;
     columns(data.items.length).forEach(({ x, w }, i) => {
       const item = data.items[i];
-      const current = data.current === i + 1;
-      const fg = current ? palette["deck-current-foreground"] : palette["card-foreground"];
-      card(slide, { x, y, w, h, color: current ? palette["deck-current"] : palette.card });
-      text(slide, ordinal(i), { x: x + 24, y: y + 24, w: 80, h: 34, size: 32, bold: true, color: current ? fg : palette.primary, fit: false });
-      if (item.meta) text(slide, item.meta, { x: x + w - 124, y: y + 30, w: 100, h: 24, size: 16, bold: true, color: current ? fg : palette["muted-foreground"], align: "right" });
+      const { fill, fg, muted, accent } = panel(palette, item.current);
+      card(slide, { x, y, w, h, color: fill });
+      text(slide, item.number, { x: x + 24, y: y + 24, w: 80, h: 34, size: 32, bold: true, color: accent, fit: false });
+      if (item.meta) text(slide, item.meta, { x: x + w - 124, y: y + 30, w: 100, h: 24, size: 16, bold: true, color: muted, align: "right" });
       text(slide, item.title, { x: x + 24, y: y + 70, w: w - 48, h: 56, size: 22, bold: true, color: fg });
-      if (item.text) text(slide, item.text, { x: x + 24, y: y + 128, w: w - 48, h: 68, size: 16, color: current ? fg : palette["muted-foreground"] });
+      if (item.text) text(slide, item.text, { x: x + 24, y: y + 128, w: w - 48, h: 68, size: 16, color: muted });
     });
     return y + h;
   },
@@ -404,13 +393,12 @@ const LAYOUTS = {
     const w = (CONTENT_W - arrow * (n - 1)) / n;
     data.steps.forEach((step, i) => {
       const x = PAD_X + i * (w + arrow);
-      const last = i === n - 1;
-      const fg = last ? palette["deck-current-foreground"] : palette["card-foreground"];
+      const { fill, fg, muted, accent } = panel(palette, step.role === "result");
       if (i > 0) text(slide, "›", { x: x - arrow, y, w: arrow, h, size: 28, color: palette["muted-foreground"], align: "center", valign: "middle", fit: false });
-      card(slide, { x, y, w, h, color: last ? palette["deck-current"] : palette.card });
-      text(slide, step.value, { x: x + 24, y: y + 22, w: w - 48, h: 56, size: 44, bold: true, color: i > 0 && !last ? palette.primary : fg });
+      card(slide, { x, y, w, h, color: fill });
+      text(slide, step.value, { x: x + 24, y: y + 22, w: w - 48, h: 56, size: 44, bold: true, color: step.role === "start" ? fg : accent });
       text(slide, step.label, { x: x + 24, y: y + 84, w: w - 48, h: 26, size: 18, bold: true, color: fg });
-      if (step.text) text(slide, step.text, { x: x + 24, y: y + 114, w: w - 48, h: 48, size: 16, color: last ? fg : palette["muted-foreground"] });
+      if (step.text) text(slide, step.text, { x: x + 24, y: y + 114, w: w - 48, h: 48, size: 16, color: muted });
     });
     return y + h;
   },
@@ -420,21 +408,23 @@ const LAYOUTS = {
     const y = heading(c, data);
     const gap = 16;
     const mainW = ((CONTENT_W - gap) * 3) / 8;
-    const per = data.items.length > 2 ? 2 : 1;
+    const per = data.perRow;
     const rows = Math.ceil(data.items.length / per);
     const itemH = 120;
     const h = rows * itemH + (rows - 1) * gap;
-    card(slide, { x: PAD_X, y, w: mainW, h, color: palette["deck-current"] });
-    const fg = palette["deck-current-foreground"];
+    const main = panel(palette, true);
+    card(slide, { x: PAD_X, y, w: mainW, h, color: main.fill });
+    const fg = main.fg;
     text(slide, data.main.value, { x: PAD_X + 32, y: y + 32, w: mainW - 64, h: 80, size: 72, bold: true, color: fg });
     text(slide, data.main.label, { x: PAD_X + 32, y: y + 124, w: mainW - 64, h: Math.max(32, h - 156), size: 20, color: fg });
     const grid = columns(per, gap, PAD_X + mainW + gap, CONTENT_W - mainW - gap);
     data.items.forEach((item, i) => {
       const { x, w } = grid[i % per];
       const top = y + Math.floor(i / per) * (itemH + gap);
-      card(slide, { x, y: top, w, h: itemH, color: palette.card });
-      text(slide, item.value, { x: x + 24, y: top + 20, w: w - 48, h: 44, size: 40, bold: true, color: palette["card-foreground"] });
-      text(slide, item.label, { x: x + 24, y: top + 70, w: w - 48, h: 40, size: 16, color: palette["muted-foreground"] });
+      const { fill, fg: itemFg, muted } = panel(palette);
+      card(slide, { x, y: top, w, h: itemH, color: fill });
+      text(slide, item.value, { x: x + 24, y: top + 20, w: w - 48, h: 44, size: 40, bold: true, color: itemFg });
+      text(slide, item.label, { x: x + 24, y: top + 70, w: w - 48, h: 40, size: 16, color: muted });
     });
     return y + h;
   },
@@ -445,7 +435,6 @@ const LAYOUTS = {
     let bottom = y;
     columns(data.groups.length).forEach(({ x, w }, i) => {
       const group = data.groups[i];
-      // The chips first, to know how tall the card gets.
       const chips = [];
       let cx = 0;
       let row = 0;

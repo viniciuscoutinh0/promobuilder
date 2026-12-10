@@ -137,5 +137,19 @@ test("entrega o slide custom sem o componente, e indicadores e células escritos
 
   expect(numbers).toMatchObject({ kpis: [{ text: "R$ 850", deltaText: "+5%", good: true }, { text: "12,5%", deltaText: "−1,5%", good: false }, { good: true }, { good: null }] })
   expect(table).toMatchObject({ cells: [["Centro", "R$ 850,50"], ["Sul", ""]] })
-  expect(custom).toEqual({ layout: "custom", title: "Mapa", notes: "Falar do mapa", tone: "claro" })
+  expect(custom).toEqual({ layout: "custom", title: "Mapa", notes: "Falar do mapa", tone: "claro", hero: false, wordmark: "white" })
+})
+
+test("entrega ao exportador como a página desenha cada slide, para ele não decidir de novo", () => {
+  const at = (layout: string) => slides.findIndex((slide) => slide.layout === layout)
+  const exported = deckExport({ title: "R", slides: [] }, slides, "").slides
+
+  expect(exported[at("cover")]).toMatchObject({ hero: true })
+  expect(exported[at("bullets")]).toMatchObject({ hero: false })
+  expect(exported[at("section")]).toMatchObject({ numberText: "01" })
+  expect(exported[at("numbers")]).toMatchObject({ perRow: 4, valueSize: 40 })
+  expect(exported[at("chart")]).toMatchObject({ valueLabels: true })
+  expect(exported[at("table")]).toMatchObject({ rowHeight: 44, compact: false })
+  expect(exported[at("cards")]).toMatchObject({ items: [{ number: "01", current: false }, { number: "02", current: true }] })
+  expect(exported[at("steps")]).toMatchObject({ steps: [{ role: "start" }, { role: "result" }] })
 })

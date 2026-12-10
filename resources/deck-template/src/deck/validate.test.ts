@@ -4,7 +4,9 @@ import { describe, expect, test } from "vitest"
 import deck from "@/deck"
 import type { Deck } from "@/deck/types"
 import contract from "@/deck/contract.json"
-import { MAX_KPIS, MAX_SLIDES, validateDeck } from "@/deck/validate"
+import { validateDeck } from "@/deck/validate"
+
+const { slides: MAX_SLIDES, kpis: MAX_KPIS } = contract.limits
 
 const MAX = contract.limits
 

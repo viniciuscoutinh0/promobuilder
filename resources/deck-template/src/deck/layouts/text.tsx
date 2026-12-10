@@ -1,14 +1,15 @@
 import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { field } from "@/deck/fields"
-import { Eyebrow, Highlight, SlideTitle } from "@/deck/frame"
-import type { Resolved, ResolvedSlide, Side } from "@/deck/types"
+import { Eyebrow, Highlight, Panel, SlideTitle } from "@/deck/frame"
+import { ordinal } from "@/deck/look"
+import type { ContentBase, Resolved, ResolvedSlide, Side } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
 type Placed = Pick<ResolvedSlide, "source">
 
 /** The eyebrow and the title at the top of a content slide. */
-export function Heading({ slide, title, children }: { slide: Placed & { eyebrow?: string }; title: string; children?: ReactNode }) {
+export function Heading({ slide, title, children }: { slide: Placed & Pick<ContentBase, "eyebrow">; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")}>{slide.eyebrow}</Eyebrow>}
@@ -21,7 +22,7 @@ export function Heading({ slide, title, children }: { slide: Placed & { eyebrow?
 }
 
 /** A content slide: heading, the layout's content, and the highlight band when the slide has one. */
-export function ContentSlide({ slide, title, children, className }: { slide: Placed & { eyebrow?: string; highlight?: string }; title: string; children: ReactNode; className?: string }) {
+export function ContentSlide({ slide, title, children, className }: { slide: Placed & ContentBase; title: string; children: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-1 flex-col gap-7", className)}>
       <Heading slide={slide} title={title} />
@@ -53,7 +54,7 @@ export function Section({ slide }: { slide: Resolved<"section"> }) {
     <div className="flex flex-1 flex-col justify-center gap-4 pb-6">
       {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")} className="mb-4">{slide.eyebrow}</Eyebrow>}
       {slide.number !== undefined && (
-        <span className="font-heading text-[96px] leading-none font-bold text-primary tabular-nums">{String(slide.number).padStart(2, "0")}</span>
+        <span className="font-heading text-[96px] leading-none font-bold text-primary tabular-nums">{ordinal(slide.number)}</span>
       )}
       <SlideTitle {...field(slide, "title")} className="text-[52px]">{slide.title}</SlideTitle>
       {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-3xl text-xl text-foreground/85">{slide.subtitle}</p>}
@@ -71,7 +72,7 @@ function BulletList({ items, className, slide, path }: { items: string[]; classN
     <ul className={cn("flex flex-col gap-4", className)}>
       {items.map((item, index) => (
         <li key={index} className="flex gap-4">
-          <span className="mt-[0.5em] size-2.5 shrink-0 rounded-[3px] bg-primary [[data-current]_&]:bg-current" aria-hidden="true" />
+          <span className="mt-[0.5em] size-2.5 shrink-0 rounded-[3px] bg-primary" aria-hidden="true" />
           <span {...field(slide, `${path}.${index}`)} className="text-pretty">{item}</span>
         </li>
       ))}
@@ -89,15 +90,12 @@ export function Bullets({ slide }: { slide: Resolved<"bullets"> }) {
 
 function SideBlock({ side, current = false, slide, path }: { side: Side; current?: boolean; slide: Placed; path: string }) {
   return (
-    <div
-      data-current={current || undefined}
-      className={cn("flex flex-col gap-4 rounded-xl p-8", current ? "bg-(--deck-current) text-(--deck-current-foreground) [&_p]:text-current" : "bg-card text-card-foreground")}
-    >
+    <Panel current={current} className="flex flex-col gap-4 p-8">
       {side.heading && <h3 {...field(slide, `${path}.heading`)} className="font-heading text-2xl font-bold">{side.heading}</h3>}
       {side.value && <p {...field(slide, `${path}.value`)} className="font-heading text-5xl font-bold tracking-tight tabular-nums">{side.value}</p>}
       {side.text && <p {...field(slide, `${path}.text`)} className="text-xl leading-snug text-pretty text-muted-foreground">{side.text}</p>}
       {side.bullets && <BulletList items={side.bullets} slide={slide} path={`${path}.bullets`} className="text-xl leading-snug" />}
-    </div>
+    </Panel>
   )
 }
 

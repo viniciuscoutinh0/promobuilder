@@ -1,4 +1,5 @@
 import contract from "@/deck/contract.json"
+import { isHero } from "@/deck/look"
 import type { ChartSlide, DataSource, NumbersSlide, ResolvedSlide, Rows, Slide, TableSlide, Tone } from "@/deck/types"
 import type { Theme } from "@/lib/theme"
 
@@ -11,7 +12,7 @@ type Unplaced = ResolvedSlide extends infer S ? (S extends unknown ? Omit<S, "so
 /** The slide's background: its own, else red on the cover and closing, black on a section, the deck's theme elsewhere. */
 export function toneOf(slide: Slide, theme: Theme = "claro"): Tone {
   if (slide.tone) return slide.tone
-  if (slide.layout === "cover" || slide.layout === "closing") return "vermelho"
+  if (isHero(slide.layout)) return "vermelho"
   if (slide.layout === "section") return "escuro"
   return theme
 }

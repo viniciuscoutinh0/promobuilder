@@ -95,3 +95,12 @@
   --deck-error: #940000;
   --deck-error-foreground: #ffffff;
 }
+
+/* A highlighted panel (data-current: the agenda item, the result of a chain, the "after" side) uses its
+   background's highlight colors, and everything drawn inside it follows. */
+[data-tone] [data-current] {
+  --card: var(--deck-current);
+  --card-foreground: var(--deck-current-foreground);
+  --muted-foreground: var(--deck-current-foreground);
+  --primary: var(--deck-current-foreground);
+}

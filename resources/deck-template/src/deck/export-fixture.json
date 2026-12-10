@@ -1,6 +1,5 @@
 {
   "title": "Resultado semanal",
-  "dataDate": "Dados de 09/12/2026 10:00",
   "footer": "Promofarma · Resultado semanal · Dados de 09/12/2026 10:00",
   "slides": [
     {
@@ -11,7 +10,9 @@
       "author": "Comercial",
       "date": "09/12/2026",
       "eyebrow": "Comercial · Dezembro",
-      "source": 0
+      "source": 0,
+      "hero": true,
+      "wordmark": "red"
     },
     {
       "tone": "escuro",
@@ -19,7 +20,10 @@
       "title": "Vendas",
       "number": 1,
       "tag": "Apresentação: Ana",
-      "source": 1
+      "source": 1,
+      "numberText": "01",
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -30,7 +34,9 @@
         "Sul cresceu"
       ],
       "notes": "Começar pelo Centro",
-      "source": 2
+      "source": 2,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -75,7 +81,11 @@
       ],
       "caption": "Fonte: vendas",
       "highlight": "Meta do ano: 4%",
-      "source": 3
+      "source": 3,
+      "perRow": 4,
+      "valueSize": 40,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -100,7 +110,10 @@
           "venda": 12
         }
       ],
-      "source": 4
+      "source": 4,
+      "valueLabels": true,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -125,7 +138,10 @@
           "margem": 0.13
         }
       ],
-      "source": 5
+      "source": 5,
+      "valueLabels": false,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -149,7 +165,10 @@
           "pedidos": 5
         }
       ],
-      "source": 6
+      "source": 6,
+      "valueLabels": false,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -173,6 +192,9 @@
         "count": 2
       },
       "source": 7,
+      "pageTitle": "Lojas (1/2)",
+      "rowHeight": 44,
+      "compact": false,
       "cells": [
         [
           "Centro",
@@ -182,7 +204,9 @@
           "Sul",
           ""
         ]
-      ]
+      ],
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -199,7 +223,9 @@
         "value": "R$ 1,2 mi",
         "text": "Automático"
       },
-      "source": 8
+      "source": 8,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -213,7 +239,9 @@
         "heading": "Depois",
         "text": "Um dia"
       },
-      "source": 9
+      "source": 9,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -225,7 +253,9 @@
         "Aberta em dezembro"
       ],
       "imageSide": "right",
-      "source": 10
+      "source": 10,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -233,27 +263,35 @@
       "quote": "Vendemos mais.",
       "author": "Ana",
       "role": "Gerente",
-      "source": 11
+      "source": 11,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
       "layout": "closing",
       "title": "Obrigado",
       "contact": "comercial@promofarma.com.br",
-      "source": 12
+      "source": 12,
+      "hero": true,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
       "layout": "error",
       "title": "Estoque",
       "message": "Os dados não carregaram.",
-      "source": 13
+      "source": 13,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "layout": "custom",
       "title": "Mapa",
       "notes": "Falar do mapa",
-      "tone": "claro"
+      "tone": "claro",
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -277,7 +315,10 @@
           "lojas": 2
         }
       ],
-      "source": 15
+      "source": 15,
+      "valueLabels": false,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -301,7 +342,10 @@
           "itens": 90
         }
       ],
-      "source": 16
+      "source": 16,
+      "valueLabels": false,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -312,15 +356,21 @@
         {
           "title": "Resultados",
           "text": "Venda e margem",
-          "meta": "20 min"
+          "meta": "20 min",
+          "number": "01",
+          "current": false
         },
         {
           "title": "IA na prática",
-          "meta": "40 min"
+          "meta": "40 min",
+          "number": "02",
+          "current": true
         }
       ],
       "current": 2,
-      "source": 17
+      "source": 17,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -330,15 +380,19 @@
         {
           "value": "37,2%",
           "label": "Margem hoje",
-          "text": "novembro"
+          "text": "novembro",
+          "role": "start"
         },
         {
           "value": "≈ +5%",
-          "label": "Efeito nos preços"
+          "label": "Efeito nos preços",
+          "role": "result"
         }
       ],
       "highlight": "Em andamento: preços por canal",
-      "source": 18
+      "source": 18,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "escuro",
@@ -358,7 +412,10 @@
           "label": "no quadro"
         }
       ],
-      "source": 19
+      "source": 19,
+      "perRow": 1,
+      "hero": false,
+      "wordmark": "white"
     },
     {
       "tone": "claro",
@@ -376,7 +433,9 @@
           ]
         }
       ],
-      "source": 20
+      "source": 20,
+      "hero": false,
+      "wordmark": "white"
     }
   ]
 }
