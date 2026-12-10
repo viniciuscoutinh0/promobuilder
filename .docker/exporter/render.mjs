@@ -4,7 +4,7 @@
 // Chromium without asking route(), so the page must end on the deck's host.
 import { contract } from "./contract.mjs";
 import { deckUnavailable, timeout, unsupported } from "./errors.mjs";
-import { buildPptx, THEME_COLORS } from "./pptx.mjs";
+import { buildPptx, TONE_COLORS } from "./pptx.mjs";
 
 const { global: EXPORT_GLOBAL, slideAttribute: SLIDE_ATTRIBUTE, tokenHeader: TOKEN_HEADER } = contract.export;
 
@@ -52,11 +52,20 @@ export async function render(browser, { url, token, format }, deadline) {
     }
 
     const deck = await page.evaluate((name) => window[name], EXPORT_GLOBAL);
-    const palette = await page.evaluate(readPalette, THEME_COLORS);
-    const missing = THEME_COLORS.filter((name) => !palette[name]);
-    if (missing.length > 0) throw unsupported(`theme without ${missing.join(", ")}`);
+    // The colors of each background the deck uses, read from one of its slides.
+    const palettes = {};
+    for (const tone of new Set(deck.slides.map((slide) => slide.tone))) {
+      const palette = await page.evaluate(readPalette, { names: TONE_COLORS, selector: `[${contract.export.toneAttribute}="${tone}"]` });
+      const missing = TONE_COLORS.filter((name) => !palette?.[name]);
+      if (missing.length > 0) throw unsupported(`background "${tone}" without ${missing.join(", ")}`);
+      palettes[tone] = palette;
+    }
 
-    const pictures = { wordmark: await picture(page, await page.evaluate(visibleWordmark, contract.export.wordmarkAttribute)), images: {}, shots: {} };
+    const pictures = {
+      wordmarks: { red: await picture(page, contract.brand.wordmark), white: await picture(page, contract.brand.wordmarkWhite) },
+      images: {},
+      shots: {},
+    };
     for (const [index, slide] of deck.slides.entries()) {
       if (slide.layout === "image") {
         pictures.images[index] = await picture(page, slide.image);
@@ -67,7 +76,7 @@ export async function render(browser, { url, token, format }, deadline) {
       }
     }
 
-    return await buildPptx(deck, palette, pictures);
+    return await buildPptx(deck, palettes, pictures);
   } catch (error) {
     if (timedOut) throw timeout();
     throw error;
@@ -75,11 +84,6 @@ export async function render(browser, { url, token, format }, deadline) {
     clearTimeout(timer);
     await context.close().catch(() => {});
   }
-}
-
-// Runs in the page: the logo as the deck's theme shows it (red on light, white on dark).
-function visibleWordmark(attribute) {
-  return [...document.querySelectorAll(`img[${attribute}]`)].find((image) => image.offsetParent !== null)?.getAttribute("src") ?? undefined;
 }
 
 /** A file of the deck as a data URL with its size, or undefined when there is none or it does not load. */
@@ -101,9 +105,12 @@ async function picture(page, path) {
   }, path);
 }
 
-// Runs in the page: any CSS color (oklch included) to hex, through a canvas pixel.
-function readPalette(names) {
-  const styles = getComputedStyle(document.documentElement);
+// Runs in the page: the colors of the first element matching the selector (a slide of one background),
+// any CSS color (oklch included) to hex through a canvas pixel. Undefined when no element matches.
+function readPalette({ names, selector }) {
+  const element = document.querySelector(selector);
+  if (!element) return undefined;
+  const styles = getComputedStyle(element);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d", { willReadFrequently: true });

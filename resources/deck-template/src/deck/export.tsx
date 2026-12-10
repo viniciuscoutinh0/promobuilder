@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import contract from "@/deck/contract.json"
 import { deckExport, publishExport } from "@/deck/export-data"
+import { footerLine } from "@/deck/format"
 import { SlideView } from "@/deck/slide"
 import type { Deck, ResolvedSlide } from "@/deck/types"
 
@@ -20,6 +21,7 @@ export function ExportView({ deck, slides, dataDate }: { deck: Deck; slides: Res
     }
   }, [deck, slides, dataDate])
 
+  const footer = footerLine(deck, dataDate)
   return (
     <main className="bg-background">
       <style>{`@page { size: ${width}px ${height}px; margin: 0 } html, body { margin: 0 }`}</style>
@@ -30,7 +32,7 @@ export function ExportView({ deck, slides, dataDate }: { deck: Deck; slides: Res
           className="overflow-hidden break-after-page last:break-after-auto"
           style={{ width, height }}
         >
-          <SlideView slide={slide} number={index + 1} count={slides.length} dataDate={dataDate} />
+          <SlideView slide={slide} number={index + 1} count={slides.length} footer={footer} />
         </div>
       ))}
     </main>

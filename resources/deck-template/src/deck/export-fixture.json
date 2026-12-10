@@ -1,22 +1,28 @@
 {
   "title": "Resultado semanal",
   "dataDate": "Dados de 09/12/2026 10:00",
+  "footer": "Promofarma · Resultado semanal · Dados de 09/12/2026 10:00",
   "slides": [
     {
+      "tone": "vermelho",
       "layout": "cover",
       "title": "Resultado semanal",
       "subtitle": "Lojas físicas",
       "author": "Comercial",
       "date": "09/12/2026",
+      "eyebrow": "Comercial · Dezembro",
       "source": 0
     },
     {
+      "tone": "escuro",
       "layout": "section",
       "title": "Vendas",
       "number": 1,
+      "tag": "Apresentação: Ana",
       "source": 1
     },
     {
+      "tone": "claro",
       "layout": "bullets",
       "title": "Destaques",
       "bullets": [
@@ -27,6 +33,7 @@
       "source": 2
     },
     {
+      "tone": "claro",
       "layout": "numbers",
       "title": "Números da semana",
       "kpis": [
@@ -36,6 +43,7 @@
           "format": "currency",
           "delta": 0.05,
           "deltaLabel": "vs. semana anterior",
+          "note": "Meta R$ 900 · 94%",
           "text": "R$ 850",
           "deltaText": "+5%",
           "good": true
@@ -66,9 +74,11 @@
         }
       ],
       "caption": "Fonte: vendas",
+      "highlight": "Meta do ano: 4%",
       "source": 3
     },
     {
+      "tone": "claro",
       "layout": "chart",
       "title": "Venda por dia",
       "chart": "bar",
@@ -93,6 +103,7 @@
       "source": 4
     },
     {
+      "tone": "claro",
       "layout": "chart",
       "title": "Margem por dia",
       "chart": "line",
@@ -117,6 +128,7 @@
       "source": 5
     },
     {
+      "tone": "claro",
       "layout": "chart",
       "title": "Por canal",
       "chart": "donut",
@@ -140,6 +152,7 @@
       "source": 6
     },
     {
+      "tone": "claro",
       "layout": "table",
       "title": "Lojas",
       "columns": [
@@ -172,6 +185,7 @@
       ]
     },
     {
+      "tone": "claro",
       "layout": "two-columns",
       "title": "Antes e depois",
       "left": {
@@ -188,6 +202,7 @@
       "source": 8
     },
     {
+      "tone": "claro",
       "layout": "comparison",
       "title": "Processo",
       "before": {
@@ -201,6 +216,7 @@
       "source": 9
     },
     {
+      "tone": "claro",
       "layout": "image",
       "title": "Loja nova",
       "image": "/fotos/loja.jpg",
@@ -212,6 +228,7 @@
       "source": 10
     },
     {
+      "tone": "claro",
       "layout": "quote",
       "quote": "Vendemos mais.",
       "author": "Ana",
@@ -219,12 +236,14 @@
       "source": 11
     },
     {
+      "tone": "claro",
       "layout": "closing",
       "title": "Obrigado",
       "contact": "comercial@promofarma.com.br",
       "source": 12
     },
     {
+      "tone": "claro",
       "layout": "error",
       "title": "Estoque",
       "message": "Os dados não carregaram.",
@@ -233,9 +252,11 @@
     {
       "layout": "custom",
       "title": "Mapa",
-      "notes": "Falar do mapa"
+      "notes": "Falar do mapa",
+      "tone": "claro"
     },
     {
+      "tone": "claro",
       "layout": "chart",
       "title": "Por região",
       "chart": "pie",
@@ -259,6 +280,7 @@
       "source": 15
     },
     {
+      "tone": "claro",
       "layout": "chart",
       "title": "Estoque",
       "chart": "area",
@@ -280,6 +302,81 @@
         }
       ],
       "source": 16
+    },
+    {
+      "tone": "claro",
+      "layout": "cards",
+      "title": "Pauta",
+      "text": "O que vamos ver hoje",
+      "items": [
+        {
+          "title": "Resultados",
+          "text": "Venda e margem",
+          "meta": "20 min"
+        },
+        {
+          "title": "IA na prática",
+          "meta": "40 min"
+        }
+      ],
+      "current": 2,
+      "source": 17
+    },
+    {
+      "tone": "claro",
+      "layout": "steps",
+      "title": "Reforma tributária",
+      "steps": [
+        {
+          "value": "37,2%",
+          "label": "Margem hoje",
+          "text": "novembro"
+        },
+        {
+          "value": "≈ +5%",
+          "label": "Efeito nos preços"
+        }
+      ],
+      "highlight": "Em andamento: preços por canal",
+      "source": 18
+    },
+    {
+      "tone": "escuro",
+      "layout": "stats",
+      "title": "Escala 5x2",
+      "main": {
+        "value": "14/12",
+        "label": "início da nova escala"
+      },
+      "items": [
+        {
+          "value": "50",
+          "label": "contratados"
+        },
+        {
+          "value": "+4%",
+          "label": "no quadro"
+        }
+      ],
+      "source": 19
+    },
+    {
+      "tone": "claro",
+      "layout": "tags",
+      "title": "Horário das lojas",
+      "groups": [
+        {
+          "value": "7",
+          "heading": "lojas",
+          "text": "das 6h às 24h",
+          "label": "Lojas",
+          "tags": [
+            "18",
+            "29"
+          ]
+        }
+      ],
+      "source": 20
     }
   ]
 }

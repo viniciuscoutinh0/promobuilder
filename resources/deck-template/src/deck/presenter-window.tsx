@@ -28,7 +28,7 @@ function useClock() {
 }
 
 /** The presenter's own window: the current slide, the next one, the notes and a timer. */
-export function PresenterWindow({ slides, dataDate }: { slides: ResolvedSlide[]; dataDate: string }) {
+export function PresenterWindow({ slides, footer }: { slides: ResolvedSlide[]; footer: string }) {
   const { index, goTo } = useSlidePosition(slides.length)
   const timer = useTimer()
   const clock = useClock()
@@ -84,7 +84,7 @@ export function PresenterWindow({ slides, dataDate }: { slides: ResolvedSlide[];
 
       <section aria-label="Slide atual" className="min-h-0 overflow-hidden rounded-md">
         <FitToParent>
-          <SlideView slide={slides[index]} number={index + 1} count={slides.length} dataDate={dataDate} />
+          <SlideView slide={slides[index]} number={index + 1} count={slides.length} footer={footer} />
         </FitToParent>
       </section>
 
@@ -94,7 +94,7 @@ export function PresenterWindow({ slides, dataDate }: { slides: ResolvedSlide[];
           <div className="aspect-video overflow-hidden rounded-md">
             {next ? (
               <FitToParent>
-                <SlideView slide={next} number={index + 2} count={slides.length} dataDate={dataDate} />
+                <SlideView slide={next} number={index + 2} count={slides.length} footer={footer} />
               </FitToParent>
             ) : (
               <p className="flex size-full items-center justify-center bg-white/5 text-white/60">Fim da apresentação</p>

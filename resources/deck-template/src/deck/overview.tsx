@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils"
 /** Every slide as a thumbnail; picking one goes to it. */
 export function Overview({
   slides,
-  dataDate,
+  footer,
   current,
   onPick,
 }: {
   slides: ResolvedSlide[]
-  dataDate: string
+  footer: string
   current: number
   onPick: (index: number) => void
 }) {
@@ -60,7 +60,7 @@ export function Overview({
             >
               <div inert className="pointer-events-none">
                 <Scaled scale={scale}>
-                  <SlideView slide={slide} number={index + 1} count={slides.length} dataDate={dataDate} />
+                  <SlideView slide={slide} number={index + 1} count={slides.length} footer={footer} />
                 </Scaled>
               </div>
             </button>

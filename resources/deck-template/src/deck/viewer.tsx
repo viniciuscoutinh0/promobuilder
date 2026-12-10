@@ -26,7 +26,7 @@ function useFullscreen() {
 }
 
 /** The deck on screen: one slide at a time, keyboard and click to move, overview and presenter window. */
-export function Viewer({ slides, dataDate, title }: { slides: ResolvedSlide[]; dataDate: string; title: string }) {
+export function Viewer({ slides, footer, title }: { slides: ResolvedSlide[]; footer: string; title: string }) {
   const { index, goTo } = useSlidePosition(slides.length)
   const [overview, setOverview] = useState(false)
   const { fullscreen, toggle } = useFullscreen()
@@ -53,7 +53,7 @@ export function Viewer({ slides, dataDate, title }: { slides: ResolvedSlide[]; d
     return (
       <Overview
         slides={slides}
-        dataDate={dataDate}
+        footer={footer}
         current={index}
         onPick={(picked) => {
           goTo(picked)
@@ -69,7 +69,7 @@ export function Viewer({ slides, dataDate, title }: { slides: ResolvedSlide[]; d
       {/* A click on the slide moves on, like a clicker, unless it lands on a control of a custom slide. */}
       <div className="size-full" onClick={(event) => !ownsInput(event.target) && goTo(index + 1)}>
         <FitToParent>
-          <SlideView slide={slides[index]} number={index + 1} count={slides.length} dataDate={dataDate} />
+          <SlideView slide={slides[index]} number={index + 1} count={slides.length} footer={footer} />
         </FitToParent>
       </div>
       <nav

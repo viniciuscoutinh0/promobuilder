@@ -1,10 +1,11 @@
 // The platform's rules for src/deck.ts (ADR 0015), checked by validate.test.ts on every build: what
 // types cannot say.
 import contract from "@/deck/contract.json"
-import { CHARTS, LAYOUTS, type Deck, type Slide } from "@/deck/types"
+import { CHARTS, LAYOUTS, TONES, type Deck, type Slide } from "@/deck/types"
 
 export const MAX_SLIDES = contract.limits.slides
 export const MAX_KPIS = contract.limits.kpis
+const LIMITS = contract.limits
 
 const filled = (value: unknown) => typeof value === "string" && value.trim() !== ""
 
@@ -12,10 +13,13 @@ function textProblems(slide: Record<string, unknown>, fields: string[]): string[
   return fields.filter((field) => !filled(slide[field])).map((field) => `"${field}" is empty`)
 }
 
+const counted = (items: unknown[], min: number, max: number) => items.length >= min && items.length <= max
+
 function slideProblems(slide: Slide): string[] {
   const fields = slide as unknown as Record<string, unknown>
   // Also for a deck built in code, which the type check cannot follow.
   if (!(LAYOUTS as readonly string[]).includes(slide.layout)) return [`layout "${String(slide.layout)}" does not exist; use one of ${LAYOUTS.join(", ")}`]
+  if (slide.tone !== undefined && !(TONES as readonly string[]).includes(slide.tone)) return [`tone "${String(slide.tone)}" does not exist; use one of ${TONES.join(", ")}`]
 
   switch (slide.layout) {
     case "cover":
@@ -52,6 +56,37 @@ function slideProblems(slide: Slide): string[] {
       return [
         ...textProblems(fields, ["title"]),
         ...(!filled(slide.before.heading) || !filled(slide.after.heading) ? ['"before" and "after" need a "heading"'] : []),
+      ]
+    case "cards":
+      return [
+        ...textProblems(fields, ["title"]),
+        ...(!counted(slide.items, 2, LIMITS.cards) ? [`"items" must have 2 to ${LIMITS.cards} cards`] : []),
+        ...(slide.items.some((card) => !filled(card.title)) ? ['every card needs a "title"'] : []),
+        ...(slide.current !== undefined && !(Number.isInteger(slide.current) && slide.current >= 1 && slide.current <= slide.items.length)
+          ? [`"current" must be the number of a card, from 1 to ${slide.items.length}`]
+          : []),
+      ]
+    case "steps":
+      return [
+        ...textProblems(fields, ["title"]),
+        ...(!counted(slide.steps, 2, LIMITS.steps) ? [`"steps" must have 2 to ${LIMITS.steps} steps`] : []),
+        ...(slide.steps.some((step) => !filled(step.value) || !filled(step.label)) ? ['every step needs a "value" and a "label"'] : []),
+      ]
+    case "stats":
+      return [
+        ...textProblems(fields, ["title"]),
+        ...(!filled(slide.main.value) || !filled(slide.main.label) ? ['"main" needs a "value" and a "label"'] : []),
+        ...(!counted(slide.items, 1, LIMITS.stats) ? [`"items" must have 1 to ${LIMITS.stats} numbers`] : []),
+        ...(slide.items.some((item) => !filled(item.value) || !filled(item.label)) ? ['every number needs a "value" and a "label"'] : []),
+      ]
+    case "tags":
+      return [
+        ...textProblems(fields, ["title"]),
+        ...(!counted(slide.groups, 1, LIMITS.tagGroups) ? [`"groups" must have 1 to ${LIMITS.tagGroups} groups`] : []),
+        ...(slide.groups.some((group) => !filled(group.heading)) ? ['every group needs a "heading"'] : []),
+        ...(slide.groups.some((group) => !counted(group.tags, 1, LIMITS.tags) || group.tags.some((tag) => !filled(tag)))
+          ? [`every group needs 1 to ${LIMITS.tags} tags, none empty`]
+          : []),
       ]
     case "image":
       return [

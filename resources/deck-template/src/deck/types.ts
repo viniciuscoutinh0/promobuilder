@@ -24,6 +24,8 @@ export type Kpi = {
   deltaLabel?: string
   /** False when a drop is good news (costs, stock-outs). Defaults to true. */
   higherIsBetter?: boolean
+  /** A short line under the number, e.g. "Meta R$ 59,0 mi · 98,6%". */
+  note?: string
 }
 
 export const CHARTS = ["bar", "line", "area", "pie", "donut"] as const
@@ -48,16 +50,63 @@ export type Side = {
   value?: string
 }
 
+/** The background of a slide: light gray, black or Promofarma red. */
+export const TONES = ["claro", "escuro", "vermelho"] as const
+
+export type Tone = (typeof TONES)[number]
+
 type SlideBase = {
   /** What the presenter says on this slide; shown only in the presenter window. */
   notes?: string
+  /** The slide's background. Defaults to red on the cover and closing, black on a section, the deck's theme elsewhere. */
+  tone?: Tone
+  /** A short line in capitals above the title, e.g. "Loja inteligente · Dezembro de 2026". */
+  eyebrow?: string
+}
+
+/** A slide with content under its title. */
+type ContentBase = SlideBase & {
+  /** The slide's message in a red band under the content, e.g. "Meta EBITDA para 2027: 4%". */
+  highlight?: string
+}
+
+/** A numbered card of a "cards" slide. */
+export type Card = {
+  title: string
+  text?: string
+  /** A short note in the card's corner, e.g. "20 min". */
+  meta?: string
+}
+
+/** One number of a "steps" slide, written as it shows ("40%"). */
+export type Step = { value: string; label: string; text?: string }
+
+/** One number of a "stats" slide, written as it shows ("1.200"). */
+export type Stat = { value: string; label: string }
+
+/** A group of a "tags" slide: a count, what it means and the codes it covers. */
+export type TagGroup = {
+  /** The group's number, written as it shows ("7"). */
+  value?: string
+  heading: string
+  text?: string
+  /** What the tags are, e.g. "Lojas". */
+  label?: string
+  tags: string[]
 }
 
 export type CoverSlide = SlideBase & { layout: "cover"; title: string; subtitle?: string; author?: string; date?: string }
-export type SectionSlide = SlideBase & { layout: "section"; title: string; subtitle?: string; number?: number }
-export type BulletsSlide = SlideBase & { layout: "bullets"; title: string; bullets: string[] }
-export type NumbersSlide = SlideBase & { layout: "numbers"; title: string; kpis: DataSource<Kpi[]>; caption?: string }
-export type ChartSlide = SlideBase & {
+export type SectionSlide = SlideBase & {
+  layout: "section"
+  title: string
+  subtitle?: string
+  number?: number
+  /** A red label under the title, e.g. "Apresentação: Lucas". */
+  tag?: string
+}
+export type BulletsSlide = ContentBase & { layout: "bullets"; title: string; bullets: string[] }
+export type NumbersSlide = ContentBase & { layout: "numbers"; title: string; kpis: DataSource<Kpi[]>; caption?: string }
+export type ChartSlide = ContentBase & {
   layout: "chart"
   title: string
   chart: ChartKind
@@ -69,16 +118,30 @@ export type ChartSlide = SlideBase & {
   format?: NumberFormat
   caption?: string
 }
-export type TableSlide = SlideBase & {
+export type TableSlide = ContentBase & {
   layout: "table"
   title: string
   columns: Column[]
   data: DataSource<Rows>
   caption?: string
 }
-export type TwoColumnsSlide = SlideBase & { layout: "two-columns"; title: string; left: Side; right: Side }
-export type ComparisonSlide = SlideBase & { layout: "comparison"; title: string; before: Side & { heading: string }; after: Side & { heading: string } }
-export type ImageSlide = SlideBase & {
+export type TwoColumnsSlide = ContentBase & { layout: "two-columns"; title: string; left: Side; right: Side }
+export type ComparisonSlide = ContentBase & { layout: "comparison"; title: string; before: Side & { heading: string }; after: Side & { heading: string } }
+export type CardsSlide = ContentBase & {
+  layout: "cards"
+  title: string
+  /** An intro line under the title. */
+  text?: string
+  items: Card[]
+  /** The number of the card to highlight, from 1, e.g. the agenda item being presented. */
+  current?: number
+}
+/** Numbers that lead to a result, left to right; the last one is highlighted. */
+export type StepsSlide = ContentBase & { layout: "steps"; title: string; steps: Step[] }
+/** One large number and a few smaller ones beside it. */
+export type StatsSlide = ContentBase & { layout: "stats"; title: string; main: Stat; items: Stat[] }
+export type TagsSlide = ContentBase & { layout: "tags"; title: string; groups: TagGroup[] }
+export type ImageSlide = ContentBase & {
   layout: "image"
   title: string
   /** A file in public/, e.g. "/fotos/loja.jpg". */
@@ -102,17 +165,23 @@ export type Slide =
   | TableSlide
   | TwoColumnsSlide
   | ComparisonSlide
+  | CardsSlide
+  | StepsSlide
+  | StatsSlide
+  | TagsSlide
   | ImageSlide
   | QuoteSlide
   | ClosingSlide
   | CustomSlide
 
-export const LAYOUTS = ["cover", "section", "bullets", "numbers", "chart", "table", "two-columns", "comparison", "image", "quote", "closing", "custom"] as const satisfies readonly Slide["layout"][]
+export const LAYOUTS = ["cover", "section", "bullets", "numbers", "chart", "table", "two-columns", "comparison", "cards", "steps", "stats", "tags", "image", "quote", "closing", "custom"] as const satisfies readonly Slide["layout"][]
 
 export type Deck = {
   title: string
-  /** One theme for the whole deck. Light unless DESIGN.md asks for dark. */
+  /** The default background of the content slides and the presenter's screens. Light unless DESIGN.md asks for dark. */
   theme?: Theme
+  /** The footer line of every slide, e.g. "Promofarma · Loja Inteligente · Dezembro de 2026". Defaults to "Promofarma · " and the title. */
+  footer?: string
   slides: Slide[]
 }
 
@@ -126,7 +195,12 @@ export type ResolvedSlide = (
 ) & {
   /** Position of the slide in deck.slides, for Visual Edits (a long table fills several slides). */
   source: number
+  /** The slide's background, its default already applied. */
+  tone: Tone
 }
+
+/** The resolved slide of one layout. */
+export type Resolved<L extends ResolvedSlide["layout"]> = Extract<ResolvedSlide, { layout: L }>
 
 /** Types the deck and keeps its literal layouts checked. */
 export function defineDeck(deck: Deck): Deck {

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import contract from "@/deck/contract.json"
+import type { Tone } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
 /** Every slide is drawn at this size (16:9) and scaled to fit the screen, so text never reflows. */
@@ -39,33 +40,52 @@ export function Scaled({ scale, children }: { scale: number; children: ReactNode
   )
 }
 
-// The exporter puts the logo the page shows into the .pptx.
-const wordmark = { [contract.export.wordmarkAttribute]: "" }
-
-/** The logo in the deck's theme: red on light, white on dark. */
-export function Wordmark({ className }: { className?: string }) {
+/** The Promofarma seal at the top of every slide: white logo on red, or red logo on white over a red slide. */
+export function LogoSeal({ tone }: { tone: Tone }) {
   return (
-    <>
-      <img src="/brand/wordmark.png" alt="Promofarma" {...wordmark} className={cn("dark:hidden", className)} />
-      <img src="/brand/wordmark-branco.png" alt="Promofarma" {...wordmark} className={cn("hidden dark:block", className)} />
-    </>
+    <div className="absolute top-10 left-[84px] flex h-10 items-center rounded-lg bg-(--deck-logo) px-3.5">
+      <img src={tone === "vermelho" ? contract.brand.wordmark : contract.brand.wordmarkWhite} alt="Promofarma" className="h-5 w-auto" />
+    </div>
   )
 }
 
-/** The page of a slide: 16:9, the deck's background, and the footer with logo, data date and number. */
+/**
+ * The shapes of the slide's bottom right corner, the design's motif: a quarter circle in the corner
+ * and rounded squares beside it, larger on the cover and closing ("hero").
+ */
+function Shapes({ hero }: { hero: boolean }) {
+  const { content, hero: big } = contract.slide.shapes
+  const shapes = hero ? big : content
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute right-0 bottom-0 rounded-tl-full bg-(--deck-shape-2)" style={{ width: shapes.circle, height: shapes.circle }} />
+      {shapes.squares.map((square, index) => (
+        <div
+          key={index}
+          className={cn("absolute rounded-[25%]", index === 0 ? "bg-(--deck-shape-1)" : "bg-(--deck-shape-3)")}
+          style={{ left: square.x, top: square.y, width: square.size, height: square.size }}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** The page of a slide: 16:9, its background, the seal, the corner shapes and the footer line with the slide's number. */
 export function SlideFrame({
+  tone,
+  hero = false,
   number,
   count,
-  dataDate,
-  logo = true,
+  footer,
   className,
   children,
 }: {
+  tone: Tone
+  /** The cover and closing: larger shapes. */
+  hero?: boolean
   number: number
   count: number
-  dataDate: string
-  /** False where the slide already shows the logo large (the cover). */
-  logo?: boolean
+  footer: string
   className?: string
   children: ReactNode
 }) {
@@ -73,13 +93,15 @@ export function SlideFrame({
     <section
       aria-roledescription="slide"
       aria-label={`Slide ${number} de ${count}`}
-      className={cn("relative flex flex-col bg-background font-sans text-foreground", className)}
+      data-tone={tone}
+      className={cn("relative isolate overflow-hidden bg-background font-sans text-foreground", className)}
       style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT }}
     >
-      <div className="flex min-h-0 flex-1 flex-col px-16 pt-14">{children}</div>
-      <footer className="flex h-16 shrink-0 items-center gap-6 px-16 text-sm text-muted-foreground">
-        {logo && <Wordmark className="h-5 w-auto" />}
-        <span className="ms-auto">{dataDate}</span>
+      <Shapes hero={hero} />
+      <LogoSeal tone={tone} />
+      <div className="absolute inset-x-[84px] top-[112px] bottom-[72px] flex flex-col">{children}</div>
+      <footer className="absolute bottom-0 left-[84px] flex h-[72px] items-center gap-4 text-sm text-foreground/80">
+        <span>{footer}</span>
         <span className="tabular-nums">
           {number} / {count}
         </span>
@@ -88,6 +110,16 @@ export function SlideFrame({
   )
 }
 
+/** A short line in capitals above a title. */
+export function Eyebrow({ className, ...props }: ComponentProps<"p">) {
+  return <p {...props} className={cn("text-[13px] font-semibold tracking-[0.2em] text-(--deck-eyebrow) uppercase", className)} />
+}
+
 export function SlideTitle({ className, ...props }: ComponentProps<"h2">) {
-  return <h2 {...props} className={cn("font-heading text-5xl leading-tight font-semibold tracking-tight text-balance", className)}/>
+  return <h2 {...props} className={cn("font-heading text-[42px] leading-tight font-bold tracking-tight text-balance", className)} />
+}
+
+/** The slide's message in a band under the content. */
+export function Highlight({ className, ...props }: ComponentProps<"p">) {
+  return <p {...props} className={cn("max-w-[72%] self-start rounded-lg bg-(--deck-band) px-5 py-3 text-lg font-semibold text-(--deck-band-foreground)", className)} />
 }

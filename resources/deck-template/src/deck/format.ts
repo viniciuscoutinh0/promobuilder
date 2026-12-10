@@ -1,4 +1,4 @@
-import type { Column, Kpi, NumberFormat } from "@/deck/types"
+import type { Column, Deck, Kpi, NumberFormat } from "@/deck/types"
 
 const options: Record<NumberFormat, Intl.NumberFormatOptions> = {
   number: { maximumFractionDigits: 1 },
@@ -48,6 +48,11 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyl
 /** When the data on the slides was read, for the footer. */
 export function formatDataDate(date: Date): string {
   return `Dados de ${dateTime.format(date)}`
+}
+
+/** The footer line of every slide: the deck's own, or Promofarma and the title, then when the data was read. */
+export function footerLine(deck: Pick<Deck, "title" | "footer">, dataDate: string): string {
+  return [deck.footer?.trim() || `Promofarma · ${deck.title}`, dataDate].filter(Boolean).join(" · ")
 }
 
 /** Elapsed time as "12:05", or "1:02:05" past an hour. */

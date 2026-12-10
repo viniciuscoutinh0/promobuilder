@@ -1,7 +1,7 @@
 // What the exporter reads from the page (ADR 0016): the deck with its data loaded, as plain data.
 // Managed by the platform: do not edit.
 import contract from "@/deck/contract.json"
-import { columnAlign, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
+import { columnAlign, footerLine, formatCell, formatDelta, formatNumber, kpiTone } from "@/deck/format"
 import type { Column, Deck, Kpi, ResolvedSlide } from "@/deck/types"
 
 type NumbersSlide = Extract<ResolvedSlide, { layout: "numbers" }>
@@ -16,14 +16,14 @@ export type ExportKpi = Kpi & { text: string; deltaText?: string; good: boolean 
  */
 export type ExportSlide =
   | Exclude<ResolvedSlide, { layout: "custom" | "numbers" | "table" }>
-  | { layout: "custom"; title?: string; notes?: string }
+  | { layout: "custom"; title?: string; notes?: string; tone: ResolvedSlide["tone"] }
   | (Omit<NumbersSlide, "kpis"> & { kpis: ExportKpi[] })
   | (Omit<TableSlide, "data" | "columns"> & { columns: (Column & { align: "left" | "right" })[]; cells: string[][] })
 
 function exportSlide(slide: ResolvedSlide): ExportSlide {
   switch (slide.layout) {
     case "custom":
-      return { layout: "custom", title: slide.title, notes: slide.notes }
+      return { layout: "custom", title: slide.title, notes: slide.notes, tone: slide.tone }
     case "numbers":
       return {
         ...slide,
@@ -49,8 +49,10 @@ function exportSlide(slide: ResolvedSlide): ExportSlide {
 
 export type DeckExport = {
   title: string
-  /** When the data was read, as the footer shows it. */
+  /** When the data was read. */
   dataDate: string
+  /** The footer line of every slide, the data date included. */
+  footer: string
   slides: ExportSlide[]
 }
 
@@ -61,6 +63,7 @@ export function deckExport(deck: Deck, slides: ResolvedSlide[], dataDate: string
   return {
     title: deck.title,
     dataDate,
+    footer: footerLine(deck, dataDate),
     slides: slides.map(exportSlide),
   }
 }

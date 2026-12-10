@@ -1,21 +1,44 @@
-import { ArrowRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
+import type { ReactNode } from "react"
 import { field } from "@/deck/fields"
-import { SlideTitle, Wordmark } from "@/deck/frame"
-import type { ResolvedSlide, Side } from "@/deck/types"
+import { Eyebrow, Highlight, SlideTitle } from "@/deck/frame"
+import type { Resolved, ResolvedSlide, Side } from "@/deck/types"
 import { cn } from "@/lib/utils"
 
-type Resolved<L extends ResolvedSlide["layout"]> = Extract<ResolvedSlide, { layout: L }>
 type Placed = Pick<ResolvedSlide, "source">
+
+/** The eyebrow and the title at the top of a content slide. */
+export function Heading({ slide, title, children }: { slide: Placed & { eyebrow?: string }; title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")}>{slide.eyebrow}</Eyebrow>}
+      <SlideTitle {...field(slide, "title")}>
+        {title}
+        {children}
+      </SlideTitle>
+    </div>
+  )
+}
+
+/** A content slide: heading, the layout's content, and the highlight band when the slide has one. */
+export function ContentSlide({ slide, title, children, className }: { slide: Placed & { eyebrow?: string; highlight?: string }; title: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-1 flex-col gap-7", className)}>
+      <Heading slide={slide} title={title} />
+      {children}
+      {slide.highlight && <Highlight {...field(slide, "highlight")}>{slide.highlight}</Highlight>}
+    </div>
+  )
+}
 
 export function Cover({ slide }: { slide: Resolved<"cover"> }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8">
-      <Wordmark className="h-10 w-auto self-start" />
-      <div className="h-1.5 w-24 rounded-full bg-primary" />
-      <h1 {...field(slide, "title")} className="max-w-4xl font-heading text-7xl leading-[1.05] font-semibold tracking-tight text-balance">{slide.title}</h1>
-      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-3xl text-3xl text-pretty text-muted-foreground">{slide.subtitle}</p>}
+    <div className="flex flex-1 flex-col justify-center gap-6 pb-10">
+      {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")}>{slide.eyebrow}</Eyebrow>}
+      <h1 {...field(slide, "title")} className="max-w-[760px] font-heading text-[64px] leading-[1.08] font-bold tracking-tight text-balance">{slide.title}</h1>
+      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-[680px] text-2xl text-pretty text-foreground/85">{slide.subtitle}</p>}
       {(slide.author || slide.date) && (
-        <p className="text-xl text-muted-foreground">
+        <p className="text-lg text-foreground/85">
           {slide.author && <span {...field(slide, "author")}>{slide.author}</span>}
           {slide.author && slide.date && " · "}
           {slide.date && <span {...field(slide, "date")}>{slide.date}</span>}
@@ -27,20 +50,28 @@ export function Cover({ slide }: { slide: Resolved<"cover"> }) {
 
 export function Section({ slide }: { slide: Resolved<"section"> }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-6">
-      {slide.number !== undefined && <span className="font-heading text-8xl font-semibold text-primary tabular-nums">{String(slide.number).padStart(2, "0")}</span>}
-      <SlideTitle {...field(slide, "title")} className="text-6xl">{slide.title}</SlideTitle>
-      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-3xl text-2xl text-muted-foreground">{slide.subtitle}</p>}
+    <div className="flex flex-1 flex-col justify-center gap-4 pb-6">
+      {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")} className="mb-4">{slide.eyebrow}</Eyebrow>}
+      {slide.number !== undefined && (
+        <span className="font-heading text-[96px] leading-none font-bold text-primary tabular-nums">{String(slide.number).padStart(2, "0")}</span>
+      )}
+      <SlideTitle {...field(slide, "title")} className="text-[52px]">{slide.title}</SlideTitle>
+      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-3xl text-xl text-foreground/85">{slide.subtitle}</p>}
+      {slide.tag && (
+        <Highlight {...field(slide, "tag")} className="mt-4">
+          {slide.tag}
+        </Highlight>
+      )}
     </div>
   )
 }
 
 function BulletList({ items, className, slide, path }: { items: string[]; className?: string; slide: Placed; path: string }) {
   return (
-    <ul className={cn("flex flex-col gap-5", className)}>
+    <ul className={cn("flex flex-col gap-4", className)}>
       {items.map((item, index) => (
         <li key={index} className="flex gap-4">
-          <span className="mt-[0.55em] size-2.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+          <span className="mt-[0.5em] size-2.5 shrink-0 rounded-[3px] bg-primary [[data-current]_&]:bg-current" aria-hidden="true" />
           <span {...field(slide, `${path}.${index}`)} className="text-pretty">{item}</span>
         </li>
       ))}
@@ -50,73 +81,75 @@ function BulletList({ items, className, slide, path }: { items: string[]; classN
 
 export function Bullets({ slide }: { slide: Resolved<"bullets"> }) {
   return (
-    <div className="flex flex-1 flex-col gap-12">
-      <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
-      <BulletList items={slide.bullets} slide={slide} path="bullets" className="max-w-5xl text-3xl leading-snug" />
-    </div>
+    <ContentSlide slide={slide} title={slide.title}>
+      <BulletList items={slide.bullets} slide={slide} path="bullets" className="max-w-[920px] text-[26px] leading-snug" />
+    </ContentSlide>
   )
 }
 
-function SideBlock({ side, className, slide, path }: { side: Side; className?: string; slide: Placed; path: string }) {
+function SideBlock({ side, current = false, slide, path }: { side: Side; current?: boolean; slide: Placed; path: string }) {
   return (
-    <div className={cn("flex flex-col gap-5", className)}>
-      {side.heading && <h3 {...field(slide, `${path}.heading`)} className="font-heading text-3xl font-semibold">{side.heading}</h3>}
-      {side.value && <p {...field(slide, `${path}.value`)} className="font-heading text-6xl font-semibold tracking-tight tabular-nums">{side.value}</p>}
-      {side.text && <p {...field(slide, `${path}.text`)} className="text-2xl leading-snug text-pretty text-muted-foreground">{side.text}</p>}
-      {side.bullets && <BulletList items={side.bullets} slide={slide} path={`${path}.bullets`} className="text-2xl leading-snug" />}
+    <div
+      data-current={current || undefined}
+      className={cn("flex flex-col gap-4 rounded-xl p-8", current ? "bg-(--deck-current) text-(--deck-current-foreground) [&_p]:text-current" : "bg-card text-card-foreground")}
+    >
+      {side.heading && <h3 {...field(slide, `${path}.heading`)} className="font-heading text-2xl font-bold">{side.heading}</h3>}
+      {side.value && <p {...field(slide, `${path}.value`)} className="font-heading text-5xl font-bold tracking-tight tabular-nums">{side.value}</p>}
+      {side.text && <p {...field(slide, `${path}.text`)} className="text-xl leading-snug text-pretty text-muted-foreground">{side.text}</p>}
+      {side.bullets && <BulletList items={side.bullets} slide={slide} path={`${path}.bullets`} className="text-xl leading-snug" />}
     </div>
   )
 }
 
 export function TwoColumns({ slide }: { slide: Resolved<"two-columns"> }) {
   return (
-    <div className="flex flex-1 flex-col gap-12">
-      <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
-      <div className="grid flex-1 grid-cols-2 gap-16">
+    <ContentSlide slide={slide} title={slide.title}>
+      <div className="grid grid-cols-2 items-start gap-6">
         <SideBlock side={slide.left} slide={slide} path="left" />
         <SideBlock side={slide.right} slide={slide} path="right" />
       </div>
-    </div>
+    </ContentSlide>
   )
 }
 
 export function Comparison({ slide }: { slide: Resolved<"comparison"> }) {
   return (
-    <div className="flex flex-1 flex-col gap-12">
-      <SlideTitle {...field(slide, "title")}>{slide.title}</SlideTitle>
-      <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-start gap-10">
-        <SideBlock side={slide.before} slide={slide} path="before" className="rounded-lg bg-muted p-10" />
-        <ArrowRight className="mt-20 size-12 text-muted-foreground" aria-hidden="true" />
-        <SideBlock side={slide.after} slide={slide} path="after" className="rounded-lg bg-pf-brand-tint p-10 ring-1 ring-pf-brand-line" />
+    <ContentSlide slide={slide} title={slide.title}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <SideBlock side={slide.before} slide={slide} path="before" />
+        <ChevronRight className="size-8 text-muted-foreground" aria-hidden="true" />
+        <SideBlock side={slide.after} slide={slide} path="after" current />
       </div>
-    </div>
+    </ContentSlide>
   )
 }
 
 export function Image({ slide }: { slide: Resolved<"image"> }) {
   const imageFirst = slide.imageSide !== "right"
   return (
-    <div className={cn("-mt-14 -ms-16 flex flex-1 gap-14", !imageFirst && "-ms-0 -me-16 flex-row-reverse")}>
-      <img src={slide.image} alt={slide.alt} className="h-full w-[46%] shrink-0 object-cover" />
-      <div className="flex flex-1 flex-col justify-center gap-8 pt-14">
-        <SlideTitle {...field(slide, "title")} className="text-4xl">{slide.title}</SlideTitle>
-        {slide.text && <p {...field(slide, "text")} className="text-2xl leading-snug text-pretty text-muted-foreground">{slide.text}</p>}
-        {slide.bullets && <BulletList items={slide.bullets} slide={slide} path="bullets" className="text-2xl leading-snug" />}
+    <ContentSlide slide={slide} title={slide.title}>
+      <div className={cn("flex min-h-0 flex-1 gap-10 pb-6", !imageFirst && "flex-row-reverse")}>
+        <img src={slide.image} alt={slide.alt} className="h-full w-[48%] shrink-0 rounded-xl object-cover" />
+        <div className="flex flex-1 flex-col justify-center gap-6">
+          {slide.text && <p {...field(slide, "text")} className="text-2xl leading-snug text-pretty text-muted-foreground">{slide.text}</p>}
+          {slide.bullets && <BulletList items={slide.bullets} slide={slide} path="bullets" className="text-2xl leading-snug" />}
+        </div>
       </div>
-    </div>
+    </ContentSlide>
   )
 }
 
 export function Quote({ slide }: { slide: Resolved<"quote"> }) {
   return (
-    <figure className="flex flex-1 flex-col justify-center gap-10">
-      <blockquote className="max-w-5xl font-heading text-5xl leading-tight font-medium tracking-tight text-balance">
+    <figure className="flex flex-1 flex-col justify-center gap-8 pb-10">
+      {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")}>{slide.eyebrow}</Eyebrow>}
+      <blockquote className="max-w-[920px] font-heading text-[44px] leading-tight font-bold tracking-tight text-balance">
         <span className="text-primary" aria-hidden="true">“</span>
         <span {...field(slide, "quote")}>{slide.quote}</span>
         <span className="text-primary" aria-hidden="true">”</span>
       </blockquote>
       {slide.author && (
-        <figcaption className="text-2xl">
+        <figcaption className="text-xl">
           <span {...field(slide, "author")} className="font-semibold">{slide.author}</span>
           {slide.role && (
             <span className="text-muted-foreground">
@@ -132,10 +165,11 @@ export function Quote({ slide }: { slide: Resolved<"quote"> }) {
 
 export function Closing({ slide }: { slide: Resolved<"closing"> }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
-      <SlideTitle {...field(slide, "title")} className="text-7xl">{slide.title}</SlideTitle>
-      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-3xl text-3xl text-pretty text-muted-foreground">{slide.subtitle}</p>}
-      {slide.contact && <p {...field(slide, "contact")} className="text-2xl">{slide.contact}</p>}
+    <div className="flex flex-1 flex-col justify-center gap-6 pb-10">
+      {slide.eyebrow && <Eyebrow {...field(slide, "eyebrow")}>{slide.eyebrow}</Eyebrow>}
+      <h2 {...field(slide, "title")} className="max-w-[760px] font-heading text-[64px] leading-[1.08] font-bold tracking-tight text-balance">{slide.title}</h2>
+      {slide.subtitle && <p {...field(slide, "subtitle")} className="max-w-[680px] text-2xl text-pretty text-foreground/85">{slide.subtitle}</p>}
+      {slide.contact && <p {...field(slide, "contact")} className="text-xl font-semibold">{slide.contact}</p>}
     </div>
   )
 }
