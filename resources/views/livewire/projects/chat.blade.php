@@ -1,7 +1,6 @@
 <div class="flex min-h-0 flex-1 flex-col">
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4" id="chat-messages"
-        x-data="{ ready: false }" x-init="$el.scrollTop = $el.scrollHeight; $nextTick(() => ready = true)"
-        x-effect="$wire.liveContent; $nextTick(() => $el.scrollTop = $el.scrollHeight)">
+        x-data="chatScroll" x-on:scroll="onScroll" x-on:chat-sent.window="follow">
         @forelse ($conversation->messages as $message)
             <div wire:key="message-{{ $message->id }}" x-data x-init="if (ready) $el.classList.add('t-enter')" @class([
                 'flex',
@@ -137,7 +136,7 @@
     {{-- The composer is the bottom edge on phones: keep it above the home indicator. --}}
     <div class="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
         @if ($this->canEdit)
-            <form wire:submit="send">
+            <form wire:submit="send" x-on:submit="$dispatch('chat-sent')">
                 @if ($this->attachedFiles->isNotEmpty())
                     <div class="mb-2 flex flex-wrap gap-1.5" data-attachments @if ($this->attachmentsPending) wire:poll.2s @endif>
                         @foreach ($this->attachedFiles as $file)

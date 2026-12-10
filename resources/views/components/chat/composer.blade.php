@@ -24,7 +24,9 @@
     <input type="file" multiple class="hidden" x-ref="attach" wire:model="pendingUploads"
         accept="{{ \App\Enums\FileKind::acceptAttribute() }}" />
 @endif
-<flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder" {{ $attributes }}>
+{{-- Flux resizes the field only on typing, so a prompt the server sets (cleared after sending) replays an input event. --}}
+<flux:composer wire:model="prompt" :rows="$rows" max-rows="10" submit="enter" :placeholder="$placeholder"
+    x-data x-init="$watch('$wire.prompt', () => $nextTick(() => $el.querySelector('textarea').dispatchEvent(new Event('input'))))" {{ $attributes }}>
     <x-slot name="actionsLeading">
         @if ($attachable || $skills !== null || ($menu !== null && $menu->isNotEmpty()))
             <flux:dropdown position="top" align="start">
