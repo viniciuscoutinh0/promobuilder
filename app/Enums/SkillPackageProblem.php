@@ -14,6 +14,7 @@ enum SkillPackageProblem: string
     case Unreadable = 'unreadable';
     case MissingSkillFile = 'missing_skill_file';
     case MalformedSkillFile = 'malformed_skill_file';
+    case DeclaresTypes = 'declares_types';
     case SkillFileTooLarge = 'skill_file_too_large';
     case ReferenceTooLarge = 'reference_too_large';
     case TooManyReferences = 'too_many_references';
@@ -28,6 +29,7 @@ enum SkillPackageProblem: string
             self::Unreadable => 'Não foi possível abrir o .zip.',
             self::MissingSkillFile => 'O .zip precisa ter um SKILL.md na raiz ou numa pasta.',
             self::MalformedSkillFile => 'O SKILL.md precisa começar com um bloco --- com name e description, e ter instruções depois dele.',
+            self::DeclaresTypes => 'O SKILL.md não pode ter "types": uma skill do catálogo vale para apps e apresentações.',
             self::SkillFileTooLarge => 'O SKILL.md passa de '.(SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_BODY_BYTES)).' KB.',
             self::ReferenceTooLarge => "A referência {$detail} passa de ".(SkillPackageLimits::kilobytes(SkillPackageLimits::MAX_REFERENCE_BYTES)).' KB.',
             self::TooManyReferences => 'O .zip tem mais de '.SkillPackageLimits::MAX_REFERENCES.' referências.',

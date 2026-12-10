@@ -229,13 +229,13 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - **Visual Edits:** os layouts marcam cada campo (`slides[3].title`), e o builder edita o texto no `deck.ts` sem passar pelo agente.
 - **Publicação:** igual à dos apps, em `{slug}.apps.<domínio>`, com o mesmo controle de acesso. Quem abre o deck publicado baixa `.pptx` e PDF, e o download respeita o mesmo acesso.
 - **Exportação** (ADR 0016):
-  - Feita por um serviço novo no compose (Node, pptxgenjs e Chromium). Lê o `deck.ts` da versão publicada e busca os dados pelo gateway com um token curto e assinado, preso a projeto, versão e pessoa. O gateway aplica as regras de acesso dessa pessoa. O serviço não recebe credencial do banco nem segredo da plataforma.
+  - Feita por um serviço novo no compose (Node, pptxgenjs e Chromium). Lê o `deck.ts` da versão publicada e busca os dados pelo gateway com um token aleatório e curto, guardado no cache pelo hash e preso a projeto, versão e pessoa. O gateway aplica as regras de acesso dessa pessoa. O serviço não recebe credencial do banco nem segredo da plataforma.
   - `.pptx` com texto editável e gráficos nativos (barra, linha, área, pizza e rosca). Outros gráficos e o layout `custom` saem como imagem. O PDF sai do Chromium, igual à tela.
-  - Cada exportação é um job na fila, com progresso na tela e limite de 120 s. O arquivo fica guardado 5 minutos por versão e pessoa.
+  - Cada exportação é um job na fila, com progresso na tela e limite de 110 s. O arquivo fica guardado 5 minutos por versão e pessoa.
 - **Agendamento** (ADR 0017):
   - Painel "Agendamento" no Mais do projeto, só para dono e editores: frequência diária, semanal ou mensal (dia e hora); destinatários (pessoas e grupos do Entra que já têm acesso ao deck); formato `.pptx`, PDF ou os dois, anexados, mais o link do deck ao vivo; histórico das entregas com reenvio manual.
   - Sempre a versão publicada, nunca o preview. Roda com o acesso do dono do agendamento, e todos os destinatários recebem o mesmo arquivo. A tela avisa: "todos recebem os dados como você os vê".
-  - Se a exportação de uma entrega falhar, tenta de novo depois de 10 minutos. Se falhar outra vez, não envia, avisa o dono por e-mail com o motivo e marca a falha no histórico.
+  - Se a exportação ou o envio de uma entrega falhar, tenta de novo depois de 10 minutos. Se falhar outra vez, ou se a falha não muda com o tempo (deck despublicado, dono sem acesso, ninguém para receber), não envia, avisa o dono por e-mail com o motivo e marca a falha no histórico.
   - Usa o agendador e os e-mails da plataforma. Sem limite de agendamentos por projeto.
 - **Cobrança e qualidade:** os mesmos nakanos dos apps. Evals próprios (por exemplo, "resultado semanal de vendas por loja" e "refazer o `.pptx` anexado").
 - **Implementação (17a):**
@@ -245,23 +245,41 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - O deck carrega os dados de todos os slides ao abrir. Assim o número de slides (com as páginas das tabelas) fica fixo durante a apresentação. Um slide cuja consulta falha mostra o erro no lugar e não derruba os outros.
   - Atalhos: setas, PageUp/PageDown, espaço e Enter mudam de slide; Home e End vão ao começo e ao fim; O abre a visão geral; F liga a tela cheia; P abre a tela do apresentador. A tela do apresentador é a mesma página com `?apresentador` no endereço, sincronizada por `BroadcastChannel`.
 - **Implementação (17b):**
-  - Uma skill sem `types` no cabeçalho vale só para apps. O agente, o `load_skill` e a aba Habilidades mostram só as skills do tipo do projeto. As skills do catálogo do admin continuam valendo para os dois tipos.
-  - O prompt do deck é o mesmo arquivo do prompt dos apps (`resources/views/ai/code-agent.blade.php`), com trechos próprios para o deck. Assim o texto dos apps não muda.
+  - Uma skill sem `types` no cabeçalho vale só para apps. O agente, o `load_skill` e a aba Habilidades mostram só as skills do tipo do projeto. As skills do catálogo do admin continuam valendo para os dois tipos, e um pacote com `types` no `SKILL.md` é recusado.
+  - O prompt tem um esqueleto comum (`resources/views/ai/code-agent.blade.php`) e um arquivo por tipo (`code-agent/app.blade.php`, `code-agent/deck.blade.php`) com os trechos próprios. O que muda por tipo (rótulos, seções do roteiro, sugestões, pedido de build) fica no enum `ProjectKind`.
   - O roteiro é o `SPEC.md` com as seções Objetivo, Público e reunião, Roteiro, Dados, Fora do escopo e Decisões assumidas. O botão do rascunho diz "Aprovar e gerar apresentação".
-  - A estrutura do `deck.ts` é validada por um teste da plataforma (`src/deck/validate.test.ts` e as regras em `src/deck/validate.ts`). Ele roda com os testes do projeto no checker, e o builder sempre usa a cópia da plataforma desses dois arquivos. Um erro de validação aparece como falha de testes, com uma linha por problema.
+  - A estrutura do `deck.ts` é validada por um teste da plataforma (`src/deck/validate.test.ts` e as regras em `src/deck/validate.ts`). Ele roda com os testes do projeto no checker. Um erro de validação aparece como falha de testes, com uma linha por problema.
+  - O builder sempre substitui, num deck, `src/deck/`, `src/App.tsx`, `src/main.tsx`, `src/lib/theme.ts`, `src/index.css` e `src/design-tokens.css` pela cópia da plataforma (`kindPlatformFiles` em `.docker/builder/contract.json`). Assim um deck antigo recebe os layouts novos no próximo build.
+  - O template do deck só guarda o que é dele. Um deck novo começa com os arquivos comuns do template de apps (`shared_template_files` em `config/promobuilder.php`) e depois os do template do deck.
+  - Os números e nomes que o template, o builder, o exportador e a plataforma precisam combinar (limites, tamanho do slide, atributo e formato dos campos, nomes da exportação) ficam num arquivo só: `resources/deck-template/src/deck/contract.json`. Um teste confere que a skill `deck-layouts` diz os mesmos limites.
   - As consultas e datasets que o código do deck nomeia são lidos pelo builder e conferidos pela plataforma contra os aprovados para o projeto. Uma fonte não aprovada falha o build como erro de código.
+  - Um deck só declara tabelas `read-only` no `app.config.json` (`ProjectKind::allowsTableAccess`). Uma tabela `shared` ou `per-user` falha o build como erro de código, e o agente corrige.
   - O menu Mais de um deck não tem E-mails nem Papéis, e as permissões `manageEmails` e `manageAppRoles` são sempre negadas para um deck.
   - A varredura das fontes de dados ignora comentários e os arquivos da plataforma. Um nome montado em tempo de execução não é visto e continua barrado pelo gateway.
   - Um caso de eval pode ter `kind: deck`. A eval mede só o código do agente: fora de `src/deck/`, de `src/components/ui/` e dos arquivos que o builder sempre substitui.
 - **Implementação (17c):**
   - O Chromium do exportador roda sem o sandbox próprio, que precisa de user namespaces que o container não dá. A barreira é o container: só leitura, sem volumes, sem capabilities e só na rede `exports`. A página só abre o host do deck, e WebSockets são recusados.
-  - As exportações têm fila e worker próprios (`exports`, `builder_export_worker`). Assim um download não espera a resposta longa de um agente. Uma exportação parada há mais de 3 minutos vira falha, e a página para de esperar.
-  - O token de exportação vale 5 minutos e fica só no cache, pelo hash. Ele é preso a projeto, versão publicada e pessoa. Para de valer quando a pessoa perde o acesso ou outra versão é publicada.
-  - O token só é aceito pelo header `X-PB-Export`, e o nginx só repassa esse header na porta interna 8081 do servidor de apps. Essa porta não é publicada e só a rede `exports` (exportador, nginx e worker) chega nela. Com o token, o gateway só lê: `me`, datasets, consultas e leitura das tabelas.
+  - As exportações têm fila e worker próprios (`exports`, `builder_export_worker`). Assim um download não espera a resposta longa de um agente. Uma exportação parada há mais de 8 minutos vira falha, e a página para de esperar. O prazo cobre uma entrega que o mesmo worker esteja fazendo antes dela.
+  - O token de exportação vale o tempo de uma exportação (110 s) e fica só no cache, pelo hash. Ele é preso a projeto, versão publicada e pessoa. Para de valer quando a pessoa perde o acesso ou outra versão é publicada.
+  - O token só é aceito pelo header `X-PB-Export`, e o nginx recusa (400) um pedido com esse header fora da porta interna 8081 do servidor de apps. A plataforma também só lê o token num pedido que chegou por essa porta. As rotas do gateway recusam o token, menos as que o exportador lê, que dizem isso na própria rota. Essa porta não é publicada e só a rede `exports` (exportador, nginx e worker) chega nela. Com o token, o gateway só lê: `me`, datasets, consultas e leitura das tabelas.
   - O exportador (`builder_exporter`) abre o deck publicado em `?exportar`. Essa visão desenha todos os slides em sequência e entrega ao exportador o deck com os dados já carregados e os números já escritos como na tela. O PDF é a impressão dessa página. O `.pptx` é montado a partir desses dados, e o slide `custom` vai como a foto dele.
   - O Chromium do exportador só abre o host do deck: os outros pedidos são recusados, e todo nome resolve para o nginx.
   - O estado de cada exportação fica no cache, e o arquivo fica em `storage/app/deck-exports` por 5 minutos. Um comando agendado apaga os arquivos vencidos.
   - O botão de baixar só aparece no deck publicado: `/_api/exports` existe só no host de apps.
+- **Implementação (17d):**
+  - No preview, cada texto dos layouts leva `data-deck-field` com o caminho do valor no objeto do deck (`slides.3.title`, `slides.2.before.bullets.0`, `slides.4.data.13.loja`). O deck publicado e a exportação saem sem marcas. As páginas de uma tabela longa guardam a linha inicial, para o caminho apontar a linha certa.
+  - Os arquivos da plataforma do tipo do projeto (num deck, os layouts em `src/deck/`) não recebem `data-src`: o clique num texto do slide vai para o `deck.ts`, não para o layout.
+  - O seletor manda `src/deck.ts#<caminho>`. O builder anda pelo objeto do `export default` e edita a string literal (ou template sem expressões) com recast; o resto do arquivo fica como estava. A plataforma commita como versão `visual`, com as mesmas travas de versão dos apps.
+  - Um passo que é código (função, chamada, variável, spread) ou uma folha que não é texto (número) não tem texto editável: o painel oferece só o pedido à IA, com o slide do `deck.ts` como contexto.
+- **Implementação (17e):**
+  - Tabelas `deck_schedules` (projeto, dono, frequência, dia da semana ou do mês, hora, formatos, próxima execução), `deck_schedule_users`, `deck_schedule_groups` e `deck_deliveries` (agendamento, versão, quem pediu o reenvio, situação, tentativas, motivo, data).
+  - A hora é escolhida no horário de Brasília e a próxima execução fica em UTC. O dia do mês vai até 28, que todo mês tem.
+  - O dono do agendamento é quem o salvou por último. A entrega roda com o acesso dele: se ele perde o acesso ao deck, a entrega falha e diz que alguém precisa salvar o agendamento de novo.
+  - Um comando agendado a cada minuto (`promobuilder:run-deck-schedules`) cria a entrega dos agendamentos vencidos e já marca a próxima execução, numa transação com trava. Assim duas execuções não criam a mesma entrega. Enquanto uma entrega do agendamento ainda está a caminho, a execução da vez é pulada, e o "Enviar agora" avisa que já tem uma a caminho.
+  - Uma entrega parada há mais de 30 minutos vira falha, e o dono é avisado.
+  - `DeliverDeckJob` roda na fila `deliveries`, no mesmo worker das exportações (que vêm antes). Ele exporta cada formato uma vez, com o mesmo cliente do download, e manda um e-mail por destinatário: ninguém vê os outros.
+  - Os destinatários são as pessoas e os membros dos grupos do agendamento que ainda abrem o deck publicado no momento da entrega. O painel só oferece quem abre o deck, e o servidor recusa os outros.
+  - Uma falha que pode passar (exportação, servidor de e-mail) marca "Tentando de novo" e repete a entrega 10 minutos depois; quem já recebeu não recebe de novo. A segunda falha, ou uma que não passa com o tempo, marca "Falhou" e avisa o dono por e-mail com o motivo.
 
 ### Autenticação e autorização
 

@@ -173,3 +173,16 @@ it('lets nobody manage the emails or app roles of a presentation', function (): 
     expect($deck->owner->can('manageEmails', $deck))->toBeFalse()
         ->and($deck->owner->can('manageAppRoles', $deck))->toBeFalse();
 });
+
+it('lets the owner and editors of a deck manage its schedules, and nobody else', function (): void {
+    $deck = Project::factory()->deck()->create();
+    $editor = ProjectMember::factory()->for($deck)->create()->user;
+    $viewer = ProjectMember::factory()->viewer()->for($deck)->create()->user;
+    $app = Project::factory()->create();
+
+    expect($deck->owner->can('manageDeckSchedules', $deck))->toBeTrue()
+        ->and($editor->can('manageDeckSchedules', $deck))->toBeTrue()
+        ->and($viewer->can('manageDeckSchedules', $deck))->toBeFalse()
+        ->and(User::factory()->create()->can('manageDeckSchedules', $deck))->toBeFalse()
+        ->and($app->owner->can('manageDeckSchedules', $app))->toBeFalse();
+});

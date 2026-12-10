@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\Exports\PruneDeckExports as PruneDeckExportsAction;
+use App\Services\Exports\DeckExports;
 use Illuminate\Console\Command;
 
 final class PruneDeckExports extends Command
@@ -13,11 +13,11 @@ final class PruneDeckExports extends Command
     protected $signature = 'promobuilder:prune-deck-exports';
 
     /** @var string */
-    protected $description = 'Delete .pptx and PDF exports past the five minutes they are kept';
+    protected $description = 'Delete the .pptx and PDF exports no download serves any more';
 
-    public function handle(PruneDeckExportsAction $prune): int
+    public function handle(DeckExports $exports): int
     {
-        $count = $prune->handle();
+        $count = $exports->prune();
 
         $this->components->info("Deleted {$count} old deck exports.");
 

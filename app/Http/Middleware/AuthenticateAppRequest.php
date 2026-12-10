@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Actions\Apps\ResolveAppSession;
+use App\Actions\Auth\ResolveExportGrant;
 use App\Data\Apps\AppContextData;
 use App\Enums\HostKind;
 use App\Exceptions\Apps\AppForbidden;
@@ -15,7 +16,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The parameter is the HostKind value of the host the route lives on.
+ * Who calls the gateway: the person of the host's session cookie or, on a published app, the person
+ * of an export token (ADR 0016) on the routes RefuseExportToken lets through. The parameter is the
+ * HostKind value of the host the route lives on.
  */
 final readonly class AuthenticateAppRequest
 {
@@ -23,19 +26,10 @@ final readonly class AuthenticateAppRequest
 
     private const string CLIENT_HEADER_VALUE = '1';
 
-    /**
-     * Routes an export token may call: the exporter only reads (ADR 0016).
-     */
-    private const array EXPORT_ROUTES = [
-        'apps.api.me',
-        'apps.api.datasets.list',
-        'apps.api.queries.run',
-        'apps.api.db.queries.run',
-        'apps.api.db.tables.index',
-        'apps.api.db.tables.show',
-    ];
-
-    public function __construct(private ResolveAppSession $resolveSession) {}
+    public function __construct(
+        private ResolveAppSession $resolveSession,
+        private ResolveExportGrant $resolveExport,
+    ) {}
 
     public function handle(Request $request, Closure $next, string $host): Response
     {
@@ -49,21 +43,16 @@ final readonly class AuthenticateAppRequest
 
         $host = HostKind::from($host);
         $project = $host->findProject((string) $request->route($host->routeParameter())) ?? abort(404);
-        $exportToken = (string) $request->headers->get(ExportTokens::HEADER);
+        $exportToken = ExportTokens::fromRequest($request);
 
-        if ($host === HostKind::App && $exportToken !== '') {
-            if (! in_array($request->route()?->getName(), self::EXPORT_ROUTES, true)) {
-                throw AppForbidden::exportReadsOnly();
-            }
-
-            $request->attributes->set(AppContextData::class, $this->resolveSession->export($project, $exportToken));
-
-            return $next($request);
+        if ($host === HostKind::App && $exportToken !== null) {
+            $grant = $this->resolveExport->handle($project, $exportToken);
+            $context = $this->resolveSession->forUser($host, $project, $grant->user, $grant->version);
+        } else {
+            $context = $this->resolveSession->handle($host, $project, (string) $request->cookie(HostCookie::name($host)));
         }
 
-        $token = (string) $request->cookie(HostCookie::name($host));
-
-        $request->attributes->set(AppContextData::class, $this->resolveSession->handle($host, $project, $token));
+        $request->attributes->set(AppContextData::class, $context);
 
         return $next($request);
     }

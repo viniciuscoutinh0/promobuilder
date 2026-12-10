@@ -56,9 +56,12 @@ export type SyncMessage = { type: "goto"; index: number }
 
 export const SYNC_CHANNEL = "promobuilder-deck"
 
+/** The presenter window is the deck's own page with this in its address. */
+export const PRESENTER_QUERY = "apresentador"
+
 /** Opens (or brings back) the presenter window: timer, next slide and notes, in step with this one. */
 export function openPresenterWindow(index: number) {
-  const url = `${window.location.pathname}?apresentador${hashOf(index)}`
+  const url = `${window.location.pathname}?${PRESENTER_QUERY}${hashOf(index)}`
   window.open(url, "promobuilder-apresentador", "popup,width=1200,height=760")
 }
 

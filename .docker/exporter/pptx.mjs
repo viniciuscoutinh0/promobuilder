@@ -1,12 +1,14 @@
 // Builds the editable .pptx of a deck from the data the export view hands over (ADR 0016): text
-// stays text, the five chart kinds become native charts with their data inside, and a custom slide
+// stays text, the chart kinds become native charts with their data inside, and a custom slide
 // comes as the picture the exporter took of it. Pure: no browser, no network.
 import PptxGenJS from "pptxgenjs";
+import { contract } from "./contract.mjs";
+import { unsupported } from "./errors.mjs";
 
-// The deck is drawn at 1280 × 720 px; the .pptx is 13.333 × 7.5 in (96 px per inch).
+// The slide's CSS pixels to inches: PowerPoint counts 96 px per inch.
 const PX = 1 / 96;
-const W = 1280 * PX;
-const H = 720 * PX;
+const W = contract.slide.width * PX;
+const H = contract.slide.height * PX;
 const PAD_X = 64 * PX;
 const TOP = 56 * PX;
 const FOOTER_H = 64 * PX;
@@ -15,12 +17,36 @@ const CONTENT_W = W - 2 * PAD_X;
 // CSS pixels to points.
 const pt = (px) => px * 0.75;
 
-const HEADING_FONT = "Geist";
-const BODY_FONT = "Geist";
+// Font size of an indicator's value by how many sit side by side, up to the contract's limit: a
+// little under the screen, since where Geist is not installed (the person's PowerPoint) the
+// fallback font is wider.
+export const VALUE_SIZES = [64, 60, 48, 40];
+const FONT = "Geist";
 
+const CHART_COLORS = Array.from({ length: contract.limits.chartColors }, (_, index) => `chart-${index + 1}`);
+
+/** The CSS variables of the deck's theme the slides are drawn with, read from the page (render.mjs). */
+export const THEME_COLORS = [
+  "background",
+  "foreground",
+  "muted-foreground",
+  "border",
+  "card",
+  ...CHART_COLORS,
+  "pf-brand",
+  "pf-brand-tint",
+  "pf-brand-line",
+  "pf-green-strong",
+  "pf-danger-texto",
+  "pf-danger-bg",
+];
+
+// The template's chart kinds (ChartKind in types.ts) as pptxgenjs names them.
 const CHART_TYPES = { bar: "bar", line: "line", area: "area", pie: "pie", donut: "doughnut" };
 
-const NUMBER_FORMATS = { currency: '"R$" #,##0', percent: "0%", number: "#,##0" };
+// Chart values in Excel's notation. A percent keeps one decimal as on screen; money and plain
+// numbers show no decimals, and the axes are not shortened ("R$ 48,2 mi" on screen).
+const NUMBER_FORMATS = { currency: '"R$" #,##0', percent: "0.0%", number: "#,##0" };
 
 /**
  * @param {object} deck what window.__PB_DECK_EXPORT__ holds
@@ -33,24 +59,27 @@ export async function buildPptx(deck, palette, pictures = {}) {
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.title;
   pptx.company = "Promofarma";
-  pptx.theme = { headFontFace: HEADING_FONT, bodyFontFace: BODY_FONT };
+  pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
 
   const count = deck.slides.length;
-  const chartColors = [1, 2, 3, 4, 5].map((n) => palette[`chart-${n}`]).filter(Boolean);
+  const chartColors = CHART_COLORS.map((name) => palette[name]);
 
   deck.slides.forEach((data, index) => {
     const slide = pptx.addSlide();
     slide.background = { color: palette.background };
     if (data.notes) slide.addNotes(data.notes);
 
-    const shot = pictures.shots?.[index];
-    if (shot) {
+    if (data.layout === "custom") {
+      const shot = pictures.shots?.[index];
+      if (!shot) throw new Error(`custom slide ${index + 1} has no picture`);
       // The picture already holds the footer.
       slide.addImage({ data: shot, x: 0, y: 0, w: W, h: H, altText: data.title ?? `Slide ${index + 1}` });
       return;
     }
 
-    LAYOUTS[data.layout]?.(slide, data, { palette, chartColors, pictures, index });
+    const layout = Object.hasOwn(LAYOUTS, data.layout) ? LAYOUTS[data.layout] : undefined;
+    if (!layout) throw unsupported(`slide ${index + 1} has the unknown layout "${data.layout}"`);
+    layout(slide, data, { palette, chartColors, pictures, index });
     footer(slide, deck, index, count, palette, data.layout === "cover" ? undefined : pictures.wordmark);
   });
 
@@ -68,7 +97,7 @@ function footer(slide, deck, index, count, palette, wordmark) {
       { text: deck.dataDate, options: { breakLine: false } },
       { text: `      ${index + 1} / ${count}` },
     ],
-    { x: W / 2, y, w: W / 2 - PAD_X, h: FOOTER_H, align: "right", valign: "middle", fontFace: BODY_FONT, fontSize: pt(14), color: palette["muted-foreground"] },
+    { x: W / 2, y, w: W / 2 - PAD_X, h: FOOTER_H, align: "right", valign: "middle", fontFace: FONT, fontSize: pt(14), color: palette["muted-foreground"] },
   );
 }
 
@@ -78,7 +107,7 @@ function title(slide, text, palette, extra = {}) {
     y: TOP,
     w: CONTENT_W,
     h: 1.2,
-    fontFace: HEADING_FONT,
+    fontFace: FONT,
     fontSize: pt(48),
     bold: true,
     color: palette.foreground,
@@ -92,7 +121,7 @@ function title(slide, text, palette, extra = {}) {
 
 function caption(slide, text, palette) {
   if (!text) return;
-  slide.addText(text, { x: PAD_X, y: BODY_BOTTOM - 0.55, w: CONTENT_W, h: 0.5, fontFace: BODY_FONT, fontSize: pt(16), color: palette["muted-foreground"], valign: "bottom", margin: 0 });
+  slide.addText(text, { x: PAD_X, y: BODY_BOTTOM - 0.55, w: CONTENT_W, h: 0.5, fontFace: FONT, fontSize: pt(16), color: palette["muted-foreground"], valign: "bottom", margin: 0 });
 }
 
 function bulletRuns(bullets, palette, size = 28) {
@@ -103,12 +132,12 @@ function bulletRuns(bullets, palette, size = 28) {
 function side(slide, data, box, palette, accent) {
   const runs = [];
   if (data.heading) runs.push({ text: data.heading, options: { bold: true, fontSize: pt(28), color: accent ?? palette.foreground, breakLine: true, paraSpaceAfter: 8 } });
-  if (data.value) runs.push({ text: data.value, options: { bold: true, fontFace: HEADING_FONT, fontSize: pt(56), color: palette.foreground, breakLine: true, paraSpaceAfter: 8 } });
+  if (data.value) runs.push({ text: data.value, options: { bold: true, fontFace: FONT, fontSize: pt(56), color: palette.foreground, breakLine: true, paraSpaceAfter: 8 } });
   if (data.text) runs.push({ text: data.text, options: { fontSize: pt(24), color: palette["muted-foreground"], breakLine: true, paraSpaceAfter: 8 } });
   if (data.bullets?.length) runs.push(...bulletRuns(data.bullets, palette, 24));
   if (runs.length === 0) return;
   // pptxgenjs measures text margins in points.
-  slide.addText(runs, { ...box, fontFace: BODY_FONT, valign: "top", fit: "shrink", margin: 18 });
+  slide.addText(runs, { ...box, fontFace: FONT, valign: "top", fit: "shrink", margin: 18 });
 }
 
 const LAYOUTS = {
@@ -117,51 +146,51 @@ const LAYOUTS = {
       const h = 40 * PX;
       slide.addImage({ data: pictures.wordmark.data, x: PAD_X, y: TOP, h, w: (h * pictures.wordmark.width) / pictures.wordmark.height, altText: "Promofarma" });
     }
-    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 2, fontFace: HEADING_FONT, fontSize: pt(72), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.3, w: CONTENT_W, h: 1, fontFace: BODY_FONT, fontSize: pt(30), color: palette["muted-foreground"], valign: "top", margin: 0 });
+    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 2, fontFace: FONT, fontSize: pt(72), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
+    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.3, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(30), color: palette["muted-foreground"], valign: "top", margin: 0 });
     const meta = [data.author, data.date].filter(Boolean).join(" · ");
-    if (meta) slide.addText(meta, { x: PAD_X, y: 5.6, w: CONTENT_W, h: 0.5, fontFace: BODY_FONT, fontSize: pt(20), color: palette["muted-foreground"], margin: 0 });
+    if (meta) slide.addText(meta, { x: PAD_X, y: 5.6, w: CONTENT_W, h: 0.5, fontFace: FONT, fontSize: pt(20), color: palette["muted-foreground"], margin: 0 });
   },
 
   section(slide, data, { palette }) {
-    if (data.number !== undefined) slide.addText(String(data.number).padStart(2, "0"), { x: PAD_X, y: 1.6, w: CONTENT_W, h: 1, fontFace: HEADING_FONT, fontSize: pt(72), bold: true, color: palette["pf-brand"], margin: 0 });
-    slide.addText(data.title, { x: PAD_X, y: 2.7, w: CONTENT_W, h: 1.6, fontFace: HEADING_FONT, fontSize: pt(60), bold: true, color: palette.foreground, valign: "top", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.4, w: CONTENT_W, h: 1, fontFace: BODY_FONT, fontSize: pt(28), color: palette["muted-foreground"], valign: "top", margin: 0 });
+    if (data.number !== undefined) slide.addText(String(data.number).padStart(2, "0"), { x: PAD_X, y: 1.6, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(72), bold: true, color: palette["pf-brand"], margin: 0 });
+    slide.addText(data.title, { x: PAD_X, y: 2.7, w: CONTENT_W, h: 1.6, fontFace: FONT, fontSize: pt(60), bold: true, color: palette.foreground, valign: "top", fit: "shrink", margin: 0 });
+    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 4.4, w: CONTENT_W, h: 1, fontFace: FONT, fontSize: pt(28), color: palette["muted-foreground"], valign: "top", margin: 0 });
   },
 
   bullets(slide, data, { palette }) {
     const y = title(slide, data.title, palette);
-    slide.addText(bulletRuns(data.bullets, palette), { x: PAD_X, y, w: CONTENT_W, h: BODY_BOTTOM - y - 0.2, fontFace: BODY_FONT, valign: "top", fit: "shrink", margin: 0 });
+    slide.addText(bulletRuns(data.bullets, palette), { x: PAD_X, y, w: CONTENT_W, h: BODY_BOTTOM - y - 0.2, fontFace: FONT, valign: "top", fit: "shrink", margin: 0 });
   },
 
   numbers(slide, data, { palette }) {
     const y = title(slide, data.title, palette);
-    const kpis = data.kpis.slice(0, 4);
+    const { kpis } = data;
     const gap = 0.3;
     const w = (CONTENT_W - gap * (kpis.length - 1)) / Math.max(kpis.length, 1);
     const h = Math.min(2.6, BODY_BOTTOM - y - 0.8);
-    // A little under the screen: where Geist is not installed, the fallback font is wider.
-    const valueSize = [64, 60, 48, 40][kpis.length - 1] ?? 40;
+    const valueSize = VALUE_SIZES[kpis.length - 1];
     kpis.forEach((kpi, i) => {
       const x = PAD_X + i * (w + gap);
-      slide.addShape("rect", { x, y, w, h, fill: { color: palette.card ?? palette.background }, line: { color: palette.border, width: 1 } });
+      slide.addShape("rect", { x, y, w, h, fill: { color: palette.card }, line: { color: palette.border, width: 1 } });
       const runs = [
         { text: kpi.label, options: { fontSize: pt(22), color: palette["muted-foreground"], breakLine: true, paraSpaceAfter: 6 } },
-        { text: kpi.text, options: { fontFace: HEADING_FONT, fontSize: pt(valueSize), bold: true, color: palette.foreground, breakLine: true, paraSpaceAfter: 6 } },
+        { text: kpi.text, options: { fontFace: FONT, fontSize: pt(valueSize), bold: true, color: palette.foreground, breakLine: true, paraSpaceAfter: 6 } },
       ];
       if (kpi.deltaText) {
         const color = kpi.good === null ? palette["muted-foreground"] : kpi.good ? palette["pf-green-strong"] : palette["pf-danger-texto"];
         runs.push({ text: kpi.deltaText, options: { fontSize: pt(22), bold: true, color } });
         if (kpi.deltaLabel) runs.push({ text: ` ${kpi.deltaLabel}`, options: { fontSize: pt(20), color: palette["muted-foreground"] } });
       }
-      slide.addText(runs, { x, y, w, h, fontFace: BODY_FONT, valign: "middle", fit: "shrink", margin: 16 });
+      slide.addText(runs, { x, y, w, h, fontFace: FONT, valign: "middle", fit: "shrink", margin: 16 });
     });
     caption(slide, data.caption, palette);
   },
 
   chart(slide, data, { palette, chartColors }) {
     const y = title(slide, data.title, palette);
-    const type = CHART_TYPES[data.chart];
+    const type = Object.hasOwn(CHART_TYPES, data.chart) ? CHART_TYPES[data.chart] : undefined;
+    if (!type) throw unsupported(`chart "${data.chart}" of "${data.title}" is not a known kind`);
     const round = data.chart === "pie" || data.chart === "donut";
     const series = round ? data.series.slice(0, 1) : data.series;
     const labels = data.data.map((row) => String(row[data.x] ?? ""));
@@ -176,14 +205,14 @@ const LAYOUTS = {
       chartColors: round ? chartColors : chartColors.slice(0, series.length),
       showLegend: round || series.length > 1,
       legendPos: "b",
-      legendFontFace: BODY_FONT,
+      legendFontFace: FONT,
       legendFontSize: pt(16),
       legendColor: palette["muted-foreground"],
       catAxisLabelColor: palette["muted-foreground"],
-      catAxisLabelFontFace: BODY_FONT,
+      catAxisLabelFontFace: FONT,
       catAxisLabelFontSize: pt(16),
       valAxisLabelColor: palette["muted-foreground"],
-      valAxisLabelFontFace: BODY_FONT,
+      valAxisLabelFontFace: FONT,
       valAxisLabelFontSize: pt(16),
       valAxisLabelFormatCode: formatCode,
       // Like the screen: bars and areas grow from zero.
@@ -202,17 +231,16 @@ const LAYOUTS = {
   },
 
   table(slide, data, { palette }) {
-    const pageText = data.page && data.page.count > 1 ? ` (${data.page.index + 1}/${data.page.count})` : "";
+    const pageText = data.page ? ` (${data.page.index}/${data.page.count})` : "";
     const y = title(slide, `${data.title}${pageText}`, palette);
-    const align = (column) => column.align ?? (column.format ? "right" : "left");
     const header = data.columns.map((column) => ({
       text: column.label,
-      options: { bold: true, color: palette["muted-foreground"], align: align(column), border: [{ type: "none" }, { type: "none" }, { pt: 1, color: palette.border }, { type: "none" }] },
+      options: { bold: true, color: palette["muted-foreground"], align: column.align, border: [{ type: "none" }, { type: "none" }, { pt: 1, color: palette.border }, { type: "none" }] },
     }));
     const rows = data.cells.map((cells) =>
-      cells.map((text, i) => ({ text, options: { color: palette.foreground, align: align(data.columns[i]), border: [{ type: "none" }, { type: "none" }, { pt: 0.5, color: palette.border }, { type: "none" }] } })),
+      cells.map((text, i) => ({ text, options: { color: palette.foreground, align: data.columns[i].align, border: [{ type: "none" }, { type: "none" }, { pt: 0.5, color: palette.border }, { type: "none" }] } })),
     );
-    slide.addTable([header, ...rows], { x: PAD_X, y, w: CONTENT_W, fontFace: BODY_FONT, fontSize: pt(20), rowH: 0.38, valign: "middle", margin: [2, 6, 2, 6] });
+    slide.addTable([header, ...rows], { x: PAD_X, y, w: CONTENT_W, fontFace: FONT, fontSize: pt(20), rowH: 0.38, valign: "middle", margin: [2, 6, 2, 6] });
     caption(slide, data.caption, palette);
   },
 
@@ -230,7 +258,7 @@ const LAYOUTS = {
     const gap = 0.4;
     const w = (CONTENT_W - gap) / 2;
     const h = BODY_BOTTOM - y - 0.2;
-    slide.addShape("rect", { x: PAD_X, y, w, h, fill: { color: palette.card ?? palette.background }, line: { color: palette.border, width: 1 } });
+    slide.addShape("rect", { x: PAD_X, y, w, h, fill: { color: palette.card }, line: { color: palette.border, width: 1 } });
     slide.addShape("rect", { x: PAD_X + w + gap, y, w, h, fill: { color: palette["pf-brand-tint"] }, line: { color: palette["pf-brand-line"], width: 1 } });
     side(slide, data.before, { x: PAD_X, y, w, h }, palette, palette["muted-foreground"]);
     side(slide, data.after, { x: PAD_X + w + gap, y, w, h }, palette, palette["pf-brand"]);
@@ -254,24 +282,19 @@ const LAYOUTS = {
   },
 
   quote(slide, data, { palette }) {
-    slide.addText(`“${data.quote}”`, { x: PAD_X + 0.6, y: 1.2, w: CONTENT_W - 1.2, h: 3.6, fontFace: HEADING_FONT, fontSize: pt(48), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
+    slide.addText(`“${data.quote}”`, { x: PAD_X + 0.6, y: 1.2, w: CONTENT_W - 1.2, h: 3.6, fontFace: FONT, fontSize: pt(48), bold: true, color: palette.foreground, valign: "bottom", fit: "shrink", margin: 0 });
     const by = [data.author, data.role].filter(Boolean).join(" · ");
-    if (by) slide.addText(by, { x: PAD_X + 0.6, y: 5, w: CONTENT_W - 1.2, h: 0.6, fontFace: BODY_FONT, fontSize: pt(24), color: palette["muted-foreground"], margin: 0 });
+    if (by) slide.addText(by, { x: PAD_X + 0.6, y: 5, w: CONTENT_W - 1.2, h: 0.6, fontFace: FONT, fontSize: pt(24), color: palette["muted-foreground"], margin: 0 });
   },
 
   closing(slide, data, { palette }) {
-    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 1.6, fontFace: HEADING_FONT, fontSize: pt(72), bold: true, color: palette.foreground, align: "center", valign: "bottom", fit: "shrink", margin: 0 });
-    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 3.9, w: CONTENT_W, h: 0.9, fontFace: BODY_FONT, fontSize: pt(28), color: palette["muted-foreground"], align: "center", margin: 0 });
-    if (data.contact) slide.addText(data.contact, { x: PAD_X, y: 4.9, w: CONTENT_W, h: 0.6, fontFace: BODY_FONT, fontSize: pt(22), color: palette["pf-brand"], align: "center", margin: 0 });
+    slide.addText(data.title, { x: PAD_X, y: 2.2, w: CONTENT_W, h: 1.6, fontFace: FONT, fontSize: pt(72), bold: true, color: palette.foreground, align: "center", valign: "bottom", fit: "shrink", margin: 0 });
+    if (data.subtitle) slide.addText(data.subtitle, { x: PAD_X, y: 3.9, w: CONTENT_W, h: 0.9, fontFace: FONT, fontSize: pt(28), color: palette["muted-foreground"], align: "center", margin: 0 });
+    if (data.contact) slide.addText(data.contact, { x: PAD_X, y: 4.9, w: CONTENT_W, h: 0.6, fontFace: FONT, fontSize: pt(22), color: palette["pf-brand"], align: "center", margin: 0 });
   },
 
   error(slide, data, { palette }) {
     const y = title(slide, data.title, palette);
-    slide.addText(data.message, { x: PAD_X, y, w: CONTENT_W, h: 1.4, fontFace: BODY_FONT, fontSize: pt(24), color: palette["pf-danger-texto"], fill: { color: palette["pf-danger-bg"] ?? palette.background }, valign: "middle", margin: 20 });
-  },
-
-  // Exported as a picture (pictures.shots); drawn here only if the picture is missing.
-  custom(slide, data, { palette }) {
-    if (data.title) title(slide, data.title, palette);
+    slide.addText(data.message, { x: PAD_X, y, w: CONTENT_W, h: 1.4, fontFace: FONT, fontSize: pt(24), color: palette["pf-danger-texto"], fill: { color: palette["pf-danger-bg"] }, valign: "middle", margin: 20 });
   },
 };

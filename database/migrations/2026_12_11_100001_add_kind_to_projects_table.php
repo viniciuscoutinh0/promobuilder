@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Enums\ProjectKind;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +12,7 @@ return new class extends Migration
     {
         Schema::table('projects', function (Blueprint $table): void {
             // Every project created before presentations is an app (ADR 0014).
-            $table->string('kind', 16)->default(ProjectKind::App->value);
+            $table->string('kind', 16)->default('app');
         });
     }
 

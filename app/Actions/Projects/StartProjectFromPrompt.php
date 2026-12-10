@@ -39,7 +39,7 @@ final readonly class StartProjectFromPrompt
      *
      * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
      */
-    public function handle(User $owner, string $prompt, bool $planMode, array $uploads = [], array $skills = [], ProjectKind $kind = ProjectKind::App): StartedProjectData
+    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
     {
         $this->ensureNakanos->handle($owner);
         // Checked before anything is created, so a refused skill leaves no empty project behind.

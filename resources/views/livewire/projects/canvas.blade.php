@@ -167,6 +167,11 @@
                     <livewire:projects.emails :project="$project" lazy />
                 </div>
             @endif
+            @if (in_array(App\Enums\ProjectSection::Schedules, $this->sections, true))
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Schedules->value }}'" x-cloak>
+                    <livewire:projects.schedules :project="$project" lazy />
+                </div>
+            @endif
             @if (in_array(App\Enums\ProjectSection::Roles, $this->sections, true))
                 <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Roles->value }}'" x-cloak>
                     <livewire:projects.roles :project="$project" lazy />

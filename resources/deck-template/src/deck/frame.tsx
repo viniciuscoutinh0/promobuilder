@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
+import contract from "@/deck/contract.json"
 import { cn } from "@/lib/utils"
 
 /** Every slide is drawn at this size (16:9) and scaled to fit the screen, so text never reflows. */
-export const SLIDE_WIDTH = 1280
-export const SLIDE_HEIGHT = 720
+export const SLIDE_WIDTH = contract.slide.width
+export const SLIDE_HEIGHT = contract.slide.height
 
 /** Scales its slide to the largest 16:9 box that fits the parent, centered. */
 export function FitToParent({ children, className }: { children: ReactNode; className?: string }) {
@@ -38,12 +39,15 @@ export function Scaled({ scale, children }: { scale: number; children: ReactNode
   )
 }
 
+// The exporter puts the logo the page shows into the .pptx.
+const wordmark = { [contract.export.wordmarkAttribute]: "" }
+
 /** The logo in the deck's theme: red on light, white on dark. */
 export function Wordmark({ className }: { className?: string }) {
   return (
     <>
-      <img src="/brand/wordmark.png" alt="Promofarma" className={cn("dark:hidden", className)} />
-      <img src="/brand/wordmark-branco.png" alt="Promofarma" className={cn("hidden dark:block", className)} />
+      <img src="/brand/wordmark.png" alt="Promofarma" {...wordmark} className={cn("dark:hidden", className)} />
+      <img src="/brand/wordmark-branco.png" alt="Promofarma" {...wordmark} className={cn("hidden dark:block", className)} />
     </>
   )
 }
@@ -84,6 +88,6 @@ export function SlideFrame({
   )
 }
 
-export function SlideTitle({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cn("font-heading text-5xl leading-tight font-semibold tracking-tight text-balance", className)}>{children}</h2>
+export function SlideTitle({ className, ...props }: ComponentProps<"h2">) {
+  return <h2 {...props} className={cn("font-heading text-5xl leading-tight font-semibold tracking-tight text-balance", className)}/>
 }

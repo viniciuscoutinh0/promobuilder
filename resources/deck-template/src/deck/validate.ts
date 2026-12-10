@@ -1,15 +1,10 @@
-// The platform's rules for src/deck.ts (ADR 0015), checked by validate.test.ts on every build. The
-// type check already refuses an unknown layout or a missing field; these are what types cannot say.
-// Managed by the platform: do not edit.
-import type { Deck, Slide } from "@/deck/types"
+// The platform's rules for src/deck.ts (ADR 0015), checked by validate.test.ts on every build: what
+// types cannot say.
+import contract from "@/deck/contract.json"
+import { CHARTS, LAYOUTS, type Deck, type Slide } from "@/deck/types"
 
-/** Most slides a deck may have. */
-export const MAX_SLIDES = 40
-/** Most indicators a "numbers" slide shows. */
-export const MAX_KPIS = 4
-
-const LAYOUTS = ["cover", "section", "bullets", "numbers", "chart", "table", "two-columns", "comparison", "image", "quote", "closing", "custom"]
-const CHARTS = ["bar", "line", "area", "pie", "donut"]
+export const MAX_SLIDES = contract.limits.slides
+export const MAX_KPIS = contract.limits.kpis
 
 const filled = (value: unknown) => typeof value === "string" && value.trim() !== ""
 
@@ -19,7 +14,8 @@ function textProblems(slide: Record<string, unknown>, fields: string[]): string[
 
 function slideProblems(slide: Slide): string[] {
   const fields = slide as unknown as Record<string, unknown>
-  if (!LAYOUTS.includes(slide.layout)) return [`layout "${String(slide.layout)}" does not exist; use one of ${LAYOUTS.join(", ")}`]
+  // Also for a deck built in code, which the type check cannot follow.
+  if (!(LAYOUTS as readonly string[]).includes(slide.layout)) return [`layout "${String(slide.layout)}" does not exist; use one of ${LAYOUTS.join(", ")}`]
 
   switch (slide.layout) {
     case "cover":
@@ -40,7 +36,7 @@ function slideProblems(slide: Slide): string[] {
     case "chart":
       return [
         ...textProblems(fields, ["title", "x"]),
-        ...(!CHARTS.includes(slide.chart) ? [`chart "${String(slide.chart)}" does not exist; use one of ${CHARTS.join(", ")}`] : []),
+        ...(!(CHARTS as readonly string[]).includes(slide.chart) ? [`chart "${String(slide.chart)}" does not exist; use one of ${CHARTS.join(", ")}`] : []),
         ...(slide.series.length === 0 ? ['"series" needs at least one series'] : []),
         ...(slide.series.some((series) => !filled(series.key) || !filled(series.label)) ? ['every series needs a "key" and a "label"'] : []),
       ]
@@ -60,7 +56,7 @@ function slideProblems(slide: Slide): string[] {
     case "image":
       return [
         ...textProblems(fields, ["title", "alt"]),
-        ...(!slide.image.startsWith("/") ? ['"image" must be a file in public/, written from the root, e.g. "/fotos/loja.jpg"'] : []),
+        ...(!/^\/(?!\/)/.test(slide.image) ? ['"image" must be a file in public/, written from the root, e.g. "/fotos/loja.jpg"'] : []),
       ]
     case "quote":
       return textProblems(fields, ["quote"])

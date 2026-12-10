@@ -8,13 +8,10 @@ use App\Actions\Exports\RequestDeckExport;
 use App\Data\Apps\AppContextData;
 use App\Data\Exports\DeckExportData;
 use App\Enums\DeckExportFormat;
-use App\Enums\ProjectKind;
 use App\Exceptions\Apps\AppDeckExportNotFound;
-use App\Models\Version;
 use App\Services\Exports\DeckExports;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -37,36 +34,26 @@ final readonly class DeckExportController
     {
         $context = $this->deck($request);
         $format = DeckExportFormat::from($request->validate(['format' => ['required', Rule::enum(DeckExportFormat::class)]])['format']);
-        $version = Version::query()->findOrFail($context->versionId);
+        // On the published host the middleware always names the version.
+        $export = $requestExport->handle($context->project->id, (int) $context->versionId, $context->user->id, $format);
 
-        return response()->json($this->state($requestExport->handle($version, $context->user, $format)), 202);
+        return response()->json($this->state($export), 202);
     }
 
     public function show(Request $request): JsonResponse
     {
-        return response()->json($this->state($this->export($request)));
+        $export = $this->export($request, $this->deck($request));
+
+        return response()->json($this->state($this->exports->settle($export)));
     }
 
     public function file(Request $request): StreamedResponse
     {
         $context = $this->deck($request);
-        $export = $this->export($request);
-        $path = $this->exports->file($export) ?? throw AppDeckExportNotFound::file();
+        $export = $this->export($request, $context);
 
-        return Storage::disk('local')->download($path, $this->fileName($context->project->name).".{$export->format->value}", [
-            'Content-Type' => $export->format->mimeType(),
-            'Cache-Control' => 'no-store',
-        ]);
-    }
-
-    /**
-     * The deck's name as a file name: no path separators, quotes or control characters.
-     */
-    private function fileName(string $name): string
-    {
-        $clean = trim((string) preg_replace('/[\x00-\x1f\x7f\s]+/', ' ', str_replace(['/', '\\', '"'], ' ', $name)));
-
-        return $clean === '' ? 'apresentacao' : $clean;
+        return $this->exports->download($export, $context->project->deckFileName($export->format))
+            ?? throw AppDeckExportNotFound::file();
     }
 
     private function deck(Request $request): AppContextData
@@ -74,7 +61,7 @@ final readonly class DeckExportController
         /** @var AppContextData $context */
         $context = $request->attributes->get(AppContextData::class);
 
-        if ($context->project->kind !== ProjectKind::Deck) {
+        if (! $context->project->kind->exports()) {
             throw AppDeckExportNotFound::notADeck();
         }
 
@@ -84,9 +71,8 @@ final readonly class DeckExportController
     /**
      * The export the route names, only for the person who asked for it.
      */
-    private function export(Request $request): DeckExportData
+    private function export(Request $request, AppContextData $context): DeckExportData
     {
-        $context = $this->deck($request);
         // By name: the host's {slug} comes first among the route parameters.
         $id = (string) $request->route('export');
         $export = $this->exports->find($id);

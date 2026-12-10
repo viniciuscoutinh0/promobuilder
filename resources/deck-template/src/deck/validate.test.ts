@@ -3,7 +3,7 @@
 import { describe, expect, test } from "vitest"
 import deck from "@/deck"
 import type { Deck } from "@/deck/types"
-import { MAX_SLIDES, validateDeck } from "@/deck/validate"
+import { MAX_KPIS, MAX_SLIDES, validateDeck } from "@/deck/validate"
 
 test("src/deck.ts segue as regras da plataforma", () => {
   const problems = validateDeck(deck)
@@ -33,9 +33,9 @@ describe("validateDeck", () => {
       title: "Resultado",
       slides: [
         { layout: "chart", title: "Vendas", chart: "bar", x: "loja", series: [], data: [] },
-        { layout: "numbers", title: "Números", kpis: [kpi, kpi, kpi, kpi, kpi] },
+        { layout: "numbers", title: "Números", kpis: Array(MAX_KPIS + 1).fill(kpi) },
       ],
     })
-    expect(problems).toEqual(['slide 1 (chart): "series" needs at least one series', 'slide 2 (numbers): "kpis" must have 1 to 4 indicators'])
+    expect(problems).toEqual(['slide 1 (chart): "series" needs at least one series', `slide 2 (numbers): "kpis" must have 1 to ${MAX_KPIS} indicators`])
   })
 })

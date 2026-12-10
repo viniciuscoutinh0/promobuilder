@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AppAccess;
+use App\Enums\DeckExportFormat;
 use App\Enums\ProjectKind;
+use App\Enums\ProjectSection;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -157,6 +159,14 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<DeckSchedule, $this>
+     */
+    public function deckSchedules(): HasMany
+    {
+        return $this->hasMany(DeckSchedule::class);
+    }
+
+    /**
      * @return HasMany<AppDataAudit, $this>
      */
     public function appDataAudits(): HasMany
@@ -191,7 +201,18 @@ final class Project extends Model
      */
     public function emailsEnabled(): bool
     {
-        return $this->emails_enabled_at !== null;
+        return $this->kind->serves(ProjectSection::Emails) && $this->emails_enabled_at !== null;
+    }
+
+    /**
+     * The deck's file name for a download or an attachment: its name without path separators,
+     * quotes or control characters.
+     */
+    public function deckFileName(DeckExportFormat $format): string
+    {
+        $name = trim((string) preg_replace('/[\x00-\x1f\x7f\s]+/', ' ', str_replace(['/', '\\', '"'], ' ', $this->name)));
+
+        return ($name === '' ? 'apresentacao' : $name).".{$format->value}";
     }
 
     /**

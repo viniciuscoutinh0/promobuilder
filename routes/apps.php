@@ -7,6 +7,7 @@ use App\Http\Controllers\Apps\DeckExportController;
 use App\Http\Controllers\Auth\HostAuthController;
 use App\Http\Controllers\Publishing\PublishedAppController;
 use App\Http\Middleware\AuthenticateAppRequest;
+use App\Http\Middleware\RefuseExportToken;
 use Illuminate\Support\Facades\Route;
 
 // Published apps: {slug}.{apps_domain}. Like the preview host: no "web" middleware, no platform session.
@@ -18,7 +19,7 @@ Route::domain('{'.HostKind::App->routeParameter().'}.'.config('promobuilder.apps
         Route::get('/__pb/login', [PublishedAppController::class, 'login'])->name('apps.login');
 
         Route::prefix('_api')
-            ->middleware(['throttle:app-api', AuthenticateAppRequest::class.':'.HostKind::App->value])
+            ->middleware(['throttle:app-api', RefuseExportToken::class, AuthenticateAppRequest::class.':'.HostKind::App->value])
             ->name('apps.api.')
             ->group(function (): void {
                 require base_path('routes/gateway.php');

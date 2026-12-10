@@ -24,12 +24,19 @@ final readonly class AskAiAboutElement
     {
         $target = $element->target;
 
-        $prompt = QuotedBlock::fence(
-            "{$instruction}\n\nElemento selecionado no preview: <{$element->tag}> em {$target->path}, linha {$target->line}.",
-            'o código atual do elemento',
-            $element->snippet,
-            'tsx',
-        );
+        $prompt = $target->isDeckField()
+            ? QuotedBlock::fence(
+                "{$instruction}\n\nTexto selecionado no preview: o campo {$target->field} do deck em {$target->path}.",
+                "o slide atual em {$target->path}",
+                $element->snippet,
+                'ts',
+            )
+            : QuotedBlock::fence(
+                "{$instruction}\n\nElemento selecionado no preview: <{$element->tag}> em {$target->path}, linha {$target->line}.",
+                'o código atual do elemento',
+                $element->snippet,
+                'tsx',
+            );
 
         return $this->sendMessage->handle($project, $user, ChatRequestData::typed($prompt));
     }

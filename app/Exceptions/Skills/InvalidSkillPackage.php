@@ -34,6 +34,11 @@ final class InvalidSkillPackage extends SkillsException
         return new self("The skill package's SKILL.md is malformed: {$reason}", SkillPackageProblem::MalformedSkillFile, $reason);
     }
 
+    public static function declaresTypes(): self
+    {
+        return new self("The skill package's SKILL.md names project kinds in \"types\", which only platform skills may.", SkillPackageProblem::DeclaresTypes);
+    }
+
     public static function skillFileTooLarge(): self
     {
         return new self("The skill package's SKILL.md is over the size limit.", SkillPackageProblem::SkillFileTooLarge, 'SKILL.md');

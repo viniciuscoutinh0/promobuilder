@@ -1,8 +1,9 @@
-// Pure logic: node --test pptx.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import JSZip from "jszip";
-import { buildPptx } from "./pptx.mjs";
+import { contract } from "./contract.mjs";
+import { buildPptx, THEME_COLORS, VALUE_SIZES } from "./pptx.mjs";
 
 const palette = {
   background: "FFFFFF",
@@ -25,19 +26,11 @@ const palette = {
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
-const deck = {
-  title: "Resultado semanal",
-  theme: "claro",
-  dataDate: "Dados de 09/12/2026 às 10:00",
-  slides: [
-    { layout: "cover", title: "Resultado semanal", subtitle: "Lojas físicas" },
-    { layout: "numbers", title: "Números da semana", kpis: [{ label: "Venda", value: 1250000, text: "R$ 1,3 mi", deltaText: "+5%", good: true }] },
-    { layout: "chart", title: "Venda por dia", chart: "bar", x: "dia", series: [{ key: "venda", label: "Venda" }], format: "currency", data: [{ dia: "seg", venda: 10 }, { dia: "ter", venda: 12 }] },
-    { layout: "chart", title: "Por canal", chart: "donut", x: "canal", series: [{ key: "pedidos", label: "Pedidos" }], data: [{ canal: "App", pedidos: 3 }, { canal: "Site", pedidos: 5 }] },
-    { layout: "table", title: "Lojas", columns: [{ key: "loja", label: "Loja" }, { key: "venda", label: "Venda", format: "currency" }], data: [], cells: [["Centro", "R$ 850,50"]], notes: "Começar pelo Centro" },
-    { layout: "custom", title: "Mapa" },
-  ],
-};
+// The page's real export of one slide of every layout (deckExport() in the template, whose test keeps
+// this file in step).
+const deck = JSON.parse(readFileSync(new URL("../../resources/deck-template/src/deck/export-fixture.json", import.meta.url), "utf8"));
+const at = (layout) => deck.slides.findIndex((slide) => slide.layout === layout) + 1;
+const custom = at("custom") - 1;
 
 async function open(buffer) {
   const zip = await JSZip.loadAsync(buffer);
@@ -46,23 +39,28 @@ async function open(buffer) {
 }
 
 test("writes editable text, native charts with their data and the notes", async () => {
-  const { zip, read } = await open(await buildPptx(deck, palette, { wordmark: { data: PNG, width: 100, height: 20 }, shots: { 5: PNG } }));
+  const { zip, read } = await open(await buildPptx(deck, palette, { wordmark: { data: PNG, width: 100, height: 20 }, shots: { [custom]: PNG } }));
 
   const slides = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name));
-  assert.equal(slides.length, 6);
+  assert.equal(slides.length, deck.slides.length);
 
-  assert.match(await read("ppt/slides/slide1.xml"), /Resultado semanal/);
-  assert.match(await read("ppt/slides/slide2.xml"), /R\$ 1,3 mi/);
-  assert.match(await read("ppt/slides/slide5.xml"), /R\$ 850,50/);
-  assert.match(await read("ppt/slides/slide5.xml"), /Dados de 09\/12\/2026/);
+  assert.match(await read(`ppt/slides/slide${at("cover")}.xml`), /Resultado semanal/);
+  const numbers = await read(`ppt/slides/slide${at("numbers")}.xml`);
+  assert.match(numbers, /R\$\u00a0850/);
+  assert.match(numbers, /12,5%/);
+  const table = await read(`ppt/slides/slide${at("table")}.xml`);
+  assert.match(table, /R\$\u00a0850,50/);
+  assert.match(table, /Lojas \(1\/2\)/);
+  assert.match(table, /Dados de 09\/12\/2026/);
 
-  const charts = Object.keys(zip.files).filter((name) => /^ppt\/charts\/chart\d+\.xml$/.test(name)).sort();
-  assert.equal(charts.length, 2);
-  const bar = await read(charts[0]);
-  assert.match(bar, /<c:barChart>/);
-  assert.match(bar, /<c:v>seg<\/c:v>/);
-  assert.match(bar, /<c:v>12<\/c:v>/);
-  assert.match(await read(charts[1]), /<c:doughnutChart>/);
+  const charts = await Promise.all(Object.keys(zip.files).filter((name) => /^ppt\/charts\/chart\d+\.xml$/.test(name)).sort().map(read));
+  assert.equal(charts.length, 5);
+  assert.ok(charts.some((xml) => /<c:barChart>/.test(xml) && /<c:v>seg<\/c:v>/.test(xml) && /<c:v>12<\/c:v>/.test(xml)));
+  assert.ok(charts.some((xml) => /<c:doughnutChart>/.test(xml)));
+  assert.ok(charts.some((xml) => /<c:pieChart>/.test(xml)));
+  assert.ok(charts.some((xml) => /<c:areaChart>/.test(xml)));
+  // A percent axis keeps one decimal, as on screen.
+  assert.ok(charts.some((xml) => /<c:lineChart>/.test(xml) && /formatCode="0\.0%"/.test(xml)));
   // The chart's data travels inside, as an embedded workbook PowerPoint edits.
   assert.ok(Object.keys(zip.files).some((name) => /^ppt\/embeddings\/.*\.xlsx$/.test(name)));
 
@@ -70,7 +68,23 @@ test("writes editable text, native charts with their data and the notes", async 
   assert.ok(notes.some((xml) => xml.includes("Começar pelo Centro")));
 
   // The custom slide is its picture, with no text drawn over it.
-  const custom = await read("ppt/slides/slide6.xml");
-  assert.match(custom, /<p:pic>/);
-  assert.doesNotMatch(custom, /Mapa<\/a:t>/);
+  const picture = await read(`ppt/slides/slide${custom + 1}.xml`);
+  assert.match(picture, /<p:pic>/);
+  assert.doesNotMatch(picture, /Mapa<\/a:t>/);
 });
+
+test("draws with colors the deck's theme defines", () => {
+  // A deck's index.css and design-tokens.css are the app template's, replaced on every build.
+  const css = ["index.css", "design-tokens.css"].map((file) => readFileSync(new URL(`../../resources/project-template/src/${file}`, import.meta.url), "utf8")).join("\n");
+  for (const name of THEME_COLORS) assert.match(css, new RegExp(`--${name}:`), name);
+});
+
+test("has a value size for every number of indicators a slide may show", () => {
+  assert.equal(VALUE_SIZES.length, contract.limits.kpis);
+});
+
+test("fails on a layout or a chart it does not know instead of drawing an empty slide", async () => {
+  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "timeline", title: "Marcos" }] }, palette), { code: contract.export.errors.unsupportedDeck });
+  await assert.rejects(buildPptx({ ...deck, slides: [{ layout: "chart", chart: "radar", title: "Radar", x: "a", series: [], data: [] }] }, palette), { code: contract.export.errors.unsupportedDeck });
+});
+

@@ -1,7 +1,7 @@
 // Build agent for generated React projects. Has no database access.
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
-import { copyFile, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,10 +9,11 @@ import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
-import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, ID_PATTERN, KIND_PLATFORM_FILES, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, DECK, ID_PATTERN, isPlatformPath, KIND_PLATFORM_FILES, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles } from "./email-files.mjs";
+import { applyField as applyDeckField, inspectField as inspectDeckField } from "./visual/deck-fields.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -54,21 +55,31 @@ const MAX_VISUAL_BODY = 3 * MAX_SOURCE_BYTES;
 const MAX_VISUAL_CONCURRENCY = 2;
 let visualRunning = 0;
 const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "visual/selector.js"), "utf8"))
-  .replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN);
+  .replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN)
+  .replace("__DECK_FIELD_ATTRIBUTE__", DECK.field.attribute)
+  .replace("__DECK_SOURCE__", DECK.source);
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
-// The packages each kind of project may use: those of its template (ADR 0014). The app template's
-// node_modules serves every kind, so the other templates only list packages it already installs
-// (the platform's tests check it).
-async function templatePackages(file) {
-  const manifest = JSON.parse(await readFile(file, "utf8"));
+// What differs per kind of project, under TEMPLATE/kinds/<kind>: its package.json and its platform
+// files. The app template's node_modules, in TEMPLATE, serves every kind, so the other templates
+// only list packages it already installs (the platform's tests check it).
+const kindTemplate = (kind, file = "") => path.join(TEMPLATE, "kinds", kind, file);
+for (const kind of PROJECT_KINDS) {
+  for (const file of KIND_PLATFORM_FILES[kind] ?? []) {
+    await lstat(kindTemplate(kind, file)).catch(() => {
+      console.error(`The image lacks ${file} of the ${kind} template.`);
+      process.exit(1);
+    });
+  }
+}
+
+// The packages each kind of project may use: those of its template (ADR 0014).
+async function templatePackages(kind) {
+  const manifest = JSON.parse(await readFile(kindTemplate(kind, "package.json"), "utf8"));
   return new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]);
 }
-const allowedPackages = Object.fromEntries(await Promise.all(PROJECT_KINDS.map(async (kind) => [
-  kind,
-  await templatePackages(kind === "app" ? path.join(TEMPLATE, "package.json") : path.join(TEMPLATE, "kinds", kind, "package.json")),
-])));
+const allowedPackages = Object.fromEntries(await Promise.all(PROJECT_KINDS.map(async (kind) => [kind, await templatePackages(kind)])));
 
 const running = new Set();
 
@@ -174,11 +185,11 @@ async function prepare(project, sha, kind, workdir) {
   }
 
   // Older projects lack the platform files, and edited copies are replaced.
-  const kindFiles = (KIND_PLATFORM_FILES[kind] ?? []).map((file) => [file, path.join(TEMPLATE, "kinds", kind, file)]);
+  const kindFiles = (KIND_PLATFORM_FILES[kind] ?? []).map((file) => [file, kindTemplate(kind, file)]);
   for (const [file, source] of [...PLATFORM_FILES.map((file) => [file, path.join(TEMPLATE, file)]), ...kindFiles]) {
-    await mkdir(path.join(workdir, file, ".."), { recursive: true });
-    await rm(path.join(workdir, file), { force: true });
-    await copyFile(source, path.join(workdir, file));
+    await rm(path.join(workdir, file), { recursive: true, force: true });
+    await mkdir(path.dirname(path.join(workdir, file)), { recursive: true });
+    await cp(source, path.join(workdir, file), { recursive: true });
   }
 
   return null;
@@ -229,11 +240,12 @@ async function build({ project, sha, kind, version, checks }) {
       return buildFailure("code", emails.error);
     }
 
-    const files = { appConfig: appConfig.contents, db: db.files, emails: emails.files };
-    // A presentation's company data, for the platform to check against what the project may use.
-    if (kind === "deck") {
-      files.dataSources = await readDataSources(workdir, [...PLATFORM_FILES, ...(KIND_PLATFORM_FILES[kind] ?? [])]);
-    }
+    const files = {
+      appConfig: appConfig.contents,
+      db: db.files,
+      emails: emails.files,
+      dataSources: await readDataSources(workdir, (file) => isPlatformPath(file, kind)),
+    };
 
     // Projects from the vitest template: type check, tests and lint errors in the checker, on
     // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.
@@ -259,7 +271,7 @@ async function build({ project, sha, kind, version, checks }) {
       return buildFailure(runFailure(types, "typecheck"), types.output.slice(-MAX_LOG_CHARS), files);
     }
 
-    const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1" }, deadline);
+    const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1", PB_PROJECT_KIND: kind }, deadline);
     if (!preview.ok) {
       return buildFailure(runFailure(preview, "code"), preview.output.slice(-MAX_LOG_CHARS), files);
     }
@@ -301,14 +313,21 @@ async function check({ project, sha, kind }) {
 }
 
 function visualEdit(url, payload) {
-  const { source, line, column, text, className } = payload ?? {};
-  if (typeof source !== "string" || !Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0) {
+  const { source, line, column, field, text, className } = payload ?? {};
+  // A deck field ("slides.3.title" of src/deck.ts) or a JSX element's position.
+  const isField = typeof field === "string";
+  if (typeof source !== "string" || (!isField && (!Number.isInteger(line) || line < 1 || !Number.isInteger(column) || column < 0))) {
     return [422, { ok: false, reason: "invalid", message: "Invalid visual edit request." }];
   }
   if ((text !== undefined && typeof text !== "string") || (className !== undefined && typeof className !== "string")) {
     return [422, { ok: false, reason: "invalid", message: "Text and classes must be strings." }];
   }
   try {
+    if (isField) {
+      return url === "/visual/inspect"
+        ? [200, { ok: true, element: inspectDeckField(source, field) }]
+        : [200, { ok: true, source: applyDeckField(source, field, text) }];
+    }
     return url === "/visual/inspect"
       ? [200, { ok: true, element: inspectElement(source, line, column) }]
       : [200, { ok: true, source: applyVisualEdit(source, line, column, { text, className }) }];
@@ -367,8 +386,7 @@ createServer(async (request, response) => {
     }
   }
 
-  // Platforms older than presentations send no kind: their projects are all apps.
-  const { project, sha, version, checks = false, kind = "app" } = payload ?? {};
+  const { project, sha, version, checks = false, kind } = payload ?? {};
   if (!PROJECT_KINDS.includes(kind)) {
     return respond(response, 422, { ok: false, log: "Invalid project kind.", error: "Invalid project kind." });
   }
