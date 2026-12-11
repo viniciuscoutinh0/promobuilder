@@ -22,6 +22,7 @@ use App\Livewire\Admin\Nakanos as AdminNakanos;
 use App\Livewire\Admin\NamedQueries as AdminNamedQueries;
 use App\Livewire\Admin\Skills as AdminSkills;
 use App\Livewire\Admin\Users\Index as AdminUsersIndex;
+use App\Livewire\Assessments\Show as AssessmentsShow;
 use App\Livewire\Projects\Create as ProjectsCreate;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
@@ -42,6 +43,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/', HomeController::class)->name('home');
     Route::livewire('/new', ProjectsCreate::class)->name('projects.create');
     Route::livewire('/projects', ProjectsIndex::class)->name('projects.index');
+    Route::livewire('/aprender-ia', AssessmentsShow::class)->name('assessments.show');
     Route::livewire('/projects/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::prefix('/projects/{project:slug}/database/{environment}')
         ->where(['environment' => implode('|', array_column(AppEnvironment::cases(), 'value')), 'table' => AppSchemaRules::NAME])

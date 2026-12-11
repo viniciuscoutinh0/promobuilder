@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Assessments\RunAssessmentTurn;
+use App\Ai\Agents\AssessmentAgent;
+use App\Enums\AiLevel;
+use App\Enums\MessageStatus;
+use App\Events\AssessmentUpdated;
+use App\Models\AiAssessment;
+use App\Models\AiAssessmentMessage;
+use App\Models\AiSettings;
+use App\Models\NakanoTransaction;
+use Illuminate\Support\Facades\Event;
+use Laravel\Ai\Responses\Data\ToolCall;
+
+usesConfiguredAi();
+
+beforeEach(function (): void {
+    Event::fake([AssessmentUpdated::class]);
+});
+
+function assessmentTurn(int $earlierUserMessages = 0): AiAssessmentMessage
+{
+    $assessment = AiAssessment::factory()->create();
+    AiAssessmentMessage::factory()->for($assessment, 'assessment')->count($earlierUserMessages)->create();
+    AiAssessmentMessage::factory()->for($assessment, 'assessment')->create(['content' => 'Uso IA para resumir textos.']);
+
+    return AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
+}
+
+function finishCall(array $arguments = []): ToolCall
+{
+    return new ToolCall('call_1', 'finish_assessment', [
+        'level' => 'intermediate',
+        'reason' => 'Já usa IA no trabalho, mas sem técnica.',
+        'interest' => 'Apresentações',
+        ...$arguments,
+    ]);
+}
+
+it('stores the answer and tells the person', function (): void {
+    AssessmentAgent::fake(['Legal! Para que você usa IA no trabalho?']);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->refresh())
+        ->status->toBe(MessageStatus::Completed)
+        ->content->toBe('Legal! Para que você usa IA no trabalho?')
+        ->and($answer->assessment->isFinished())->toBeFalse();
+    Event::assertDispatched(AssessmentUpdated::class, fn (AssessmentUpdated $event): bool => $event->userId === $answer->assessment->user_id
+        && $event->update->status === MessageStatus::Completed);
+});
+
+it('does not charge nakanos', function (): void {
+    AssessmentAgent::fake(['Oi!']);
+    $answer = assessmentTurn();
+    $before = $answer->assessment->user->nakanos;
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->user->refresh()->nakanos)->toBe($before)
+        ->and(NakanoTransaction::query()->count())->toBe(0);
+});
+
+it('records the level when the agent finishes the assessment', function (): void {
+    AssessmentAgent::fake([finishCall()]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh())
+        ->level->toBe(AiLevel::Intermediate)
+        ->interest->toBe('Apresentações')
+        ->reason->toBe('Já usa IA no trabalho, mas sem técnica.')
+        ->isFinished()->toBeTrue()
+        ->and($answer->refresh()->status)->toBe(MessageStatus::Completed);
+});
+
+it('keeps the assessment open when the agent sends an unknown level', function (): void {
+    AssessmentAgent::fake([finishCall(['level' => 'expert']), 'Vamos continuar.']);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh()->isFinished())->toBeFalse();
+});
+
+it('closes the assessment after the last allowed message even when the agent did not finish it', function (): void {
+    AssessmentAgent::fake(['Mais uma pergunta?']);
+    $answer = assessmentTurn(earlierUserMessages: RunAssessmentTurn::MAX_USER_MESSAGES - 1);
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh())
+        ->isFinished()->toBeTrue()
+        ->level->toBeNull();
+});
+
+it('fails the answer when no model can run the assessment', function (): void {
+    AiSettings::query()->update(['code_model_id' => null]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
+});
+
+it('does not run an answer that is no longer pending', function (): void {
+    AssessmentAgent::fake()->preventStrayPrompts();
+    $answer = assessmentTurn();
+    $answer->update(['status' => MessageStatus::Failed]);
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
+});

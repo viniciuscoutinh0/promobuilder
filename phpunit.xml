@@ -21,6 +21,7 @@
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="YOUTUBE_API_KEY" value="test-key"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="PROMOBUILDER_PREVIEW_DOMAIN" value="preview.test"/>
         <env name="PROMOBUILDER_APPS_DOMAIN" value="apps.test"/>

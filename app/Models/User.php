@@ -63,6 +63,14 @@ final class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<AiAssessment, $this>
+     */
+    public function aiAssessments(): HasMany
+    {
+        return $this->hasMany(AiAssessment::class);
+    }
+
+    /**
      * @return BelongsToMany<DeckSchedule, $this>
      */
     public function deckSchedules(): BelongsToMany
@@ -137,6 +145,7 @@ final class User extends Authenticatable
             'is_admin' => 'bool',
             'can_create_projects' => 'bool',
             'nakanos' => 'int',
+            'ai_callout_dismissed_at' => 'datetime',
         ];
     }
 }

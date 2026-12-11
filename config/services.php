@@ -66,4 +66,10 @@ return [
         ],
     ],
 
+    'youtube' => [
+        'base_url' => env('YOUTUBE_BASE_URL', 'https://www.googleapis.com/youtube/v3'),
+        'key' => env('YOUTUBE_API_KEY'),
+        'timeout' => (int) env('YOUTUBE_TIMEOUT', 10),
+    ],
+
 ];
