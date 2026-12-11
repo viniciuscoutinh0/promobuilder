@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Livewire\Navigation\Sidebar;
+use App\Models\AiAssessment;
 use App\Models\Project;
 use App\Models\ProjectDataGrant;
 use App\Models\User;
@@ -68,4 +69,40 @@ it('opens the admin group of the current page, and Dados while access requests w
     ProjectDataGrant::factory()->create();
 
     expect(openAdminGroups($this->get(route('admin.users.index'))->getContent()))->toBe(['Pessoas', 'Dados']);
+});
+
+describe('the AI assessment', function (): void {
+    usesConfiguredAi();
+
+    it('links Aprender IA and invites people who never finished an assessment', function (): void {
+        Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
+            ->assertSeeHtml(route('assessments.show'))
+            ->assertSee('Descubra o seu nível em IA');
+    });
+
+    it('stops inviting once an assessment is finished', function (): void {
+        $assessment = AiAssessment::factory()->finished()->create();
+
+        Livewire::actingAs($assessment->user)->test(Sidebar::class)
+            ->assertSeeHtml(route('assessments.show'))
+            ->assertDontSee('Descubra o seu nível em IA');
+    });
+
+    it('closes the invitation for good', function (): void {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(Sidebar::class)
+            ->call('dismissAiCallout')
+            ->assertDontSee('Descubra o seu nível em IA');
+
+        Livewire::actingAs($user->refresh())->test(Sidebar::class)->assertDontSee('Descubra o seu nível em IA');
+    });
+
+    it('hides the assessment without the YouTube key', function (): void {
+        config()->set('services.youtube.key', null);
+
+        Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
+            ->assertDontSeeHtml(route('assessments.show'))
+            ->assertDontSee('Descubra o seu nível em IA');
+    });
 });

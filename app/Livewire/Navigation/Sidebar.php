@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Navigation;
 
+use App\Actions\Assessments\DismissAiCallout;
 use App\Models\Project;
 use App\Queries\Admin\PendingGrantsCountQuery;
+use App\Queries\Assessments\AssessmentsAvailableQuery;
 use App\Queries\Projects\ProjectLinksForUserQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,6 +35,31 @@ final class Sidebar extends Component
     public function projects(): Collection
     {
         return app(ProjectLinksForUserQuery::class)->handle(Auth::user());
+    }
+
+    #[Computed]
+    public function assessmentsAvailable(): bool
+    {
+        return app(AssessmentsAvailableQuery::class)->handle();
+    }
+
+    /**
+     * The invitation to the AI assessment, until the person finishes one or closes it.
+     */
+    #[Computed]
+    public function showAiCallout(): bool
+    {
+        $user = Auth::user();
+
+        return $this->assessmentsAvailable
+            && $user->ai_callout_dismissed_at === null
+            && ! $user->aiAssessments()->whereNotNull('finished_at')->exists();
+    }
+
+    public function dismissAiCallout(): void
+    {
+        app(DismissAiCallout::class)->handle(Auth::user());
+        unset($this->showAiCallout);
     }
 
     #[Computed]
