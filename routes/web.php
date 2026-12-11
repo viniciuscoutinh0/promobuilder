@@ -44,7 +44,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/', HomeController::class)->name('home');
     Route::livewire('/new', ProjectsCreate::class)->name('projects.create');
     Route::livewire('/projects', ProjectsIndex::class)->name('projects.index');
-    Route::livewire('/aprender-ia', AssessmentsShow::class)->name('assessments.show');
+    Route::livewire('/assessments', AssessmentsShow::class)->name('assessments.show');
     Route::livewire('/projects/{project:slug}', ProjectsShow::class)->name('projects.show');
     Route::prefix('/projects/{project:slug}/database/{environment}')
         ->where(['environment' => implode('|', array_column(AppEnvironment::cases(), 'value')), 'table' => AppSchemaRules::NAME])
@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::livewire('/users', AdminUsersIndex::class)->name('users.index');
         Route::livewire('/groups', AdminGroups::class)->name('groups');
-        Route::livewire('/niveis-ia', AdminAssessments::class)->name('assessments');
+        Route::livewire('/assessments', AdminAssessments::class)->name('assessments');
         Route::livewire('/connections', AdminConnections::class)->name('connections');
         Route::livewire('/datasets', AdminDatasets::class)->name('datasets');
         Route::livewire('/queries', AdminNamedQueries::class)->name('queries');

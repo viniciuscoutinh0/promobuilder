@@ -288,7 +288,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 
 ### Avaliação de IA (fatia 19, ADR 0019)
 
-- "Aprender IA" (`/aprender-ia`) é um chat fora do editor e serve de onboarding. A pessoa conversa com o agente de avaliação, que conclui o nível (Iniciante, Intermediário ou Avançado) e recomenda de 3 a 5 vídeos do YouTube, cada um com uma dica do que tentar no PromoBuilder.
+- "Aprender IA" (`/assessments`) é um chat fora do editor e serve de onboarding. A pessoa conversa com o agente de avaliação, que conclui o nível (Iniciante, Intermediário ou Avançado) e recomenda de 3 a 5 vídeos do YouTube, cada um com uma dica do que tentar no PromoBuilder.
 - O agente roda no papel `onboarding`, que sem modelo próprio usa o do agente de código. O prompt leva o nome, o departamento e o cargo do Entra. A avaliação não gasta nakanos.
 - A resposta chega por streaming no canal privado `ai-assessments.{userId}`, sem botão de parar. O job `RunAssessmentTurnJob` não é refeito: a pessoa manda a mensagem de novo.
 - `finish_assessment` encerra o turno. Na 10ª mensagem da pessoa a avaliação termina, com ou sem conclusão. Depois o chat trava e mostra o resultado; "Refazer" abre uma avaliação nova e guarda as antigas.
