@@ -202,6 +202,22 @@ export function Bad({ show }: { show: boolean }) {
   assert.match(step(result, "lint").output, /rules-of-hooks/);
 });
 
+test("runs the type check alone when asked, never the project's tests", options, async () => {
+  const dir = await project({
+    "src/lib/broken.test.ts": `import { test, expect } from "vitest";
+test("fails", () => expect(1).toBe(2));
+`,
+    "src/lib/typo.ts": `export const total: number = "zero";
+`,
+  });
+
+  const result = await runChecks(dir, { template: TEMPLATE, deadline: soon(), only: "typecheck" });
+
+  assert.deepEqual(result.steps.map((candidate) => candidate.name), ["typecheck"]);
+  assert.equal(result.ok, false);
+  assert.match(step(result, "typecheck").output, /typo\.ts/);
+});
+
 test("stops a test that never ends at the deadline and leaves no process behind", options, async () => {
   const dir = await project({
     "src/lib/hang.test.ts": `import { test } from "vitest";

@@ -29,6 +29,18 @@ test("a failed type check keeps the tsc heading once", () => {
   assert.match(log, /Type check failed \(tsc\):\nsrc\/a\.ts\(1,7\): error TS2322/);
 });
 
+test("asks the checker for the type check alone", async () => {
+  const calls = [];
+  const fetch = async (url) => {
+    calls.push(url);
+    return json(200, { ok: true, steps: [{ name: "typecheck", ok: true, output: "" }] });
+  };
+
+  await askChecker(Buffer.from("tar"), { url: "http://checker", deadline: Date.now() + 5_000, only: "typecheck", fetch });
+
+  assert.deepEqual(calls, ["http://checker/check?only=typecheck"]);
+});
+
 test("sends the archive to the checker and returns its steps", async () => {
   const calls = [];
   const fetch = async (url, init) => {

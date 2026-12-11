@@ -60,7 +60,9 @@ createServer(async (request, response) => {
   if (request.method === "GET" && request.url === "/health") {
     return respond(response, 200, { ok: true });
   }
-  if (request.method !== "POST" || request.url !== "/check") {
+  const url = new URL(request.url, "http://checker");
+  const only = url.searchParams.get("only");
+  if (request.method !== "POST" || url.pathname !== "/check" || ![null, "typecheck"].includes(only)) {
     return respond(response, 404, { ok: false, error: "Not found." });
   }
   if (busy) {
@@ -78,7 +80,7 @@ createServer(async (request, response) => {
     await rm(path.join(workdir, "node_modules"), { recursive: true, force: true });
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
 
-    respond(response, 200, await runChecks(workdir, { template: TEMPLATE, deadline: Date.now() + CHECK_TIMEOUT_MS }));
+    respond(response, 200, await runChecks(workdir, { template: TEMPLATE, deadline: Date.now() + CHECK_TIMEOUT_MS, only }));
   } catch (error) {
     respond(response, 500, { ok: false, error: String(error?.message ?? error) });
   } finally {
