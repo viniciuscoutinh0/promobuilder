@@ -6,6 +6,7 @@ namespace App\Queries\Emails;
 
 use App\Enums\AppEnvironment;
 use App\Enums\EmailSendStatus;
+use App\Models\DeckSchedule;
 use App\Models\EmailSend;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -32,11 +33,11 @@ final readonly class EmailSendsQuery
     }
 
     /**
-     * Emails a project had accepted today, the count its daily limit is checked against.
+     * Emails a project had accepted today in the company's time zone, the count its daily limit is checked against.
      */
     public function countToday(int $projectId): int
     {
-        return EmailSend::query()->where('project_id', $projectId)->where('created_at', '>=', now()->startOfDay())->count();
+        return EmailSend::query()->where('project_id', $projectId)->where('created_at', '>=', now(DeckSchedule::TIMEZONE)->startOfDay()->utc())->count();
     }
 
     /**
