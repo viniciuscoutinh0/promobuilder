@@ -141,6 +141,18 @@ it('tells the person the exporter is down when it does not answer', function ():
     exportsApi($project, 'GET', "/{$id}")->assertJson(['status' => 'failed', 'message' => ExportFailed::unavailable()->getMessage()]);
 });
 
+it('lets one person have two exports on the way at a time, so others are not kept waiting', function (): void {
+    Queue::fake();
+    $first = liveDeck();
+    $second = liveDeck(['slug' => 'outro', 'owner_id' => $first->owner_id]);
+
+    exportsApi($first, 'POST', data: ['format' => 'pptx'])->assertAccepted();
+    exportsApi($first, 'POST', data: ['format' => 'pdf'])->assertAccepted();
+    exportsApi($second, 'POST', data: ['format' => 'pptx'], user: $first->owner)->assertStatus(409)->assertJsonPath('error.code', 'busy');
+    // Asking again for one on its way is still answered with it.
+    exportsApi($first, 'POST', data: ['format' => 'pptx'])->assertAccepted();
+});
+
 it('runs each export as a job on the exports queue', function (): void {
     Queue::fake();
     $project = liveDeck();

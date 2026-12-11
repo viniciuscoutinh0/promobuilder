@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Chat\CancelGeneration;
 use App\Actions\Versions\CommitProjectChange;
 use App\Actions\Versions\RecordVersion;
 use App\Enums\MessageStatus;
@@ -9,6 +10,7 @@ use App\Enums\VersionSource;
 use App\Exceptions\Chat\GenerationInProgress;
 use App\Jobs\BuildVersionJob;
 use App\Models\Message;
+use App\Services\Chat\CancellationSignal;
 use App\Services\Workspace\ProjectWorkspace;
 use Illuminate\Support\Facades\Queue;
 
@@ -80,4 +82,26 @@ it('refuses while the agent is working on the project', function (): void {
         ->toThrow(GenerationInProgress::class);
 
     expect($this->workspace->listFiles($this->project))->not->toContain('src/a.ts');
+});
+
+it('refuses after a stop until the stopped run has ended', function (): void {
+    $answer = Message::factory()->for($this->project)->assistant()->create(['status' => MessageStatus::Running]);
+    app(CancelGeneration::class)->handle($answer);
+
+    // The run still writes until its next stream event; a restore now would commit its half edits.
+    expect(fn () => ($this->commitChange)(fn () => null, recordUnchanged: true))
+        ->toThrow(GenerationInProgress::class);
+
+    app(CancellationSignal::class)->clear($answer);
+
+    expect(($this->commitChange)(fn () => null, recordUnchanged: true))->not->toBeNull();
+});
+
+it('never commits what was left uncommitted in the workspace before the change', function (): void {
+    $headBefore = $this->workspace->head($this->project);
+    $this->workspace->writeFile($this->project, 'src/stray.ts', 'half written by a stopped run');
+
+    $version = ($this->commitChange)(fn () => $this->workspace->writeFile($this->project, 'src/a.ts', 'x'));
+
+    expect($this->workspace->changedFiles($this->project, $headBefore, $version->commit_sha))->toBe(['src/a.ts']);
 });

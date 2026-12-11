@@ -10,15 +10,18 @@ const MAX_STEP_OUTPUT = 12_000;
 const QUIET = { NO_COLOR: "1", FORCE_COLOR: "0", CI: "1" };
 
 // Type check, tests and lint of a project already extracted in workdir with node_modules linked.
-// Every step runs, even after a failure, so the agent sees all problems at once.
-// Returns {ok, steps: [{name, ok, output, timedOut}]}.
-export async function runChecks(workdir, { template, deadline }) {
+// Every step runs, even after a failure, so the agent sees all problems at once. only: "typecheck"
+// runs the type check alone. Returns {ok, steps: [{name, ok, output, timedOut}]}.
+export async function runChecks(workdir, { template, deadline, only = null }) {
   const bin = (name) => path.join(template, "node_modules/.bin", name);
   const remaining = () => Math.max(1, deadline - Date.now());
   const tmp = path.join(workdir, ".tmp");
   await mkdir(tmp, { recursive: true });
 
   const types = await typecheck(workdir, { tsc: bin("tsc"), deadline });
+  if (only === "typecheck") {
+    return finish([{ name: "typecheck", ok: types.ok, output: types.output, timedOut: Boolean(types.timedOut) }]);
+  }
 
   // Tests execute project code: own process group, killed when the run ends. The native config
   // loader never writes a bundled config next to the read-only node_modules.
@@ -36,11 +39,15 @@ export async function runChecks(workdir, { template, deadline }) {
     timeoutMs: remaining(),
   });
 
-  const steps = [
+  return finish([
     { name: "typecheck", ok: types.ok, output: types.output, timedOut: Boolean(types.timedOut) },
     { name: "tests", ok: tests.ok, output: tests.output, timedOut: tests.timedOut },
     { name: "lint", ok: lint.ok, output: lint.output, timedOut: lint.timedOut },
-  ].map((step) => ({ ...step, output: step.output.trim().slice(-MAX_STEP_OUTPUT) }));
+  ]);
+}
+
+function finish(results) {
+  const steps = results.map((step) => ({ ...step, output: step.output.trim().slice(-MAX_STEP_OUTPUT) }));
 
   return { ok: steps.every((step) => step.ok), steps };
 }

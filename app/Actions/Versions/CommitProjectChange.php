@@ -46,25 +46,45 @@ final readonly class CommitProjectChange
         bool $recordUnchanged = false,
         ?int $messageId = null,
     ): ?Version {
-        return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged, $messageId): ?Version {
-            $this->ensureIdle->handle($project);
+        // Set under the lock, once the project is idle: before that the head may still move.
+        $headBefore = null;
+        $saved = false;
 
-            try {
-                $change();
-            } catch (Throwable $exception) {
-                // Never leave bytes behind for the next commit to sweep up under another label.
+        try {
+            return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged, $messageId, &$headBefore, &$saved): ?Version {
+                $this->ensureIdle->handle($project);
+                $headBefore = $this->workspace->head($project);
+                DB::afterCommit(function () use (&$saved): void {
+                    $saved = true;
+                });
+                // Never commit bytes nobody committed, such as a stopped run's half edits.
                 $this->workspace->discardChanges($project);
 
-                throw $exception;
-            }
+                try {
+                    $change();
+                } catch (Throwable $exception) {
+                    // Never leave bytes behind for the next commit to sweep up under another label.
+                    $this->workspace->discardChanges($project);
 
-            return $this->commitAndRecord->handle($project, $commitMessage, function (?string $sha, string $headBefore) use ($project, $user, $source, $summary, $recordUnchanged, $messageId): ?Version {
-                if ($sha === null && ! $recordUnchanged) {
-                    return null;
+                    throw $exception;
                 }
 
-                return $this->recordVersion->handle($project, $sha ?? $headBefore, $source, $summary, $user, $messageId);
+                return $this->commitAndRecord->handle($project, $commitMessage, function (?string $sha, string $headBefore) use ($project, $user, $source, $summary, $recordUnchanged, $messageId): ?Version {
+                    if ($sha === null && ! $recordUnchanged) {
+                        return null;
+                    }
+
+                    return $this->recordVersion->handle($project, $sha ?? $headBefore, $source, $summary, $user, $messageId);
+                });
             });
-        });
+        } catch (Throwable $exception) {
+            // CommitAndRecord runs as a savepoint here: when this transaction's own COMMIT fails,
+            // its version is gone but its git commit stays, for the next save to ship.
+            if ($headBefore !== null && ! $saved) {
+                $this->workspace->resetTo($project, $headBefore);
+            }
+
+            throw $exception;
+        }
     }
 }

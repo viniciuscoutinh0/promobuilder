@@ -52,6 +52,7 @@ it('does not create a version when nothing changed', function (): void {
 it('refuses the edit when the file changed while the builder worked', function (): void {
     Http::fake(['builder.test/visual/apply' => function () {
         $this->workspace->writeFile($this->project, 'src/pages/Index.tsx', "export default () => <p>Outro</p>;\n");
+        $this->workspace->commit($this->project, 'Outro');
 
         return Http::response(['ok' => true, 'source' => "export default () => <h1>Novo</h1>;\n"]);
     }]);
@@ -89,6 +90,7 @@ it('refuses an element picked from an older version', function (): void {
 
 it('edits a text of a deck slide in src/deck.ts as a visual version', function (): void {
     $this->workspace->writeFile($this->project, 'src/deck.ts', "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Antes\" }] })\n");
+    $this->workspace->commit($this->project, 'Deck');
     Http::fake(['builder.test/visual/apply' => Http::response(['ok' => true, 'source' => "export default defineDeck({ title: \"A\", slides: [{ layout: \"cover\", title: \"Depois\" }] })\n"])]);
 
     $version = app(ApplyVisualEdit::class)->handle($this->project, $this->project->owner, VisualTargetData::fromSrc('src/deck.ts#slides.0.title', ProjectKind::Deck), $this->project->current_version_id, 'Depois', null);

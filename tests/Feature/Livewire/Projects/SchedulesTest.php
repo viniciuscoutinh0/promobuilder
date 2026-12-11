@@ -7,6 +7,7 @@ use App\Enums\AppAccess;
 use App\Enums\DeckDeliveryStatus;
 use App\Enums\DeckExportFormat;
 use App\Enums\DeckFrequency;
+use App\Enums\ProjectRole;
 use App\Jobs\DeliverDeckJob;
 use App\Livewire\Projects\Schedules;
 use App\Models\DeckSchedule;
@@ -34,6 +35,15 @@ it('opens only for the owner and editors of the deck', function (): void {
     Livewire::actingAs($project->owner)->test(Schedules::class, ['project' => $project])->assertOk()->assertSee('Todos recebem os dados como você os vê');
     Livewire::actingAs($editor)->test(Schedules::class, ['project' => $project])->assertOk();
     Livewire::actingAs($viewer)->test(Schedules::class, ['project' => $project])->assertForbidden();
+});
+
+it('stops answering an editor made a viewer in a tab left open', function (): void {
+    $project = deckToSchedule();
+    $member = ProjectMember::factory()->for($project)->create();
+    $component = Livewire::actingAs($member->user)->test(Schedules::class, ['project' => $project]);
+    $member->update(['role' => ProjectRole::Viewer]);
+
+    $component->call('create')->assertForbidden();
 });
 
 it('schedules a weekly delivery to people and groups who open the deck, run with the access of who saves it', function (): void {

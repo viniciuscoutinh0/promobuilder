@@ -8,7 +8,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "./checks/gate.mjs";
 import { run } from "./checks/run.mjs";
-import { typecheck } from "./checks/typecheck.mjs";
 import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, DECK, ID_PATTERN, isPlatformPath, KIND_PLATFORM_FILES, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
 import { cssRefusal } from "./css-directives.mjs";
 import { readDataSources } from "./data-sources.mjs";
@@ -200,14 +199,14 @@ async function prepare(project, sha, kind, workdir) {
 
 // Type check, tests and lint errors of a prepared workdir, for the build gate.
 // Returns null when every step passed, else {kind, log}.
-async function gate(workdir) {
+async function gate(workdir, only) {
   let result;
   try {
     const { archive, tooLarge } = await packForChecks(workdir);
     if (tooLarge) {
       return { kind: "code", log: tooLarge };
     }
-    result = await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS });
+    result = await askChecker(archive, { url: CHECKER_URL, deadline: Date.now() + CHECK_TIMEOUT_MS, only });
   } catch (error) {
     return { kind: "checker_unavailable", log: `Checks could not run: ${error?.message ?? error}` };
   }
@@ -250,13 +249,12 @@ async function build({ project, sha, kind, version, checks }) {
       dataSources: await readDataSources(workdir, (file) => isPlatformPath(file, kind)),
     };
 
-    // Projects from the vitest template: type check, tests and lint errors in the checker, on
-    // their own CHECK_TIMEOUT_MS budget. The others: the type check alone, run here.
-    if (checks) {
-      const failed = await gate(workdir);
-      if (failed) {
-        return buildFailure(failed.kind, failed.log.slice(-MAX_LOG_CHARS), files);
-      }
+    // In the checker, on their own CHECK_TIMEOUT_MS budget: type check, tests and lint errors of
+    // projects from the vitest template, the type check alone of the others. Never tsc here: it
+    // follows imports into other projects' workspaces and prints what it read in type errors.
+    const failed = await gate(workdir, checks ? null : "typecheck");
+    if (failed) {
+      return buildFailure(failed.kind, failed.log.slice(-MAX_LOG_CHARS), files);
     }
 
     await symlink(path.join(TEMPLATE, "node_modules"), path.join(workdir, "node_modules"), "dir");
@@ -265,14 +263,8 @@ async function build({ project, sha, kind, version, checks }) {
     const liveDir = path.join(BUILDS, buildDir("live", project, version));
     await mkdir(path.dirname(liveDir), { recursive: true });
 
-    // Type check, preview build and published build share one BUILD_TIMEOUT_MS budget.
+    // Preview build and published build share one BUILD_TIMEOUT_MS budget.
     const deadline = Date.now() + BUILD_TIMEOUT_MS;
-    const types = checks
-      ? { ok: true, output: "" }
-      : await typecheck(workdir, { tsc: path.join(TEMPLATE, "node_modules/.bin/tsc"), deadline, budgetMs: BUILD_TIMEOUT_MS });
-    if (!types.ok) {
-      return buildFailure(runFailure(types, "typecheck"), types.output.slice(-MAX_LOG_CHARS), files);
-    }
 
     const preview = await viteBuild(workdir, previewDir, { PB_VISUAL_EDITS: "1", PB_PROJECT_KIND: kind }, deadline);
     if (!preview.ok) {
@@ -283,11 +275,11 @@ async function build({ project, sha, kind, version, checks }) {
     // Same code without the preview-only marks and scripts: what a publish of this version serves.
     const live = await viteBuild(workdir, liveDir, {}, deadline);
     if (!live.ok) {
-      const log = `${types.output}${preview.output}\nPublished build failed:\n${live.output}`;
+      const log = `${preview.output}\nPublished build failed:\n${live.output}`;
       return buildFailure(runFailure(live, "code"), log.slice(-MAX_LOG_CHARS), files);
     }
 
-    return { ok: true, failure: null, log: (types.output + preview.output).slice(-MAX_LOG_CHARS), ...files };
+    return { ok: true, failure: null, log: preview.output.slice(-MAX_LOG_CHARS), ...files };
   } finally {
     await rm(workdir, { recursive: true, force: true });
   }

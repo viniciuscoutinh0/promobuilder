@@ -24,6 +24,7 @@ use App\Models\Project;
 use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Services\Workspace\ProjectWorkspace;
+use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -398,6 +399,24 @@ it('stops at the next event when cancelled, discarding the edits and keeping the
     expect($this->answer->refresh()->status)->toBe(MessageStatus::Cancelled)
         ->and($this->project->versions()->count())->toBe(0);
     expect(fn () => app(ProjectWorkspace::class)->readFile($this->project, 'src/pages/About.tsx'))->toThrow(InvalidWorkspacePath::class);
+});
+
+it('reads the stop flag at most once a second while the agent streams', function (): void {
+    $reads = 0;
+    Event::listen(CacheMissed::class, function (CacheMissed $event) use (&$reads): void {
+        $reads += str_ends_with($event->key, ':cancelled') ? 1 : 0;
+    });
+    CodeAgent::fake([
+        new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => 'export const a = 1;']),
+        new ToolCall('call_2', 'write_file', ['path' => 'src/b.ts', 'content' => 'export const b = 1;']),
+        new ToolCall('call_3', 'write_file', ['path' => 'src/c.ts', 'content' => 'export const c = 1;']),
+        'Criei os arquivos.',
+    ]);
+
+    app(GenerateChange::class)->handle($this->prompt, $this->answer);
+
+    // Once at the first event, once when the stream ends (a slow machine may cross a second).
+    expect($reads)->toBeLessThanOrEqual(3);
 });
 
 it('leaves a cancelled answer and the request it answered out of the agent history', function (): void {

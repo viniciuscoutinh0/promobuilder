@@ -8,6 +8,10 @@ import { buildPptx, TONE_COLORS } from "./pptx.mjs";
 
 const { global: EXPORT_GLOBAL, slideAttribute: SLIDE_ATTRIBUTE, tokenHeader: TOKEN_HEADER } = contract.export;
 
+// Largest deck data read from the page, as JSON. The deck's code can put anything there; read
+// whole, a huge value would fill this process's memory and stop every export running beside it.
+const MAX_DECK_CHARS = 1_000_000;
+
 /**
  * @param {import("playwright").Browser} browser
  * @param {{ url: string, token: string, format: "pptx" | "pdf" }} job
@@ -51,7 +55,13 @@ export async function render(browser, { url, token, format }, deadline) {
       return await page.pdf({ preferCSSPageSize: true, printBackground: true });
     }
 
-    const deck = await page.evaluate((name) => window[name], EXPORT_GLOBAL);
+    // Measured in the page, so a huge value never reaches this process.
+    const json = await page.evaluate(({ name, max }) => {
+      const text = JSON.stringify(window[name]);
+      return text.length > max ? null : text;
+    }, { name: EXPORT_GLOBAL, max: MAX_DECK_CHARS });
+    if (json === null) throw unsupported(`deck data larger than ${MAX_DECK_CHARS} characters`);
+    const deck = JSON.parse(json);
     // The colors of each background the deck uses, read from one of its slides.
     const palettes = {};
     for (const tone of new Set(deck.slides.map((slide) => slide.tone))) {

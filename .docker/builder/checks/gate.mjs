@@ -59,15 +59,16 @@ export function packForChecks(workdir) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Sends a project archive (tar) to the checker. The checker takes one project at a time, so a
-// busy answer is retried until the deadline, unless waitWhenBusy is false. Returns {ok, steps}
+// busy answer is retried until the deadline, unless waitWhenBusy is false. only: "typecheck" runs
+// the type check alone (projects older than the vitest template). Returns {ok, steps}
 // or {ok: false, busy: true}; throws when the checker is unreachable or fails.
-export async function askChecker(archive, { url, deadline, fetch = globalThis.fetch, retryMs = 1_000, waitWhenBusy = true }) {
+export async function askChecker(archive, { url, deadline, only = null, fetch = globalThis.fetch, retryMs = 1_000, waitWhenBusy = true }) {
   for (;;) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       return { ok: false, busy: true, steps: [] };
     }
-    const response = await fetch(`${url}/check`, {
+    const response = await fetch(only ? `${url}/check?only=${only}` : `${url}/check`, {
       method: "POST",
       headers: { "content-type": "application/x-tar" },
       body: archive,

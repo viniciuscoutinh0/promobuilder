@@ -6,6 +6,7 @@ namespace App\Actions\Exports;
 
 use App\Data\Exports\DeckExportData;
 use App\Enums\DeckExportFormat;
+use App\Exceptions\Apps\AppDeckExportBusy;
 use App\Jobs\ExportDeckJob;
 use App\Services\Exports\DeckExports;
 
@@ -24,6 +25,11 @@ final readonly class RequestDeckExport
 
             if ($reusable !== null) {
                 return $reusable;
+            }
+
+            // shortcut: two requests for other decks or formats at the same moment may both pass; the cap is about fairness, not exact.
+            if ($this->exports->activeCount($userId) >= DeckExports::MAX_ACTIVE_PER_USER) {
+                throw AppDeckExportBusy::tooMany();
             }
 
             $export = $this->exports->start($projectId, $versionId, $userId, $format);

@@ -120,6 +120,13 @@ test("fails on a layout, a chart or a background it does not know instead of dra
   await fails({ layout: "closing", title: "Fim", tone: "azul" });
 });
 
+test("refuses a deck beyond the contract's limits before drawing it", async () => {
+  const fails = (bad) => assert.rejects(buildPptx(bad, palettes), { code: contract.export.errors.unsupportedDeck });
+  const numbers = deck.slides.find((slide) => slide.layout === "numbers");
+  await fails({ ...deck, slides: [{ ...numbers, perRow: 1e8 }] });
+  await fails({ ...deck, slides: Array.from({ length: contract.limits.slides + 1 }, () => deck.slides[0]) });
+});
+
 test("fits a full page of table rows, its caption and its highlight above the footer", async () => {
   const columns = [{ key: "loja", label: "Loja", align: "left" }];
   const cells = Array.from({ length: contract.limits.tableRows }, (_, i) => [`Loja ${i + 1}`]);
