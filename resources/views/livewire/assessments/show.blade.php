@@ -21,11 +21,9 @@
                         </flux:callout>
                     </div>
                 @elseif (! $message->status->isFinal())
-                    <div wire:key="assessment-running-{{ $message->id }}" class="max-w-[85%] min-w-0 space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
-                        <p class="whitespace-pre-line empty:hidden" wire:ignore x-data="streamText"
-                            x-effect="sync($wire.liveMessageId === {{ $message->id }} ? $wire.liveContent : '')"></p>
-                        <flux:text size="sm" class="animate-pulse">Preparando a pergunta…</flux:text>
-                    </div>
+                    {{-- The agent's reaction streams here; the wait shows in the turn card below. --}}
+                    <p wire:key="assessment-running-{{ $message->id }}" class="max-w-[85%] text-sm whitespace-pre-line text-zinc-700 empty:hidden dark:text-zinc-200"
+                        wire:ignore x-data="streamText" x-effect="sync($wire.liveMessageId === {{ $message->id }} ? $wire.liveContent : '')"></p>
                 @elseif (trim($message->content) !== '')
                     <div wire:key="assessment-answer-{{ $message->id }}" class="max-w-[85%]">
                         <x-chat.markdown :text="$message->content" />
@@ -78,8 +76,14 @@
         @endif
     </div>
 
-    @if ($this->question)
-        <div class="space-y-2 pt-4" wire:key="assessment-options-{{ $this->question->id }}">
+    {{-- The person's turn and the agent's share one card: the beam runs around it while the agent prepares
+         the next question (libraries-dev wait rule), and the options take its place. --}}
+    @if ($running)
+        <div class="t-beam mt-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800" data-beam-active wire:key="assessment-turn-{{ $running->id }}">
+            <x-chat.thinking :message="$running" label="Preparando a pergunta" live="Preparando a pergunta" />
+        </div>
+    @elseif ($this->question)
+        <div class="t-enter mt-4 space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800" wire:key="assessment-options-{{ $this->question->id }}">
             @foreach ($this->question->options ?? [] as $index => $option)
                 <flux:button class="w-full justify-start! text-start whitespace-normal" wire:click="choose({{ $index }})" wire:key="option-{{ $index }}">{{ $option }}</flux:button>
             @endforeach

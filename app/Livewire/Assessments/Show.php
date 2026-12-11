@@ -46,6 +46,9 @@ final class Show extends Component
 
     public string $liveContent = '';
 
+    /** Read by the thinking indicator (x-chat.thinking); the assessment has no activity line of its own. */
+    public ?string $liveActivity = null;
+
     public function mount(): void
     {
         abort_unless(app(AssessmentsAvailableQuery::class)->handle(), 404);
@@ -134,7 +137,7 @@ final class Show extends Component
         $last = $this->messages->last();
 
         return view('livewire.assessments.show', [
-            'busy' => $this->messages->contains(fn (AiAssessmentMessage $message): bool => $message->isAnswering()),
+            'running' => $this->messages->first(fn (AiAssessmentMessage $message): bool => $message->isAnswering()),
             'retryable' => $this->assessment?->isFinished() === false && $last?->role === MessageRole::Assistant && $last->isLost(),
         ]);
     }
