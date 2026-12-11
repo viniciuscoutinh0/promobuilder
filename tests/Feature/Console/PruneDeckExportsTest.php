@@ -21,3 +21,15 @@ it('deletes the exports past the time they are kept, and files no export claims'
     $this->travelBack();
     expect($exports->download($old, 'antigo.pptx'))->toBeNull();
 });
+
+it('leaves the file of an export still finishing', function (): void {
+    Storage::fake('local');
+    $exports = app(DeckExports::class);
+    $running = $exports->running($exports->start(1, 1, 1, DeckExportFormat::Pdf));
+    // done() writes the file before it records the export as done.
+    Storage::disk('local')->put("deck-exports/{$running->id}.pdf", 'QUASE');
+
+    $this->artisan('promobuilder:prune-deck-exports')->assertSuccessful();
+
+    expect(Storage::disk('local')->allFiles())->toHaveCount(1);
+});
