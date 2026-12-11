@@ -8,6 +8,7 @@ use App\Enums\DeckDeliveryStatus;
 use App\Enums\DeckExportFormat;
 use App\Enums\ProjectRole;
 use App\Exceptions\Decks\DeliveryFailed;
+use App\Exceptions\Decks\DeliveryUnfinished;
 use App\Exceptions\Exports\ExportFailed;
 use App\Mail\DeckDelivered;
 use App\Models\DeckDelivery;
@@ -87,6 +88,21 @@ it('skips the recipients who already got a delivery that failed halfway', functi
         ->and($delivery->sentCount())->toBe(2);
     Mail::assertSent(DeckDelivered::class, 1);
     Mail::assertSent(DeckDelivered::class, fn (DeckDelivered $mail): bool => $mail->hasTo($bia->email));
+});
+
+it('stops mailing once its time is up, after at least one recipient, and keeps who got it', function (): void {
+    $schedule = DeckSchedule::factory()->published()->create(['formats' => [DeckExportFormat::Pdf]]);
+    [$ana, $bia] = User::factory()->count(2)->create();
+    $schedule->project->appUsers()->attach([$ana->id, $bia->id]);
+    $schedule->users()->attach([$ana->id, $bia->id]);
+    Http::fake(['exporter.test/export' => Http::response('FILE')]);
+    $delivery = deliveryOf($schedule);
+
+    expect(fn () => app(DeliverDeck::class)->handle($delivery, mailUntil: now()->subSecond()->toImmutable()))->toThrow(DeliveryUnfinished::class);
+
+    expect($delivery->refresh()->sent_to)->toBe([$ana->id])
+        ->and($delivery->status)->not->toBe(DeckDeliveryStatus::Sent);
+    Mail::assertSent(DeckDelivered::class, 1);
 });
 
 it('exports nothing when every recipient already got it', function (): void {

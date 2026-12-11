@@ -9,6 +9,7 @@ use App\Actions\Decks\FailDeckDelivery;
 use App\Enums\DeckDeliveryStatus;
 use App\Enums\DeckExportFormat;
 use App\Exceptions\Decks\DeliveryFailed;
+use App\Exceptions\Decks\DeliveryUnfinished;
 use App\Models\DeckDelivery;
 use App\Services\Exports\ExporterClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,6 +31,9 @@ final class DeliverDeckJob implements ShouldQueue
     public const int RETRY_AFTER_SECONDS = 600;
 
     private const int MAILING_SECONDS = 80;
+
+    /** Left for recording the last mail before the worker's time limit. */
+    private const int MARGIN_SECONDS = 20;
 
     public int $tries = 2;
 
@@ -60,9 +64,13 @@ final class DeliverDeckJob implements ShouldQueue
         }
 
         $delivery->update(['attempts' => $this->attempts()]);
+        $mailUntil = now()->addSeconds($this->timeout - self::MARGIN_SECONDS)->toImmutable();
 
         try {
-            $deliver->handle($delivery);
+            $deliver->handle($delivery, $mailUntil);
+        } catch (DeliveryUnfinished) {
+            // Progress was made: the rest goes in a fresh job with its own time and tries.
+            self::dispatch($delivery->id);
         } catch (DeliveryFailed $exception) {
             $this->tryFailed($delivery, $exception, $fail);
         } catch (Throwable $exception) {
