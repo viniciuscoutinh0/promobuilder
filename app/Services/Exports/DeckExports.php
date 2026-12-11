@@ -27,6 +27,12 @@ final readonly class DeckExports
 {
     public const int KEEP_SECONDS = 300;
 
+    /**
+     * Exports one person may have queued or running at once. The exporter draws two at a time for
+     * everyone: one person asking for many must not make the others' exports wait until lost.
+     */
+    public const int MAX_ACTIVE_PER_USER = 2;
+
     private const string DIRECTORY = 'deck-exports';
 
     /** The minute a queued job gets to be picked up. */
@@ -36,7 +42,7 @@ final readonly class DeckExports
     private const int RECORD_SECONDS = 3 * self::KEEP_SECONDS;
 
     /**
-     * An export still queued or running after this long is taken as lost. The one exports worker
+     * An export still queued or running after this long is taken as lost. An exports worker
      * (compose.yaml) may first finish a delivery, then runs the export itself.
      */
     public static function staleSeconds(): int
@@ -66,8 +72,32 @@ final readonly class DeckExports
 
         $this->save($export);
         Cache::put($this->currentKey($versionId, $userId, $format), $export->id, self::RECORD_SECONDS);
+        Cache::put($this->userKey($userId), [...$this->activeIds($userId), $export->id], self::RECORD_SECONDS);
 
         return $export;
+    }
+
+    /**
+     * How many of this person's exports are queued or running.
+     */
+    public function activeCount(int $userId): int
+    {
+        return count($this->activeIds($userId));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function activeIds(int $userId): array
+    {
+        /** @var list<string> $ids */
+        $ids = Cache::get($this->userKey($userId), []);
+
+        return array_values(array_filter($ids, function (string $id): bool {
+            $export = $this->find($id);
+
+            return $export !== null && ! $export->status->isFinal() && ! $this->lost($export);
+        }));
     }
 
     public function find(string $id): ?DeckExportData
@@ -189,6 +219,11 @@ final readonly class DeckExports
     private function key(string $id): string
     {
         return "deck-export:{$id}";
+    }
+
+    private function userKey(int $userId): string
+    {
+        return "deck-export:active:{$userId}";
     }
 
     private function currentKey(int $versionId, int $userId, DeckExportFormat $format): string

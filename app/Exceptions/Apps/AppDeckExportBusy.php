@@ -11,6 +11,11 @@ final class AppDeckExportBusy extends AppException
         return new self('Another request is starting this export. Ask again in a moment.');
     }
 
+    public static function tooMany(): self
+    {
+        return new self('Your other exports are still running. Ask again once they finish.');
+    }
+
     public function status(): int
     {
         return 409;
