@@ -18,6 +18,7 @@ final readonly class MigrateProductionDatabase
     public function __construct(
         private AppDatabase $databases,
         private AppMigrator $migrator,
+        private SnapshotAppDatabase $snapshot,
     ) {}
 
     /**
@@ -37,13 +38,19 @@ final readonly class MigrateProductionDatabase
 
         try {
             $migrations = AppMigrationData::fromStored($stored);
-            $db = $this->databases->connect($version->project()->firstOrFail(), AppEnvironment::Production);
+            $project = $version->project()->firstOrFail();
+            $db = $this->databases->connect($project, AppEnvironment::Production);
 
             $destructive = $this->migrator->pendingDestructive($db, $migrations);
 
             // The confirmation covers exactly what was shown: anything else asks again.
             if ($destructive !== [] && $destructive !== $confirmedDrops) {
                 throw new PublishNeedsConfirmation($destructive);
+            }
+
+            // What a confirmed drop removes stays in a snapshot the owner can restore.
+            if ($destructive !== []) {
+                $this->snapshot->handle($project);
             }
 
             $this->migrator->migrate($db, $migrations);
