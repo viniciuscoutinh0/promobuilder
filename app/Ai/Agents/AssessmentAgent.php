@@ -6,9 +6,11 @@ namespace App\Ai\Agents;
 
 use App\Ai\Tools\AgentTool;
 use App\Ai\Tools\FinishAssessment;
+use App\Ai\Tools\SearchYoutube;
 use App\Enums\AiLevel;
 use App\Models\AiAssessment;
 use App\Models\User;
+use App\Services\Youtube\YoutubeClient;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Timeout;
 use Laravel\Ai\Contracts\Agent;
@@ -49,6 +51,8 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
             'userMessages' => $this->userMessages,
             'maxUserMessages' => $this->maxUserMessages,
             'finishAssessment' => FinishAssessment::NAME,
+            'searchYoutube' => SearchYoutube::NAME,
+            'maxSearches' => SearchYoutube::MAX_SEARCHES,
         ])->render();
     }
 
@@ -73,6 +77,9 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
      */
     public function tools(): iterable
     {
-        return [new FinishAssessment($this->assessment)];
+        return [
+            new SearchYoutube($this->assessment, app(YoutubeClient::class)),
+            new FinishAssessment($this->assessment),
+        ];
     }
 }

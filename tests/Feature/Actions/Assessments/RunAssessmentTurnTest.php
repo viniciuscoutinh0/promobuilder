@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Assessments\RunAssessmentTurn;
 use App\Ai\Agents\AssessmentAgent;
+use App\Ai\Tools\SearchYoutube;
 use App\Enums\AiLevel;
 use App\Enums\MessageStatus;
 use App\Events\AssessmentUpdated;
@@ -12,6 +13,7 @@ use App\Models\AiAssessmentMessage;
 use App\Models\AiSettings;
 use App\Models\NakanoTransaction;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 usesConfiguredAi();
@@ -35,6 +37,7 @@ function finishCall(array $arguments = []): ToolCall
         'level' => 'intermediate',
         'reason' => 'Já usa IA no trabalho, mas sem técnica.',
         'interest' => 'Apresentações',
+        'videos' => [],
         ...$arguments,
     ]);
 }
@@ -115,4 +118,67 @@ it('does not run an answer that is no longer pending', function (): void {
     app(RunAssessmentTurn::class)->handle($answer);
 
     expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
+});
+
+function youtubeFinds(string ...$ids): void
+{
+    Http::fake(['www.googleapis.com/*' => Http::response(['items' => array_map(fn (string $id): array => [
+        'id' => ['videoId' => $id],
+        'snippet' => ['title' => "Vídeo {$id}", 'channelTitle' => 'Canal', 'thumbnails' => ['medium' => ['url' => "https://i.ytimg.com/vi/{$id}/mqdefault.jpg"]]],
+    ], $ids)])]);
+}
+
+it('recommends videos the search found, with a tip for each', function (): void {
+    youtubeFinds('v1', 'v2');
+    AssessmentAgent::fake([
+        new ToolCall('call_0', 'search_youtube', ['query' => 'prompts para iniciantes']),
+        finishCall(['videos' => [['id' => 'v2', 'tip' => 'Peça um app de cadastro.']]]),
+    ]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh()->videos)->toBe([[
+        'id' => 'v2',
+        'title' => 'Vídeo v2',
+        'channel' => 'Canal',
+        'thumbnail_url' => 'https://i.ytimg.com/vi/v2/mqdefault.jpg',
+        'tip' => 'Peça um app de cadastro.',
+    ]]);
+});
+
+it('refuses a video id no search returned and keeps the assessment open', function (): void {
+    AssessmentAgent::fake([finishCall(['videos' => [['id' => 'invented', 'tip' => 'x']]]), 'Vou buscar de novo.']);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh()->isFinished())->toBeFalse();
+});
+
+it('finishes without videos when the search fails', function (): void {
+    Http::fake(['www.googleapis.com/*' => Http::response(['error' => ['message' => 'quotaExceeded']], 403)]);
+    AssessmentAgent::fake([
+        new ToolCall('call_0', 'search_youtube', ['query' => 'ia']),
+        finishCall(['videos' => []]),
+    ]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh())
+        ->isFinished()->toBeTrue()
+        ->videos->toBe([]);
+});
+
+it('stops searching after the limit of an answer', function (): void {
+    youtubeFinds('v1');
+    AssessmentAgent::fake([
+        ...array_map(fn (int $n): ToolCall => new ToolCall("call_s{$n}", 'search_youtube', ['query' => "busca {$n}"]), range(1, SearchYoutube::MAX_SEARCHES + 1)),
+        'Pronto.',
+    ]);
+
+    app(RunAssessmentTurn::class)->handle(assessmentTurn());
+
+    Http::assertSentCount(SearchYoutube::MAX_SEARCHES);
 });

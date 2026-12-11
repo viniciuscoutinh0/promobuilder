@@ -91,3 +91,20 @@ it('reloads the conversation when an answer ends', function (): void {
         ->assertSet('liveMessageId', null)
         ->assertSee('Para que você usa IA?');
 });
+
+it('links the recommended videos with their tip', function (): void {
+    $assessment = AiAssessment::factory()->finished()->create(['videos' => [[
+        'id' => 'abc123', 'title' => 'Prompts na prática', 'channel' => 'Canal IA', 'thumbnail_url' => null, 'tip' => 'Peça um formulário.',
+    ]]]);
+
+    Livewire::actingAs($assessment->user)->test(Show::class)
+        ->assertSee('https://www.youtube.com/watch?v=abc123')
+        ->assertSee('Prompts na prática')
+        ->assertSee('Peça um formulário.');
+});
+
+it('warns when a finished assessment has no videos', function (): void {
+    $assessment = AiAssessment::factory()->finished()->create();
+
+    Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Não consegui buscar vídeos agora.');
+});

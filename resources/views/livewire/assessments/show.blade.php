@@ -41,6 +41,26 @@
                         <flux:badge :color="$assessment->level->color()">{{ $assessment->level->label() }}</flux:badge>
                     </div>
                     <flux:text>{{ $assessment->reason }}</flux:text>
+                    @if ($assessment->videos)
+                        <flux:heading class="pt-2">Vídeos para você</flux:heading>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            @foreach ($assessment->videos as $video)
+                                <a wire:key="video-{{ $video['id'] }}" href="https://www.youtube.com/watch?v={{ urlencode($video['id']) }}" target="_blank" rel="noopener noreferrer"
+                                    class="group block overflow-hidden rounded-lg border border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600">
+                                    @if ($video['thumbnail_url'])
+                                        <img src="{{ $video['thumbnail_url'] }}" alt="" loading="lazy" class="aspect-video w-full object-cover" />
+                                    @endif
+                                    <div class="space-y-1 p-3">
+                                        <div class="line-clamp-2 text-sm font-medium text-zinc-800 group-hover:underline dark:text-zinc-100">{{ $video['title'] }}</div>
+                                        <flux:text size="sm">{{ $video['channel'] }}</flux:text>
+                                        <flux:text size="sm" class="pt-1"><span class="font-medium">No PromoBuilder:</span> {{ $video['tip'] }}</flux:text>
+                                    </div>
+                                </a>
+                            @endforeach
+                        </div>
+                    @else
+                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Não consegui buscar vídeos agora. Refaça a avaliação mais tarde para recebê-los." />
+                    @endif
                 @else
                     <flux:heading size="lg">A avaliação terminou sem um resultado</flux:heading>
                     <flux:text>Faça de novo para receber o seu nível e os vídeos.</flux:text>
