@@ -28,11 +28,6 @@ final class AiAssessmentMessageFactory extends Factory
         ];
     }
 
-    public function assistant(): static
-    {
-        return $this->state(fn (array $attributes): array => ['role' => MessageRole::Assistant]);
-    }
-
     public function pending(): static
     {
         return $this->state(fn (array $attributes): array => [

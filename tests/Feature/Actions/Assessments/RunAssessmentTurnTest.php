@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use App\Actions\Assessments\RunAssessmentTurn;
 use App\Ai\Agents\AssessmentAgent;
+use App\Ai\Tools\FinishAssessment;
 use App\Ai\Tools\SearchYoutube;
+use App\Data\Youtube\RecommendedVideoData;
+use App\Data\Youtube\YoutubeVideoData;
 use App\Enums\AiLevel;
 use App\Enums\MessageStatus;
 use App\Events\AssessmentUpdated;
+use App\Exceptions\Ai\AiNotConfigured;
 use App\Models\AiAssessment;
 use App\Models\AiAssessmentMessage;
 use App\Models\AiSettings;
@@ -33,7 +37,7 @@ function assessmentTurn(int $earlierUserMessages = 0): AiAssessmentMessage
 
 function finishCall(array $arguments = []): ToolCall
 {
-    return new ToolCall('call_1', 'finish_assessment', [
+    return new ToolCall('call_1', FinishAssessment::NAME, [
         'level' => 'intermediate',
         'reason' => 'Já usa IA no trabalho, mas sem técnica.',
         'interest' => 'Apresentações',
@@ -92,7 +96,7 @@ it('keeps the assessment open when the agent sends an unknown level', function (
 
 it('closes the assessment after the last allowed message even when the agent did not finish it', function (): void {
     AssessmentAgent::fake(['Mais uma pergunta?']);
-    $answer = assessmentTurn(earlierUserMessages: RunAssessmentTurn::MAX_USER_MESSAGES - 1);
+    $answer = assessmentTurn(earlierUserMessages: AiAssessment::MAX_USER_MESSAGES - 1);
 
     app(RunAssessmentTurn::class)->handle($answer);
 
@@ -105,9 +109,8 @@ it('fails the answer when no model can run the assessment', function (): void {
     AiSettings::query()->update(['code_model_id' => null]);
     $answer = assessmentTurn();
 
-    app(RunAssessmentTurn::class)->handle($answer);
-
-    expect($answer->refresh()->status)->toBe(MessageStatus::Failed);
+    expect(fn () => app(RunAssessmentTurn::class)->handle($answer))->toThrow(AiNotConfigured::class)
+        ->and($answer->refresh()->status)->toBe(MessageStatus::Failed);
 });
 
 it('does not run an answer that is no longer pending', function (): void {
@@ -131,20 +134,17 @@ function youtubeFinds(string ...$ids): void
 it('recommends videos the search found, with a tip for each', function (): void {
     youtubeFinds('v1', 'v2');
     AssessmentAgent::fake([
-        new ToolCall('call_0', 'search_youtube', ['query' => 'prompts para iniciantes']),
+        new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'prompts para iniciantes']),
         finishCall(['videos' => [['id' => 'v2', 'tip' => 'Peça um app de cadastro.']]]),
     ]);
     $answer = assessmentTurn();
 
     app(RunAssessmentTurn::class)->handle($answer);
 
-    expect($answer->assessment->refresh()->videos)->toBe([[
-        'id' => 'v2',
-        'title' => 'Vídeo v2',
-        'channel' => 'Canal',
-        'thumbnail_url' => 'https://i.ytimg.com/vi/v2/mqdefault.jpg',
-        'tip' => 'Peça um app de cadastro.',
-    ]]);
+    expect($answer->assessment->refresh()->videos)->toEqual([new RecommendedVideoData(
+        new YoutubeVideoData('v2', 'Vídeo v2', 'Canal', 'https://i.ytimg.com/vi/v2/mqdefault.jpg'),
+        'Peça um app de cadastro.',
+    )]);
 });
 
 it('refuses a video id no search returned and keeps the assessment open', function (): void {
@@ -159,7 +159,7 @@ it('refuses a video id no search returned and keeps the assessment open', functi
 it('finishes without videos when the search fails', function (): void {
     Http::fake(['www.googleapis.com/*' => Http::response(['error' => ['message' => 'quotaExceeded']], 403)]);
     AssessmentAgent::fake([
-        new ToolCall('call_0', 'search_youtube', ['query' => 'ia']),
+        new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'ia']),
         finishCall(['videos' => []]),
     ]);
     $answer = assessmentTurn();
@@ -174,7 +174,7 @@ it('finishes without videos when the search fails', function (): void {
 it('stops searching after the limit of an answer', function (): void {
     youtubeFinds('v1');
     AssessmentAgent::fake([
-        ...array_map(fn (int $n): ToolCall => new ToolCall("call_s{$n}", 'search_youtube', ['query' => "busca {$n}"]), range(1, SearchYoutube::MAX_SEARCHES + 1)),
+        ...array_map(fn (int $n): ToolCall => new ToolCall("call_s{$n}", SearchYoutube::NAME, ['query' => "busca {$n}"]), range(1, SearchYoutube::MAX_SEARCHES + 1)),
         'Pronto.',
     ]);
 
@@ -186,7 +186,7 @@ it('stops searching after the limit of an answer', function (): void {
 it('recommends a video given twice only once', function (): void {
     youtubeFinds('v1');
     AssessmentAgent::fake([
-        new ToolCall('call_0', 'search_youtube', ['query' => 'ia']),
+        new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'ia']),
         finishCall(['videos' => [['id' => 'v1', 'tip' => 'a'], ['id' => 'v1', 'tip' => 'b']]]),
     ]);
     $answer = assessmentTurn();

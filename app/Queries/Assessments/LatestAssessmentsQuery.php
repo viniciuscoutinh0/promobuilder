@@ -16,14 +16,14 @@ final readonly class LatestAssessmentsQuery
     /**
      * @return LengthAwarePaginator<int, AiAssessment>
      */
-    public function handle(?AiLevel $level, int $perPage = 25): LengthAwarePaginator
+    public function handle(?AiLevel $level): LengthAwarePaginator
     {
         return AiAssessment::query()
-            ->with('user:id,name,email,department,job_title')
-            ->whereIn('id', AiAssessment::query()->selectRaw('max(id)')->whereNotNull('finished_at')->groupBy('user_id'))
+            ->with('user')
+            ->whereIn('id', AiAssessment::query()->finished()->selectRaw('max(id)')->groupBy('user_id'))
             ->when($level !== null, fn ($query) => $query->where('level', $level?->value))
             ->orderByDesc('finished_at')
             ->orderByDesc('id')
-            ->paginate($perPage);
+            ->paginate(25);
     }
 }

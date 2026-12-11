@@ -24,8 +24,6 @@ final class AiAssessmentFactory extends Factory
             'level' => null,
             'interest' => null,
             'reason' => null,
-            'found_videos' => null,
-            'videos' => null,
             'finished_at' => null,
         ];
     }

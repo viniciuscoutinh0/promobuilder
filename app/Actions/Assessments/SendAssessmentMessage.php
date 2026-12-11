@@ -19,16 +19,13 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class SendAssessmentMessage
 {
-    /** Longer than the job's timeout: an answer still active by then is dead. */
-    public const int STALE_AFTER_MINUTES = 10;
-
     /**
      * @throws AssessmentBusy
      * @throws AssessmentFinished
      */
     public function handle(User $user, string $text): AiAssessmentMessage
     {
-        $assessment = $user->aiAssessments()->latest('id')->first() ?? $user->aiAssessments()->create();
+        $assessment = $user->latestAiAssessment()->first() ?? $user->aiAssessments()->create();
 
         $answer = DB::transaction(function () use ($assessment, $text): AiAssessmentMessage {
             // Two sends at once must not both pass the busy check.
@@ -38,13 +35,9 @@ final readonly class SendAssessmentMessage
                 throw AssessmentFinished::for($assessment);
             }
 
-            // An answer whose job died would lock the chat for good.
-            $assessment->messages()
-                ->whereIn('status', MessageStatus::activeValues())
-                ->where('updated_at', '<', now()->subMinutes(self::STALE_AFTER_MINUTES))
-                ->update(['status' => MessageStatus::Failed->value, 'content' => RunAssessmentTurn::FAILED_TEXT]);
+            $assessment->messages()->stale()->update(['status' => MessageStatus::Failed->value]);
 
-            if ($assessment->messages()->whereIn('status', MessageStatus::activeValues())->exists()) {
+            if ($assessment->messages()->answering()->exists()) {
                 throw AssessmentBusy::for($assessment);
             }
 

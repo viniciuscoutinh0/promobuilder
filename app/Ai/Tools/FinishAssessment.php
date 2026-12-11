@@ -11,16 +11,19 @@ use App\Exceptions\Agent\ToolFailed;
 use App\Exceptions\Assessments\UnknownVideo;
 use App\Models\AiAssessment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
  * Records what the assessment concluded and ends it: the run stops after this call.
  */
-final readonly class FinishAssessment implements AgentTool
+final readonly class FinishAssessment implements Tool
 {
     use MapsToolErrors;
 
     public const string NAME = 'finish_assessment';
+
+    public const int MIN_VIDEOS = 3;
 
     public const int MAX_VIDEOS = 5;
 
@@ -31,15 +34,10 @@ final readonly class FinishAssessment implements AgentTool
         return self::NAME;
     }
 
-    public function activityLabel(array $arguments): string
-    {
-        return 'Concluindo a avaliação';
-    }
-
     public function description(): string
     {
         return 'Record the person\'s AI level and the videos you recommend, and end the assessment. '
-            .'Recommend up to '.self::MAX_VIDEOS.' videos (3 to 5 when the search works), only ids that '.SearchYoutube::NAME.' returned. '
+            .'Recommend up to '.self::MAX_VIDEOS.' videos ('.self::MIN_VIDEOS.' to '.self::MAX_VIDEOS.' when the search works), only ids that '.SearchYoutube::NAME.' returned. '
             .'Write your closing message to the person in the same response, before calling it: nothing is said after it.';
     }
 
@@ -74,7 +72,6 @@ final readonly class FinishAssessment implements AgentTool
             throw ToolFailed::because('videos must be a list of at most '.self::MAX_VIDEOS.'.');
         }
 
-        // The same video twice is recommended once.
         return array_values(array_column(array_map(function (mixed $video): array {
             $id = is_array($video) ? trim((string) ($video['id'] ?? '')) : '';
             $tip = is_array($video) ? trim((string) ($video['tip'] ?? '')) : '';

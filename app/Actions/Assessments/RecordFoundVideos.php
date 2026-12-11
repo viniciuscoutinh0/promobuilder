@@ -17,10 +17,10 @@ final readonly class RecordFoundVideos
      */
     public function handle(AiAssessment $assessment, array $videos): void
     {
-        $found = $assessment->found_videos ?? [];
+        $found = $assessment->found_videos;
 
         foreach ($videos as $video) {
-            $found[$video->id] = $video->toArray();
+            $found[$video->id] = $video;
         }
 
         $assessment->update(['found_videos' => $found]);

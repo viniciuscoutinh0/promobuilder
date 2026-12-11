@@ -4,30 +4,29 @@ declare(strict_types=1);
 
 namespace App\Actions\Assessments;
 
+use App\Data\Youtube\RecommendedVideoData;
 use App\Enums\AiLevel;
 use App\Exceptions\Assessments\UnknownVideo;
 use App\Models\AiAssessment;
 
 /**
- * Ends an assessment with what it concluded. No level means it ended without a conclusion.
+ * Ends an assessment with what it concluded.
  */
 final readonly class CompleteAssessment
 {
     /**
-     * Each recommended video is stored as its search returned it, with the agent's tip.
-     *
      * @param  list<array{id: string, tip: string}>  $recommendations
      *
      * @throws UnknownVideo
      */
-    public function handle(AiAssessment $assessment, ?AiLevel $level, ?string $reason = null, ?string $interest = null, array $recommendations = []): void
+    public function handle(AiAssessment $assessment, AiLevel $level, string $reason, string $interest, array $recommendations): void
     {
-        $found = $assessment->found_videos ?? [];
+        $found = $assessment->found_videos;
         $videos = array_map(
-            fn (array $recommendation): array => [
-                ...($found[$recommendation['id']] ?? throw UnknownVideo::withId($recommendation['id'])),
-                'tip' => $recommendation['tip'],
-            ],
+            fn (array $recommendation): RecommendedVideoData => new RecommendedVideoData(
+                $found[$recommendation['id']] ?? throw UnknownVideo::withId($recommendation['id']),
+                $recommendation['tip'],
+            ),
             $recommendations,
         );
 

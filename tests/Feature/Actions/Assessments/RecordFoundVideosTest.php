@@ -13,5 +13,5 @@ it('adds the videos of each search to those found before', function (): void {
     app(RecordFoundVideos::class)->handle($assessment, [new YoutubeVideoData('b', 'B', 'Canal', 'https://i.ytimg.com/b.jpg')]);
 
     expect(array_keys($assessment->refresh()->found_videos))->toBe(['a', 'b'])
-        ->and($assessment->found_videos['b']['thumbnail_url'])->toBe('https://i.ytimg.com/b.jpg');
+        ->and($assessment->found_videos['b']->thumbnailUrl)->toBe('https://i.ytimg.com/b.jpg');
 });

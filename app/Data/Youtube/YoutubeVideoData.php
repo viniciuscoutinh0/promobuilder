@@ -55,4 +55,9 @@ final readonly class YoutubeVideoData
     {
         return ['id' => $this->id, 'title' => $this->title, 'channel' => $this->channel, 'thumbnail_url' => $this->thumbnailUrl];
     }
+
+    public function url(): string
+    {
+        return 'https://www.youtube.com/watch?v='.rawurlencode($this->id);
+    }
 }

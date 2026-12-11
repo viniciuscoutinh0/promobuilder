@@ -14,12 +14,8 @@ final readonly class StartAssessment
 {
     public function handle(User $user): AiAssessment
     {
-        $latest = $user->aiAssessments()->latest('id')->first();
+        $latest = $user->latestAiAssessment()->first();
 
-        if ($latest !== null && ! $latest->isFinished()) {
-            return $latest;
-        }
-
-        return $user->aiAssessments()->create();
+        return $latest !== null && ! $latest->isFinished() ? $latest : $user->aiAssessments()->create();
     }
 }

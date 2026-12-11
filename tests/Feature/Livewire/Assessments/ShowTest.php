@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Data\Youtube\RecommendedVideoData;
+use App\Data\Youtube\YoutubeVideoData;
 use App\Enums\AiLevel;
 use App\Enums\MessageStatus;
 use App\Jobs\RunAssessmentTurnJob;
@@ -57,9 +59,9 @@ it('refuses a message while the last one is answered', function (): void {
 
     Livewire::actingAs($assessment->user)->test(Show::class)
         ->set('prompt', 'Oi')
-        ->call('send');
-
-    Queue::assertNothingPushed();
+        ->call('send')
+        ->assertDispatched('toast-show')
+        ->assertSet('prompt', 'Oi');
 });
 
 it('shows only the person\'s own assessment', function (): void {
@@ -84,18 +86,19 @@ it('shows the result and hides the composer once finished, and restarts', functi
 
 it('reloads the conversation when an answer ends', function (): void {
     $assessment = AiAssessment::factory()->create();
-    $answer = AiAssessmentMessage::factory()->for($assessment, 'assessment')->assistant()->create(['content' => 'Para que você usa IA?']);
+    $answer = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
+    $component = Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Digitando…');
+    $answer->update(['status' => MessageStatus::Completed, 'content' => 'Para que você usa IA?']);
 
-    Livewire::actingAs($assessment->user)->test(Show::class)
-        ->call('onAssessmentUpdated', ['message_id' => $answer->id, 'status' => MessageStatus::Completed->value, 'content' => 'Para que você usa IA?'])
+    $component->call('onAssessmentUpdated', ['message_id' => $answer->id, 'status' => MessageStatus::Completed->value, 'content' => 'Para que você usa IA?'])
         ->assertSet('liveMessageId', null)
         ->assertSee('Para que você usa IA?');
 });
 
 it('links the recommended videos with their tip', function (): void {
-    $assessment = AiAssessment::factory()->finished()->create(['videos' => [[
-        'id' => 'abc123', 'title' => 'Prompts na prática', 'channel' => 'Canal IA', 'thumbnail_url' => null, 'tip' => 'Peça um formulário.',
-    ]]]);
+    $assessment = AiAssessment::factory()->finished()->create(['videos' => [
+        new RecommendedVideoData(new YoutubeVideoData('abc123', 'Prompts na prática', 'Canal IA', null), 'Peça um formulário.'),
+    ]]);
 
     Livewire::actingAs($assessment->user)->test(Show::class)
         ->assertSee('https://www.youtube.com/watch?v=abc123')

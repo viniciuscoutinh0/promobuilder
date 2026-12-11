@@ -12,12 +12,13 @@ use App\Exceptions\Youtube\YoutubeUnavailable;
 use App\Models\AiAssessment;
 use App\Services\Youtube\YoutubeClient;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
  * Searches YouTube for videos the assessment may recommend: only what a search found can be.
  */
-final class SearchYoutube implements AgentTool
+final class SearchYoutube implements Tool
 {
     use MapsToolErrors;
 
@@ -33,11 +34,6 @@ final class SearchYoutube implements AgentTool
     public function name(): string
     {
         return self::NAME;
-    }
-
-    public function activityLabel(array $arguments): string
-    {
-        return 'Buscando vídeos';
     }
 
     public function description(): string

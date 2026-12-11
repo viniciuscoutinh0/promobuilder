@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Data\Chat\GenerationUpdateData;
+use App\Models\AiAssessment;
 use App\Models\AiAssessmentMessage;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -23,7 +24,7 @@ final class AssessmentUpdated implements ShouldBroadcastNow
     public const string NAME = 'assessment.updated';
 
     /** A Livewire #[On] listener on the channel of the component's $userId. */
-    public const string ON = 'echo-private:ai-assessments.{userId},.'.self::NAME;
+    public const string ON = 'echo-private:'.self::PATTERN.',.'.self::NAME;
 
     public function __construct(
         public readonly int $userId,
@@ -33,14 +34,14 @@ final class AssessmentUpdated implements ShouldBroadcastNow
     /**
      * Best effort, like GenerationUpdated: the page reads the final state from the database anyway.
      */
-    public static function send(AiAssessmentMessage $answer, int $userId, ?string $content = null): void
+    public static function send(AiAssessment $assessment, AiAssessmentMessage $answer, ?string $content = null): void
     {
-        rescue(fn () => self::dispatch($userId, new GenerationUpdateData($answer->id, $answer->status, $content ?? $answer->content)));
+        rescue(fn () => self::dispatch($assessment->user_id, new GenerationUpdateData($answer->id, $answer->status, $content ?? $answer->content)));
     }
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel("ai-assessments.{$this->userId}");
+        return new PrivateChannel(str_replace('{userId}', (string) $this->userId, self::PATTERN));
     }
 
     public function broadcastAs(): string

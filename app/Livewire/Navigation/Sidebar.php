@@ -53,7 +53,7 @@ final class Sidebar extends Component
 
         return $this->assessmentsAvailable
             && $user->ai_callout_dismissed_at === null
-            && ! $user->aiAssessments()->whereNotNull('finished_at')->exists();
+            && ! $user->aiAssessments()->finished()->exists();
     }
 
     public function dismissAiCallout(): void

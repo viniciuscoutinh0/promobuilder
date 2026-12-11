@@ -12,7 +12,7 @@
                     <div class="max-w-[85%] rounded-2xl bg-zinc-100 px-4 py-2 text-sm whitespace-pre-line wrap-anywhere text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100">{{ $message->content }}</div>
                 @elseif ($message->status === \App\Enums\MessageStatus::Failed)
                     <div class="w-[85%]">
-                        <flux:callout variant="danger" icon="exclamation-triangle" :heading="$message->content" />
+                        <flux:callout variant="danger" icon="exclamation-triangle" heading="Não consegui responder agora. Envie a mensagem de novo." />
                     </div>
                 @elseif (! $message->status->isFinal())
                     <div wire:key="assessment-running-{{ $message->id }}" class="max-w-[85%] min-w-0 space-y-2 text-sm text-zinc-700 dark:text-zinc-200">
@@ -44,16 +44,17 @@
                     @if ($assessment->videos)
                         <flux:heading class="pt-2">Vídeos para você</flux:heading>
                         <div class="grid gap-3 sm:grid-cols-2">
-                            @foreach ($assessment->videos as $video)
-                                <a wire:key="video-{{ $video['id'] }}" href="https://www.youtube.com/watch?v={{ urlencode($video['id']) }}" target="_blank" rel="noopener noreferrer"
+                            @foreach ($assessment->videos as $recommendation)
+                                @php($video = $recommendation->video)
+                                <a wire:key="video-{{ $video->id }}" href="{{ $video->url() }}" target="_blank" rel="noopener noreferrer"
                                     class="group block overflow-hidden rounded-lg border border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600">
-                                    @if ($video['thumbnail_url'])
-                                        <img src="{{ $video['thumbnail_url'] }}" alt="" loading="lazy" class="aspect-video w-full object-cover" />
+                                    @if ($video->thumbnailUrl)
+                                        <img src="{{ $video->thumbnailUrl }}" alt="" loading="lazy" class="aspect-video w-full object-cover" />
                                     @endif
                                     <div class="space-y-1 p-3">
-                                        <div class="line-clamp-2 text-sm font-medium text-zinc-800 group-hover:underline dark:text-zinc-100">{{ $video['title'] }}</div>
-                                        <flux:text size="sm">{{ $video['channel'] }}</flux:text>
-                                        <flux:text size="sm" class="pt-1"><span class="font-medium">No PromoBuilder:</span> {{ $video['tip'] }}</flux:text>
+                                        <div class="line-clamp-2 text-sm font-medium text-zinc-800 group-hover:underline dark:text-zinc-100">{{ $video->title }}</div>
+                                        <flux:text size="sm">{{ $video->channel }}</flux:text>
+                                        <flux:text size="sm" class="pt-1"><span class="font-medium">No PromoBuilder:</span> {{ $recommendation->tip }}</flux:text>
                                     </div>
                                 </a>
                             @endforeach

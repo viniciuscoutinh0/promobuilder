@@ -62,7 +62,7 @@ it('fails an answer whose job died and accepts the new message', function (): vo
     Queue::fake([RunAssessmentTurnJob::class]);
     $assessment = AiAssessment::factory()->create();
     $dead = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create([
-        'updated_at' => now()->subMinutes(SendAssessmentMessage::STALE_AFTER_MINUTES + 1),
+        'updated_at' => now()->subMinutes(AiAssessmentMessage::STALE_AFTER_MINUTES + 1),
     ]);
 
     app(SendAssessmentMessage::class)->handle($assessment->user, 'Oi de novo');

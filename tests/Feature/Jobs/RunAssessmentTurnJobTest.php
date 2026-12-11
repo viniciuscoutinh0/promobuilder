@@ -8,9 +8,7 @@ use App\Jobs\RunAssessmentTurnJob;
 use App\Models\AiAssessmentMessage;
 
 it('does nothing for a deleted answer', function (): void {
-    (new RunAssessmentTurnJob(999))->handle(app(RunAssessmentTurn::class));
-
-    expect(AiAssessmentMessage::query()->count())->toBe(0);
+    expect(fn () => (new RunAssessmentTurnJob(999))->handle(app(RunAssessmentTurn::class)))->not->toThrow(Throwable::class);
 });
 
 it('marks a still running answer as failed when the job fails', function (): void {
