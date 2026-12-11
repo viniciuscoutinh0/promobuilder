@@ -61,3 +61,13 @@ it('gives nakanos to a first conclusion after one that ended without a level', f
 
     expect($assessment->user->nakanoTransactions()->sole()->amount)->toBe(AiAssessment::REWARD_NAKANOS);
 });
+
+it('pays the reward once when the same assessment is completed twice', function (): void {
+    $assessment = AiAssessment::factory()->create();
+
+    app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'Começando.', 'Apps', []);
+    app(CompleteAssessment::class)->handle($assessment->refresh(), AiLevel::Advanced, 'Outra conclusão.', 'Dados', []);
+
+    expect($assessment->user->nakanoTransactions()->sole()->amount)->toBe(AiAssessment::REWARD_NAKANOS)
+        ->and($assessment->refresh())->level->toBe(AiLevel::Beginner)->reason->toBe('Começando.');
+});

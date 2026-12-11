@@ -29,6 +29,9 @@ final class Sidebar extends Component
     #[Locked]
     public bool $compact = false;
 
+    /** Whether the AI assessment flyout was opened on this page. */
+    public bool $assessmentMounted = false;
+
     /**
      * @return Collection<int, Project>
      */
@@ -62,6 +65,15 @@ final class Sidebar extends Component
     public function refreshAiCallout(): void
     {
         unset($this->showAiCallout);
+    }
+
+    public function openAssessment(): void
+    {
+        if ($this->assessmentMounted) {
+            $this->dispatch('open-ai-assessment');
+        }
+
+        $this->assessmentMounted = true;
     }
 
     public function dismissAiCallout(): void

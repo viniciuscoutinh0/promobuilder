@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Http;
  */
 final readonly class YoutubeClient
 {
-    private const int RESULTS = 8;
+    /** The most one search returns for its fixed cost: one search fills a theme of the trail. */
+    private const int RESULTS = 20;
 
     /**
      * Brazilian, safe, embeddable videos of 4 to 20 minutes: no Shorts, no long lives.

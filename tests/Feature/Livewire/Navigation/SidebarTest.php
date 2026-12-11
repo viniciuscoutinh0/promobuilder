@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Livewire\Assessments\Show;
 use App\Livewire\Navigation\Sidebar;
 use App\Models\AiAssessment;
 use App\Models\Project;
@@ -86,6 +87,15 @@ describe('the AI assessment', function (): void {
         Livewire::actingAs($assessment->user)->test(Sidebar::class)
             ->assertSee('Aprender IA')
             ->assertDontSee('Descubra o seu nível em IA');
+    });
+
+    it('mounts the assessment only when the person opens it', function (): void {
+        Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
+            ->assertDontSeeLivewire(Show::class)
+            ->call('openAssessment')
+            ->assertSeeLivewire(Show::class)
+            ->call('openAssessment')
+            ->assertDispatched('open-ai-assessment');
     });
 
     it('ends the invitation as soon as the first assessment concludes', function (): void {

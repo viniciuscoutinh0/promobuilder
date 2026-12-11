@@ -85,6 +85,15 @@ final readonly class FinishAssessment implements Tool
             return ['id' => $id, 'theme' => mb_substr($theme, 0, 40), 'tip' => mb_substr($tip, 0, 300)];
         }, $videos), null, 'id'));
 
+        // One name per theme, whatever case or spacing the model used for it.
+        $themes = [];
+
+        foreach ($recommendations as &$recommendation) {
+            $recommendation['theme'] = $themes[mb_strtolower($recommendation['theme'])] ??= $recommendation['theme'];
+        }
+
+        unset($recommendation);
+
         // Fewer only when the searches did not find that many.
         $reachable = min(self::MIN_VIDEOS, count($this->assessment->found_videos));
 

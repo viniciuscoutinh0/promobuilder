@@ -24,8 +24,8 @@ final class SearchYoutube implements Tool
 
     public const string NAME = 'search_youtube';
 
-    /** Per answer: enough for a trail of a few themes; the whole platform shares a daily quota of about 100 searches. */
-    public const int MAX_SEARCHES = 6;
+    /** Per answer: one per theme of the trail; the whole platform shares a daily quota of about 100 searches. */
+    public const int MAX_SEARCHES = 4;
 
     private int $searches = 0;
 

@@ -156,6 +156,19 @@ it('builds the trail from videos the search found, with a theme and a tip for ea
     ));
 });
 
+it('keeps one theme name whatever case the model wrote it in', function (): void {
+    youtubeFinds('v1', 'v2');
+    AssessmentAgent::fake([
+        new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'prompts']),
+        finishCall(['videos' => [['id' => 'v1', 'theme' => 'Prompting', 'tip' => 'a'], ['id' => 'v2', 'theme' => 'prompting ', 'tip' => 'b']]]),
+    ]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect(array_keys($answer->assessment->refresh()->trail()))->toBe(['Prompting']);
+});
+
 it('refuses a trail shorter than the searches allow and keeps the assessment open', function (): void {
     youtubeFinds(...array_map(fn (int $n): string => "v{$n}", range(1, 12)));
     AssessmentAgent::fake([

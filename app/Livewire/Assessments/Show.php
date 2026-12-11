@@ -26,7 +26,7 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * The person's AI assessment, in a flyout of every page: the agent interviews them, one question with
+ * The person's AI assessment, in a flyout the sidebar mounts on its first opening: the agent interviews them, one question with
  * options at a time, then shows their level and videos.
  */
 final class Show extends Component
@@ -54,9 +54,13 @@ final class Show extends Component
     /** Read by the thinking indicator (x-chat.thinking); the assessment has no activity line of its own. */
     public ?string $liveActivity = null;
 
-    public function mount(): void
+    public function mount(bool $open = false): void
     {
         $this->userId = (int) Auth::id();
+
+        if ($open) {
+            $this->openFlyout();
+        }
     }
 
     #[On('open-ai-assessment')]

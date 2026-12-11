@@ -37,6 +37,11 @@ final readonly class CompleteAssessment
         );
 
         DB::transaction(function () use ($assessment, $level, $reason, $interest, $videos): void {
+            // A second call, such as two finish_assessment calls in one response, must not pay the reward again.
+            if (AiAssessment::query()->lockForUpdate()->findOrFail($assessment->id)->isFinished()) {
+                return;
+            }
+
             $assessment->update([
                 'level' => $level,
                 'reason' => $reason,
