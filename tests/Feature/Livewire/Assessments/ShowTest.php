@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Assessments\CompleteAssessment;
 use App\Data\Youtube\RecommendedVideoData;
 use App\Data\Youtube\YoutubeVideoData;
 use App\Enums\AiLevel;
@@ -182,4 +183,25 @@ it('lets the person answer an agent turn that came without options', function ()
         ->call('send');
 
     Queue::assertPushed(RunAssessmentTurnJob::class);
+});
+
+it('celebrates the first conclusion with confetti and the new balance', function (): void {
+    $turn = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->pending()->create();
+    $component = Livewire::actingAs($turn->assessment->user)->test(Show::class)->call('openFlyout');
+    app(CompleteAssessment::class)->handle($turn->assessment, AiLevel::Beginner, 'Começando.', 'Apps', []);
+    $turn->update(['status' => MessageStatus::Completed, 'content' => 'Pronto!']);
+
+    $component->call('onAssessmentUpdated', ['message_id' => $turn->id, 'status' => MessageStatus::Completed->value, 'content' => 'Pronto!'])
+        ->assertDispatched('ai-assessment-rewarded')
+        ->assertDispatched('nakanos-changed')
+        ->assertSee('+2.000 nakanos');
+});
+
+it('does not celebrate a result the person already saw', function (): void {
+    $assessment = AiAssessment::factory()->finished()->create();
+    $last = AiAssessmentMessage::factory()->for($assessment, 'assessment')->question()->create();
+
+    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')
+        ->call('onAssessmentUpdated', ['message_id' => $last->id, 'status' => MessageStatus::Completed->value, 'content' => ''])
+        ->assertNotDispatched('ai-assessment-rewarded');
 });

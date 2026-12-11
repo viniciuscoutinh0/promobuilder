@@ -44,6 +44,10 @@ final class Show extends Component
 
     public string $liveContent = '';
 
+    /** The person saw this assessment open: its conclusion, when it comes, is celebrated. */
+    #[Locked]
+    public bool $awaitingResult = false;
+
     /** Nothing is read until the person opens the flyout. */
     public bool $open = false;
 
@@ -145,6 +149,15 @@ final class Show extends Component
         if ($update->status->isFinal()) {
             $this->liveMessageId = null;
             unset($this->assessment, $this->messages, $this->question);
+
+            if ($this->awaitingResult && $this->assessment?->isFinished()) {
+                $this->awaitingResult = false;
+
+                if ($this->assessment->earnedReward()) {
+                    $this->dispatch('nakanos-changed');
+                    $this->dispatch('ai-assessment-rewarded');
+                }
+            }
         }
     }
 
@@ -197,5 +210,6 @@ final class Show extends Component
         $this->liveMessageId = $answer?->id;
         $this->liveContent = '';
         unset($this->assessment, $this->messages, $this->question);
+        $this->awaitingResult = $this->assessment?->isFinished() === false;
     }
 }

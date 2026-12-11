@@ -6,6 +6,7 @@ use App\Actions\Assessments\CompleteAssessment;
 use App\Data\Youtube\RecommendedVideoData;
 use App\Data\Youtube\YoutubeVideoData;
 use App\Enums\AiLevel;
+use App\Enums\NakanoTransactionKind;
 use App\Exceptions\Assessments\UnknownVideo;
 use App\Models\AiAssessment;
 
@@ -36,4 +37,27 @@ it('refuses a video no search of the assessment found', function (): void {
     expect(fn () => app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'x', 'y', [['id' => 'invented', 'tip' => 'z']]))
         ->toThrow(UnknownVideo::class)
         ->and($assessment->refresh()->isFinished())->toBeFalse();
+});
+
+it('gives nakanos for the person\'s first conclusion only', function (): void {
+    $assessment = AiAssessment::factory()->create();
+    $balance = $assessment->user->nakanos;
+
+    app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'x', 'y', []);
+    $again = AiAssessment::factory()->for($assessment->user)->create();
+    app(CompleteAssessment::class)->handle($again, AiLevel::Advanced, 'x', 'y', []);
+
+    expect($assessment->user->refresh()->nakanos)->toBe($balance + AiAssessment::REWARD_NAKANOS)
+        ->and($assessment->user->nakanoTransactions()->sole())
+        ->kind->toBe(NakanoTransactionKind::AiAssessment)
+        ->amount->toBe(AiAssessment::REWARD_NAKANOS);
+});
+
+it('gives nakanos to a first conclusion after one that ended without a level', function (): void {
+    $unfinished = AiAssessment::factory()->create(['finished_at' => now()]);
+    $assessment = AiAssessment::factory()->for($unfinished->user)->create();
+
+    app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'x', 'y', []);
+
+    expect($assessment->user->nakanoTransactions()->sole()->amount)->toBe(AiAssessment::REWARD_NAKANOS);
 });

@@ -28,6 +28,9 @@ final class AiAssessment extends Model
     /** The person's messages an assessment allows: the last one ends it, with or without a conclusion. */
     public const int MAX_USER_MESSAGES = 10;
 
+    /** Given once, for the person's first assessment that concludes a level. */
+    public const int REWARD_NAKANOS = 2000;
+
     /**
      * @return BelongsTo<User, $this>
      */
@@ -42,6 +45,18 @@ final class AiAssessment extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(AiAssessmentMessage::class);
+    }
+
+    /**
+     * Whether this is the person's first assessment to conclude a level, the one that earns the reward.
+     */
+    public function earnedReward(): bool
+    {
+        return $this->level !== null && ! self::query()
+            ->where('user_id', $this->user_id)
+            ->whereNotNull('level')
+            ->where('id', '<', $this->id)
+            ->exists();
     }
 
     public function isFinished(): bool

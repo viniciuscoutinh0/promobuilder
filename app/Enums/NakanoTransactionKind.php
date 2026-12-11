@@ -10,6 +10,7 @@ enum NakanoTransactionKind: string
     case TopUp = 'top_up';
     case Answer = 'answer';
     case Evals = 'evals';
+    case AiAssessment = 'ai_assessment';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum NakanoTransactionKind: string
             self::TopUp => 'Ajuste do admin',
             self::Answer => 'Resposta do agente',
             self::Evals => 'Recarga das evals',
+            self::AiAssessment => 'Primeira avaliação de IA',
         };
     }
 }

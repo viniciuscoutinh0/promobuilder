@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Actions\Assessments;
 
+use App\Actions\Nakanos\RecordNakanoTransaction;
 use App\Data\Youtube\RecommendedVideoData;
 use App\Enums\AiLevel;
+use App\Enums\NakanoTransactionKind;
 use App\Exceptions\Assessments\UnknownVideo;
 use App\Models\AiAssessment;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Ends an assessment with what it concluded.
+ * Ends an assessment with what it concluded; the person's first conclusion earns them nakanos.
  */
 final readonly class CompleteAssessment
 {
+    public function __construct(private RecordNakanoTransaction $recordNakanos) {}
+
     /**
      * @param  list<array{id: string, tip: string}>  $recommendations
      *
@@ -30,12 +35,18 @@ final readonly class CompleteAssessment
             $recommendations,
         );
 
-        $assessment->update([
-            'level' => $level,
-            'reason' => $reason,
-            'interest' => $interest,
-            'videos' => $videos,
-            'finished_at' => now(),
-        ]);
+        DB::transaction(function () use ($assessment, $level, $reason, $interest, $videos): void {
+            $assessment->update([
+                'level' => $level,
+                'reason' => $reason,
+                'interest' => $interest,
+                'videos' => $videos,
+                'finished_at' => now(),
+            ]);
+
+            if ($assessment->earnedReward()) {
+                $this->recordNakanos->handle($assessment->user, AiAssessment::REWARD_NAKANOS, NakanoTransactionKind::AiAssessment);
+            }
+        });
     }
 }

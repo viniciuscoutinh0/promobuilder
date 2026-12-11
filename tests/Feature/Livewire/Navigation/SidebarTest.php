@@ -88,6 +88,14 @@ describe('the AI assessment', function (): void {
             ->assertDontSee('Descubra o seu nível em IA');
     });
 
+    it('ends the invitation as soon as the first assessment concludes', function (): void {
+        $user = User::factory()->create();
+        $component = Livewire::actingAs($user)->test(Sidebar::class)->assertSee('Descubra o seu nível em IA');
+        AiAssessment::factory()->for($user)->finished()->create();
+
+        $component->dispatch('ai-assessment-rewarded')->assertDontSee('Descubra o seu nível em IA');
+    });
+
     it('closes the invitation for good', function (): void {
         $user = User::factory()->create();
 

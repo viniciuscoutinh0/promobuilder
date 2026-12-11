@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -54,6 +55,13 @@ final class Sidebar extends Component
         return $this->assessmentsAvailable
             && $user->ai_callout_dismissed_at === null
             && ! $user->aiAssessments()->finished()->exists();
+    }
+
+    /** The first conclusion ends the invitation at once, not on the next page. */
+    #[On('ai-assessment-rewarded')]
+    public function refreshAiCallout(): void
+    {
+        unset($this->showAiCallout);
     }
 
     public function dismissAiCallout(): void

@@ -26,6 +26,9 @@
                         <li class="flex items-center gap-2"><flux:icon.clock variant="mini" class="text-zinc-400" /> Cerca de 2 minutos, uma pergunta por vez</li>
                         <li class="flex items-center gap-2"><flux:icon.cursor-arrow-rays variant="mini" class="text-zinc-400" /> Clique numa opção ou responda com suas palavras</li>
                         <li class="flex items-center gap-2"><flux:icon.check-circle variant="mini" class="text-zinc-400" /> Não há resposta errada</li>
+                        @if (! auth()->user()->aiAssessments()->whereNotNull('level')->exists())
+                            <li class="flex items-center gap-2"><flux:icon.gift variant="mini" class="text-zinc-400" /> {{ Number::format(\App\Models\AiAssessment::REWARD_NAKANOS, locale: 'pt_BR') }} nakanos de presente ao concluir</li>
+                        @endif
                     </ul>
                     <flux:button variant="primary" icon="academic-cap" class="w-full" wire:click="start">Começar a avaliação</flux:button>
                 </div>
@@ -33,7 +36,12 @@
                 <div class="space-y-5" wire:key="assessment-result-{{ $assessment->id }}">
                     <div class="t-enter space-y-2">
                         <flux:text size="sm">Seu nível em IA</flux:text>
-                        <flux:badge size="lg" :color="$assessment->level->color()">{{ $assessment->level->label() }}</flux:badge>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <flux:badge size="lg" :color="$assessment->level->color()">{{ $assessment->level->label() }}</flux:badge>
+                            @if ($assessment->earnedReward())
+                                <flux:badge size="lg" color="amber" icon="gift">+{{ Number::format(\App\Models\AiAssessment::REWARD_NAKANOS, locale: 'pt_BR') }} nakanos</flux:badge>
+                            @endif
+                        </div>
                         <flux:text>{{ $assessment->reason }}</flux:text>
                     </div>
 
