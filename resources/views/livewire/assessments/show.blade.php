@@ -96,7 +96,7 @@
                     @if ($this->question->options)
                         <div class="space-y-2" role="group" aria-label="Opções de resposta">
                             @foreach ($this->question->options as $index => $option)
-                                <flux:button class="w-full justify-start! py-2.5! text-start whitespace-normal h-auto!" wire:click="choose({{ $index }})" wire:key="option-{{ $index }}">{{ $option }}</flux:button>
+                                <flux:button class="h-auto! w-full justify-start! py-2.5! text-start whitespace-normal! wrap-anywhere" wire:click="choose({{ $index }})" wire:key="option-{{ $index }}">{{ $option }}</flux:button>
                             @endforeach
                         </div>
                     @endif
