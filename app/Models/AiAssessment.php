@@ -103,6 +103,22 @@ final class AiAssessment extends Model
     }
 
     /**
+     * The trail: the recommended videos grouped by theme, themes and videos in the order to watch.
+     *
+     * @return array<string, list<RecommendedVideoData>>
+     */
+    public function trail(): array
+    {
+        $trail = [];
+
+        foreach ($this->videos as $video) {
+            $trail[$video->theme][] = $video;
+        }
+
+        return $trail;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

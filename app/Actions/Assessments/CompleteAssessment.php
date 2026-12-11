@@ -20,7 +20,7 @@ final readonly class CompleteAssessment
     public function __construct(private RecordNakanoTransaction $recordNakanos) {}
 
     /**
-     * @param  list<array{id: string, tip: string}>  $recommendations
+     * @param  list<array{id: string, theme: string, tip: string}>  $recommendations
      *
      * @throws UnknownVideo
      */
@@ -30,6 +30,7 @@ final readonly class CompleteAssessment
         $videos = array_map(
             fn (array $recommendation): RecommendedVideoData => new RecommendedVideoData(
                 $found[$recommendation['id']] ?? throw UnknownVideo::withId($recommendation['id']),
+                $recommendation['theme'],
                 $recommendation['tip'],
             ),
             $recommendations,

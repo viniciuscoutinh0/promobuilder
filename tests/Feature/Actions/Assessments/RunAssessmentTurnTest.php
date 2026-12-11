@@ -136,24 +136,42 @@ function youtubeFinds(string ...$ids): void
     ], $ids)])]);
 }
 
-it('recommends videos the search found, with a tip for each', function (): void {
+it('builds the trail from videos the search found, with a theme and a tip for each', function (): void {
     youtubeFinds('v1', 'v2');
     AssessmentAgent::fake([
         new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'prompts para iniciantes']),
-        finishCall(['videos' => [['id' => 'v2', 'tip' => 'Peça um app de cadastro.']]]),
+        finishCall(['videos' => [
+            ['id' => 'v1', 'theme' => 'Fundamentos de IA', 'tip' => 'Crie um projeto.'],
+            ['id' => 'v2', 'theme' => 'Prompting', 'tip' => 'Peça um app de cadastro.'],
+        ]]),
     ]);
     $answer = assessmentTurn();
 
     app(RunAssessmentTurn::class)->handle($answer);
 
-    expect($answer->assessment->refresh()->videos)->toEqual([new RecommendedVideoData(
+    expect($answer->assessment->refresh()->videos[1])->toEqual(new RecommendedVideoData(
         new YoutubeVideoData('v2', 'Vídeo v2', 'Canal', 'https://i.ytimg.com/vi/v2/mqdefault.jpg'),
+        'Prompting',
         'Peça um app de cadastro.',
-    )]);
+    ));
+});
+
+it('refuses a trail shorter than the searches allow and keeps the assessment open', function (): void {
+    youtubeFinds(...array_map(fn (int $n): string => "v{$n}", range(1, 12)));
+    AssessmentAgent::fake([
+        new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'ia']),
+        finishCall(['videos' => [['id' => 'v1', 'theme' => 'Prompting', 'tip' => 'a'], ['id' => 'v2', 'theme' => 'Prompting', 'tip' => 'b']]]),
+        'Vou completar a trilha.',
+    ]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh()->isFinished())->toBeFalse();
 });
 
 it('refuses a video id no search returned and keeps the assessment open', function (): void {
-    AssessmentAgent::fake([finishCall(['videos' => [['id' => 'invented', 'tip' => 'x']]]), 'Vou buscar de novo.']);
+    AssessmentAgent::fake([finishCall(['videos' => [['id' => 'invented', 'theme' => 'Prompting', 'tip' => 'x']]]), 'Vou buscar de novo.']);
     $answer = assessmentTurn();
 
     app(RunAssessmentTurn::class)->handle($answer);
@@ -192,7 +210,7 @@ it('recommends a video given twice only once', function (): void {
     youtubeFinds('v1');
     AssessmentAgent::fake([
         new ToolCall('call_0', SearchYoutube::NAME, ['query' => 'ia']),
-        finishCall(['videos' => [['id' => 'v1', 'tip' => 'a'], ['id' => 'v1', 'tip' => 'b']]]),
+        finishCall(['videos' => [['id' => 'v1', 'theme' => 'Prompting', 'tip' => 'a'], ['id' => 'v1', 'theme' => 'Prompting', 'tip' => 'b']]]),
     ]);
     $answer = assessmentTurn();
 

@@ -26,15 +26,15 @@ it('stores the recommended videos as their search found them, with the tip', fun
     $video = new YoutubeVideoData('abc', 'Prompts', 'Canal', null);
     $assessment = AiAssessment::factory()->create(['found_videos' => ['abc' => $video]]);
 
-    app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'Começando.', 'Apps', [['id' => 'abc', 'tip' => 'Crie um formulário.']]);
+    app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'Começando.', 'Apps', [['id' => 'abc', 'theme' => 'Prompting', 'tip' => 'Crie um formulário.']]);
 
-    expect($assessment->refresh()->videos)->toEqual([new RecommendedVideoData($video, 'Crie um formulário.')]);
+    expect($assessment->refresh()->videos)->toEqual([new RecommendedVideoData($video, 'Prompting', 'Crie um formulário.')]);
 });
 
 it('refuses a video no search of the assessment found', function (): void {
     $assessment = AiAssessment::factory()->create(['found_videos' => []]);
 
-    expect(fn () => app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'x', 'y', [['id' => 'invented', 'tip' => 'z']]))
+    expect(fn () => app(CompleteAssessment::class)->handle($assessment, AiLevel::Beginner, 'x', 'y', [['id' => 'invented', 'theme' => 'Prompting', 'tip' => 'z']]))
         ->toThrow(UnknownVideo::class)
         ->and($assessment->refresh()->isFinished())->toBeFalse();
 });

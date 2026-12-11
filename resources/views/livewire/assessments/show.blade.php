@@ -47,23 +47,48 @@
                     </div>
 
                     @if ($assessment->videos)
-                        <div class="space-y-3">
-                            <flux:heading>Vídeos para você</flux:heading>
-                            @foreach ($assessment->videos as $recommendation)
-                                @php($video = $recommendation->video)
-                                <a wire:key="video-{{ $video->id }}" href="{{ $video->url() }}" target="_blank" rel="noopener noreferrer"
-                                    class="group flex gap-3 rounded-lg border border-zinc-200 p-2 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600">
-                                    @if ($video->thumbnailUrl)
-                                        <img src="{{ $video->thumbnailUrl }}" alt="" loading="lazy" class="aspect-video w-32 shrink-0 rounded object-cover" />
-                                    @endif
-                                    <div class="min-w-0 space-y-1">
-                                        <div class="line-clamp-2 text-sm font-medium text-zinc-800 group-hover:underline dark:text-zinc-100">{{ $video->title }}</div>
-                                        <flux:text size="sm">{{ $video->channel }}</flux:text>
-                                        <flux:text size="sm"><span class="font-medium">No PromoBuilder:</span> {{ $recommendation->tip }}</flux:text>
-                                    </div>
-                                </a>
-                            @endforeach
+                        @php($trail = $assessment->trail())
+                        @php($position = 0)
+                        <div>
+                            <flux:heading>Sua trilha</flux:heading>
+                            <flux:text size="sm" class="mt-1">{{ count($assessment->videos) }} vídeos em {{ count($trail) }} temas, na ordem para assistir.</flux:text>
                         </div>
+                        @foreach ($trail as $theme => $videos)
+                            <section class="space-y-3" wire:key="theme-{{ $loop->index }}">
+                                <div class="flex items-center gap-2">
+                                    <flux:heading size="sm">{{ $theme }}</flux:heading>
+                                    <flux:badge size="sm">{{ count($videos) }}</flux:badge>
+                                </div>
+                                <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+                                    @foreach ($videos as $recommendation)
+                                        @php($video = $recommendation->video)
+                                        @php($position++)
+                                        <a wire:key="video-{{ $video->id }}" href="{{ $video->url() }}" target="_blank" rel="noopener noreferrer"
+                                            class="group flex flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-xs transition-[border-color,box-shadow] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-zinc-700 dark:bg-zinc-900/40 dark:hover:border-zinc-600">
+                                            <div class="relative aspect-video overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                                                @if ($video->thumbnailUrl)
+                                                    <img src="{{ $video->thumbnailUrl }}" alt="" loading="lazy" class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                                                @endif
+                                                <span class="absolute start-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">{{ $position }}</span>
+                                            </div>
+                                            <div class="flex flex-1 flex-col gap-1.5 px-1.5 pt-3 pb-1">
+                                                <div class="line-clamp-2 text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $video->title }}</div>
+                                                <div class="flex min-w-0 items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                                    <flux:icon.play-circle variant="micro" class="shrink-0" />
+                                                    <span class="truncate">{{ $video->channel }}</span>
+                                                </div>
+                                                <p class="line-clamp-3 text-xs text-zinc-600 dark:text-zinc-300"><span class="font-medium">No PromoBuilder:</span> {{ $recommendation->tip }}</p>
+                                                <div class="mt-auto flex justify-end pt-2">
+                                                    <span class="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700 group-hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:group-hover:bg-zinc-700">
+                                                        Assistir <flux:icon.arrow-up-right variant="micro" />
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endforeach
                     @else
                         <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez não houve vídeos para recomendar. Refaça a avaliação mais tarde para recebê-los." />
                     @endif

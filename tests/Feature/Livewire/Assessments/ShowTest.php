@@ -145,15 +145,17 @@ it('shows the result, no options, and starts again', function (): void {
     expect(AiAssessment::query()->where('user_id', $assessment->user_id)->count())->toBe(2);
 });
 
-it('links the recommended videos with their tip', function (): void {
+it('shows the trail grouped by theme, in the order to watch, with a link and a tip per video', function (): void {
+    $video = fn (string $id, string $theme, string $tip): RecommendedVideoData => new RecommendedVideoData(new YoutubeVideoData($id, "Aula {$id}", 'Canal IA', null), $theme, $tip);
     $assessment = AiAssessment::factory()->finished()->create(['videos' => [
-        new RecommendedVideoData(new YoutubeVideoData('abc123', 'Prompts na prática', 'Canal IA', null), 'Peça um formulário.'),
+        $video('a1', 'Fundamentos de IA', 'Crie um projeto.'),
+        $video('p1', 'Prompting', 'Peça um formulário.'),
+        $video('a2', 'Fundamentos de IA', 'Use o Modo Planejar.'),
     ]]);
 
     Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')
-        ->assertSee('https://www.youtube.com/watch?v=abc123')
-        ->assertSee('Prompts na prática')
-        ->assertSee('Peça um formulário.');
+        ->assertSee(['Sua trilha', '3 vídeos em 2 temas', 'https://www.youtube.com/watch?v=p1', 'Peça um formulário.'])
+        ->assertSeeInOrder(['Fundamentos de IA', 'Aula a1', 'Aula a2', 'Prompting', 'Aula p1']);
 });
 
 it('says when a finished assessment has no videos', function (): void {

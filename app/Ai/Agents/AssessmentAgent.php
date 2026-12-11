@@ -25,8 +25,8 @@ use Laravel\Ai\Promptable;
  * Interviews a person to measure their AI level and recommend videos, outside any project: one
  * question with options per turn.
  */
-#[MaxSteps(8)]
-#[Timeout(120)]
+#[MaxSteps(12)]
+#[Timeout(180)]
 final class AssessmentAgent implements Agent, Conversational, HasMiddleware, HasTools
 {
     use Promptable;
