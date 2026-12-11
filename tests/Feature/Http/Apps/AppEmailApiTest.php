@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmailSendStatus;
 use App\Enums\HostKind;
 use App\Jobs\SendAppEmailJob;
 use App\Models\EmailSend;
@@ -137,4 +138,11 @@ it('tells the app where an email it sent stands, and nothing about another proje
     asApp($project)->getJson(apiUrl($project, "/emails/{$other->id}"))
         ->assertNotFound()
         ->assertJsonPath('error.code', 'not_found');
+});
+
+it('shows an email being handed to the provider as still queued', function (): void {
+    $project = projectSendingEmails();
+    $send = EmailSend::factory()->for($project)->create(['status' => EmailSendStatus::Sending]);
+
+    asApp($project)->getJson(apiUrl($project, "/emails/{$send->id}"))->assertOk()->assertJsonPath('status', 'queued');
 });

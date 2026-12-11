@@ -7,6 +7,7 @@ namespace App\Actions\Decks;
 use App\Enums\DeckDeliveryStatus;
 use App\Enums\DeckExportFormat;
 use App\Exceptions\Decks\DeliveryFailed;
+use App\Exceptions\Decks\DeliveryUnfinished;
 use App\Exceptions\Exports\ExportFailed;
 use App\Mail\DeckDelivered;
 use App\Models\DeckDelivery;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Models\Version;
 use App\Queries\Apps\AppAudienceQuery;
 use App\Services\Exports\ExporterClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -30,9 +32,12 @@ final readonly class DeliverDeck
     ) {}
 
     /**
+     * @param  CarbonImmutable|null  $mailUntil  After this, the try stops once it has sent to someone.
+     *
      * @throws DeliveryFailed
+     * @throws DeliveryUnfinished when time ran out with recipients left
      */
-    public function handle(DeckDelivery $delivery): void
+    public function handle(DeckDelivery $delivery, ?CarbonImmutable $mailUntil = null): void
     {
         $schedule = $delivery->schedule;
         $project = $schedule->project;
@@ -61,7 +66,11 @@ final readonly class DeliverDeck
             $files = $this->export($version, $owner, $schedule->formats->all());
             $delivery->update(['version_id' => $version->id]);
 
-            foreach ($pending as $recipient) {
+            foreach ($pending->values() as $index => $recipient) {
+                if ($index > 0 && $mailUntil !== null && now()->greaterThan($mailUntil)) {
+                    throw new DeliveryUnfinished;
+                }
+
                 // One mail each: no recipient sees the others.
                 $this->send($recipient, new DeckDelivered($schedule, $files, now()->toImmutable()));
                 $sent[] = $recipient->id;

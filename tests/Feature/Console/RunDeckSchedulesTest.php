@@ -15,7 +15,7 @@ it('fails the lost delivery first, so its schedule starts the run that is due', 
     Mail::fake();
     $schedule = DeckSchedule::factory()->create();
     $lost = DeckDelivery::factory()->for($schedule, 'schedule')->create();
-    $this->travel(FailLostDeckDeliveries::afterMinutes() + 1)->minutes();
+    $this->travel(FailLostDeckDeliveries::queuedAfterMinutes() + 1)->minutes();
     $schedule->update(['next_run_at' => now()->subMinute()]);
 
     $this->artisan('promobuilder:run-deck-schedules')->assertSuccessful();

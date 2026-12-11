@@ -84,7 +84,7 @@ final class Publish extends Component
         return $this->project->versions()
             ->built()
             ->latest('number')
-            ->limit(50)
+            ->limit(Version::PUBLISHABLE_COUNT)
             ->get(['id', 'number', 'summary', 'source']);
     }
 

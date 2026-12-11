@@ -9,6 +9,7 @@ use App\Exceptions\Publishing\ProductionMigrationFailed;
 use App\Exceptions\Publishing\PublishNeedsConfirmation;
 use App\Models\Project;
 use App\Models\Version;
+use App\Queries\AppData\AppDatabaseSnapshotsQuery;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 
@@ -80,6 +81,19 @@ describe('production database', function (): void {
 
         expect(productionTables($project))->toBe([])
             ->and($project->refresh()->published_version_id)->toBe($dropping->id);
+    });
+
+    it('snapshots production before a confirmed drop, so the data removed can come back', function (): void {
+        $project = Project::factory()->create();
+        app(PublishVersion::class)->handle(Version::factory()->for($project)->create(['number' => 1, 'app_migrations' => [$this->tasks]]), $project->owner);
+        $added = Version::factory()->for($project)->create(['number' => 2, 'app_migrations' => [$this->tasks, ['name' => '002_notes.sql', 'sql' => 'CREATE TABLE notes (id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT) STRICT;']]]);
+        app(PublishVersion::class)->handle($added, $project->owner);
+        expect(app(AppDatabaseSnapshotsQuery::class)->handle($project))->toBe([]);
+        $dropping = Version::factory()->for($project)->create(['number' => 3, 'app_migrations' => [$this->tasks, ['name' => '002_notes.sql', 'sql' => 'CREATE TABLE notes (id INTEGER PRIMARY KEY, owner_id INTEGER, created_at TEXT, updated_at TEXT) STRICT;'], ['name' => '003_drop.sql', 'sql' => 'DROP TABLE tasks;']]]);
+
+        app(PublishVersion::class)->handle($dropping, $project->owner, confirmedDrops: ['DROP TABLE tasks']);
+
+        expect(app(AppDatabaseSnapshotsQuery::class)->handle($project))->toHaveCount(1);
     });
 
     it('keeps the current publication when a migration fails in production', function (): void {

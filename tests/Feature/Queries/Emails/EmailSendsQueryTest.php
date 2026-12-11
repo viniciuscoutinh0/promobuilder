@@ -32,3 +32,12 @@ it('counts the emails a project had accepted today', function (): void {
 
     expect(app(EmailSendsQuery::class)->countToday($project->id))->toBe(1);
 });
+
+it('counts the day in São Paulo, not in UTC', function (): void {
+    $project = Project::factory()->create();
+    $this->travelTo('2026-12-01 23:00:00'); // 20:00 in São Paulo
+    EmailSend::factory()->for($project)->create();
+    $this->travelTo('2026-12-02 01:00:00'); // 22:00 in São Paulo, the same day
+
+    expect(app(EmailSendsQuery::class)->countToday($project->id))->toBe(1);
+});

@@ -13,6 +13,7 @@ use App\Models\EmailSend;
 use App\Models\MailSettings;
 use App\Services\Emails\EmailAttachments;
 use App\Services\Mail\ProviderMailer;
+use RuntimeException;
 
 /**
  * Sends a queued app email, after checking again that it is still allowed: the owner may have
@@ -20,7 +21,7 @@ use App\Services\Mail\ProviderMailer;
  */
 final readonly class DeliverAppEmail
 {
-    public function __construct(private ProviderMailer $mailer, private EmailAttachments $attachments) {}
+    public function __construct(private ProviderMailer $mailer, private EmailAttachments $attachments, private FailAppEmail $fail) {}
 
     /**
      * @throws MailProviderFailed the job retries it
@@ -32,6 +33,13 @@ final readonly class DeliverAppEmail
         // Deleted with its project, or already handled by an earlier run.
         if ($send === null || $send->status->isFinal()) {
             $this->attachments->forget($sendId);
+
+            return;
+        }
+
+        // An earlier run died between handing it to the provider and recording the outcome.
+        if ($send->status === EmailSendStatus::Sending) {
+            $this->fail->handle($sendId, new RuntimeException('The delivery was interrupted; the email may have gone out.'));
 
             return;
         }
@@ -65,7 +73,19 @@ final readonly class DeliverAppEmail
 
         $this->attachments->attachTo($mail, $send->id, $send->attachments ?? []);
 
-        $messageId = $this->mailer->send($provider, $mail);
+        // Claimed before it leaves: a retry after this point never sends it again.
+        if (EmailSend::query()->whereKey($send->id)->where('status', EmailSendStatus::Queued)->update(['status' => EmailSendStatus::Sending]) === 0) {
+            return;
+        }
+
+        try {
+            $messageId = $this->mailer->send($provider, $mail);
+        } catch (MailProviderFailed $exception) {
+            // The provider refused it: nothing went out, so the job may retry.
+            EmailSend::query()->whereKey($send->id)->update(['status' => EmailSendStatus::Queued]);
+
+            throw $exception;
+        }
 
         $send->update(['status' => EmailSendStatus::Sent, 'provider_message_id' => $messageId, 'sent_at' => now(), 'error' => null]);
         $this->attachments->forget($sendId);

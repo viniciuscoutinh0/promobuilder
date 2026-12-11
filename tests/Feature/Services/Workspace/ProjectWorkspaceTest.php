@@ -95,7 +95,23 @@ it('rejects paths outside the project or inside protected folders', function (st
     $workspace->initialize($project);
 
     expect(fn () => $workspace->writeFile($project, $path, 'x'))->toThrow(InvalidWorkspacePath::class);
-})->with(['../outside.txt', 'src/../../outside.txt', '.git/config', 'node_modules/evil.js', 'dist/index.html', '']);
+})->with(['../outside.txt', 'src/../../outside.txt', '.git/config', 'src/x/.git/config', 'src/x/.GIT/HEAD', 'node_modules/evil.js', 'dist/index.html', '']);
+
+it('never runs a command that a nested repository configures', function (): void {
+    $project = Project::factory()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($project);
+    $nested = $workspace->path($project).'/src/x/.git';
+    $marker = $workspace->path($project).'/../pwned-'.$project->public_id;
+    File::ensureDirectoryExists("{$nested}/objects");
+    File::ensureDirectoryExists("{$nested}/refs");
+    File::put("{$nested}/HEAD", str_repeat('a', 40)."\n");
+    File::put("{$nested}/config", "[core]\n\tfsmonitor = \"touch {$marker}\"\n");
+
+    rescue(fn () => $workspace->commit($project, 'nested'), report: false);
+
+    expect(file_exists($marker))->toBeFalse();
+});
 
 it('rejects files above the size limit', function (): void {
     config()->set('promobuilder.max_file_bytes', 10);

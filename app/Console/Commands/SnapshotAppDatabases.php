@@ -21,13 +21,15 @@ final class SnapshotAppDatabases extends Command
 
         foreach (Project::query()->select(['id', 'public_id', 'app_db_max_mb'])->lazyById() as $project) {
             try {
-                $taken += $snapshot->handle($project) === null ? 0 : 1;
+                // Old snapshots go only once today's is taken: a database that keeps failing keeps them.
+                if ($snapshot->handle($project) !== null) {
+                    $taken++;
+                    $prune->handle($project);
+                }
             } catch (\Throwable $exception) {
                 // One broken database must not stop the backups of the others.
                 report($exception);
             }
-
-            $prune->handle($project);
         }
 
         $this->components->info("Took {$taken} snapshots.");

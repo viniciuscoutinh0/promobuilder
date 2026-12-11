@@ -32,7 +32,7 @@ COPY .docker/builder/package.json .docker/builder/package-lock.json ./
 RUN npm ci --no-audit --no-fund --omit=dev
 COPY .docker/builder/visual/ /app/visual/
 COPY .docker/builder/checks/ /app/checks/
-COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs .docker/builder/data-sources.mjs /app/
+COPY .docker/builder/server.mjs .docker/builder/checker.mjs .docker/builder/contract.mjs .docker/builder/contract.json .docker/builder/db-files.mjs .docker/builder/email-files.mjs .docker/builder/data-sources.mjs .docker/builder/css-directives.mjs .docker/builder/build-guard.mjs /app/
 # Where contract.mjs reads it, as in the repository: ../../resources from this folder.
 COPY resources/deck-template/src/deck/contract.json /resources/deck-template/src/deck/contract.json
 USER node

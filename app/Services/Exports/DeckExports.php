@@ -144,7 +144,8 @@ final readonly class DeckExports
         $old = array_values(array_filter($this->disk()->files(self::DIRECTORY), function (string $path): bool {
             $export = $this->find(pathinfo($path, PATHINFO_FILENAME));
 
-            return $export === null || ! $this->kept($export);
+            // A running export's file may be written already: done() records the status after it.
+            return $export === null || ($export->status->isFinal() && ! $this->kept($export));
         }));
 
         $this->disk()->delete($old);

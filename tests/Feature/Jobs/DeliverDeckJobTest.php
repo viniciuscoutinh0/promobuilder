@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Decks\DeliverDeck;
 use App\Actions\Decks\FailDeckDelivery;
 use App\Enums\DeckDeliveryStatus;
+use App\Exceptions\Decks\DeliveryUnfinished;
 use App\Exceptions\Exports\ExportFailed;
 use App\Jobs\DeliverDeckJob;
 use App\Mail\DeckDelivered;
@@ -15,6 +16,7 @@ use App\Models\User;
 use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
     config()->set('services.exporter.url', 'http://exporter.test');
@@ -113,4 +115,16 @@ it('fails a delivery that ran out of time and tells the owner', function (): voi
     expect($delivery->refresh()->status)->toBe(DeckDeliveryStatus::Failed)
         ->and($delivery->failure)->toContain('tempo limite');
     Mail::assertQueued(DeckDeliveryFailed::class);
+});
+
+it('hands the recipients left to a new job when the mailing runs out of time', function (): void {
+    $delivery = deliveryToAna();
+    $this->mock(DeliverDeck::class)->shouldReceive('handle')->andThrow(new DeliveryUnfinished);
+    Queue::fake([DeliverDeckJob::class]);
+
+    runDelivery($delivery, attempt: 2);
+
+    Queue::assertPushed(DeliverDeckJob::class, fn (DeliverDeckJob $job): bool => $job->deliveryId === $delivery->id);
+    expect($delivery->refresh()->status->isFinal())->toBeFalse();
+    Mail::assertNotSent(DeckDeliveryFailed::class);
 });

@@ -26,3 +26,16 @@ it('fails a delivery that waited too long and tells the owner', function (): voi
         ->and($sent->refresh()->status)->toBe(DeckDeliveryStatus::Sent);
     Mail::assertQueued(DeckDeliveryFailed::class, fn (DeckDeliveryFailed $mail): bool => $mail->hasTo($schedule->owner->email) && $mail->delivery->is($lost));
 });
+
+it('gives a delivery still waiting in the queue the time of the runs ahead of it', function (): void {
+    Mail::fake();
+    $waiting = DeckDelivery::factory()->for(DeckSchedule::factory(), 'schedule')->create();
+
+    $this->travel(FailLostDeckDeliveries::afterMinutes() + 1)->minutes();
+    app(FailLostDeckDeliveries::class)->handle();
+    expect($waiting->refresh()->status)->toBe(DeckDeliveryStatus::Pending);
+
+    $this->travel(FailLostDeckDeliveries::queuedAfterMinutes())->minutes();
+    app(FailLostDeckDeliveries::class)->handle();
+    expect($waiting->refresh()->status)->toBe(DeckDeliveryStatus::Failed);
+});

@@ -308,6 +308,8 @@ final readonly class ProjectWorkspace
             '-c', 'user.name='.self::AUTHOR_NAME,
             '-c', 'user.email='.self::AUTHOR_EMAIL,
             '-c', 'safe.directory=*',
+            // Passed on to the git a nested repository spawns: its own config never runs a command.
+            '-c', 'core.fsmonitor=false',
             ...$arguments,
         ];
 
@@ -333,6 +335,8 @@ final readonly class ProjectWorkspace
         $isUnsafe = $normalized === ''
             || in_array('..', $segments, true)
             || in_array('.', $segments, true)
+            // A .git folder anywhere is a repository whose config git would obey.
+            || in_array('.git', array_map(strtolower(...), $segments), true)
             || str_contains($normalized, "\0");
 
         if ($isUnsafe || Str::startsWith($normalized.'/', self::PROTECTED_PREFIXES)) {

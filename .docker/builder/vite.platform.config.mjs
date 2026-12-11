@@ -4,6 +4,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { buildGuard } from "/app/build-guard.mjs";
 import { visualSourcePlugin } from "/app/visual/source-plugin.mjs";
 
 const root = process.env.BUILD_ROOT;
@@ -14,7 +15,7 @@ const kind = process.env.PB_PROJECT_KIND;
 export default defineConfig({
   root,
   base: "/",
-  plugins: [...(visualEdits ? [visualSourcePlugin(root, kind)] : []), react(), tailwindcss()],
+  plugins: [buildGuard([root, path.join(import.meta.dirname, "node_modules")]), ...(visualEdits ? [visualSourcePlugin(root, kind)] : []), react(), tailwindcss()],
   // Decks mark their texts with data-deck-field only in the preview (src/deck/fields.ts).
   define: { "import.meta.env.VITE_PB_VISUAL_EDITS": JSON.stringify(visualEdits ? "1" : "") },
   resolve: {
