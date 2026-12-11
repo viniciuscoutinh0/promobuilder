@@ -10,6 +10,7 @@ import { askChecker, checksFailureKind, checksFailureLog, packForChecks } from "
 import { run } from "./checks/run.mjs";
 import { typecheck } from "./checks/typecheck.mjs";
 import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, DECK, ID_PATTERN, isPlatformPath, KIND_PLATFORM_FILES, MAX_SOURCE_BYTES, PLATFORM_FILES, PROJECT_KINDS, TIMEOUTS, visualRefusal } from "./contract.mjs";
+import { cssRefusal } from "./css-directives.mjs";
 import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles } from "./email-files.mjs";
@@ -168,13 +169,14 @@ async function readAppConfig(directory) {
 }
 
 // Exports a commit into workdir and applies the platform's rules: allowed packages only, no
-// build tool configs, platform files replaced. Returns an error message, or null when ready.
+// build tool configs, stylesheets that load no project code, platform files replaced. Returns
+// {kind, log} of the failure, or null when ready.
 async function prepare(project, sha, kind, workdir) {
   await exportCommit(project, sha, workdir);
 
   const blocked = await disallowedPackages(workdir, kind);
   if (blocked.length > 0) {
-    return `Packages not allowed in this platform: ${blocked.join(", ")}.`;
+    return { kind: "packages", log: `Packages not allowed in this platform: ${blocked.join(", ")}.` };
   }
 
   // Defense in depth: the pinned --config of every tool already ignores these files.
@@ -192,7 +194,8 @@ async function prepare(project, sha, kind, workdir) {
     await cp(source, path.join(workdir, file), { recursive: true });
   }
 
-  return null;
+  const css = await cssRefusal(workdir, allowedPackages[kind]);
+  return css === null ? null : { kind: "code", log: css };
 }
 
 // Type check, tests and lint errors of a prepared workdir, for the build gate.
@@ -222,7 +225,7 @@ async function build({ project, sha, kind, version, checks }) {
   try {
     const refused = await prepare(project, sha, kind, workdir);
     if (refused) {
-      return buildFailure("packages", refused);
+      return buildFailure(refused.kind, refused.log);
     }
 
     const appConfig = await readAppConfig(workdir);
@@ -297,7 +300,7 @@ async function check({ project, sha, kind }) {
   try {
     const refused = await prepare(project, sha, kind, workdir);
     if (refused) {
-      return { ok: false, steps: [{ name: "packages", ok: false, output: refused }] };
+      return { ok: false, steps: [{ name: refused.kind, ok: false, output: refused.log }] };
     }
 
     const { archive, tooLarge } = await packForChecks(workdir);
