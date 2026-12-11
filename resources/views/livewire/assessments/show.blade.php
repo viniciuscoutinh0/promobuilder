@@ -80,7 +80,7 @@
 
     @if ($this->question)
         <div class="space-y-2 pt-4" wire:key="assessment-options-{{ $this->question->id }}">
-            @foreach ($this->question->options as $index => $option)
+            @foreach ($this->question->options ?? [] as $index => $option)
                 <flux:button class="w-full justify-start! text-start whitespace-normal" wire:click="choose({{ $index }})" wire:key="option-{{ $index }}">{{ $option }}</flux:button>
             @endforeach
             <form wire:submit="send">

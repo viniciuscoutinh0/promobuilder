@@ -82,12 +82,14 @@ final readonly class RunAssessmentTurn
             throw new LogicException("Answer [{$answer->id}] does not follow an answer of the person.");
         }
 
-        $history = $earlier
+        // The conversation starts with the person, as some providers require: the kickoff stands in for them.
+        $history = $prompt === null ? [] : [new UserMessage(self::KICKOFF)];
+        $history = [...$history, ...$earlier
             ->map(fn (AiAssessmentMessage $message): UserMessage|AssistantMessage => $message->role === MessageRole::User
                 ? new UserMessage($message->content)
                 : new AssistantMessage($message->content))
             ->values()
-            ->all();
+            ->all()];
 
         $agent = new AssessmentAgent($assessment, $history);
         $response = $agent->stream($prompt->content ?? self::KICKOFF, provider: $agentModel->provider, model: $agentModel->model);

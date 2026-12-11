@@ -167,3 +167,15 @@ it('shows the next question when the agent\'s turn ends', function (): void {
         ->assertSet('liveMessageId', null)
         ->assertSee(['Para que você usa IA?', 'Planilhas']);
 });
+
+it('lets the person answer an agent turn that came without options', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $turn = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->question('Me conte mais.', [])->create(['options' => null]);
+
+    Livewire::actingAs($turn->assessment->user)->test(Show::class)
+        ->assertSee('Outra resposta…')
+        ->set('prompt', 'Uso para e-mails.')
+        ->call('send');
+
+    Queue::assertPushed(RunAssessmentTurnJob::class);
+});

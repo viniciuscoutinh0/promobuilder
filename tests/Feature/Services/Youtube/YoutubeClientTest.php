@@ -66,3 +66,22 @@ it('keeps the key out of the failure message', function (): void {
 
     $this->fail('YoutubeUnavailable was not thrown.');
 });
+
+it('answers a repeated search from the cache, spending no quota', function (): void {
+    Http::fake(['www.googleapis.com/*' => Http::response(['items' => [['id' => ['videoId' => 'abc'], 'snippet' => ['title' => 'IA', 'channelTitle' => 'Canal']]]])]);
+
+    app(YoutubeClient::class)->search('Prompts');
+    $videos = app(YoutubeClient::class)->search('prompts');
+
+    expect($videos[0]->id)->toBe('abc');
+    Http::assertSentCount(1);
+});
+
+it('does not cache a failed search', function (): void {
+    Http::fakeSequence('www.googleapis.com/*')
+        ->push(['error' => ['message' => 'quotaExceeded']], 403)
+        ->push(['items' => [['id' => ['videoId' => 'abc'], 'snippet' => []]]]);
+
+    expect(fn () => app(YoutubeClient::class)->search('ia'))->toThrow(YoutubeUnavailable::class)
+        ->and(app(YoutubeClient::class)->search('ia'))->toHaveCount(1);
+});

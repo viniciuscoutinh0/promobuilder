@@ -19,6 +19,10 @@ use App\Models\AiSettings;
 use App\Models\NakanoTransaction;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Laravel\Ai\Messages\AssistantMessage;
+use Laravel\Ai\Messages\Message;
+use Laravel\Ai\Messages\UserMessage;
+use Laravel\Ai\Prompts\AgentPrompt;
 use Laravel\Ai\Responses\Data\ToolCall;
 
 usesConfiguredAi();
@@ -223,4 +227,17 @@ it('refuses a question with too few options and keeps no options', function (): 
     app(RunAssessmentTurn::class)->handle($turn);
 
     expect($turn->refresh()->options)->toBeNull();
+});
+
+it('starts the history with the person, before the agent\'s first question', function (): void {
+    AssessmentAgent::fake(['Legal.']);
+    $assessment = AiAssessment::factory()->create();
+    AiAssessmentMessage::factory()->for($assessment, 'assessment')->question()->create();
+    AiAssessmentMessage::factory()->for($assessment, 'assessment')->create(['content' => 'Às vezes']);
+    $turn = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
+
+    app(RunAssessmentTurn::class)->handle($turn);
+
+    AssessmentAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Às vezes'
+        && array_map(fn (Message $message): string => $message::class, iterator_to_array($prompt->agent->messages())) === [UserMessage::class, AssistantMessage::class]);
 });

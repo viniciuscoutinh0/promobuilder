@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Actions\Assessments\RunAssessmentTurn;
 use App\Enums\MessageStatus;
+use App\Events\AssessmentUpdated;
 use App\Models\AiAssessmentMessage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -43,9 +44,11 @@ final class RunAssessmentTurnJob implements ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        AiAssessmentMessage::query()
-            ->whereKey($this->answerId)
-            ->whereIn('status', MessageStatus::activeValues())
-            ->update(['status' => MessageStatus::Failed->value]);
+        $answer = AiAssessmentMessage::query()->with('assessment')->find($this->answerId);
+
+        if ($answer !== null && ! $answer->status->isFinal()) {
+            $answer->update(['status' => MessageStatus::Failed]);
+            AssessmentUpdated::send($answer->assessment, $answer);
+        }
     }
 }

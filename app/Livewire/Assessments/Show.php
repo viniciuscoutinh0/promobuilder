@@ -72,7 +72,8 @@ final class Show extends Component
     }
 
     /**
-     * The agent's question waiting for an answer: the last message of an open assessment.
+     * The agent's turn waiting for an answer: the last message of an open assessment. Its options,
+     * if any, can be clicked; the person can always write their own answer.
      */
     #[Computed]
     public function question(): ?AiAssessmentMessage
@@ -81,8 +82,7 @@ final class Show extends Component
 
         return $this->assessment?->isFinished() === false
             && $last?->role === MessageRole::Assistant
-            && $last->status === MessageStatus::Completed
-            && $last->options !== null ? $last : null;
+            && $last->status === MessageStatus::Completed ? $last : null;
     }
 
     public function start(): void

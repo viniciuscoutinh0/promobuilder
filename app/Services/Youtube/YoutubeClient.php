@@ -7,6 +7,7 @@ namespace App\Services\Youtube;
 use App\Data\Youtube\YoutubeVideoData;
 use App\Exceptions\Youtube\YoutubeUnavailable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -24,6 +25,22 @@ final readonly class YoutubeClient
      * @throws YoutubeUnavailable
      */
     public function search(string $query): array
+    {
+        // Agents repeat the same searches; a repeat within the week spends no quota.
+        $found = Cache::remember('youtube-search:'.md5(mb_strtolower($query)), now()->addDays(7), fn (): array => array_map(
+            fn (YoutubeVideoData $video): array => $video->toArray(),
+            $this->fetch($query),
+        ));
+
+        return array_map(YoutubeVideoData::fromArray(...), $found);
+    }
+
+    /**
+     * @return list<YoutubeVideoData>
+     *
+     * @throws YoutubeUnavailable
+     */
+    private function fetch(string $query): array
     {
         try {
             $response = Http::baseUrl((string) config('services.youtube.base_url'))

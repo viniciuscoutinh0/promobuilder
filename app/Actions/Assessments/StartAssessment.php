@@ -18,13 +18,15 @@ final readonly class StartAssessment
 
     public function handle(User $user): AiAssessment
     {
-        $latest = $user->latestAiAssessment()->first();
-
-        if ($latest !== null && ! $latest->isFinished()) {
-            return $latest;
-        }
-
         return DB::transaction(function () use ($user): AiAssessment {
+            // Two tabs starting at once must not both open an assessment.
+            User::query()->lockForUpdate()->findOrFail($user->id);
+            $latest = $user->latestAiAssessment()->first();
+
+            if ($latest !== null && ! $latest->isFinished()) {
+                return $latest;
+            }
+
             $assessment = $user->aiAssessments()->create();
             $this->queueTurn->handle($assessment);
 
