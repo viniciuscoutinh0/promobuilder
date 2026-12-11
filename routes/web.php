@@ -9,6 +9,7 @@ use App\Http\Controllers\Projects\AppDataDownloadController;
 use App\Http\Controllers\Projects\HomeController;
 use App\Http\Controllers\Projects\ProjectFileDownloadController;
 use App\Http\Controllers\Publishing\OpenAppController;
+use App\Livewire\Admin\Assessments as AdminAssessments;
 use App\Livewire\Admin\Chats\Index as AdminChatsIndex;
 use App\Livewire\Admin\Chats\Show as AdminChatsShow;
 use App\Livewire\Admin\Connections as AdminConnections;
@@ -64,6 +65,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::livewire('/users', AdminUsersIndex::class)->name('users.index');
         Route::livewire('/groups', AdminGroups::class)->name('groups');
+        Route::livewire('/assessments', AdminAssessments::class)->name('assessments');
         Route::livewire('/connections', AdminConnections::class)->name('connections');
         Route::livewire('/datasets', AdminDatasets::class)->name('datasets');
         Route::livewire('/queries', AdminNamedQueries::class)->name('queries');

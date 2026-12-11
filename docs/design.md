@@ -286,6 +286,15 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - Layouts novos: `cards` (2 a 4 cards numerados, com destaque opcional), `steps` (2 a 4 números com "›" entre eles, o último em destaque), `stats` (um número grande e 1 a 4 menores) e `tags` (1 a 3 grupos com até 24 etiquetas). Campos novos: `eyebrow`, `highlight`, `note` nos indicadores, `tag` na seção e `footer` no deck.
   - O exportador lê as cores de um slide de cada fundo, desenha o selo, as formas e o rodapé em cada slide do `.pptx` e busca os dois logos pelo caminho do `contract.json`.
 
+### Avaliação de IA (fatia 19, ADR 0019)
+
+- "Aprender IA" (`/aprender-ia`) é um chat fora do editor e serve de onboarding. A pessoa conversa com o agente de avaliação, que conclui o nível (Iniciante, Intermediário ou Avançado) e recomenda de 3 a 5 vídeos do YouTube, cada um com uma dica do que tentar no PromoBuilder.
+- O agente roda no papel `onboarding`, que sem modelo próprio usa o do agente de código. O prompt leva o nome, o departamento e o cargo do Entra. A avaliação não gasta nakanos.
+- A resposta chega por streaming no canal privado `ai-assessments.{userId}`, sem botão de parar. O job `RunAssessmentTurnJob` não é refeito: a pessoa manda a mensagem de novo.
+- `finish_assessment` encerra o turno. Na 10ª mensagem da pessoa a avaliação termina, com ou sem conclusão. Depois o chat trava e mostra o resultado; "Refazer" abre uma avaliação nova e guarda as antigas.
+- A sidebar mostra "Aprender IA" a todos e um convite a quem nunca concluiu uma avaliação, até concluir ou fechar (`users.ai_callout_dismissed_at`). Sem `YOUTUBE_API_KEY` ou sem modelo, tudo isso some.
+- O admin vê em "Níveis em IA" o resultado mais recente de cada pessoa, com filtro por nível.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.

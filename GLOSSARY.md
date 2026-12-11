@@ -47,3 +47,6 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Exportação**: arquivo `.pptx` ou PDF gerado a partir de um deck publicado, com os dados congelados no momento em que é gerado (ADR 0016).
 - **Agendamento**: configuração de um deck para ser exportado e mandado por e-mail numa frequência fixa a destinatários que já têm acesso a ele (ADR 0017). _Evitar_: envio agendado.
 - **Entrega**: cada execução de um agendamento, com status, tentativas e os arquivos mandados. Não confundir com **Envio**, o e-mail que um app manda pelo gateway.
+- **Avaliação de IA**: conversa da pessoa com o agente de avaliação em "Aprender IA", fora de qualquer projeto, que termina com o nível dela e vídeos recomendados (ADR 0019). Não gasta nakanos. Cada nova avaliação guarda as antigas; vale a mais recente.
+- **Nível de IA**: conclusão de uma avaliação: Iniciante, Intermediário ou Avançado. Uma avaliação que chega à 10ª mensagem sem conclusão termina sem nível.
+- **Recomendação de vídeo**: vídeo do YouTube que uma busca da própria avaliação encontrou, guardado como estava na busca (id, título, canal, miniatura), com uma dica do que tentar depois no PromoBuilder.

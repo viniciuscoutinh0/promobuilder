@@ -90,6 +90,7 @@ final class Sidebar extends Component
             ['heading' => 'Pessoas', 'icon' => 'users', 'items' => [
                 $item('Usuários', 'admin.users.index', 'admin.users.*'),
                 $item('Grupos', 'admin.groups'),
+                $item('Níveis em IA', 'admin.assessments'),
             ]],
             ['heading' => 'Dados', 'icon' => 'circle-stack', 'items' => [
                 $item('Conexões', 'admin.connections'),
