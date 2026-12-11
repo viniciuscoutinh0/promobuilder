@@ -22,15 +22,13 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
-use Livewire\Attributes\Title;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * The person's AI assessment: the agent interviews them, one question with options at a time, then
- * shows their level and videos.
+ * The person's AI assessment, in a flyout of every page: the agent interviews them, one question with
+ * options at a time, then shows their level and videos.
  */
-#[Title('Aprender IA')]
 final class Show extends Component
 {
     /** The channel of AssessmentUpdated is the person's own. */
@@ -46,14 +44,30 @@ final class Show extends Component
 
     public string $liveContent = '';
 
+    /** Nothing is read until the person opens the flyout. */
+    public bool $open = false;
+
     /** Read by the thinking indicator (x-chat.thinking); the assessment has no activity line of its own. */
     public ?string $liveActivity = null;
 
     public function mount(): void
     {
+        $this->userId = (int) Auth::id();
+    }
+
+    #[On('open-ai-assessment')]
+    public function openFlyout(): void
+    {
         abort_unless(app(AssessmentsAvailableQuery::class)->handle(), 404);
 
-        $this->userId = (int) Auth::id();
+        $this->open = true;
+        $this->watch($this->assessment?->messages()->latest('id')->first());
+        Flux::modal('ai-assessment')->show();
+    }
+
+    public function close(): void
+    {
+        $this->open = false;
     }
 
     /**
@@ -90,6 +104,8 @@ final class Show extends Component
 
     public function start(): void
     {
+        abort_unless($this->open, 404);
+
         $this->watch(app(StartAssessment::class)->handle(Auth::user())->messages()->latest('id')->first());
     }
 
@@ -134,11 +150,17 @@ final class Show extends Component
 
     public function render(): View
     {
-        $last = $this->messages->last();
+        if (! $this->open) {
+            return view('livewire.assessments.show', ['turn' => null, 'step' => 0, 'retryable' => false]);
+        }
+
+        $turn = $this->messages->last(fn (AiAssessmentMessage $message): bool => $message->role === MessageRole::Assistant);
 
         return view('livewire.assessments.show', [
-            'running' => $this->messages->first(fn (AiAssessmentMessage $message): bool => $message->isAnswering()),
-            'retryable' => $this->assessment?->isFinished() === false && $last?->role === MessageRole::Assistant && $last->isLost(),
+            'turn' => $turn,
+            // The question on screen: one more than the answers given.
+            'step' => min($this->messages->where('role', MessageRole::User)->count() + 1, AiAssessment::MAX_USER_MESSAGES),
+            'retryable' => $this->assessment?->isFinished() === false && $turn === $this->messages->last() && $turn?->isLost() === true,
         ]);
     }
 

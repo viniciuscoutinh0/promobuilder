@@ -24,26 +24,29 @@ function openQuestion(): AiAssessmentMessage
         ->create();
 }
 
-it('sends guests to the login', function (): void {
-    $this->get(route('assessments.show'))->assertRedirect(route('login'));
+it('reads nothing until the person opens the flyout', function (): void {
+    openQuestion();
+
+    Livewire::actingAs(AiAssessment::query()->sole()->user)->test(Show::class)
+        ->assertDontSee('Com que frequência você usa IA?');
 });
 
-it('is hidden without the YouTube key', function (): void {
+it('does not open without the YouTube key', function (): void {
     config()->set('services.youtube.key', null);
 
-    $this->actingAs(User::factory()->create())->get(route('assessments.show'))->assertNotFound();
+    Livewire::actingAs(User::factory()->create())->test(Show::class)->call('openFlyout')->assertNotFound();
 });
 
-it('starts the interview from the button, without starting it on opening the page', function (): void {
+it('starts the interview from the button, without starting it on opening the flyout', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get(route('assessments.show'))->assertOk()->assertSee('Começar a avaliação');
+    $component = Livewire::actingAs($user)->test(Show::class)
+        ->call('openFlyout')
+        ->assertSee('Começar a avaliação');
     expect(AiAssessment::query()->count())->toBe(0);
 
-    Livewire::actingAs($user)->test(Show::class)
-        ->call('start')
-        ->assertSee('Preparando a pergunta…');
+    $component->call('start')->assertSee(['Preparando a pergunta…', 'Pergunta 1 de até 10']);
 
     Queue::assertPushed(RunAssessmentTurnJob::class);
 });
@@ -52,7 +55,7 @@ it('shows the question with its options and answers with the one clicked', funct
     Queue::fake([RunAssessmentTurnJob::class]);
     $question = openQuestion();
 
-    Livewire::actingAs($question->assessment->user)->test(Show::class)
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('openFlyout')
         ->assertSee(['Com que frequência você usa IA?', 'Nunca', 'Às vezes', 'Todo dia'])
         ->call('choose', 1)
         ->assertSee('Preparando a pergunta…')
@@ -66,7 +69,7 @@ it('ignores an option the question does not have', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $question = openQuestion();
 
-    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('choose', 9);
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('openFlyout')->call('choose', 9);
 
     Queue::assertNothingPushed();
 });
@@ -75,7 +78,7 @@ it('answers in the person\'s own words', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $question = openQuestion();
 
-    Livewire::actingAs($question->assessment->user)->test(Show::class)
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('openFlyout')
         ->set('prompt', 'Uso só no celular.')
         ->call('send')
         ->assertHasNoErrors()
@@ -87,7 +90,7 @@ it('answers in the person\'s own words', function (): void {
 it('requires an answer in the person\'s own words', function (): void {
     $question = openQuestion();
 
-    Livewire::actingAs($question->assessment->user)->test(Show::class)
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('openFlyout')
         ->set('prompt', '')
         ->call('send')
         ->assertHasErrors(['prompt' => 'required']);
@@ -98,7 +101,7 @@ it('tells the person when the answer is refused and keeps it', function (): void
     $question = openQuestion();
     $question->assessment->update(['finished_at' => now()]);
 
-    Livewire::actingAs($question->assessment->user)->test(Show::class)
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('openFlyout')
         ->set('prompt', 'Oi')
         ->call('send')
         ->assertDispatched('toast-show')
@@ -111,7 +114,7 @@ it('offers to run a failed turn again', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $failed = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->pending()->create(['status' => MessageStatus::Failed]);
 
-    Livewire::actingAs($failed->assessment->user)->test(Show::class)
+    Livewire::actingAs($failed->assessment->user)->test(Show::class)->call('openFlyout')
         ->assertSee('Tentar de novo')
         ->call('retry')
         ->assertSee('Preparando a pergunta…');
@@ -122,7 +125,7 @@ it('offers to run a failed turn again', function (): void {
 it('shows only the person\'s own assessment', function (): void {
     openQuestion();
 
-    Livewire::actingAs(User::factory()->create())->test(Show::class)
+    Livewire::actingAs(User::factory()->create())->test(Show::class)->call('openFlyout')
         ->assertDontSee('Com que frequência você usa IA?')
         ->call('choose', 0);
 
@@ -133,9 +136,9 @@ it('shows the result, no options, and starts again', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $assessment = AiAssessment::factory()->finished(AiLevel::Advanced)->create();
 
-    Livewire::actingAs($assessment->user)->test(Show::class)
+    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')
         ->assertSee('Avançado')
-        ->assertDontSee('Outra resposta…')
+        ->assertDontSee('Ou responda com suas palavras…')
         ->call('start');
 
     expect(AiAssessment::query()->where('user_id', $assessment->user_id)->count())->toBe(2);
@@ -146,7 +149,7 @@ it('links the recommended videos with their tip', function (): void {
         new RecommendedVideoData(new YoutubeVideoData('abc123', 'Prompts na prática', 'Canal IA', null), 'Peça um formulário.'),
     ]]);
 
-    Livewire::actingAs($assessment->user)->test(Show::class)
+    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')
         ->assertSee('https://www.youtube.com/watch?v=abc123')
         ->assertSee('Prompts na prática')
         ->assertSee('Peça um formulário.');
@@ -155,12 +158,12 @@ it('links the recommended videos with their tip', function (): void {
 it('says when a finished assessment has no videos', function (): void {
     $assessment = AiAssessment::factory()->finished()->create();
 
-    Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Desta vez não houve vídeos para recomendar.');
+    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')->assertSee('Desta vez não houve vídeos para recomendar.');
 });
 
 it('shows the next question when the agent\'s turn ends', function (): void {
     $turn = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->pending()->create();
-    $component = Livewire::actingAs($turn->assessment->user)->test(Show::class)->assertSee('Preparando a pergunta…');
+    $component = Livewire::actingAs($turn->assessment->user)->test(Show::class)->call('openFlyout')->assertSee('Preparando a pergunta…');
     $turn->update(['status' => MessageStatus::Completed, 'content' => 'Para que você usa IA?', 'options' => ['Textos', 'Planilhas', 'Código']]);
 
     $component->call('onAssessmentUpdated', ['message_id' => $turn->id, 'status' => MessageStatus::Completed->value, 'content' => 'Para que você usa IA?'])
@@ -172,8 +175,9 @@ it('lets the person answer an agent turn that came without options', function ()
     Queue::fake([RunAssessmentTurnJob::class]);
     $turn = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->question('Me conte mais.', [])->create(['options' => null]);
 
-    Livewire::actingAs($turn->assessment->user)->test(Show::class)
-        ->assertSee('Outra resposta…')
+    Livewire::actingAs($turn->assessment->user)->test(Show::class)->call('openFlyout')
+        ->assertSee('Sua resposta…')
+        ->assertDontSee('Opções de resposta')
         ->set('prompt', 'Uso para e-mails.')
         ->call('send');
 

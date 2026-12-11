@@ -76,7 +76,7 @@ describe('the AI assessment', function (): void {
 
     it('links Aprender IA and invites people who never finished an assessment', function (): void {
         Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
-            ->assertSeeHtml(route('assessments.show'))
+            ->assertSee('Aprender IA')
             ->assertSee('Descubra o seu nível em IA');
     });
 
@@ -84,7 +84,7 @@ describe('the AI assessment', function (): void {
         $assessment = AiAssessment::factory()->finished()->create();
 
         Livewire::actingAs($assessment->user)->test(Sidebar::class)
-            ->assertSeeHtml(route('assessments.show'))
+            ->assertSee('Aprender IA')
             ->assertDontSee('Descubra o seu nível em IA');
     });
 
@@ -102,7 +102,7 @@ describe('the AI assessment', function (): void {
         config()->set('services.youtube.key', null);
 
         Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
-            ->assertDontSeeHtml(route('assessments.show'))
+            ->assertDontSee('Aprender IA')
             ->assertDontSee('Descubra o seu nível em IA');
     });
 });

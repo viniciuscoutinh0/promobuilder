@@ -28,9 +28,7 @@
                 Projetos
             </flux:sidebar.item>
             @if ($this->assessmentsAvailable)
-                <flux:sidebar.item icon:variant="mini" icon="academic-cap" :href="route('assessments.show')" :current="request()->routeIs('assessments.show')" wire:navigate>
-                    Aprender IA
-                </flux:sidebar.item>
+                <flux:sidebar.item icon:variant="mini" icon="academic-cap" as="button" x-on:click="$dispatch('open-ai-assessment')">Aprender IA</flux:sidebar.item>
             @endif
         </flux:sidebar.nav>
 
@@ -60,13 +58,17 @@
 
         <flux:sidebar.spacer />
 
-        @if ($this->showAiCallout && ! request()->routeIs('assessments.show'))
+        @if ($this->showAiCallout)
             <div class="relative mx-1 rounded-lg border border-zinc-200 bg-white p-3 in-data-flux-sidebar-collapsed-desktop:hidden dark:border-zinc-700 dark:bg-zinc-800">
                 <flux:button size="xs" variant="subtle" icon="x-mark" class="absolute! end-1 top-1" wire:click="dismissAiCallout" aria-label="Fechar convite" />
                 <div class="pe-5 text-sm font-medium text-zinc-800 dark:text-zinc-100">Descubra o seu nível em IA</div>
                 <flux:text size="sm" class="mt-1">Uma conversa rápida e vídeos para começar no PromoBuilder.</flux:text>
-                <flux:button size="sm" class="mt-2" icon="academic-cap" :href="route('assessments.show')" wire:navigate>Começar</flux:button>
+                <flux:button size="sm" class="mt-2" icon="academic-cap" x-on:click="$dispatch('open-ai-assessment')">Começar</flux:button>
             </div>
+        @endif
+
+        @if ($this->assessmentsAvailable)
+            <livewire:assessments.show />
         @endif
 
         <flux:sidebar.nav>
