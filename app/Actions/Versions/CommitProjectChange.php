@@ -48,6 +48,8 @@ final readonly class CommitProjectChange
     ): ?Version {
         return DB::transaction(function () use ($project, $user, $source, $commitMessage, $summary, $change, $recordUnchanged, $messageId): ?Version {
             $this->ensureIdle->handle($project);
+            // Never commit bytes nobody committed, such as a stopped run's half edits.
+            $this->workspace->discardChanges($project);
 
             try {
                 $change();
