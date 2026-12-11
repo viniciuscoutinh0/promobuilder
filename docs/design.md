@@ -37,7 +37,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ### Código, build e preview
 
 - **Armazenamento:** um repositório Git por projeto, em volume. Cada mudança (IA, editor, Visual Edits) vira um commit. O banco guarda o SHA de cada versão.
-- **Build:** container `builder_builder` roda `tsc --noEmit` (com o `tsconfig.app.json` do projeto) e `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
+- **Build:** container `builder_builder` manda o `tsc --noEmit` (com o `tsconfig.app.json` do projeto) para o checker e roda o `vite build` a cada versão, com cache compartilhado de `node_modules`. Isolamento:
   - sem secrets da plataforma e sem acesso ao banco;
   - rede só para o registry npm, ou sem rede, usando o cache;
   - limites de recursos (ex.: 2 CPU, 2 GB, 120 s);
@@ -74,7 +74,7 @@ Objetivo: o agente gera código consistente com o design system da Promofarma, t
 Estado de partida: o builder roda só `vite build`, então erro de tipo não falha o build. O agente não executa nada (só as 4 tools de arquivo). As regras do agente estão todas no Blade `resources/views/ai/code-agent.blade.php`. O template não tem runner de testes. Não existe medição de qualidade.
 
 - **8a. Gate `tsc`:**
-  - O builder roda `tsc --noEmit` antes do `vite build`. Erro de tipo é falha de build e dispara o auto-fix existente.
+  - O `tsc --noEmit` roda no checker antes do `vite build`, nunca no builder: lá ele seguiria imports para os workspaces de outros projetos e mostraria o que leu nos erros de tipo. Erro de tipo é falha de build e dispara o auto-fix existente.
   - `strict: true` só no template, para projetos novos. Projetos existentes passam pelo gate sem `strict`.
 - **8b. Evals:**
   - Comando `php artisan promobuilder:eval`, com casos em `tests/evals/*.yaml`. Cada caso parte de um template limpo e roda o agente real (LLM pago).
@@ -107,7 +107,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
 - **8e. TDD:**
   - Template ganha `vitest`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` e `jsdom`. Testes em `src/**/*.test.ts(x)`. Config do vitest fixa da plataforma (`vitest.platform.config.mjs`), bloqueada para o usuário.
   - Fake do SDK: `src/lib/promobuilder-fake.ts` (arquivo da plataforma, protegido e substituído no build, como o SDK). `installFakePb()` troca o `fetch` por uma API em memória, então os testes usam o SDK real.
-  - **Container checker** (`builder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Os processos dos testes são mortos com o grupo inteiro ao fim de cada check.
+  - **Container checker** (`builder_checker`, ADR 0002): os testes executam código do app, então não rodam no builder, que enxerga os workspaces e os builds de todos os projetos. O builder exporta o commit e manda um tar para o checker, que roda `tsc`, `vitest` e `oxlint` (só erros) e devolve cada etapa. O checker não tem volumes, tem raiz read-only, tmpfs, limites de CPU, memória e processos, e só a rede interna `checks`, compartilhada com o builder. Nunca a rede `builder`, onde o php-fpm é alcançável. Um projeto por vez. Ao fim de cada check, o checker mata todos os outros processos do seu usuário (um filho `detached` sai do grupo do teste) e esvazia o `/tmp`; roda sob um init (`init: true`) que sobrevive a isso.
   - O builder exige `BUILDER_TOKEN` em toda chamada, para que código de teste não dispare builds de outros projetos.
   - Tool `run_checks`: grava o estado atual como commit fora de qualquer branch (índice temporário e `commit-tree`) e chama `/check` no builder. Saída das etapas que falharam, truncada em 4000 caracteres. O vitest roda com o reporter `dot` (desde 2026-12-01): a saída traz só as falhas e o resumo, sem uma linha por teste aprovado. Check típico: ~3 s. `MaxSteps` subiu de 40 para 60.
   - Teste primeiro para lógica, dados, hooks, schemas e regras de negócio. Mudança só visual ou de texto não exige teste. A regra vive na skill `testing`, sem enforcement mecânico.
@@ -119,7 +119,7 @@ Estado de partida: o builder roda só `vite build`, então erro de tipo não fal
   - O "Corrigir" de erro do preview grava a mensagem com `kind = runtime_fix` e a tentativa. Duas seguidas sem outro pedido no meio bloqueiam a terceira, com aviso para descrever o problema no chat.
   - Erros pegos por error boundary chegam ao repórter porque o React 19 os loga com `console.error(error)`: o repórter intercepta `console.error` com um `Error`. Um `console.error(err)` do próprio app também aparece no aviso, que tem "Ignorar".
   - Evals ganham `test_tampering`: arquivo de teste apagado, `.skip`/`.only`/`.todo`/`xit` adicionados e `expect(` removidos, por versão do agente comparada à anterior (`TestTamperingQuery`).
-- **Projetos existentes:** recebem só o gate `tsc`, sem `strict`. Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
+- **Projetos existentes:** recebem só o gate `tsc`, sem `strict`, também no checker (`/check?only=typecheck`). Os gates de `vitest` e `oxlint` valem só para projetos criados no template novo, marcados por versão do template no projeto. Arquivos dos projetos existentes não são sobrescritos. O `vitest` fica disponível neles porque o builder usa o `node_modules` do template. Erro de tipo latente num projeto existente falha o próximo build e entra no auto-fix.
 
 ### Entrevista e spec (fatia 9)
 
