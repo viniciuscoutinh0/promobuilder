@@ -24,6 +24,11 @@ const GAP = 28;
 
 const FONT = "Geist";
 
+// The deck's own code can rewrite what the page hands over: whatever is out of the contract's
+// limits is refused before it is drawn, never allocated (a perRow of 1e8 filled the heap).
+const { limits } = contract;
+const MAX_COLUMNS = Math.max(limits.kpis, limits.cards, limits.steps, limits.stats, limits.tagGroups);
+
 const CHART_COLORS = Array.from({ length: contract.limits.chartColors }, (_, index) => `chart-${index + 1}`);
 
 /** The CSS variables of each background (src/deck/tones.css) the slides are drawn with, read from the page (render.mjs). */
@@ -73,6 +78,9 @@ export async function buildPptx(deck, palettes, pictures = {}) {
   pptx.company = "Promofarma";
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
 
+  if (!Array.isArray(deck.slides) || deck.slides.length > limits.slides) {
+    throw unsupported(`the deck has ${deck.slides?.length} slides; the limit is ${limits.slides}`);
+  }
   const count = deck.slides.length;
 
   deck.slides.forEach((data, index) => {
@@ -207,6 +215,7 @@ function side({ slide, palette }, data, box, current = false) {
 const roomBelow = (data) => (data.highlight ? 48 + GAP : 0) + (data.caption ? 24 + 20 : 0);
 
 function columns(n, gap = 16, x = PAD_X, width = CONTENT_W) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_COLUMNS) throw unsupported(`${n} columns in a row; the limit is ${MAX_COLUMNS}`);
   const w = (width - gap * (n - 1)) / n;
   return Array.from({ length: n }, (_, i) => ({ x: x + i * (w + gap), w }));
 }
