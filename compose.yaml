@@ -83,6 +83,9 @@ services:
   builder_checker:
     image: ${BUILDER_IMAGE:-lovable-builder_builder}
     command: ["node", "/app/checker.mjs"]
+    # checker.mjs kills every other process after each check; PID 1 must be an init that survives
+    # that and reaps the killed processes.
+    init: true
     restart: unless-stopped
     depends_on:
       - builder_builder

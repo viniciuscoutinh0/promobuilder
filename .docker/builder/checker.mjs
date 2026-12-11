@@ -3,7 +3,7 @@
 // secrets, only the internal network, read-only root file system. The builder sends the
 // project's files as a tar in POST /check; nothing outlives the request.
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,6 +16,20 @@ const CHECK_TIMEOUT_MS = TIMEOUTS.checkerMs;
 
 // One project at a time: tests are CPU-heavy and share the container.
 let busy = false;
+
+// A test can start a process outside its process group (detached), which then outlives the check
+// and reads or changes the next projects in /tmp. Between checks nothing but this server should
+// run: kill(-1) signals every process of this user except this one and PID 1 (tini, init: true in
+// compose.yaml), then /tmp is emptied, so whatever a test left there goes too.
+async function sweep() {
+  try {
+    process.kill(-1, "SIGKILL");
+  } catch {
+    // Nothing else running.
+  }
+  const entries = await readdir(tmpdir()).catch(() => []);
+  await Promise.all(entries.map((entry) => rm(path.join(tmpdir(), entry), { recursive: true, force: true })));
+}
 
 function respond(response, status, body) {
   response.writeHead(status, { "content-type": "application/json" });
@@ -68,7 +82,7 @@ createServer(async (request, response) => {
   } catch (error) {
     respond(response, 500, { ok: false, error: String(error?.message ?? error) });
   } finally {
-    await rm(workdir, { recursive: true, force: true });
+    await sweep();
     busy = false;
   }
 }).listen(PORT, () => {
