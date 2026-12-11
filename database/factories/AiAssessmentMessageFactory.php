@@ -25,7 +25,22 @@ final class AiAssessmentMessageFactory extends Factory
             'role' => MessageRole::User,
             'status' => MessageStatus::Completed,
             'content' => fake()->sentence(),
+            'options' => null,
         ];
+    }
+
+    /**
+     * An agent question with options to click.
+     *
+     * @param  list<string>  $options
+     */
+    public function question(string $question = 'Com que frequência você usa IA?', array $options = ['Nunca', 'Às vezes', 'Todo dia']): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => MessageRole::Assistant,
+            'content' => $question,
+            'options' => $options,
+        ]);
     }
 
     public function pending(): static

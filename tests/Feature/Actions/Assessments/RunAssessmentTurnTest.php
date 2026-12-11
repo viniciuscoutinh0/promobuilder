@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Assessments\RunAssessmentTurn;
 use App\Ai\Agents\AssessmentAgent;
+use App\Ai\Tools\AskQuestion;
 use App\Ai\Tools\FinishAssessment;
 use App\Ai\Tools\SearchYoutube;
 use App\Data\Youtube\RecommendedVideoData;
@@ -194,4 +195,32 @@ it('recommends a video given twice only once', function (): void {
     app(RunAssessmentTurn::class)->handle($answer);
 
     expect($answer->assessment->refresh()->videos)->toHaveCount(1);
+});
+
+it('opens the interview with a question before the person said anything', function (): void {
+    AssessmentAgent::fake([
+        new ToolCall('call_q', AskQuestion::NAME, ['question' => 'Com que frequência você usa IA?', 'options' => ['Nunca', 'Às vezes', 'Todo dia']]),
+    ]);
+    $assessment = AiAssessment::factory()->create();
+    $turn = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
+
+    app(RunAssessmentTurn::class)->handle($turn);
+
+    expect($turn->refresh())
+        ->status->toBe(MessageStatus::Completed)
+        ->content->toBe('Com que frequência você usa IA?')
+        ->options->toBe(['Nunca', 'Às vezes', 'Todo dia']);
+    AssessmentAgent::assertPrompted('Start the interview.');
+});
+
+it('refuses a question with too few options and keeps no options', function (): void {
+    AssessmentAgent::fake([
+        new ToolCall('call_q', AskQuestion::NAME, ['question' => 'Usa IA?', 'options' => ['Sim', 'Sim']]),
+        'Me conte mais.',
+    ]);
+    $turn = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($turn);
+
+    expect($turn->refresh()->options)->toBeNull();
 });

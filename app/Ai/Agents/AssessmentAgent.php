@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Agents;
 
+use App\Ai\Tools\AskQuestion;
 use App\Ai\Tools\FinishAssessment;
 use App\Ai\Tools\SearchYoutube;
 use App\Enums\AiLevel;
@@ -21,7 +22,8 @@ use Laravel\Ai\Middleware\Stop;
 use Laravel\Ai\Promptable;
 
 /**
- * Talks with a person to measure their AI level and recommend videos, outside any project.
+ * Interviews a person to measure their AI level and recommend videos, outside any project: one
+ * question with options per turn.
  */
 #[MaxSteps(8)]
 #[Timeout(120)]
@@ -35,7 +37,21 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
     public function __construct(
         private readonly AiAssessment $assessment,
         private readonly array $history,
-    ) {}
+    ) {
+        $this->askQuestion = new AskQuestion;
+    }
+
+    private readonly AskQuestion $askQuestion;
+
+    /**
+     * The question this run asked, if any.
+     *
+     * @return array{question: string, options: list<string>}|null
+     */
+    public function askedQuestion(): ?array
+    {
+        return $this->askQuestion->asked;
+    }
 
     public function instructions(): string
     {
@@ -47,6 +63,7 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
             'userMessages' => $this->assessment->userMessages(),
             'maxUserMessages' => AiAssessment::MAX_USER_MESSAGES,
             'finishAssessment' => FinishAssessment::NAME,
+            'askQuestion' => AskQuestion::NAME,
             'searchYoutube' => SearchYoutube::NAME,
             'maxSearches' => SearchYoutube::MAX_SEARCHES,
             'minVideos' => FinishAssessment::MIN_VIDEOS,
@@ -64,7 +81,7 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
 
     public function middleware(): array
     {
-        return [Stop::when(fn (): bool => $this->assessment->isFinished())];
+        return [Stop::when(fn (): bool => $this->assessment->isFinished() || $this->askQuestion->asked !== null)];
     }
 
     /**
@@ -73,6 +90,7 @@ final class AssessmentAgent implements Agent, Conversational, HasMiddleware, Has
     public function tools(): iterable
     {
         return [
+            $this->askQuestion,
             new SearchYoutube($this->assessment, app(YoutubeClient::class)),
             new FinishAssessment($this->assessment),
         ];

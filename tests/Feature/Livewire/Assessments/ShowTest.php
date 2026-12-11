@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Data\Youtube\RecommendedVideoData;
 use App\Data\Youtube\YoutubeVideoData;
 use App\Enums\AiLevel;
+use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Jobs\RunAssessmentTurnJob;
 use App\Livewire\Assessments\Show;
@@ -16,6 +17,13 @@ use Livewire\Livewire;
 
 usesConfiguredAi();
 
+function openQuestion(): AiAssessmentMessage
+{
+    return AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')
+        ->question('Com que frequência você usa IA?', ['Nunca', 'Às vezes', 'Todo dia'])
+        ->create();
+}
+
 it('sends guests to the login', function (): void {
     $this->get(route('assessments.show'))->assertRedirect(route('login'));
 });
@@ -26,73 +34,111 @@ it('is hidden without the YouTube key', function (): void {
     $this->actingAs(User::factory()->create())->get(route('assessments.show'))->assertNotFound();
 });
 
-it('opens the page', function (): void {
-    $this->actingAs(User::factory()->create())->get(route('assessments.show'))->assertOk()->assertSee('Vamos começar?');
-});
-
-it('sends a message and streams its answer', function (): void {
+it('starts the interview from the button, without starting it on opening the page', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $user = User::factory()->create();
 
+    $this->actingAs($user)->get(route('assessments.show'))->assertOk()->assertSee('Começar a avaliação');
+    expect(AiAssessment::query()->count())->toBe(0);
+
     Livewire::actingAs($user)->test(Show::class)
-        ->set('prompt', 'Nunca usei IA.')
-        ->call('send')
-        ->assertHasNoErrors()
-        ->assertSet('prompt', '')
-        ->assertSee('Nunca usei IA.')
-        ->assertSee('Digitando…');
+        ->call('start')
+        ->assertSee('Preparando a pergunta…');
 
     Queue::assertPushed(RunAssessmentTurnJob::class);
 });
 
-it('requires a message', function (): void {
-    Livewire::actingAs(User::factory()->create())->test(Show::class)
+it('shows the question with its options and answers with the one clicked', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $question = openQuestion();
+
+    Livewire::actingAs($question->assessment->user)->test(Show::class)
+        ->assertSee(['Com que frequência você usa IA?', 'Nunca', 'Às vezes', 'Todo dia'])
+        ->call('choose', 1)
+        ->assertSee('Preparando a pergunta…')
+        ->assertDontSeeHtml('wire:click="choose(');
+
+    expect($question->assessment->messages()->where('role', MessageRole::User->value)->sole()->content)->toBe('Às vezes');
+    Queue::assertPushed(RunAssessmentTurnJob::class);
+});
+
+it('ignores an option the question does not have', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $question = openQuestion();
+
+    Livewire::actingAs($question->assessment->user)->test(Show::class)->call('choose', 9);
+
+    Queue::assertNothingPushed();
+});
+
+it('answers in the person\'s own words', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $question = openQuestion();
+
+    Livewire::actingAs($question->assessment->user)->test(Show::class)
+        ->set('prompt', 'Uso só no celular.')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('prompt', '');
+
+    expect($question->assessment->messages()->where('role', MessageRole::User->value)->sole()->content)->toBe('Uso só no celular.');
+});
+
+it('requires an answer in the person\'s own words', function (): void {
+    $question = openQuestion();
+
+    Livewire::actingAs($question->assessment->user)->test(Show::class)
         ->set('prompt', '')
         ->call('send')
         ->assertHasErrors(['prompt' => 'required']);
 });
 
-it('refuses a message while the last one is answered', function (): void {
+it('tells the person when the answer is refused and keeps it', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
-    $assessment = AiAssessment::factory()->create();
-    AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
+    $question = openQuestion();
+    $question->assessment->update(['finished_at' => now()]);
 
-    Livewire::actingAs($assessment->user)->test(Show::class)
+    Livewire::actingAs($question->assessment->user)->test(Show::class)
         ->set('prompt', 'Oi')
         ->call('send')
         ->assertDispatched('toast-show')
         ->assertSet('prompt', 'Oi');
+
+    Queue::assertNothingPushed();
+});
+
+it('offers to run a failed turn again', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $failed = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->pending()->create(['status' => MessageStatus::Failed]);
+
+    Livewire::actingAs($failed->assessment->user)->test(Show::class)
+        ->assertSee('Tentar de novo')
+        ->call('retry')
+        ->assertSee('Preparando a pergunta…');
+
+    Queue::assertPushed(RunAssessmentTurnJob::class);
 });
 
 it('shows only the person\'s own assessment', function (): void {
-    $other = AiAssessment::factory()->create();
-    AiAssessmentMessage::factory()->for($other, 'assessment')->create(['content' => 'Segredo de outra pessoa']);
+    openQuestion();
 
     Livewire::actingAs(User::factory()->create())->test(Show::class)
-        ->assertDontSee('Segredo de outra pessoa');
+        ->assertDontSee('Com que frequência você usa IA?')
+        ->call('choose', 0);
+
+    expect(AiAssessmentMessage::query()->where('role', MessageRole::User->value)->count())->toBe(0);
 });
 
-it('shows the result and hides the composer once finished, and restarts', function (): void {
+it('shows the result, no options, and starts again', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
     $assessment = AiAssessment::factory()->finished(AiLevel::Advanced)->create();
 
     Livewire::actingAs($assessment->user)->test(Show::class)
         ->assertSee('Avançado')
-        ->assertDontSee('Escreva sua resposta…')
-        ->call('restart')
-        ->assertSee('Escreva sua resposta…');
+        ->assertDontSee('Outra resposta…')
+        ->call('start');
 
     expect(AiAssessment::query()->where('user_id', $assessment->user_id)->count())->toBe(2);
-});
-
-it('reloads the conversation when an answer ends', function (): void {
-    $assessment = AiAssessment::factory()->create();
-    $answer = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create();
-    $component = Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Digitando…');
-    $answer->update(['status' => MessageStatus::Completed, 'content' => 'Para que você usa IA?']);
-
-    $component->call('onAssessmentUpdated', ['message_id' => $answer->id, 'status' => MessageStatus::Completed->value, 'content' => 'Para que você usa IA?'])
-        ->assertSet('liveMessageId', null)
-        ->assertSee('Para que você usa IA?');
 });
 
 it('links the recommended videos with their tip', function (): void {
@@ -106,8 +152,18 @@ it('links the recommended videos with their tip', function (): void {
         ->assertSee('Peça um formulário.');
 });
 
-it('warns when a finished assessment has no videos', function (): void {
+it('says when a finished assessment has no videos', function (): void {
     $assessment = AiAssessment::factory()->finished()->create();
 
     Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Desta vez não houve vídeos para recomendar.');
+});
+
+it('shows the next question when the agent\'s turn ends', function (): void {
+    $turn = AiAssessmentMessage::factory()->for(AiAssessment::factory(), 'assessment')->pending()->create();
+    $component = Livewire::actingAs($turn->assessment->user)->test(Show::class)->assertSee('Preparando a pergunta…');
+    $turn->update(['status' => MessageStatus::Completed, 'content' => 'Para que você usa IA?', 'options' => ['Textos', 'Planilhas', 'Código']]);
+
+    $component->call('onAssessmentUpdated', ['message_id' => $turn->id, 'status' => MessageStatus::Completed->value, 'content' => 'Para que você usa IA?'])
+        ->assertSet('liveMessageId', null)
+        ->assertSee(['Para que você usa IA?', 'Planilhas']);
 });

@@ -19,12 +19,15 @@ use LogicException;
 use Throwable;
 
 /**
- * Answers the person's last message of an assessment, streaming the text to them. Free: the
- * assessment spends no nakanos.
+ * The agent's next turn of an assessment, streamed to the person: the next question, or the end.
+ * Free: the assessment spends no nakanos.
  */
 final readonly class RunAssessmentTurn
 {
     private const int BROADCAST_EVERY_CHARS = 40;
+
+    /** What the agent gets for the first turn, before the person has answered anything. */
+    private const string KICKOFF = 'Start the interview.';
 
     public function __construct(private AgentModels $agentModels) {}
 
@@ -43,9 +46,9 @@ final readonly class RunAssessmentTurn
         $assessment = $answer->assessment()->with('user')->firstOrFail();
 
         try {
-            $text = $this->reply($assessment, $answer->refresh());
+            [$text, $question] = $this->reply($assessment, $answer->refresh());
         } catch (Throwable $exception) {
-            $this->end($assessment, $answer, MessageStatus::Failed, '');
+            $this->end($assessment, $answer, ['status' => MessageStatus::Failed, 'content' => '']);
 
             throw $exception;
         }
@@ -55,10 +58,17 @@ final readonly class RunAssessmentTurn
             $assessment->update(['finished_at' => now()]);
         }
 
-        $this->end($assessment, $answer, MessageStatus::Completed, $text);
+        $this->end($assessment, $answer, [
+            'status' => MessageStatus::Completed,
+            'content' => trim($text."\n\n".($question['question'] ?? '')),
+            'options' => $question['options'] ?? null,
+        ]);
     }
 
-    private function reply(AiAssessment $assessment, AiAssessmentMessage $answer): string
+    /**
+     * @return array{string, array{question: string, options: list<string>}|null} the text and the question asked
+     */
+    private function reply(AiAssessment $assessment, AiAssessmentMessage $answer): array
     {
         $agentModel = $this->agentModels->for(AgentModelRole::Onboarding);
         $earlier = $assessment->messages()
@@ -68,8 +78,8 @@ final readonly class RunAssessmentTurn
             ->get();
         $prompt = $earlier->pop();
 
-        if ($prompt?->role !== MessageRole::User) {
-            throw new LogicException("Answer [{$answer->id}] does not follow a message of the person.");
+        if ($prompt !== null && $prompt->role !== MessageRole::User) {
+            throw new LogicException("Answer [{$answer->id}] does not follow an answer of the person.");
         }
 
         $history = $earlier
@@ -79,8 +89,8 @@ final readonly class RunAssessmentTurn
             ->values()
             ->all();
 
-        $response = (new AssessmentAgent($assessment, $history))
-            ->stream($prompt->content, provider: $agentModel->provider, model: $agentModel->model);
+        $agent = new AssessmentAgent($assessment, $history);
+        $response = $agent->stream($prompt->content ?? self::KICKOFF, provider: $agentModel->provider, model: $agentModel->model);
 
         $text = '';
         $sent = 0;
@@ -95,12 +105,15 @@ final readonly class RunAssessmentTurn
             }
         }
 
-        return trim($response->text ?? $text);
+        return [trim($response->text ?? $text), $agent->askedQuestion()];
     }
 
-    private function end(AiAssessment $assessment, AiAssessmentMessage $answer, MessageStatus $status, string $text): void
+    /**
+     * @param  array<string, mixed>  $columns
+     */
+    private function end(AiAssessment $assessment, AiAssessmentMessage $answer, array $columns): void
     {
-        $answer->update(['status' => $status, 'content' => $text]);
+        $answer->update($columns);
         AssessmentUpdated::send($assessment, $answer);
     }
 }

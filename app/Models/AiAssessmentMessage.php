@@ -31,6 +31,14 @@ final class AiAssessmentMessage extends Model
     }
 
     /**
+     * A turn that failed or whose job died: it must run again.
+     */
+    public function isLost(): bool
+    {
+        return $this->status === MessageStatus::Failed || (! $this->status->isFinal() && ! $this->isAnswering());
+    }
+
+    /**
      * @param  Builder<self>  $query
      */
     #[Scope]
@@ -69,6 +77,7 @@ final class AiAssessmentMessage extends Model
         return [
             'role' => MessageRole::class,
             'status' => MessageStatus::class,
+            'options' => 'array',
         ];
     }
 }

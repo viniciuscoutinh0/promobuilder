@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Livewire\Assessments;
 
-use App\Actions\Assessments\SendAssessmentMessage;
+use App\Actions\Assessments\AnswerAssessmentQuestion;
+use App\Actions\Assessments\RetryAssessmentTurn;
 use App\Actions\Assessments\StartAssessment;
 use App\Data\Chat\GenerationUpdateData;
+use App\Enums\MessageRole;
+use App\Enums\MessageStatus;
 use App\Events\AssessmentUpdated;
-use App\Exceptions\Assessments\AssessmentBusy;
-use App\Exceptions\Assessments\AssessmentFinished;
+use App\Exceptions\Assessments\AssessmentException;
 use App\Models\AiAssessment;
 use App\Models\AiAssessmentMessage;
 use App\Queries\Assessments\AssessmentsAvailableQuery;
@@ -25,7 +27,8 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * The person's AI assessment: a chat outside any project, then its level and videos.
+ * The person's AI assessment: the agent interviews them, one question with options at a time, then
+ * shows their level and videos.
  */
 #[Title('Aprender IA')]
 final class Show extends Component
@@ -34,7 +37,8 @@ final class Show extends Component
     #[Locked]
     public int $userId;
 
-    #[Validate('required|string|max:2000', as: 'mensagem')]
+    /** An answer in the person's own words, instead of an option. */
+    #[Validate('required|string|max:2000', as: 'resposta')]
     public string $prompt = '';
 
     #[Locked]
@@ -67,32 +71,46 @@ final class Show extends Component
         return $this->assessment?->messages()->orderBy('id')->get() ?? new Collection;
     }
 
+    /**
+     * The agent's question waiting for an answer: the last message of an open assessment.
+     */
+    #[Computed]
+    public function question(): ?AiAssessmentMessage
+    {
+        $last = $this->messages->last();
+
+        return $this->assessment?->isFinished() === false
+            && $last?->role === MessageRole::Assistant
+            && $last->status === MessageStatus::Completed
+            && $last->options !== null ? $last : null;
+    }
+
+    public function start(): void
+    {
+        $this->watch(app(StartAssessment::class)->handle(Auth::user())->messages()->latest('id')->first());
+    }
+
+    public function choose(int $index): void
+    {
+        $option = $this->question?->options[$index] ?? null;
+
+        if ($option !== null) {
+            $this->answer($option);
+        }
+    }
+
     public function send(): void
     {
         $this->validate();
 
-        try {
-            $answer = app(SendAssessmentMessage::class)->handle(Auth::user(), trim($this->prompt));
-        } catch (AssessmentBusy) {
-            Flux::toast('Aguarde a resposta antes de mandar outra mensagem.', variant: 'warning');
-
-            return;
-        } catch (AssessmentFinished) {
-            Flux::toast('Esta avaliação terminou. Comece outra para refazer.', variant: 'warning');
-
-            return;
+        if ($this->answer(trim($this->prompt))) {
+            $this->prompt = '';
         }
-
-        $this->prompt = '';
-        $this->liveMessageId = $answer->id;
-        $this->liveContent = '';
-        unset($this->assessment, $this->messages);
     }
 
-    public function restart(): void
+    public function retry(): void
     {
-        app(StartAssessment::class)->handle(Auth::user());
-        unset($this->assessment, $this->messages);
+        $this->run(fn (AiAssessment $assessment): AiAssessmentMessage => app(RetryAssessmentTurn::class)->handle($assessment));
     }
 
     /**
@@ -107,14 +125,52 @@ final class Show extends Component
 
         if ($update->status->isFinal()) {
             $this->liveMessageId = null;
-            unset($this->assessment, $this->messages);
+            unset($this->assessment, $this->messages, $this->question);
         }
     }
 
     public function render(): View
     {
+        $last = $this->messages->last();
+
         return view('livewire.assessments.show', [
             'busy' => $this->messages->contains(fn (AiAssessmentMessage $message): bool => $message->isAnswering()),
+            'retryable' => $this->assessment?->isFinished() === false && $last?->role === MessageRole::Assistant && $last->isLost(),
         ]);
+    }
+
+    private function answer(string $text): bool
+    {
+        return $this->run(fn (AiAssessment $assessment): AiAssessmentMessage => app(AnswerAssessmentQuestion::class)->handle($assessment, $text));
+    }
+
+    /**
+     * @param  callable(AiAssessment): AiAssessmentMessage  $action
+     */
+    private function run(callable $action): bool
+    {
+        $assessment = $this->assessment;
+
+        if ($assessment === null) {
+            return false;
+        }
+
+        try {
+            $this->watch($action($assessment));
+        } catch (AssessmentException) {
+            Flux::toast('A avaliação mudou enquanto isso. Veja a pergunta atual.', variant: 'warning');
+            unset($this->assessment, $this->messages, $this->question);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function watch(?AiAssessmentMessage $answer): void
+    {
+        $this->liveMessageId = $answer?->id;
+        $this->liveContent = '';
+        unset($this->assessment, $this->messages, $this->question);
     }
 }
