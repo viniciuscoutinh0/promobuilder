@@ -21,6 +21,9 @@ final class Version extends Model
     /** @use HasFactory<VersionFactory> */
     use HasFactory;
 
+    /** The latest built versions the publish dialog offers: their published builds are kept. */
+    public const int PUBLISHABLE_COUNT = 50;
+
     /**
      * @return BelongsTo<Project, $this>
      */

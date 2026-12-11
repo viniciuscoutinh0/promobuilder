@@ -49,6 +49,9 @@ return [
     */
     'workspaces_path' => env('PROMOBUILDER_WORKSPACES_PATH', storage_path('app/workspaces')),
 
+    // Where the builder writes the builds nginx serves (/builds in the builder container).
+    'builds_path' => env('PROMOBUILDER_BUILDS_PATH', storage_path('app/builds')),
+
     /*
     | Host suffix for previews: {public_id}.{preview_domain}. Must share the platform's registrable
     | domain (same site), otherwise browsers block the preview cookie inside the iframe.

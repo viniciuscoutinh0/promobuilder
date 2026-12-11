@@ -33,3 +33,9 @@ Schedule::command('promobuilder:run-deck-schedules')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
+
+// Build folders of versions no host serves and the publish dialog no longer offers.
+Schedule::command('promobuilder:prune-builds')
+    ->dailyAt('03:45')
+    ->withoutOverlapping()
+    ->onOneServer();
