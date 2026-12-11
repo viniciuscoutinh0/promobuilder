@@ -41,6 +41,12 @@ final readonly class StartAutofix
             return null;
         }
 
+        // A newer version was saved meanwhile (maybe with the fix): repairing it from this
+        // version's log could undo that work, billed all the same.
+        if ($version->project->versions()->where('number', '>', $version->number)->exists()) {
+            return null;
+        }
+
         $author = $version->creator;
 
         if ($author === null) {

@@ -58,6 +58,16 @@ it('counts attempts from the failed autofix version', function (): void {
     expect(Message::query()->where('role', MessageRole::User->value)->sole()->autofix_attempt)->toBe(2);
 });
 
+it('skips a version that is no longer the latest', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    $version = Version::factory()->failedBuild()->create(['number' => 3]);
+    $version->update(['created_by' => $version->project->owner_id]);
+    Version::factory()->for($version->project)->create(['number' => 4]);
+
+    expect(app(StartAutofix::class)->handle($version->refresh()))->toBeNull();
+    Queue::assertNothingPushed();
+});
+
 it('stops after two attempts', function (): void {
     Queue::fake([GenerateChangeJob::class]);
     $version = Version::factory()->failedBuild()->create(['autofix_attempt' => 2]);
