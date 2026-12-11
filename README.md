@@ -154,7 +154,6 @@ Os diretórios abaixo já existem (mantidos por `.gitkeep`). Classes novas vão 
 | --- | --- |
 | `vite` ^8 + `laravel-vite-plugin` ^3.1 | Bundler |
 | `tailwindcss` ^4 + `@tailwindcss/vite` | CSS-first, configurado em `resources/css/app.css` — sem `tailwind.config.js` |
-| `fontaine` | Fallback de fontes / redução de CLS |
 | `@laravel/multiplex` (opcional) | Multiplexação de requests do Livewire |
 | `concurrently` | Usado pelo `artisan dev` |
 
