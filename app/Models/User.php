@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -60,6 +61,24 @@ final class User extends Authenticatable
     public function projectMemberships(): HasMany
     {
         return $this->hasMany(ProjectMember::class);
+    }
+
+    /**
+     * @return HasMany<AiAssessment, $this>
+     */
+    public function aiAssessments(): HasMany
+    {
+        return $this->hasMany(AiAssessment::class);
+    }
+
+    /**
+     * The assessment that counts: the open one, or the result of the last.
+     *
+     * @return HasOne<AiAssessment, $this>
+     */
+    public function latestAiAssessment(): HasOne
+    {
+        return $this->hasOne(AiAssessment::class)->latestOfMany('id');
     }
 
     /**
@@ -137,6 +156,7 @@ final class User extends Authenticatable
             'is_admin' => 'bool',
             'can_create_projects' => 'bool',
             'nakanos' => 'int',
+            'ai_callout_dismissed_at' => 'datetime',
         ];
     }
 }

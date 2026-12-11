@@ -286,6 +286,16 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - Layouts novos: `cards` (2 a 4 cards numerados, com destaque opcional), `steps` (2 a 4 números com "›" entre eles, o último em destaque), `stats` (um número grande e 1 a 4 menores) e `tags` (1 a 3 grupos com até 24 etiquetas). Campos novos: `eyebrow`, `highlight`, `note` nos indicadores, `tag` na seção e `footer` no deck.
   - O exportador lê as cores de um slide de cada fundo, desenha o selo, as formas e o rodapé em cada slide do `.pptx` e busca os dois logos pelo caminho do `contract.json`.
 
+### Avaliação de IA (fatia 19, ADR 0019)
+
+- "Aprender IA" é uma entrevista fora do editor, num flyout que a sidebar abre em qualquer página, e serve de onboarding. O flyout mostra um passo por vez: a introdução, a pergunta atual com o progresso ("Pergunta N de até 10") ou o resultado. A pessoa clica em "Começar" e o agente de avaliação conduz: a cada turno faz uma pergunta (tool `ask_question`) com 3 a 5 opções para clicar, e a pessoa pode responder com as próprias palavras em vez disso. No fim, o agente conclui o nível (Iniciante, Intermediário ou Avançado) e monta a trilha: de 10 a 15 vídeos do YouTube agrupados em 3 ou 4 temas (como Fundamentos de IA, Prompting e Automação), na ordem para assistir, cada um com uma dica do que tentar no PromoBuilder. Para isso faz uma busca por tema, até 4 no último turno, cada uma com até 20 vídeos pelo mesmo custo de cota; menos de 10 só quando as buscas não acharam tantos vídeos. O resultado mostra cada tema com seus cards de vídeo numerados.
+- A primeira avaliação que conclui um nível dá 2.000 nakanos (movimento "Primeira avaliação de IA"), uma vez por pessoa: refazer não dá de novo. Quem vê a conclusão acontecer recebe o confete (`canvas-confetti`, desligado com movimento reduzido) e o saldo atualizado.
+- O agente roda no papel `onboarding`, que sem modelo próprio usa o do agente de código. O prompt leva o nome, o departamento e o cargo do Entra. A avaliação não gasta nakanos.
+- A resposta chega por streaming no canal privado `ai-assessments.{userId}`, sem botão de parar. O job `RunAssessmentTurnJob` não é refeito: a pessoa manda a mensagem de novo.
+- `ask_question` e `finish_assessment` encerram o turno. Na 10ª resposta da pessoa a avaliação termina, com ou sem conclusão. Um turno que falhou, ou cujo job morreu, mostra "Tentar de novo", porque sem pergunta a pessoa não tem o que responder. Depois o chat trava e mostra o resultado; "Refazer" abre uma avaliação nova e guarda as antigas.
+- A sidebar mostra "Aprender IA" a todos e um convite a quem nunca concluiu uma avaliação, até concluir ou fechar (`users.ai_callout_dismissed_at`). Sem `YOUTUBE_API_KEY` ou sem modelo, tudo isso some.
+- O admin vê em "Níveis em IA" o resultado mais recente de cada pessoa, com filtro por nível.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.

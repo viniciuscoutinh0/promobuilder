@@ -27,6 +27,9 @@
             <flux:sidebar.item icon:variant="mini" icon="squares-2x2" :href="route('projects.index')" :current="request()->routeIs('projects.index')" wire:navigate>
                 Projetos
             </flux:sidebar.item>
+            @if ($this->assessmentsAvailable)
+                <flux:sidebar.item icon:variant="mini" icon="academic-cap" as="button" wire:click="openAssessment">Aprender IA</flux:sidebar.item>
+            @endif
         </flux:sidebar.nav>
 
         @if ($this->projects->isNotEmpty())
@@ -54,6 +57,22 @@
         @endcan
 
         <flux:sidebar.spacer />
+
+        @if ($this->showAiCallout)
+            <div class="relative mx-1 rounded-lg border border-zinc-200 bg-white p-3 in-data-flux-sidebar-collapsed-desktop:hidden dark:border-zinc-700 dark:bg-zinc-800">
+                <flux:button size="xs" variant="subtle" icon="x-mark" class="absolute! end-1 top-1" wire:click="dismissAiCallout" aria-label="Fechar convite" />
+                <div class="pe-5 text-sm font-medium text-zinc-800 dark:text-zinc-100">Descubra o seu nível em IA</div>
+                <flux:text size="sm" class="mt-1">Uma conversa rápida e vídeos para começar no PromoBuilder.</flux:text>
+                <flux:button size="sm" class="mt-2" icon="academic-cap" wire:click="openAssessment">Começar</flux:button>
+            </div>
+        @endif
+
+        @if ($this->assessmentsAvailable)
+            {{-- Mounted on the first opening only: a mounted component subscribes to its channel on every page. --}}
+            @if ($assessmentMounted)
+                <livewire:assessments.show open wire:key="ai-assessment" />
+            @endif
+        @endif
 
         <flux:sidebar.nav>
             <livewire:nakanos.balance />

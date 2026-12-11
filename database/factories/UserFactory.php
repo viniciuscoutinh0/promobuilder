@@ -31,6 +31,7 @@ final class UserFactory extends Factory
             'is_admin' => false,
             'can_create_projects' => false,
             'nakanos' => 2000,
+            'ai_callout_dismissed_at' => null,
         ];
     }
 

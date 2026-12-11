@@ -11,12 +11,14 @@ enum AgentModelRole: string
 {
     case Code = 'code';
     case Autofix = 'autofix';
+    case Onboarding = 'onboarding';
 
     public function label(): string
     {
         return match ($this) {
             self::Code => 'Agente de código',
             self::Autofix => 'Autofix (última tentativa)',
+            self::Onboarding => 'Avaliação de IA',
         };
     }
 
@@ -25,6 +27,7 @@ enum AgentModelRole: string
         return match ($this) {
             self::Code => 'Responde a todos os pedidos do chat.',
             self::Autofix => 'Entra só na última tentativa de corrigir um build que falhou.',
+            self::Onboarding => 'Conversa com a pessoa para medir o nível em IA e recomendar vídeos.',
         };
     }
 
@@ -35,7 +38,7 @@ enum AgentModelRole: string
     {
         return match ($this) {
             self::Code => null,
-            self::Autofix => self::Code,
+            self::Autofix, self::Onboarding => self::Code,
         };
     }
 

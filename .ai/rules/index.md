@@ -44,7 +44,7 @@ The structure the rules assume — these directories exist (kept by `.gitkeep`);
 
 ## Language (applies everywhere)
 
-Identifiers, schema, route names, log/exception messages, comments and test names in **English**. Everything a user reads — labels, buttons, toasts, validation messages, URL slugs — in **pt-BR**. Details: `.ai/rules/language.md`.
+Identifiers, schema, route names and URL paths, log/exception messages, comments and test names in **English**. Everything a user reads — labels, buttons, toasts, validation messages — in **pt-BR**. Details: `.ai/rules/language.md`.
 
 ## Docker (MANDATORY, applies to every command)
 
