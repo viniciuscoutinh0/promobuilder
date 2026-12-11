@@ -10,6 +10,8 @@ namespace App\Enums;
 enum EmailSendStatus: string
 {
     case Queued = 'queued';
+    /** Handed to the provider by a run that has not recorded the outcome yet: never sent twice. */
+    case Sending = 'sending';
     case Sent = 'sent';
     case Failed = 'failed';
     /** Checked again when its job ran, and the email or its recipients were no longer allowed. */
@@ -19,6 +21,7 @@ enum EmailSendStatus: string
     {
         return match ($this) {
             self::Queued => 'Na fila',
+            self::Sending => 'Enviando',
             self::Sent => 'Enviado',
             self::Failed => 'Falhou',
             self::Canceled => 'Cancelado',
@@ -28,7 +31,7 @@ enum EmailSendStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Queued => 'zinc',
+            self::Queued, self::Sending => 'zinc',
             self::Sent => 'green',
             self::Failed => 'red',
             self::Canceled => 'amber',
@@ -37,6 +40,6 @@ enum EmailSendStatus: string
 
     public function isFinal(): bool
     {
-        return $this !== self::Queued;
+        return ! in_array($this, [self::Queued, self::Sending], true);
     }
 }

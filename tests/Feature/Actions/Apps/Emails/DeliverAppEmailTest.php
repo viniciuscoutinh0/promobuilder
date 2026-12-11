@@ -90,6 +90,16 @@ it('sends once even when the job runs twice', function (): void {
     expect($sent->messages())->toHaveCount(1);
 });
 
+it('never sends again an email an earlier run was sending when it died', function (): void {
+    $sent = fakeProviderMailer();
+    $send = queuedEmail(['status' => EmailSendStatus::Sending]);
+
+    app(DeliverAppEmail::class)->handle($send->id, renderedEmail());
+
+    expect($sent->messages())->toHaveCount(0)
+        ->and($send->refresh())->status->toBe(EmailSendStatus::Failed)->error->toContain('may have gone out');
+});
+
 it('lets the job retry when the provider fails', function (): void {
     fakeProviderMailer(new RuntimeException('Connection refused'));
     $send = queuedEmail();

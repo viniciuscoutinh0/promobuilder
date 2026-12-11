@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Apps;
 
 use App\Actions\Apps\Emails\SendAppEmail;
 use App\Data\Apps\AppContextData;
+use App\Enums\EmailSendStatus;
 use App\Exceptions\Apps\AppEmailNotFound;
 use App\Exceptions\Emails\InvalidEmailVariables;
 use App\Http\Requests\Apps\SendAppEmailRequest;
@@ -40,6 +41,9 @@ final class AppEmailController
         $send = EmailSend::query()->where('project_id', $context->project->id)->find($email, ['id', 'status', 'sent_at'])
             ?? throw AppEmailNotFound::send($email);
 
-        return response()->json(['id' => $send->id, 'status' => $send->status->value, 'sentAt' => $send->sent_at?->toIso8601String()]);
+        // The SDK knows no "sending" (ADR 0012): to the app it is still on its way.
+        $status = $send->status === EmailSendStatus::Sending ? EmailSendStatus::Queued : $send->status;
+
+        return response()->json(['id' => $send->id, 'status' => $status->value, 'sentAt' => $send->sent_at?->toIso8601String()]);
     }
 }
