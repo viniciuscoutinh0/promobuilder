@@ -3,7 +3,8 @@
 <flux:modal name="ai-assessment" variant="flyout" class="w-full max-w-lg" @close="close">
     @if ($open)
         @php($assessment = $this->assessment)
-        <div class="flex min-h-full flex-col gap-6">
+        {{-- Full height: the answer area sits at the bottom, where a reply goes in a chat. --}}
+        <div class="flex min-h-[calc(100dvh-4rem)] flex-col gap-6">
             <div>
                 <flux:heading size="lg">Aprender IA</flux:heading>
                 @if ($assessment?->isFinished() === false)
@@ -79,18 +80,19 @@
                 </flux:callout>
             @elseif ($turn !== null && ! $turn->status->isFinal())
                 {{-- The agent's reaction streams in; the beam runs around the card from 3 s (libraries-dev wait rule). --}}
-                <div class="space-y-3" wire:key="assessment-running-{{ $turn->id }}">
+                <div class="flex flex-1 flex-col gap-3" wire:key="assessment-running-{{ $turn->id }}">
                     <p class="text-sm whitespace-pre-line text-zinc-700 empty:hidden dark:text-zinc-200"
                         wire:ignore x-data="streamText" x-effect="sync($wire.liveMessageId === {{ $turn->id }} ? $wire.liveContent : '')"></p>
-                    <div class="t-beam rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800" data-beam-active>
+                    <div class="t-beam mt-auto rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800" data-beam-active>
                         <x-chat.thinking :message="$turn" label="Preparando a pergunta" live="Preparando a pergunta" />
                     </div>
                 </div>
             @elseif ($this->question)
-                <div class="t-enter space-y-4" wire:key="assessment-question-{{ $this->question->id }}">
+                <div class="t-enter flex flex-1 flex-col gap-4" wire:key="assessment-question-{{ $this->question->id }}">
                     <div class="text-base">
                         <x-chat.markdown :text="$this->question->content" />
                     </div>
+                    <div class="mt-auto space-y-4">
                     @if ($this->question->options)
                         <div class="space-y-2" role="group" aria-label="Opções de resposta">
                             @foreach ($this->question->options as $index => $option)
@@ -105,6 +107,7 @@
                         </flux:input.group>
                         <flux:error name="prompt" />
                     </form>
+                    </div>
                 </div>
             @endif
         </div>
