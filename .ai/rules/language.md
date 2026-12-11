@@ -17,12 +17,12 @@ Two languages, split by audience. Never mix them inside one identifier (`criarPe
 **English — everything a developer reads**
 - Class, method, property, variable, parameter names: `CreateTodo`, `handle()`, `$completedAt`, `isFinal()`.
 - Table and column names, migration file names, enum case names (`TodoStatus::Pending`), route names (`todos.index`), event/job names, config keys.
+- URL paths, though the user sees them (`/todos`): see `.ai/rules/routes.md`.
 - Exception messages (they go to logs), PHPDoc, code comments, commit messages, test names (`it('rejects completing a todo that is already completed')`).
 
 **pt-BR — everything a user reads**
 - Labels, placeholders, buttons, headings, toasts, validation messages, e-mail and notification copy, PDF/report text.
 - Human-readable enum output: the case stays English, `label()` returns pt-BR.
-- URL slugs are pt-BR when the user sees them (`/tarefas`), while the route name stays English (`todos.index`).
 
 ```php
 enum TodoStatus: string
