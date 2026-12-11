@@ -95,8 +95,17 @@ final readonly class GenerateChange
         $agent = new CodeAgent($project, $this->workspace, $this->requestPrompt->history($prompt), $interview, $requestSkills);
         $run = new AgentRun($answer, $agent, $agentModel);
 
-        // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e aprovar a spec").
-        $stopIfRequested = function () use ($project, $prompt, $answer, $run): bool {
+        // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e
+        // aprovar a spec"). Between events the flag is read at most once a second: a stream sends
+        // many events a second, and the cache may be the database.
+        $checkedAt = 0.0;
+        $stopIfRequested = function (bool $now = false) use ($project, $prompt, $answer, $run, &$checkedAt): bool {
+            if (! $now && microtime(true) - $checkedAt < 1.0) {
+                return false;
+            }
+
+            $checkedAt = microtime(true);
+
             if (! $this->cancellation->raised($answer)) {
                 return false;
             }
@@ -125,7 +134,7 @@ final readonly class GenerateChange
 
             $run->finish($response->text);
 
-            if ($stopIfRequested()) {
+            if ($stopIfRequested(now: true)) {
                 return;
             }
 
@@ -139,7 +148,7 @@ final readonly class GenerateChange
                 );
         } catch (Throwable $exception) {
             // Stopped by the person while the call was failing: a cancellation, not a failure.
-            if ($stopIfRequested()) {
+            if ($stopIfRequested(now: true)) {
                 return;
             }
 
