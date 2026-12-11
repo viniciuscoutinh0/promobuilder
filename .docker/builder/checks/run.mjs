@@ -5,6 +5,9 @@ import { spawn } from "node:child_process";
 // timeout message. Resolves {ok, output, timedOut}.
 // killGroup runs the command in its own process group and kills the whole group when it ends or
 // times out, so processes started by untrusted code (tests) never outlive the run.
+// Only the last MAX_OUTPUT characters are kept: a test printing without end must not fill the memory.
+export const MAX_OUTPUT = 65_536;
+
 export function run(command, args, options = {}) {
   const { timeoutMs = 120_000, budgetMs = timeoutMs, input, env, killGroup = false, ...spawnOptions } = options;
   return new Promise((resolve) => {
@@ -24,7 +27,7 @@ export function run(command, args, options = {}) {
     let output = "";
     let timedOut = false;
     const append = (chunk) => {
-      output += chunk.toString();
+      output = (output + chunk.toString()).slice(-MAX_OUTPUT);
     };
     child.stdout?.on("data", append);
     child.stderr?.on("data", append);
