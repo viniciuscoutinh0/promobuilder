@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('can:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::livewire('/users', AdminUsersIndex::class)->name('users.index');
         Route::livewire('/groups', AdminGroups::class)->name('groups');
-        Route::livewire('/assessments', AdminAssessments::class)->name('assessments');
+        Route::livewire('/niveis-ia', AdminAssessments::class)->name('assessments');
         Route::livewire('/connections', AdminConnections::class)->name('connections');
         Route::livewire('/datasets', AdminDatasets::class)->name('datasets');
         Route::livewire('/queries', AdminNamedQueries::class)->name('queries');
