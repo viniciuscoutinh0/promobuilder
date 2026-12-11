@@ -64,6 +64,15 @@ final class Schedules extends Component
     }
 
     /**
+     * Every request, not only the first: an editor made a viewer must stop seeing the
+     * recipients and deliveries in a tab left open.
+     */
+    public function hydrate(): void
+    {
+        $this->authorize('manageDeckSchedules', $this->project);
+    }
+
+    /**
      * @return Collection<int, DeckSchedule>
      */
     #[Computed]
