@@ -106,5 +106,5 @@ it('links the recommended videos with their tip', function (): void {
 it('warns when a finished assessment has no videos', function (): void {
     $assessment = AiAssessment::factory()->finished()->create();
 
-    Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Não consegui buscar vídeos agora.');
+    Livewire::actingAs($assessment->user)->test(Show::class)->assertSee('Desta vez não houve vídeos para recomendar.');
 });

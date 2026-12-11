@@ -42,7 +42,8 @@ final readonly class YoutubeClient
                     'videoEmbeddable' => 'true',
                 ]);
         } catch (ConnectionException $exception) {
-            throw YoutubeUnavailable::because($exception->getMessage(), $exception);
+            // The cURL message carries the URL, key included; it goes to the log.
+            throw YoutubeUnavailable::because(str_replace((string) config('services.youtube.key'), '[key]', $exception->getMessage()));
         }
 
         if ($response->failed()) {

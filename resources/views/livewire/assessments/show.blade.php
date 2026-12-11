@@ -59,7 +59,7 @@
                             @endforeach
                         </div>
                     @else
-                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Não consegui buscar vídeos agora. Refaça a avaliação mais tarde para recebê-los." />
+                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez não houve vídeos para recomendar. Refaça a avaliação mais tarde para recebê-los." />
                     @endif
                 @else
                     <flux:heading size="lg">A avaliação terminou sem um resultado</flux:heading>

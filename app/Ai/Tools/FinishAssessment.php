@@ -74,7 +74,8 @@ final readonly class FinishAssessment implements AgentTool
             throw ToolFailed::because('videos must be a list of at most '.self::MAX_VIDEOS.'.');
         }
 
-        return array_map(function (mixed $video): array {
+        // The same video twice is recommended once.
+        return array_values(array_column(array_map(function (mixed $video): array {
             $id = is_array($video) ? trim((string) ($video['id'] ?? '')) : '';
             $tip = is_array($video) ? trim((string) ($video['tip'] ?? '')) : '';
 
@@ -83,7 +84,7 @@ final readonly class FinishAssessment implements AgentTool
             }
 
             return ['id' => $id, 'tip' => mb_substr($tip, 0, 300)];
-        }, $videos);
+        }, $videos), null, 'id'));
     }
 
     public function schema(JsonSchema $schema): array

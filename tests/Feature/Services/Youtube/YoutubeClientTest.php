@@ -52,3 +52,17 @@ it('fails as unavailable when the API cannot be reached', function (): void {
 
     expect(fn () => app(YoutubeClient::class)->search('ia'))->toThrow(YoutubeUnavailable::class);
 });
+
+it('keeps the key out of the failure message', function (): void {
+    Http::fake(fn () => throw new ConnectionException('cURL error 28 for https://www.googleapis.com/youtube/v3/search?key=test-key&q=ia'));
+
+    try {
+        app(YoutubeClient::class)->search('ia');
+    } catch (YoutubeUnavailable $exception) {
+        expect($exception->getMessage())->not->toContain('test-key')->toContain('[key]');
+
+        return;
+    }
+
+    $this->fail('YoutubeUnavailable was not thrown.');
+});

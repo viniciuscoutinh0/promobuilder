@@ -114,7 +114,8 @@ final class Show extends Component
     public function render(): View
     {
         return view('livewire.assessments.show', [
-            'busy' => $this->messages->contains(fn (AiAssessmentMessage $message): bool => ! $message->status->isFinal()),
+            'busy' => $this->messages->contains(fn (AiAssessmentMessage $message): bool => ! $message->status->isFinal()
+                && $message->updated_at->isAfter(now()->subMinutes(SendAssessmentMessage::STALE_AFTER_MINUTES))),
         ]);
     }
 }

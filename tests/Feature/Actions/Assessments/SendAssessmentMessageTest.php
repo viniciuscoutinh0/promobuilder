@@ -57,3 +57,16 @@ it('refuses a message to a finished assessment', function (): void {
     expect(fn () => app(SendAssessmentMessage::class)->handle($assessment->user, 'Oi'))->toThrow(AssessmentFinished::class);
     Queue::assertNothingPushed();
 });
+
+it('fails an answer whose job died and accepts the new message', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $assessment = AiAssessment::factory()->create();
+    $dead = AiAssessmentMessage::factory()->for($assessment, 'assessment')->pending()->create([
+        'updated_at' => now()->subMinutes(SendAssessmentMessage::STALE_AFTER_MINUTES + 1),
+    ]);
+
+    app(SendAssessmentMessage::class)->handle($assessment->user, 'Oi de novo');
+
+    expect($dead->refresh()->status)->toBe(MessageStatus::Failed);
+    Queue::assertPushed(RunAssessmentTurnJob::class);
+});

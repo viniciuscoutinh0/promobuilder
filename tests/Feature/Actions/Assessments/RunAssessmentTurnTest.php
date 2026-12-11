@@ -182,3 +182,16 @@ it('stops searching after the limit of an answer', function (): void {
 
     Http::assertSentCount(SearchYoutube::MAX_SEARCHES);
 });
+
+it('recommends a video given twice only once', function (): void {
+    youtubeFinds('v1');
+    AssessmentAgent::fake([
+        new ToolCall('call_0', 'search_youtube', ['query' => 'ia']),
+        finishCall(['videos' => [['id' => 'v1', 'tip' => 'a'], ['id' => 'v1', 'tip' => 'b']]]),
+    ]);
+    $answer = assessmentTurn();
+
+    app(RunAssessmentTurn::class)->handle($answer);
+
+    expect($answer->assessment->refresh()->videos)->toHaveCount(1);
+});
