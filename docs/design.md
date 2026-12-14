@@ -9,7 +9,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 ## Contexto e público
 
 - Uso interno. Sem cadastro público, sem billing.
-- Plataforma construída neste repositório (Laravel 13, Livewire 4, Flux Pro, Tailwind 4, Pest 5, Redis, Docker na convenção `deploy-app`, SQL Server em produção). Prefixo de serviço e nome técnico: `promobuilder` (pasta no servidor, serviços e imagem `ghcr.io/promofarma-web/promobuilder`).
+- Plataforma construída neste repositório (Laravel 13, Livewire 4, Flux Pro, Tailwind 4, Pest 5, Redis, Docker na convenção `deploy-app`, SQLite em produção, num arquivo em modo WAL). Prefixo de serviço e nome técnico: `promobuilder` (pasta no servidor, serviços e imagem `ghcr.io/promofarma-web/promobuilder`).
 - Nome da plataforma (`APP_NAME`): **PromoBuilder**.
 
 ## Decisões

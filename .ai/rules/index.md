@@ -52,7 +52,7 @@ This project runs inside Docker. **Always** execute project commands inside the 
 
 ## Database drivers
 
-`sqlsrv` (SQL Server) in dev/production, `sqlite` `:memory:` in tests. Migrations and queries must work on both — see `.ai/rules/database.md`.
+`sqlite` for the platform database in dev and production (a WAL file), and `sqlite` `:memory:` in tests — see `.ai/rules/database.md`. SQL Server is only a read-only source for company data.
 
 ## Framework defaults (nunomaduro/essentials)
 
