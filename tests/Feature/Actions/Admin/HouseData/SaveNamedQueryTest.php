@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Actions\Admin\HouseData\SaveNamedQuery;
 use App\Data\HouseData\NamedQueryData;
+use App\Enums\SourceAccess;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Models\DbConnection;
+use App\Models\NamedQuery;
+use App\Models\ProjectDataSource;
 
 function namedQueryData(DbConnection $connection, array $overrides = []): NamedQueryData
 {
@@ -17,6 +20,7 @@ function namedQueryData(DbConnection $connection, array $overrides = []): NamedQ
         'sql' => 'select loja, sum(total) as total from vendas where loja = :loja group by loja',
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true]],
         'isActive' => true,
+        'access' => SourceAccess::Approval,
         ...$overrides,
     ]);
 }
@@ -91,4 +95,14 @@ it('keeps placeholders apart from literals and comments', function (): void {
     $sql = "select ':fake' as a, [b:c] as d from vendas where loja = :loja -- :comentario";
 
     expect(app(SaveNamedQuery::class)->handle(null, namedQueryData($connection, ['sql' => $sql]))->sql)->toBe($sql);
+});
+
+it('keeps the query in the projects that had added it when the admin restricts it', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+    $query = app(SaveNamedQuery::class)->handle(null, namedQueryData($connection, ['access' => SourceAccess::Free]));
+    $use = ProjectDataSource::factory()->for($query, 'grantable')->create();
+
+    app(SaveNamedQuery::class)->handle($query, namedQueryData($connection, ['access' => SourceAccess::Approval]));
+
+    expect(NamedQuery::query()->usableBy($use->project)->pluck('id')->all())->toBe([$query->id]);
 });

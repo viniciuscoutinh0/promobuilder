@@ -5,13 +5,13 @@ declare(strict_types=1);
 use App\Livewire\Assessments\Show;
 use App\Livewire\Navigation\Sidebar;
 use App\Models\AiAssessment;
+use App\Models\DataGrant;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
 use App\Models\User;
 use Livewire\Livewire;
 
 it('shows admins how many data access requests wait for them', function (): void {
-    ProjectDataGrant::factory()->count(2)->create();
+    DataGrant::factory()->count(2)->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
         ->assertSeeHtml('Acessos, 2 pedidos aguardando');
@@ -21,7 +21,7 @@ it('shows no request count when nothing waits or to people who are not admins', 
     Livewire::actingAs(User::factory()->admin()->create())->test(Sidebar::class)
         ->assertDontSeeHtml('pedidos aguardando');
 
-    ProjectDataGrant::factory()->create();
+    DataGrant::factory()->create();
 
     Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
         ->assertDontSeeHtml('pedidos aguardando')
@@ -67,7 +67,7 @@ it('opens the admin group of the current page, and Dados while access requests w
 
     expect(openAdminGroups($this->get(route('admin.chats.index'))->getContent()))->toBe(['Agente de IA']);
 
-    ProjectDataGrant::factory()->create();
+    DataGrant::factory()->create();
 
     expect(openAdminGroups($this->get(route('admin.users.index'))->getContent()))->toBe(['Pessoas', 'Dados']);
 });

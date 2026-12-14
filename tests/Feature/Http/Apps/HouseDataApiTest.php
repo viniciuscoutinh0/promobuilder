@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\DataGrant;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
 
 function grantedDataset(Project $project, array $attributes = []): Dataset
 {
@@ -16,7 +16,7 @@ function grantedDataset(Project $project, array $attributes = []): Dataset
         'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string'], ['name' => 'preco', 'type' => 'decimal']],
         ...$attributes,
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($dataset, 'grantable')->create();
 
     return $dataset;
 }
@@ -28,7 +28,7 @@ function grantedQuery(Project $project): NamedQuery
         'sql' => 'select loja, sum(total) as total from vendas where loja = :loja and (:desde is null or dia >= :desde) group by loja',
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true], ['name' => 'desde', 'type' => 'date', 'required' => false]],
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($query, 'grantable')->create();
 
     return $query;
 }
@@ -56,7 +56,7 @@ it('refuses datasets without an approved grant', function (string $state): void 
     $project = Project::factory()->create();
     $dataset = Dataset::factory()->create(['name' => 'produtos']);
     if ($state !== 'none') {
-        ProjectDataGrant::factory()->{$state}()->for($project)->for($dataset, 'grantable')->create();
+        DataGrant::factory()->{$state}()->for($project->owner)->for($dataset, 'grantable')->create();
     }
 
     asApp($project)->getJson(apiUrl($project, '/datasets/produtos'))

@@ -36,7 +36,7 @@ You are planning the {{ $noun }}, not building it. Load the `{{ $planningSkill }
 @endforeach
 
 ## Company data (read-only, approved for this project)
-Load `{{ $datasetsSkill }}` before using them. Never invent other names; if the person needs data that is not listed, tell them to request it in "{{ App\Livewire\Projects\DataAccess::TITLE }}", in the project menu or the chat's "+" menu.
+Load `{{ $datasetsSkill }}` before using them. Never invent other names; if the person needs data that is not listed, tell them the project owner adds it, or asks for it, in "{{ App\Livewire\Projects\DataAccess::TITLE }}", in the project menu or the chat's "+" menu.
 @if ($datasets->isEmpty() && $queries->isEmpty())
 - No company data is approved for this project yet.
 @endif

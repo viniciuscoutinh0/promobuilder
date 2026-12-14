@@ -9,9 +9,9 @@ use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
 use App\Jobs\GenerateChangeJob;
+use App\Models\DataGrant;
 use App\Models\NamedQuery;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
@@ -245,7 +245,7 @@ describe('presentation data', function (): void {
         Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana', 'margem'], 'datasets' => ['lojas']]])]);
         $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
         $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
-        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+        DataGrant::factory()->approved()->for($version->project->owner)->for($query, 'grantable')->create();
 
         app(BuildVersion::class)->handle($version);
 
@@ -260,7 +260,7 @@ describe('presentation data', function (): void {
         Http::fake(['builder.test/build' => Http::response(['ok' => true, 'log' => '', 'dataSources' => ['queries' => ['vendas_por_semana'], 'datasets' => []]])]);
         $version = Version::factory()->for(Project::factory()->deck())->pendingBuild()->create();
         $query = NamedQuery::factory()->create(['name' => 'vendas_por_semana']);
-        ProjectDataGrant::factory()->approved()->for($version->project)->for($query, 'grantable')->create();
+        DataGrant::factory()->approved()->for($version->project->owner)->for($query, 'grantable')->create();
 
         app(BuildVersion::class)->handle($version);
 

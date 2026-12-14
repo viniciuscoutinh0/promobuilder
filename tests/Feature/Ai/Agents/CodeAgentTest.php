@@ -16,12 +16,12 @@ use App\Enums\ProjectKind;
 use App\Livewire\Projects\DataAccess;
 use App\Livewire\Projects\Header;
 use App\Models\AgentSkill;
+use App\Models\DataGrant;
 use App\Models\Dataset;
 use App\Models\Message;
 use App\Models\MessageFeedback;
 use App\Models\NamedQuery;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
 use App\Models\ProjectFile;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
@@ -56,10 +56,10 @@ it('tells the agent which company data the project may use', function (): void {
     $hidden = Dataset::factory()->create(['name' => 'salarios']);
     $pending = Dataset::factory()->create(['name' => 'clientes']);
 
-    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
-    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
-    ProjectDataGrant::factory()->for($project)->for($pending, 'grantable')->create();
-    ProjectDataGrant::factory()->approved()->for($hidden, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($dataset, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($query, 'grantable')->create();
+    DataGrant::factory()->for($project->owner)->for($pending, 'grantable')->create();
+    DataGrant::factory()->approved()->for($hidden, 'grantable')->create();
 
     $instructions = (codeAgent($project))->instructions();
 
@@ -80,7 +80,7 @@ it('sends people who need other company data to the menu item the project shows'
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
 
-    expect((codeAgent($project))->instructions())->toContain('request it in "'.DataAccess::TITLE.'"');
+    expect((codeAgent($project))->instructions())->toContain('adds it, or asks for it, in "'.DataAccess::TITLE.'"');
     Livewire::actingAs($project->owner)->test(Header::class, ['project' => $project])
         ->assertSee(DataAccess::TITLE);
 });
@@ -89,7 +89,7 @@ it('tells the agent to read the columns of a query that could not be described',
     $project = Project::factory()->create();
     app(ProjectWorkspace::class)->initialize($project);
     $query = NamedQuery::factory()->create(['name' => 'ranking', 'parameters' => [], 'columns' => null]);
-    ProjectDataGrant::factory()->approved()->for($project)->for($query, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($query, 'grantable')->create();
 
     expect((codeAgent($project))->instructions())
         ->toContain('Query "ranking"')

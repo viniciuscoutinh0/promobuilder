@@ -6,9 +6,11 @@ namespace App\Models\Concerns;
 
 use App\Enums\ColumnType;
 use App\Enums\GrantStatus;
+use App\Enums\SourceAccess;
+use App\Models\DataGrant;
 use App\Models\DbConnection;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
+use App\Models\ProjectDataSource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -24,11 +26,24 @@ trait GrantableSource
     }
 
     /**
-     * @return MorphMany<ProjectDataGrant, $this>
+     * @return MorphMany<DataGrant, $this>
      */
     public function grants(): MorphMany
     {
-        return $this->morphMany(ProjectDataGrant::class, 'grantable');
+        return $this->morphMany(DataGrant::class, 'grantable');
+    }
+
+    /**
+     * @return MorphMany<ProjectDataSource, $this>
+     */
+    public function projectUses(): MorphMany
+    {
+        return $this->morphMany(ProjectDataSource::class, 'grantable');
+    }
+
+    public function access(): SourceAccess
+    {
+        return SourceAccess::fromFlags($this->is_restricted, $this->is_global);
     }
 
     /**
@@ -40,13 +55,20 @@ trait GrantableSource
     }
 
     /**
+     * What a project can read (ADR 0020): an open source, one approved for the project's owner, or one
+     * the project added. An approval counts whatever the flags are now, so an admin who drops
+     * "Requer permissão" never cuts an approved app.
+     *
      * @param  Builder<$this>  $query
      */
     public function scopeUsableBy(Builder $query, Project $project): void
     {
-        $query->available()->whereHas('grants', fn (Builder $grant) => $grant
-            ->where('project_id', $project->id)
-            ->where('status', GrantStatus::Approved->value));
+        $query->available()->where(fn (Builder $access) => $access
+            ->where(fn (Builder $open) => $open->where('is_restricted', false)->where('is_global', true))
+            ->orWhereHas('grants', fn (Builder $grant) => $grant
+                ->where('user_id', $project->owner_id)
+                ->where('status', GrantStatus::Approved->value))
+            ->orWhereHas('projectUses', fn (Builder $use) => $use->where('project_id', $project->id)));
     }
 
     public function isAvailable(): bool

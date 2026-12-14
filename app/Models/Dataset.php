@@ -24,6 +24,8 @@ final class Dataset extends Model
         return [
             'columns' => 'array',
             'is_active' => 'bool',
+            'is_restricted' => 'bool',
+            'is_global' => 'bool',
         ];
     }
 }

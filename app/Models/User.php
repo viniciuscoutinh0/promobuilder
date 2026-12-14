@@ -64,6 +64,16 @@ final class User extends Authenticatable
     }
 
     /**
+     * The person's requests for restricted sources; approved, they count in all their projects (ADR 0020).
+     *
+     * @return HasMany<DataGrant, $this>
+     */
+    public function dataGrants(): HasMany
+    {
+        return $this->hasMany(DataGrant::class);
+    }
+
+    /**
      * @return HasMany<AiAssessment, $this>
      */
     public function aiAssessments(): HasMany

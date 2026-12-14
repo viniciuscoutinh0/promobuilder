@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 use App\Enums\GrantStatus;
 use App\Livewire\Admin\DataGrants;
+use App\Models\DataGrant;
 use App\Models\Dataset;
-use App\Models\ProjectDataGrant;
 use App\Models\User;
 use Livewire\Livewire;
 
 it('lists requests and decides them', function (): void {
-    $grant = ProjectDataGrant::factory()->create([
+    $grant = DataGrant::factory()->create([
         'reason' => 'Mostrar catálogo',
         'grantable_id' => Dataset::factory()->create(['label' => 'Produtos ativos'])->id,
     ]);
-    $other = ProjectDataGrant::factory()->create();
+    $other = DataGrant::factory()->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(DataGrants::class)
         ->assertSee('Produtos ativos')
         ->assertSee('Mostrar catálogo')
-        ->assertSee($grant->project->name)
+        ->assertSee($grant->user->name)
         ->call('approve', $grant->id)
         ->call('reject', $other->id);
 
@@ -28,8 +28,8 @@ it('lists requests and decides them', function (): void {
 });
 
 it('filters by status', function (): void {
-    ProjectDataGrant::factory()->create(['reason' => 'pendente aqui']);
-    ProjectDataGrant::factory()->approved()->create(['reason' => 'aprovado aqui']);
+    DataGrant::factory()->create(['reason' => 'pendente aqui']);
+    DataGrant::factory()->approved()->create(['reason' => 'aprovado aqui']);
 
     Livewire::actingAs(User::factory()->admin()->create())->test(DataGrants::class)
         ->assertSee('pendente aqui')
@@ -40,7 +40,7 @@ it('filters by status', function (): void {
 });
 
 it('titles the table with the count of requests in the chosen status', function (): void {
-    ProjectDataGrant::factory()->count(2)->create();
+    DataGrant::factory()->count(2)->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(DataGrants::class)
         ->assertSee(['Pedidos', 'Aguardando', '2 pedidos'])

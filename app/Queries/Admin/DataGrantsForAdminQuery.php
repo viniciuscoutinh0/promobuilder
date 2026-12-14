@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace App\Queries\Admin;
 
 use App\Enums\GrantStatus;
-use App\Models\ProjectDataGrant;
+use App\Models\DataGrant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 final readonly class DataGrantsForAdminQuery
 {
     /**
-     * @return LengthAwarePaginator<int, ProjectDataGrant>
+     * @return LengthAwarePaginator<int, DataGrant>
      */
     public function handle(GrantStatus $status): LengthAwarePaginator
     {
-        return ProjectDataGrant::query()
-            ->with(['grantable', 'project:id,name,slug', 'requester:id,name'])
-            ->where('status', $status->value)
+        return DataGrant::query()
+            ->with(['grantable', 'user:id,name,email'])
+            ->when($status === GrantStatus::Pending, fn (Builder $query) => $query->awaitingDecision(), fn (Builder $query) => $query->where('status', $status->value))
             ->orderBy('created_at')
             ->orderBy('id')
             ->paginate(25);

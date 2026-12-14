@@ -338,14 +338,14 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - **Datasets:** admin libera tabelas ou views específicas e escolhe as colunas expostas. O gateway monta queries parametrizadas pelo query builder do Laravel (filtros, ordenação, paginação). SDK: `api.dataset('produtos').list({ filtro, page })`.
   - **Queries nomeadas:** admin escreve SQL parametrizado para relatórios e agregações (ex.: `vendas_por_loja(:loja, :inicio, :fim)`). SDK: `api.query('vendas_por_loja', { ... })`.
   - Nenhum SQL vem do frontend nem é gerado pela IA para execução.
-  - Permissão por **projeto**: dono pede acesso a um dataset ou query, admin aprova. No app publicado, vale a regra de quem pode abrir o app.
+  - Permissão por **pessoa** (2026-12-14, ADR 0020): cada dataset e query tem as flags "Requer permissão" e "Uso global". Com aprovação, o dono pede uma vez e vale em todos os projetos dele; livre, o dono adiciona ao projeto sem pedir; global, todos os projetos já usam. No app publicado, vale a regra de quem pode abrir o app.
   - Sem filtro por linha no MVP. Evolução futura: filtro por atributo do usuário cadastrado no admin (ex.: loja).
   - A IA recebe no contexto o schema dos datasets e a assinatura das queries liberadas para o projeto.
   - Colunas das queries (2026-12-01): ao salvar, o banco descreve as colunas que a query retorna sem ler linhas (`sp_describe_first_result_set` no SQL Server). Elas ficam em `named_queries.columns`. A IA recebe o tipo da linha como nos datasets, e o gateway converte os valores para esses tipos (decimal deixa de chegar como string). Sem descrição (banco fora do ar ao salvar), o agente lê as colunas das primeiras linhas, como antes. `php artisan promobuilder:describe-queries` preenche as queries que ainda não têm colunas.
   - A credencial nunca chega ao frontend nem ao LLM.
   - MVP: somente leitura.
   - Implementação: o admin cadastra conexões (o botão "Testar" recusa login com permissão de escrita no SQL Server), datasets (colunas e tipos lidos do banco; tipos binários ficam de fora) e queries (uma única leitura, verificada ao salvar; executada em transação sempre desfeita, com parâmetros posicionais).
-  - O dono pede acesso na seção "Dados da empresa" do **Mais** do projeto; o admin aprova, recusa ou revoga em "Dados → Acessos". A revogação vale na próxima chamada.
+  - O dono adiciona fontes livres e pede as que precisam de permissão na seção "Dados da empresa" do **Mais** do projeto, agrupada em "Disponível neste projeto", "Livre" e "Requer permissão"; o admin aprova, recusa ou revoga em "Dados → Acessos", que lista pessoas. A revogação vale na próxima chamada, em todos os projetos da pessoa.
   - Limites: 100 linhas por página de dataset, 1.000 linhas por query, 30 s de timeout, 8 consultas simultâneas por conexão. Erros do banco viram 502 sem detalhes para o app; o log guarda só o erro do driver, sem os valores enviados.
 
 ### Publicação e domínios
@@ -378,7 +378,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - `deployments`: project, version (nula quando o app sai do ar), publicado por, data.
 - Dados dos apps: arquivos SQLite por projeto, fora do banco da plataforma (ver seção de backend).
 - `groups` e `group_user`: grupos internos.
-- `db_connections`, `datasets`, `named_queries` e `project_data_grants` (projeto, dataset ou query, status do pedido): ver seção de sistemas da casa.
+- `db_connections`, `datasets` e `named_queries` (com `is_restricted` e `is_global`), `data_grants` (pessoa, dataset ou query, status do pedido) e `project_data_sources` (fontes livres adicionadas a um projeto): ver seção de sistemas da casa.
 - `mail_providers`, `mail_settings` e `email_sends` (o log dos e-mails dos apps, sem corpo; ADR 0012). `projects.emails_enabled_at` liga os e-mails do app.
 - `nakano_transactions`: user, quantidade, tipo, resposta, admin, motivo (o extrato de nakanos; ADR 0010). `token_usages` e a cota diária saíram com ele.
 - `projects.kind` (`app` ou `deck`, ADR 0014). `deck_schedules` (projeto, dono, frequência, destinatários, formatos) e `deck_deliveries` (agendamento, status, tentativas, motivo da falha, data) para os agendamentos (ADR 0017).

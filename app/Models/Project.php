@@ -63,11 +63,13 @@ final class Project extends Model
     }
 
     /**
-     * @return HasMany<ProjectDataGrant, $this>
+     * Free sources the owner added to this project (ADR 0020).
+     *
+     * @return HasMany<ProjectDataSource, $this>
      */
-    public function dataGrants(): HasMany
+    public function dataSources(): HasMany
     {
-        return $this->hasMany(ProjectDataGrant::class);
+        return $this->hasMany(ProjectDataSource::class);
     }
 
     /**

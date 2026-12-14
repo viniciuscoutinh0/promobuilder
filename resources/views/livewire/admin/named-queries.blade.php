@@ -22,7 +22,12 @@
                     @forelse ($this->queries as $query)
                         <flux:table.row :key="$query->id">
                             <flux:table.cell>
-                                <div class="font-medium">{{ $query->label }}</div>
+                                <div class="flex items-center gap-1.5 font-medium">
+                                    {{ $query->label }}
+                                    @if ($query->access() !== \App\Enums\SourceAccess::Approval)
+                                        <flux:badge size="sm" :color="$query->access()->color()">{{ $query->access()->label() }}</flux:badge>
+                                    @endif
+                                </div>
                                 <div class="font-mono text-xs text-zinc-500">{{ $query->name }}</div>
                             </flux:table.cell>
                             <flux:table.cell>{{ $query->connection->name }}</flux:table.cell>
@@ -88,6 +93,7 @@
                 @endforelse
             </div>
 
+            <x-admin.source-access />
             <flux:switch wire:model="form.is_active" label="Ativa" />
 
             <div class="flex justify-end gap-2">

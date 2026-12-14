@@ -5,10 +5,10 @@ declare(strict_types=1);
 use App\Actions\Evals\RunEvalCase;
 use App\Ai\Agents\CodeAgent;
 use App\Data\Evals\EvalCaseData;
-use App\Enums\GrantStatus;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
 use App\Enums\ProjectKind;
+use App\Enums\SourceAccess;
 use App\Events\GenerationUpdated;
 use App\Events\VersionUpdated;
 use App\Exceptions\Evals\EvalProviderUnavailable;
@@ -267,16 +267,24 @@ it('records an agent failure as the error of the case', function (): void {
         ->and($result->passed())->toBeFalse();
 });
 
-it('gives the project approved access to the datasets of the case', function (): void {
+it('gives the eval account approved access to the datasets of the case', function (): void {
     builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
     CodeAgent::fake([new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'ok']);
     $dataset = Dataset::factory()->create(['name' => 'produtos_ativos']);
 
     app(RunEvalCase::class)->handle(evalCase(['datasets' => ['produtos_ativos']]), User::factory()->create());
 
-    $grant = Project::query()->sole()->dataGrants()->sole();
-    expect($grant->grantable_id)->toBe($dataset->id)
-        ->and($grant->status)->toBe(GrantStatus::Approved);
+    expect(Dataset::query()->usableBy(Project::query()->sole())->pluck('id')->all())->toBe([$dataset->id]);
+});
+
+it('adds a free dataset of the case to the eval project', function (): void {
+    builderAnswers(['ok' => true, 'log' => ''], ['ok' => true, 'log' => '']);
+    CodeAgent::fake([new ToolCall('call_1', 'write_file', ['path' => 'src/a.ts', 'content' => '1']), 'ok']);
+    $dataset = Dataset::factory()->access(SourceAccess::Free)->create(['name' => 'feriados']);
+
+    app(RunEvalCase::class)->handle(evalCase(['datasets' => ['feriados']]), User::factory()->create());
+
+    expect(Dataset::query()->usableBy(Project::query()->sole())->pluck('id')->all())->toBe([$dataset->id]);
 });
 
 it('refuses a case that names an unknown dataset before creating anything', function (): void {

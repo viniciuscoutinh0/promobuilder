@@ -25,6 +25,8 @@ final class NamedQuery extends Model
             'parameters' => 'array',
             'columns' => 'array',
             'is_active' => 'bool',
+            'is_restricted' => 'bool',
+            'is_global' => 'bool',
         ];
     }
 }

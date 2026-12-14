@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\SourceAccess;
 use App\Livewire\Admin\Datasets;
 use App\Models\Dataset;
 use App\Models\DbConnection;
@@ -52,4 +53,33 @@ it('shows why the database refused', function (): void {
 
 it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.datasets'))->assertForbidden();
+});
+
+it('saves the access flags, with a restricted source always global', function (bool $restricted, bool $global, SourceAccess $access): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('create')
+        ->set('form.db_connection_id', $connection->id)
+        ->set('form.source', 'produtos')
+        ->set('form.name', 'produtos')
+        ->set('form.label', 'Produtos')
+        ->set('form.is_restricted', $restricted)
+        ->set('form.is_global', $global)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Dataset::query()->sole()->access())->toBe($access);
+})->with([
+    'restricted' => [true, false, SourceAccess::Approval],
+    'free' => [false, false, SourceAccess::Free],
+    'open' => [false, true, SourceAccess::Open],
+]);
+
+it('marks the sources that need no approval in the list', function (): void {
+    Dataset::factory()->access(SourceAccess::Free)->create();
+    Dataset::factory()->access(SourceAccess::Open)->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->assertSee(['Livre', 'Global']);
 });

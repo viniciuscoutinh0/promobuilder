@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Actions\Admin\HouseData\SaveDataset;
 use App\Data\HouseData\DatasetData;
+use App\Enums\SourceAccess;
 use App\Exceptions\HouseData\InvalidDataset;
+use App\Models\Dataset;
 use App\Models\DbConnection;
+use App\Models\ProjectDataSource;
 
 function datasetData(DbConnection $connection, array $overrides = []): DatasetData
 {
@@ -17,6 +20,7 @@ function datasetData(DbConnection $connection, array $overrides = []): DatasetDa
         'source' => 'produtos',
         'columns' => ['id', 'nome', 'preco'],
         'isActive' => true,
+        'access' => SourceAccess::Approval,
         ...$overrides,
     ]);
 }
@@ -45,4 +49,22 @@ it('refuses a source the database does not have', function (): void {
 
     expect(fn () => app(SaveDataset::class)->handle(null, datasetData($connection, ['source' => 'clientes'])))
         ->toThrow(InvalidDataset::class, 'clientes');
+});
+
+it('stores the access the admin chose', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    $dataset = app(SaveDataset::class)->handle(null, datasetData($connection, ['access' => SourceAccess::Free]));
+
+    expect($dataset->refresh())->is_restricted->toBeFalse()->is_global->toBeFalse();
+});
+
+it('keeps the source in the projects that had added it when the admin restricts it', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+    $dataset = app(SaveDataset::class)->handle(null, datasetData($connection, ['access' => SourceAccess::Free]));
+    $use = ProjectDataSource::factory()->for($dataset, 'grantable')->create();
+
+    app(SaveDataset::class)->handle($dataset, datasetData($connection, ['access' => SourceAccess::Approval]));
+
+    expect(Dataset::query()->usableBy($use->project)->pluck('id')->all())->toBe([$dataset->id]);
 });

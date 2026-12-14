@@ -80,7 +80,7 @@ final readonly class RunEvalCase
 
         $datasets = [];
         foreach ($case->datasets as $name) {
-            $datasets[] = Dataset::query()->where('name', $name)->first(['id'])
+            $datasets[] = Dataset::query()->where('name', $name)->first(['id', 'is_restricted', 'is_global'])
                 ?? throw UnknownEvalDataset::named($case->slug, $name);
         }
 
@@ -94,15 +94,17 @@ final readonly class RunEvalCase
         $project = $this->createProject->handle($user, "Eval: {$case->name}", $case->kind);
 
         foreach ($datasets as $dataset) {
-            $project->dataGrants()->create([
-                'grantable_type' => $dataset->getMorphClass(),
-                'grantable_id' => $dataset->id,
-                'status' => GrantStatus::Approved,
-                'reason' => "Eval {$case->slug}",
-                'requested_by' => $user->id,
-                'decided_by' => $user->id,
-                'decided_at' => now(),
-            ]);
+            if (! $dataset->is_restricted) {
+                $project->dataSources()->firstOrCreate(['grantable_type' => $dataset->getMorphClass(), 'grantable_id' => $dataset->id]);
+
+                continue;
+            }
+
+            // The eval account cannot sign in, so approving it for every project it owns changes nothing else.
+            $user->dataGrants()->updateOrCreate(
+                ['grantable_type' => $dataset->getMorphClass(), 'grantable_id' => $dataset->id],
+                ['status' => GrantStatus::Approved, 'reason' => "Eval {$case->slug}", 'decided_by' => $user->id, 'decided_at' => now()],
+            );
         }
 
         $project->agentSkills()->attach($skills, ['activated_by' => $user->id]);

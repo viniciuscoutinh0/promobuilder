@@ -4,53 +4,57 @@ declare(strict_types=1);
 
 use App\Actions\Projects\Data\RequestDataAccess;
 use App\Enums\GrantStatus;
+use App\Enums\SourceAccess;
+use App\Exceptions\HouseData\DataSourceAccessMismatch;
 use App\Exceptions\HouseData\DataSourceUnavailable;
+use App\Models\DataGrant;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
-use App\Models\Project;
-use App\Models\ProjectDataGrant;
+use App\Models\User;
 
-it('opens a pending request for a dataset', function (): void {
-    $project = Project::factory()->create();
+it('opens a pending request of the person for a restricted dataset', function (): void {
+    $owner = User::factory()->create();
     $dataset = Dataset::factory()->create();
 
-    $grant = app(RequestDataAccess::class)->handle($project, $project->owner, $dataset, 'Mostrar o catálogo');
+    $grant = app(RequestDataAccess::class)->handle($owner, $dataset, 'Mostrar o catálogo');
 
     expect($grant->refresh())
         ->status->toBe(GrantStatus::Pending)
+        ->user_id->toBe($owner->id)
         ->grantable_type->toBe('dataset')
         ->grantable_id->toBe($dataset->id)
-        ->requested_by->toBe($project->owner_id)
         ->reason->toBe('Mostrar o catálogo');
 });
 
 it('reopens a rejected request instead of duplicating it', function (): void {
-    $project = Project::factory()->create();
+    $owner = User::factory()->create();
     $query = NamedQuery::factory()->create();
-    $rejected = ProjectDataGrant::factory()->rejected()->for($project)->for($query, 'grantable')->create();
+    $rejected = DataGrant::factory()->rejected()->for($owner)->for($query, 'grantable')->create();
 
-    $grant = app(RequestDataAccess::class)->handle($project, $project->owner, $query, 'De novo');
+    $grant = app(RequestDataAccess::class)->handle($owner, $query, 'De novo');
 
     expect($grant->id)->toBe($rejected->id)
         ->and($grant->refresh()->status)->toBe(GrantStatus::Pending)
         ->and($grant->decided_at)->toBeNull()
-        ->and(ProjectDataGrant::query()->count())->toBe(1);
+        ->and(DataGrant::query()->count())->toBe(1);
 });
 
 it('keeps an approved grant as it is', function (): void {
-    $project = Project::factory()->create();
-    $approved = ProjectDataGrant::factory()->approved()->for($project)->create();
+    $approved = DataGrant::factory()->approved()->create();
 
-    $grant = app(RequestDataAccess::class)->handle($project, $project->owner, $approved->grantable, 'x');
+    $grant = app(RequestDataAccess::class)->handle($approved->user, $approved->grantable, 'x');
 
     expect($grant->refresh()->status)->toBe(GrantStatus::Approved);
 });
 
-it('refuses inactive sources and sources on an inactive connection', function (Closure $source): void {
-    $project = Project::factory()->create();
+it('refuses a source that needs no request', function (SourceAccess $access): void {
+    expect(fn () => app(RequestDataAccess::class)->handle(User::factory()->create(), Dataset::factory()->access($access)->create(), 'x'))
+        ->toThrow(DataSourceAccessMismatch::class);
+})->with([SourceAccess::Free, SourceAccess::Open]);
 
-    expect(fn () => app(RequestDataAccess::class)->handle($project, $project->owner, $source(), 'x'))
+it('refuses inactive sources and sources on an inactive connection', function (Closure $source): void {
+    expect(fn () => app(RequestDataAccess::class)->handle(User::factory()->create(), $source(), 'x'))
         ->toThrow(DataSourceUnavailable::class);
 })->with([
     'inactive source' => [fn (): Dataset => Dataset::factory()->create(['is_active' => false])],
