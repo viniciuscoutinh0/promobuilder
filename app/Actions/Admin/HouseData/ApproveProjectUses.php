@@ -15,8 +15,16 @@ use App\Models\NamedQuery;
  */
 final readonly class ApproveProjectUses
 {
+    /**
+     * Runs right after the source is saved, in the same transaction: it acts only when that save
+     * turned "Requer permissão" on.
+     */
     public function handle(Dataset|NamedQuery $source): void
     {
+        if (! $source->is_restricted || ! $source->wasChanged('is_restricted')) {
+            return;
+        }
+
         $owners = $source->projectUses()->join('projects', 'projects.id', '=', 'project_data_sources.project_id')
             ->distinct()
             ->pluck('projects.owner_id');

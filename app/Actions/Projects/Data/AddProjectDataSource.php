@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Projects\Data;
 
+use App\Enums\SourceAccess;
 use App\Exceptions\HouseData\DataSourceAccessMismatch;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Models\Dataset;
@@ -26,8 +27,9 @@ final readonly class AddProjectDataSource
         // Read again under the lock: an admin restricting the source at the same time sweeps the uses
         // into approvals, and a use written after that sweep would be lost.
         return DB::transaction(function () use ($project, $source): ProjectDataSource {
-            if ($source->newQuery()->lockForUpdate()->findOrFail($source->id)->is_restricted) {
-                throw DataSourceAccessMismatch::needsApproval($source);
+            // Only a free source: a use of an open one would outlive the admin taking it out of every project.
+            if ($source->newQuery()->lockForUpdate()->findOrFail($source->id)->access() !== SourceAccess::Free) {
+                throw DataSourceAccessMismatch::notFree($source);
             }
 
             return ProjectDataSource::query()->firstOrCreate([

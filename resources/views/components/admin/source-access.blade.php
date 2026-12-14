@@ -1,5 +1,8 @@
 {{-- The two access flags of a dataset or named query (ADR 0020), with what the chosen pair does under them. --}}
-<flux:fieldset x-data x-effect="if ($wire.form.is_restricted) $wire.form.is_global = true">
+{{-- "Uso global" follows "Requer permissão" when it changes: on, it is locked on; off, it starts off, so
+     opening a source to every project is always a click of its own. --}}
+<flux:fieldset x-data="{ restricted: $wire.form.is_restricted }"
+    x-effect="if ($wire.form.is_restricted !== restricted) { restricted = $wire.form.is_restricted; $wire.form.is_global = restricted }">
     <flux:legend>Acesso dos projetos</flux:legend>
     <div class="grid gap-3 sm:grid-cols-2">
         <flux:checkbox variant="cards" wire:model="form.is_restricted" icon="shield-check" label="Requer permissão"

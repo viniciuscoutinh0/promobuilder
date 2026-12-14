@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\GrantStatus;
 use Database\Factories\DataGrantFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,18 @@ final class DataGrant extends Model
     public function grantable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Requests an admin still has to decide: pending, for a source that is still active. A request for
+     * a source switched off or removed decides nothing and stays out of the count.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeAwaitingDecision(Builder $query): void
+    {
+        $query->where('status', GrantStatus::Pending->value)
+            ->whereHasMorph('grantable', [Dataset::class, NamedQuery::class], fn (Builder $source) => $source->available());
     }
 
     /**

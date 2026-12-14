@@ -17,7 +17,7 @@ final readonly class DataSourceOptionData
         public Dataset|NamedQuery $source,
         /** The owner's request, for a restricted source not yet usable. */
         public ?GrantStatus $status = null,
-        /** A free source this project added, which the owner can take out. */
+        /** A source this project added, which the owner can take out. */
         public bool $removable = false,
     ) {}
 

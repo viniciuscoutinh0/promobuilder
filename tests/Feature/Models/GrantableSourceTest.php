@@ -47,12 +47,14 @@ it('ignores a pending or rejected request', function (GrantStatus $status): void
     expect(usableIn($project))->toBe([]);
 })->with([GrantStatus::Pending, GrantStatus::Rejected]);
 
-it('ignores a free source a project added once the admin restricts it without an approval', function (): void {
+it('keeps an approval when the admin drops "Requer permissão"', function (): void {
     $source = Dataset::factory()->create();
     $project = Project::factory()->create();
-    ProjectDataSource::factory()->for($project)->for($source, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($source, 'grantable')->create();
 
-    expect(usableIn($project))->toBe([]);
+    $source->update(SourceAccess::Free->flags());
+
+    expect(usableIn($project))->toBe([$source->id]);
 });
 
 it('applies the same rule to named queries', function (): void {

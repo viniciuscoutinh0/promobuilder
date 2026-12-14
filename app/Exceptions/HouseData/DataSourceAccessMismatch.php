@@ -15,8 +15,8 @@ final class DataSourceAccessMismatch extends HouseDataException
         return new self("Data source \"{$source->name}\" is not restricted: it needs no request.");
     }
 
-    public static function needsApproval(Dataset|NamedQuery $source): self
+    public static function notFree(Dataset|NamedQuery $source): self
     {
-        return new self("Data source \"{$source->name}\" is restricted: it is used after an approval.");
+        return new self("Data source \"{$source->name}\" is not free: it needs an approval or is in every project already.");
     }
 }

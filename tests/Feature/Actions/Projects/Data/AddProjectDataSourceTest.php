@@ -22,10 +22,10 @@ it('adds a free source to the project once', function (): void {
         ->grantable_id->toBe($free->id);
 });
 
-it('refuses a restricted source', function (): void {
-    expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), Dataset::factory()->create()))
+it('refuses a source that is not free', function (SourceAccess $access): void {
+    expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), Dataset::factory()->access($access)->create()))
         ->toThrow(DataSourceAccessMismatch::class);
-});
+})->with([SourceAccess::Approval, SourceAccess::Open]);
 
 it('refuses an inactive source', function (): void {
     $inactive = Dataset::factory()->access(SourceAccess::Free)->create(['is_active' => false]);

@@ -55,8 +55,9 @@ trait GrantableSource
     }
 
     /**
-     * What a project can read (ADR 0020): an open source, a restricted one approved for the project's
-     * owner, or a free one the project added.
+     * What a project can read (ADR 0020): an open source, one approved for the project's owner, or one
+     * the project added. An approval counts whatever the flags are now, so an admin who drops
+     * "Requer permissão" never cuts an approved app.
      *
      * @param  Builder<$this>  $query
      */
@@ -64,11 +65,10 @@ trait GrantableSource
     {
         $query->available()->where(fn (Builder $access) => $access
             ->where(fn (Builder $open) => $open->where('is_restricted', false)->where('is_global', true))
-            ->orWhere(fn (Builder $approved) => $approved->where('is_restricted', true)->whereHas('grants', fn (Builder $grant) => $grant
+            ->orWhereHas('grants', fn (Builder $grant) => $grant
                 ->where('user_id', $project->owner_id)
-                ->where('status', GrantStatus::Approved->value)))
-            ->orWhere(fn (Builder $added) => $added->where('is_restricted', false)->where('is_global', false)->whereHas('projectUses', fn (Builder $use) => $use
-                ->where('project_id', $project->id))));
+                ->where('status', GrantStatus::Approved->value))
+            ->orWhereHas('projectUses', fn (Builder $use) => $use->where('project_id', $project->id)));
     }
 
     public function isAvailable(): bool

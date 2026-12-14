@@ -32,7 +32,6 @@ final readonly class SaveDataset
         }
 
         $dataset ??= new Dataset;
-        $wasFree = $dataset->exists && ! $dataset->is_restricted;
         $dataset->fill([
             'db_connection_id' => $connection->id,
             'name' => $data->name,
@@ -47,12 +46,9 @@ final readonly class SaveDataset
             ...$data->access->flags(),
         ]);
 
-        DB::transaction(function () use ($dataset, $wasFree): void {
+        DB::transaction(function () use ($dataset): void {
             $dataset->save();
-
-            if ($wasFree && $dataset->is_restricted) {
-                $this->approveProjectUses->handle($dataset);
-            }
+            $this->approveProjectUses->handle($dataset);
         });
 
         return $dataset;

@@ -7,6 +7,7 @@ namespace App\Queries\Admin;
 use App\Enums\GrantStatus;
 use App\Models\DataGrant;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 final readonly class DataGrantsForAdminQuery
 {
@@ -17,7 +18,7 @@ final readonly class DataGrantsForAdminQuery
     {
         return DataGrant::query()
             ->with(['grantable', 'user:id,name,email'])
-            ->where('status', $status->value)
+            ->when($status === GrantStatus::Pending, fn (Builder $query) => $query->awaitingDecision(), fn (Builder $query) => $query->where('status', $status->value))
             ->orderBy('created_at')
             ->orderBy('id')
             ->paginate(25);

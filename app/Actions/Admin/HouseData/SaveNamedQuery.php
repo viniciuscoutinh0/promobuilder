@@ -35,7 +35,6 @@ final readonly class SaveNamedQuery
         ], $data->parameters);
 
         $query ??= new NamedQuery;
-        $wasFree = $query->exists && ! $query->is_restricted;
         $query->fill([
             'db_connection_id' => $data->connectionId,
             'name' => $data->name,
@@ -48,12 +47,9 @@ final readonly class SaveNamedQuery
             ...$data->access->flags(),
         ]);
 
-        DB::transaction(function () use ($query, $wasFree): void {
+        DB::transaction(function () use ($query): void {
             $query->save();
-
-            if ($wasFree && $query->is_restricted) {
-                $this->approveProjectUses->handle($query);
-            }
+            $this->approveProjectUses->handle($query);
         });
 
         try {

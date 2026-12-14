@@ -26,19 +26,18 @@ final readonly class ProjectDataOptionsQuery
             $model = $kind->modelClass();
             $usable = $model::query()->usableBy($project)->pluck('id')->flip();
             $statuses = $project->owner->dataGrants()->where('grantable_type', $kind->value)->pluck('status', 'grantable_id');
+            $added = $project->dataSources()->where('grantable_type', $kind->value)->pluck('grantable_id')->flip();
 
             foreach ($model::query()->available()->orderBy('label')->get() as $source) {
-                $access = $source->access();
-
                 $options[match (true) {
                     $usable->has($source->id) => 'available',
-                    $access === SourceAccess::Free => 'free',
+                    $source->access() === SourceAccess::Free => 'free',
                     default => 'restricted',
                 }][] = new DataSourceOptionData(
                     kind: $kind,
                     source: $source,
                     status: $usable->has($source->id) ? null : $statuses->get($source->id),
-                    removable: $access === SourceAccess::Free && $usable->has($source->id),
+                    removable: $added->has($source->id),
                 );
             }
         }
