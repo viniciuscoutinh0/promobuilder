@@ -14,7 +14,7 @@
                 <x-tile.grid>
                     @forelse ($this->catalog as $skill)
                         @php($state = $this->states[$skill->id])
-                        <x-tile wire:key="skill-{{ $skill->id }}" icon="sparkles" :heading="$skill->title" :text="$skill->description" title="{{ $skill->description }}">
+                        <x-tile wire:key="skill-{{ $skill->id }}" icon="sparkles" :heading="$skill->title" :text="$skill->description">
                             @if ($state['restricted'])
                                 <x-slot:badges>
                                     <flux:tooltip content="Restrita a grupos de que você não faz parte">
@@ -46,7 +46,7 @@
             <flux:card.body class="p-0">
                 <x-tile.grid>
                     @foreach ($this->platform as $skill)
-                        <x-tile wire:key="platform-{{ $skill->name }}" icon="cpu-chip" mono :heading="$skill->name" :text="$skill->description" title="{{ $skill->description }}" />
+                        <x-tile wire:key="platform-{{ $skill->name }}" icon="cpu-chip" mono :heading="$skill->name" :text="$skill->description" />
                     @endforeach
                 </x-tile.grid>
             </flux:card.body>

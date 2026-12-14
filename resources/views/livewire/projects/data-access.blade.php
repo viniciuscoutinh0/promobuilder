@@ -30,7 +30,7 @@
                     @php($source = $option->source)
                     @php($fields = $option->kind === App\Enums\GrantableKind::Dataset ? implode(', ', array_column($source->columns, 'name')) : '('.implode(', ', array_column($source->parameters, 'name')).')')
                     {{-- The fields show on hover, or in place of a missing description. --}}
-                    <x-tile wire:key="{{ $option->key() }}" title="{{ $fields }}"
+                    <x-tile wire:key="{{ $option->key() }}" :hint="$fields"
                         :icon="$option->kind === App\Enums\GrantableKind::Dataset ? 'table-cells' : 'document-chart-bar'"
                         :heading="$source->label" :meta="$option->kind->label()" :text="$source->description ?: $fields">
                         @if ($group === 'available' && $source->access() === App\Enums\SourceAccess::Open)

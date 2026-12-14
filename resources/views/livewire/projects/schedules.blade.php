@@ -81,7 +81,7 @@
                 </flux:card.body>
             </flux:card>
         @empty
-            <x-empty-state icon="calendar-days" heading="Nenhum agendamento ainda" text="Crie um para o deck publicado chegar por e-mail toda semana ou todo mês." />
+            <x-empty-state icon="calendar-days" heading="Nenhum agendamento ainda" text="Crie um para o deck publicado chegar por e-mail todo dia, toda semana ou todo mês." />
         @endforelse
     </div>
 
