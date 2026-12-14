@@ -1,4 +1,4 @@
-// PromoBuilder SDK: the signed-in user and the app's data, through the platform gateway (/_api).
+// Builder SDK: the signed-in user and the app's data, through the platform gateway (/_api).
 // Managed by the platform: do not edit. Tables come from db/migrations and are declared in
 // app.config.json; queries live in db/queries.
 //

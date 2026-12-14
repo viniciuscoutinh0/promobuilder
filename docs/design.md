@@ -10,7 +10,7 @@ Este documento registra as decisões tomadas na sessão de design (Q1–Q30). Im
 
 - Uso interno. Sem cadastro público, sem billing.
 - Plataforma construída neste repositório (Laravel 13, Livewire 4, Flux Pro, Tailwind 4, Pest 5, Redis, Docker na convenção `deploy-app`, SQLite em produção, num arquivo em modo WAL). Prefixo de serviço e nome técnico: `promobuilder` (pasta no servidor, serviços e imagem `ghcr.io/promofarma-web/promobuilder`).
-- Nome da plataforma (`APP_NAME`): **PromoBuilder**.
+- Nome da plataforma (`APP_NAME`): **Builder**.
 
 ## Decisões
 
@@ -150,10 +150,10 @@ Objetivo: antes de gerar código, o agente entrevista quem pede o app em rodadas
 
 ### Movimento e ícones (fatia 10)
 
-Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda de estado sem cortes secos. As transições vêm das skills `transitions-dev` e `libraries-dev`, adaptadas para Livewire, Alpine e Flux. Decisões da sessão de 2026-12-01.
+Objetivo: a interface do Builder mostra o que o agente está fazendo e muda de estado sem cortes secos. As transições vêm das skills `transitions-dev` e `libraries-dev`, adaptadas para Livewire, Alpine e Flux. Decisões da sessão de 2026-12-01.
 
-- **Alvo:** só a interface do PromoBuilder. Os apps gerados não mudam nesta fatia.
-- **Sem React no PromoBuilder:** as libraries do `libraries-dev` são componentes React. Delas vêm só as regras de uso e dois efeitos leves, recriados em CSS e Alpine, sem pacote npm e sem copiar código:
+- **Alvo:** só a interface do Builder. Os apps gerados não mudam nesta fatia.
+- **Sem React no Builder:** as libraries do `libraries-dev` são componentes React. Delas vêm só as regras de uso e dois efeitos leves, recriados em CSS e Alpine, sem pacote npm e sem copiar código:
   - indicador de "pensando": o "Matrix dot loader" do `transitions-dev`, no lugar do spinner;
   - Border beam: uma luz que percorre a borda do campo de mensagem enquanto o agente gera.
 - **Regra de espera** (do `libraries-dev`): nenhum efeito antes de 2 s. O indicador de pensando aparece a partir de 2 s e o Border beam a partir de 3 s, por `animation-delay`. Ações rápidas (restaurar versão, salvar) ficam sem efeito. O texto da atividade ("Lendo X…") aparece na hora: é informação, não efeito. Na resposta do agente, os pontos e o brilho também aparecem na hora, porque a resposta é sempre uma espera longa; nos outros lugares esperam os 2 s.
@@ -170,7 +170,7 @@ Objetivo: a interface do PromoBuilder mostra o que o agente está fazendo e muda
 
 ### Layout inspirado no Lovable (fatia 11)
 
-Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promofarma já conhecem (Jakob's Law), mantendo a marca PromoBuilder, o acento rosa e os componentes Flux. Decisões da sessão de 2026-12-01.
+Objetivo: a estrutura de navegação segue a do Lovable, que as pessoas da Promofarma já conhecem (Jakob's Law), mantendo a marca Builder, o acento rosa e os componentes Flux. Decisões da sessão de 2026-12-01.
 
 - **Sidebar** no lugar da barra do topo: marca, Novo, Pesquisar (Ctrl K, busca entre os projetos da pessoa), Projetos, "Recentes" com os 5 últimos projetos, seção "Admin" só para admins (Usuários, Grupos, Feedback, Conexões, Datasets, Queries, Acessos com o contador de pedidos) e perfil com Sair no rodapé. Recolhível no desktop e gaveta no celular.
 - **Tela "Novo"** (`/new`, início para quem cria projetos): "Vamos criar algo, {nome}", um campo grande com o switch Planejar (ligado) e atalhos de sugestão que preenchem o campo. Enviar cria o projeto com um nome tirado do pedido, manda o pedido no modo Planejar e abre o projeto. O modal de nome e descrição sai. Fundo com gradiente discreto no acento rosa.
@@ -288,7 +288,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 
 ### Avaliação de IA (fatia 19, ADR 0019)
 
-- "Aprender IA" é uma entrevista fora do editor, num flyout que a sidebar abre em qualquer página, e serve de onboarding. O flyout mostra um passo por vez: a introdução, a pergunta atual com o progresso ("Pergunta N de até 10") ou o resultado. A pessoa clica em "Começar" e o agente de avaliação conduz: a cada turno faz uma pergunta (tool `ask_question`) com 3 a 5 opções para clicar, e a pessoa pode responder com as próprias palavras em vez disso. No fim, o agente conclui o nível (Iniciante, Intermediário ou Avançado) e monta a trilha: de 10 a 15 vídeos do YouTube agrupados em 3 ou 4 temas (como Fundamentos de IA, Prompting e Automação), na ordem para assistir, cada um com uma dica do que tentar no PromoBuilder. Para isso faz uma busca por tema, até 4 no último turno, cada uma com até 20 vídeos pelo mesmo custo de cota; menos de 10 só quando as buscas não acharam tantos vídeos. O resultado mostra cada tema com seus cards de vídeo numerados.
+- "Aprender IA" é uma entrevista fora do editor, num flyout que a sidebar abre em qualquer página, e serve de onboarding. O flyout mostra um passo por vez: a introdução, a pergunta atual com o progresso ("Pergunta N de até 10") ou o resultado. A pessoa clica em "Começar" e o agente de avaliação conduz: a cada turno faz uma pergunta (tool `ask_question`) com 3 a 5 opções para clicar, e a pessoa pode responder com as próprias palavras em vez disso. No fim, o agente conclui o nível (Iniciante, Intermediário ou Avançado) e monta a trilha: de 10 a 15 vídeos do YouTube agrupados em 3 ou 4 temas (como Fundamentos de IA, Prompting e Automação), na ordem para assistir, cada um com uma dica do que tentar no Builder. Para isso faz uma busca por tema, até 4 no último turno, cada uma com até 20 vídeos pelo mesmo custo de cota; menos de 10 só quando as buscas não acharam tantos vídeos. O resultado mostra cada tema com seus cards de vídeo numerados.
 - A avaliação é feita uma única vez por pessoa (2026-12-14): o limite de custo do modelo e da cota do YouTube. Pode ser feita de novo só a que terminou sem nível (10 respostas sem conclusão) ou a que concluiu sem vídeos porque a busca falhou (o resultado oferece "Fazer de novo para receber a trilha"; o bônus não é pago de novo). O convite da sidebar some quando a pessoa tem um nível. A conclusão dá 2.000 nakanos (movimento "Primeira avaliação de IA"). Quem vê a conclusão acontecer recebe o confete (`canvas-confetti`, desligado com movimento reduzido) e o saldo atualizado.
 - O agente roda no papel `onboarding`, que sem modelo próprio usa o do agente de código. O prompt leva o nome, o departamento e o cargo do Entra. A avaliação não gasta nakanos.
 - A resposta chega por streaming no canal privado `ai-assessments.{userId}`, sem botão de parar. O job `RunAssessmentTurnJob` não é refeito: a pessoa manda a mensagem de novo.
@@ -299,7 +299,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
-- **Controle de acesso:** todo gerenciado no admin do PromoBuilder. Um usuário que loga pela primeira vez já pode criar projetos, mas não é admin.
+- **Controle de acesso:** todo gerenciado no admin do Builder. Um usuário que loga pela primeira vez já pode criar projetos, mas não é admin.
 - **Criar projetos:** todo usuário novo pode; o admin tira a permissão de quem não deve, e grupos liberados continuam valendo.
 - **Grupos internos:** grupos simples gerenciados no admin (ex.: "Comercial", "Financeiro"), usados para liberar criação de projetos e acesso a apps em lote.
 - **Papéis por projeto:** `owner`, `editor` (chat e editor de código) e `viewer` (vê preview e código).
@@ -409,7 +409,7 @@ Cada fatia é utilizável sozinha.
 
 Entregáveis:
 
-- Bootstrap do repo com `./init.sh promobuilder --bootstrap --app-name="PromoBuilder"`.
+- Bootstrap do repo com `./init.sh promobuilder --bootstrap --app-name="Builder"`.
 - Login via Entra ID.
 - Admin mínimo: usuários, grupos internos e liberação de quem cria projetos.
 - Instalação do `laravel/ai` e configuração da OpenAI.

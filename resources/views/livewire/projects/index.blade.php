@@ -28,7 +28,7 @@
                     @if ($this->canCreate)
                         Clique em "Novo projeto" e descreva o que você quer construir.
                     @else
-                        Peça ao administrador do PromoBuilder acesso para criar projetos.
+                        Peça ao administrador do Builder acesso para criar projetos.
                     @endif
                 </flux:text>
             @endif

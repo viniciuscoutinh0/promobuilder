@@ -1,4 +1,4 @@
-/* Motion tokens and the transitions-dev snippets the PromoBuilder UI uses
+/* Motion tokens and the transitions-dev snippets the Builder UI uses
    (docs/design.md, "Movimento e ícones"). Snippets keep their t-* selectors and
    their prefers-reduced-motion guard; dark colors live under .dark (Flux). */
 :root {

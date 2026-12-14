@@ -113,7 +113,7 @@ final readonly class FinishAssessment implements Tool
             'videos' => $schema->array()->items($schema->object([
                 'id' => $schema->string()->description('A video id returned by '.SearchYoutube::NAME.'.')->required(),
                 'theme' => $schema->string()->description('The trail theme of the video, a short name in Brazilian Portuguese, e.g. "Prompting" or "Automação". Videos of one theme share the exact same name.')->required(),
-                'tip' => $schema->string()->description('One sentence in Brazilian Portuguese: what to try in PromoBuilder after watching it.')->required(),
+                'tip' => $schema->string()->description('One sentence in Brazilian Portuguese: what to try in Builder after watching it.')->required(),
             ]))->description('The trail, in the order to watch: themes one after the other, each from its first video to its last. Empty only when the search failed.')->required(),
         ];
     }

@@ -1,4 +1,4 @@
-{{-- The PromoBuilder tile: the Promofarma cross on the accent. `sm` fits a sidebar or header logo, `lg` a page header. --}}
+{{-- The Builder tile: the Promofarma cross on the accent. `sm` fits a sidebar or header logo, `lg` a page header. --}}
 @props(['size' => 'sm'])
 
 <span {{ $attributes->class([

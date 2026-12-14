@@ -6,7 +6,7 @@
             </flux:card.header>
             <flux:card.body class="space-y-4">
                 <flux:text>{{ $message }}</flux:text>
-                <flux:button variant="ghost" :href="route('projects.index')">Ir para o PromoBuilder</flux:button>
+                <flux:button variant="ghost" :href="route('projects.index')">Ir para o Builder</flux:button>
             </flux:card.body>
         </flux:card>
     </div>

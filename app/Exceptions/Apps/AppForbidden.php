@@ -8,7 +8,7 @@ final class AppForbidden extends AppException
 {
     public static function notFromApp(): self
     {
-        return new self('Requests must come from the app itself through the PromoBuilder SDK.');
+        return new self('Requests must come from the app itself through the Builder SDK.');
     }
 
     public static function noAccess(): self

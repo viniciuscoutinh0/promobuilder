@@ -4,7 +4,7 @@ Data: 2026-12-10. Status: aceita.
 
 ## Contexto
 
-As apresentações da Promofarma ("Loja Inteligente", dezembro de 2026) seguem um padrão: selo do logo no topo, quarto de círculo e quadrados arredondados vermelhos no canto, cards brancos sobre cinza, faixa vermelha com o recado do slide e fundos que se alternam entre cinza claro, preto e vermelho. O deck do PromoBuilder tinha um tema só para o deck inteiro (claro ou escuro), com as cores do design system dos apps (`#E3001B`), e não reproduzia esse padrão.
+As apresentações da Promofarma ("Loja Inteligente", dezembro de 2026) seguem um padrão: selo do logo no topo, quarto de círculo e quadrados arredondados vermelhos no canto, cards brancos sobre cinza, faixa vermelha com o recado do slide e fundos que se alternam entre cinza claro, preto e vermelho. O deck do Builder tinha um tema só para o deck inteiro (claro ou escuro), com as cores do design system dos apps (`#E3001B`), e não reproduzia esse padrão.
 
 ## Decisão
 

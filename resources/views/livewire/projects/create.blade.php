@@ -49,7 +49,7 @@
             </div>
         @else
             <flux:callout icon="lock-closed" class="mx-auto max-w-lg">
-                <flux:callout.text>Você ainda não cria projetos. Peça ao administrador do PromoBuilder, ou abra os <flux:link :href="route('projects.index')" wire:navigate>projetos compartilhados com você</flux:link>.</flux:callout.text>
+                <flux:callout.text>Você ainda não cria projetos. Peça ao administrador do Builder, ou abra os <flux:link :href="route('projects.index')" wire:navigate>projetos compartilhados com você</flux:link>.</flux:callout.text>
             </flux:callout>
         @endif
     </div>

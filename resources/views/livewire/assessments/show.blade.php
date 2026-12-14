@@ -19,7 +19,7 @@
             @if ($assessment === null || ($assessment->isFinished() && $assessment->level === null))
                 <div class="space-y-4">
                     @if ($assessment === null)
-                        <flux:text>Responda algumas perguntas sobre como você usa IA. No fim, recebe o seu nível e vídeos para começar no PromoBuilder.</flux:text>
+                        <flux:text>Responda algumas perguntas sobre como você usa IA. No fim, recebe o seu nível e vídeos para começar no Builder.</flux:text>
                     @else
                         <flux:callout icon="information-circle" heading="A última avaliação terminou sem um resultado." text="Faça de novo para receber o seu nível e os vídeos." />
                     @endif
@@ -77,7 +77,7 @@
                                                     <flux:icon.play-circle variant="micro" class="shrink-0" />
                                                     <span class="truncate">{{ $video->channel }}</span>
                                                 </div>
-                                                <p class="line-clamp-3 text-xs text-zinc-600 dark:text-zinc-300"><span class="font-medium">No PromoBuilder:</span> {{ $recommendation->tip }}</p>
+                                                <p class="line-clamp-3 text-xs text-zinc-600 dark:text-zinc-300"><span class="font-medium">No Builder:</span> {{ $recommendation->tip }}</p>
                                                 <div class="mt-auto flex justify-end pt-2">
                                                     <span class="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700 group-hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:group-hover:bg-zinc-700">
                                                         Assistir <flux:icon.arrow-up-right variant="micro" />

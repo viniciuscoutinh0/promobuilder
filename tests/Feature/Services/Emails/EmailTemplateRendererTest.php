@@ -27,7 +27,7 @@ it('fills the template inside the platform layout, with every value escaped', fu
         ->toContain('Olá, &lt;b&gt;Ana&lt;/b&gt; &amp; &quot;Cia&quot;.')
         ->toContain('href="https://pedidos.apps.promofarma.int/p/1234"')
         ->toContain('Pedidos &amp; Trocas')
-        ->toContain('Enviado pelo app Pedidos &amp; Trocas via PromoBuilder')
+        ->toContain('Enviado pelo app Pedidos &amp; Trocas via Builder')
         ->not->toContain('<b>Ana</b>')
         ->and($email->text)
         ->toContain('Olá, <b>Ana</b> & "Cia".')

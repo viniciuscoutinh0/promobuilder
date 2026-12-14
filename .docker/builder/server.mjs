@@ -23,7 +23,7 @@ const TEMPLATE = process.env.TEMPLATE_PATH ?? "/template";
 const BUILD_TIMEOUT_MS = TIMEOUTS.buildMs;
 const MAX_LOG_CHARS = 20_000;
 const PLATFORM_CONFIG = path.join(TEMPLATE, "vite.platform.config.mjs");
-// Where preview errors are posted: the PromoBuilder page embedding the preview.
+// Where preview errors are posted: the Builder page embedding the preview.
 const PLATFORM_ORIGIN = (() => {
   try {
     return new URL(process.env.PLATFORM_ORIGIN ?? "").origin;
@@ -83,7 +83,7 @@ const allowedPackages = Object.fromEntries(await Promise.all(PROJECT_KINDS.map(a
 
 const running = new Set();
 
-// Injected into preview builds only: forwards uncaught errors to the PromoBuilder page that
+// Injected into preview builds only: forwards uncaught errors to the Builder page that
 // embeds the preview, which offers to fix them. Carries no data beyond the error itself.
 const ERROR_REPORTER = `<script>(function () {
   if (window.parent === window) return;

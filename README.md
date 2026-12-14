@@ -303,7 +303,7 @@ Build local das imagens de produção:
 TAG=local docker compose -f compose.yaml -f compose.prod.yaml build
 ```
 
-## PromoBuilder em desenvolvimento
+## Builder em desenvolvimento
 
 - Acesse por `http://promobuilder.localhost` (não `localhost`): o preview fica em `*.preview.promobuilder.localhost` e precisa do mesmo domínio-base para o cookie funcionar dentro do iframe.
 - Login local sem Entra ID: `PROMOBUILDER_DEV_LOGIN=true` no `.env` e abra `/dev/login/{id-do-usuario}`.

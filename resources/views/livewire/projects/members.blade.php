@@ -32,7 +32,7 @@
                 <form wire:submit="invite" class="space-y-2">
                     <div>
                         <flux:label for="invite-email">Convidar por e-mail</flux:label>
-                        <flux:text size="sm" class="mt-1">Para quem ainda não entrou no PromoBuilder: recebe um e-mail e entra com a conta da empresa.</flux:text>
+                        <flux:text size="sm" class="mt-1">Para quem ainda não entrou no Builder: recebe um e-mail e entra com a conta da empresa.</flux:text>
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <flux:input id="invite-email" type="email" wire:model="inviteEmail" :placeholder="'nome@'.$inviteDomain" class="min-w-0 flex-1" />
