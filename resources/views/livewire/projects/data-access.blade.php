@@ -30,13 +30,13 @@
                     @php($source = $option->source)
                     @php($fields = $option->kind === App\Enums\GrantableKind::Dataset ? implode(', ', array_column($source->columns, 'name')) : '('.implode(', ', array_column($source->parameters, 'name')).')')
                     {{-- One card per source, icon + name + one line, like an integrations list: the fields show on hover. --}}
-                    <div class="flex items-center gap-3 rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:ring-white/10" wire:key="{{ $option->key() }}" title="{{ $fields }}">
+                    <div class="t-enter flex items-center gap-3 rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:ring-white/10" wire:key="{{ $option->key() }}" title="{{ $fields }}">
                         <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300">
                             <flux:icon :icon="$option->kind === App\Enums\GrantableKind::Dataset ? 'table-cells' : 'document-chart-bar'" variant="mini" />
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5">
-                                <span class="truncate text-sm font-medium">{{ $source->label }}</span>
+                                <span class="truncate text-sm font-medium" title="{{ $source->label }}">{{ $source->label }}</span>
                                 <span class="shrink-0 text-xs text-zinc-500">{{ $option->kind->label() }}</span>
                                 @if ($group === 'available' && $source->access() === App\Enums\SourceAccess::Open)
                                     <flux:badge size="sm" :color="$source->access()->color()">{{ $source->access()->label() }}</flux:badge>
@@ -54,8 +54,8 @@
                                         wire:click="removeDataSource('{{ $option->kind->value }}', {{ $source->id }})"
                                         wire:confirm="Tirar {{ $source->label }} deste projeto? O app deixa de ler esse dado." />
                                 @elseif ($group === 'free')
-                                    <flux:button size="sm" icon="plus" tooltip="Usar neste projeto" aria-label="Usar {{ $source->label }} neste projeto"
-                                        wire:click="addDataSource('{{ $option->kind->value }}', {{ $source->id }})" />
+                                    <flux:button size="sm" icon="plus" aria-label="Usar {{ $source->label }} neste projeto"
+                                        wire:click="addDataSource('{{ $option->kind->value }}', {{ $source->id }})">Usar</flux:button>
                                 @elseif ($group === 'restricted' && $option->status !== App\Enums\GrantStatus::Pending)
                                     <flux:button size="sm" aria-label="Pedir acesso a {{ $source->label }}"
                                         x-on:click="$dispatch('request-data-access', { type: '{{ $option->kind->value }}', id: {{ $source->id }} })">Pedir</flux:button>
@@ -64,7 +64,7 @@
                         </div>
                     </div>
                 @empty
-                    <flux:text class="text-sm @xl:col-span-2 p-2">Nenhum dado ainda. Adicione um livre ou peça acesso aos que precisam de permissão.</flux:text>
+                    <x-empty-state class="@xl:col-span-2" icon="circle-stack" heading="Nenhum dado neste projeto ainda" text="Use um livre ou peça acesso aos que precisam de permissão." />
                 @endforelse
                 </div>
                 </flux:card.body>

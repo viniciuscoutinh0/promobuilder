@@ -27,7 +27,7 @@ it('groups the active sources by what the project can do with them', function ()
     Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create(['label' => 'Conexão desligada']);
 
     Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
-        ->assertSeeHtmlInOrder(['id="data-available"', 'Produtos ativos', 'Lojas abertas', 'id="data-free"', 'Feriados', 'Usar neste projeto', 'id="data-restricted"', 'Vendas por loja', 'Pedir acesso'])
+        ->assertSeeHtmlInOrder(['id="data-available"', 'Produtos ativos', 'Lojas abertas', 'id="data-free"', 'Feriados', 'Usar Feriados neste projeto', 'id="data-restricted"', 'Vendas por loja', 'Pedir acesso'])
         ->assertDontSee('Desligado')
         ->assertDontSee('Conexão desligada');
 });
@@ -42,7 +42,7 @@ it('lets the owner add a free source and take it out', function (): void {
 
     expect(Dataset::query()->usableBy($project)->count())->toBe(1);
 
-    $page->call('removeDataSource', 'dataset', $free->id)->assertSee('Usar neste projeto');
+    $page->call('removeDataSource', 'dataset', $free->id)->assertSeeHtml('Usar Feriados neste projeto');
 
     expect(Dataset::query()->usableBy($project)->count())->toBe(0);
 });
@@ -53,7 +53,7 @@ it('does not let editors add a free source', function (): void {
     $free = Dataset::factory()->access(SourceAccess::Free)->create();
 
     Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
-        ->assertDontSee('Usar neste projeto')
+        ->assertDontSeeHtml("addDataSource('dataset', {$free->id})")
         ->call('addDataSource', 'dataset', $free->id)
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === DataAccess::ONLY_OWNER);
 
