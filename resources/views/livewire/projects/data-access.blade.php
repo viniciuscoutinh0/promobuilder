@@ -23,15 +23,15 @@
                     <flux:card.heading id="data-{{ $group }}">{{ $heading }} <span class="font-normal text-zinc-500">· {{ count($options) }}</span></flux:card.heading>
                     <flux:card.subheading>{{ $hint }}</flux:card.subheading>
                 </flux:card.header>
-                <flux:card.body class="@container p-2">
+                <flux:card.body class="@container p-3">
                 <div class="grid grid-cols-1 gap-2 @xl:grid-cols-2">
                 @forelse ($options as $option)
                     {{-- @php() one-liners: Blade breaks when a file mixes @php() with an @php block. --}}
                     @php($source = $option->source)
                     @php($fields = $option->kind === App\Enums\GrantableKind::Dataset ? implode(', ', array_column($source->columns, 'name')) : '('.implode(', ', array_column($source->parameters, 'name')).')')
                     {{-- One card per source, icon + name + one line, like an integrations list: the fields show on hover. --}}
-                    <div class="flex items-center gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" wire:key="{{ $option->key() }}" title="{{ $fields }}">
-                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <div class="flex items-center gap-3 rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:ring-white/10" wire:key="{{ $option->key() }}" title="{{ $fields }}">
+                        <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300">
                             <flux:icon :icon="$option->kind === App\Enums\GrantableKind::Dataset ? 'table-cells' : 'document-chart-bar'" variant="mini" />
                         </div>
                         <div class="min-w-0 flex-1">
