@@ -34,11 +34,8 @@ final readonly class ProjectDataOptionsQuery
             $statuses = $owner->dataGrants()->where('grantable_type', $kind->value)->pluck('status', 'grantable_id');
             $added = $project->exists ? $project->dataSources()->where('grantable_type', $kind->value)->pluck('grantable_id')->flip() : collect();
 
-            // Runs on every render of the chat (its + menu): only the columns the lists show, never the SQL.
-            // shortcut: no cap on the number of sources, fine for the dozens an admin curates; cap or lazy-load the menu past that.
-            $columns = ['id', 'db_connection_id', 'name', 'label', 'description', 'is_active', 'is_restricted', 'is_global', $kind === GrantableKind::Dataset ? 'columns' : 'parameters'];
-
-            foreach ($model::query()->available()->orderBy('label')->get($columns) as $source) {
+            // shortcut: runs on every chat render (its + menu) with no cap on sources, fine for the dozens an admin curates; cap or lazy-load the menu past that.
+            foreach ($model::query()->available()->orderBy('label')->get() as $source) {
                 $options[match (true) {
                     $usable->has($source->id) => 'available',
                     $source->access() === SourceAccess::Free => 'free',

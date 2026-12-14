@@ -110,11 +110,9 @@ final class Create extends Component
         return array_values(array_filter($this->companyData['free'], fn (DataSourceOptionData $option): bool => in_array($option->kind->value.':'.$option->source->id, $this->dataSourceKeys, true)));
     }
 
+    /** Only re-renders: computed values last one request, so the next render reads them again. */
     #[On(DataRequest::CHANGED)]
-    public function refreshCompanyData(): void
-    {
-        unset($this->companyData, $this->taggedDataSources);
-    }
+    public function refreshCompanyData(): void {}
 
     /**
      * Tags a free source for the new project, or takes the tag off.
@@ -126,8 +124,6 @@ final class Create extends Component
         $this->dataSourceKeys = in_array($key, $this->dataSourceKeys, true)
             ? array_values(array_diff($this->dataSourceKeys, [$key]))
             : [...$this->dataSourceKeys, $key];
-
-        unset($this->taggedDataSources);
     }
 
     public function updatedPendingUploads(): void

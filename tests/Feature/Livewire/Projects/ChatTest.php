@@ -831,3 +831,13 @@ it('checks the tagged skills in the + menu', function (): void {
         ->call('tagSkill', $skill->id)
         ->assertSeeHtml("untagSkill({$skill->id})");
 });
+
+it('lists up to eight sources per group in the + menu and links to the rest', function (): void {
+    $project = Project::factory()->create();
+    $sources = Dataset::factory()->access(SourceAccess::Free)->count(9)->sequence(fn ($s) => ['label' => 'Fonte '.$s->index])->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSeeHtml("addDataSource('dataset', {$sources[7]->id})")
+        ->assertDontSeeHtml("addDataSource('dataset', {$sources[8]->id})")
+        ->assertSee('Ver todos (9)');
+});

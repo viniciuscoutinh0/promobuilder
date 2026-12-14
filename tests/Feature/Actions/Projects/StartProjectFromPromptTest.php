@@ -103,5 +103,5 @@ it('adds the tagged free company data and reports a source that is no longer fre
     $started = app(StartProjectFromPrompt::class)->handle($user, ProjectKind::App, 'Quero um app', planMode: false, dataSources: [$free, $restricted]);
 
     expect(Dataset::query()->usableBy($started->project)->pluck('id')->all())->toBe([$free->id])
-        ->and($started->refusals)->toBe(['Vendas não está mais livre e não entrou no projeto.']);
+        ->and($started->refusals)->toBe(['Vendas não pôde entrar no projeto.']);
 });

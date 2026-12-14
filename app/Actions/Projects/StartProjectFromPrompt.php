@@ -74,7 +74,7 @@ final readonly class StartProjectFromPrompt
 
     /**
      * @param  list<Dataset|NamedQuery>  $sources
-     * @return list<string> one notice per source no longer free or active
+     * @return list<string> one notice per source no longer free, active or there
      */
     private function addDataSources(Project $project, array $sources): array
     {
@@ -84,7 +84,7 @@ final readonly class StartProjectFromPrompt
             try {
                 $this->addDataSource->handle($project, $source);
             } catch (HouseDataException) {
-                $refusals[] = "{$source->label} não está mais livre e não entrou no projeto.";
+                $refusals[] = "{$source->label} não pôde entrar no projeto.";
             }
         }
 

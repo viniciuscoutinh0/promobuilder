@@ -221,7 +221,15 @@ it('tells when tagged company data was restricted before the project was created
 
     $page->set('prompt', 'Quero um app de escala')
         ->call('create')
-        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Feriados não está mais livre e não entrou no projeto.');
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Feriados não pôde entrar no projeto.');
 
     expect(Dataset::query()->usableBy(Project::query()->sole())->count())->toBe(0);
+});
+
+it('unfolds the rest of a group in place on the new project screen', function (): void {
+    $sources = Dataset::factory()->access(SourceAccess::Free)->count(9)->sequence(fn ($s) => ['label' => 'Fonte '.$s->index])->create();
+
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->assertSeeHtml("tagDataSource('dataset', {$sources[8]->id})")
+        ->assertSee('Mostrar todos (9)');
 });

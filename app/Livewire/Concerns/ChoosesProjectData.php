@@ -41,11 +41,9 @@ trait ChoosesProjectData
         return app(ProjectDataOptionsQuery::class)->handle($this->project->owner, $this->project);
     }
 
+    /** Only re-renders: computed values last one request, so the next render reads them again. */
     #[On(DataRequest::CHANGED)]
-    public function refreshCompanyData(): void
-    {
-        unset($this->companyData);
-    }
+    public function refreshCompanyData(): void {}
 
     public function addDataSource(string $type, int $id, AddProjectDataSource $add): void
     {
