@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Assessments\StartAssessment;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
+use App\Exceptions\Assessments\AssessmentConcluded;
 use App\Jobs\RunAssessmentTurnJob;
 use App\Models\AiAssessment;
 use App\Models\User;
@@ -23,15 +24,24 @@ it('starts an assessment with the agent\'s first question queued', function (): 
     Queue::assertPushed(RunAssessmentTurnJob::class, fn (RunAssessmentTurnJob $job): bool => $job->answerId === $turn->id);
 });
 
-it('starts a new assessment after a finished one, keeping the old one', function (): void {
+it('refuses a second assessment once one concluded a level', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
-    $finished = AiAssessment::factory()->finished()->create();
+    $concluded = AiAssessment::factory()->finished()->create();
 
-    $assessment = app(StartAssessment::class)->handle($finished->user);
+    expect(fn () => app(StartAssessment::class)->handle($concluded->user))->toThrow(AssessmentConcluded::class)
+        ->and(AiAssessment::query()->count())->toBe(1);
+    Queue::assertNothingPushed();
+});
 
-    expect($assessment->id)->not->toBe($finished->id)
+it('starts again after an assessment that ended without a level, keeping the old one', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $ended = AiAssessment::factory()->create(['finished_at' => now()]);
+
+    $assessment = app(StartAssessment::class)->handle($ended->user);
+
+    expect($assessment->id)->not->toBe($ended->id)
         ->and($assessment->isFinished())->toBeFalse()
-        ->and($finished->fresh())->not->toBeNull();
+        ->and($ended->fresh())->not->toBeNull();
 });
 
 it('returns the open assessment instead of starting another', function (): void {

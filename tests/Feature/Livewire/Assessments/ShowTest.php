@@ -133,16 +133,18 @@ it('shows only the person\'s own assessment', function (): void {
     expect(AiAssessmentMessage::query()->where('role', MessageRole::User->value)->count())->toBe(0);
 });
 
-it('shows the result, no options, and starts again', function (): void {
+it('shows the result once and for good, without starting again', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
     $assessment = AiAssessment::factory()->finished(AiLevel::Advanced)->create();
 
     Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')
         ->assertSee('Avançado')
-        ->assertDontSee('Ou responda com suas palavras…')
-        ->call('start');
+        ->assertDontSee(['Ou responda com suas palavras…', 'Refazer a avaliação'])
+        ->call('start')
+        ->assertDispatched('toast-show');
 
-    expect(AiAssessment::query()->where('user_id', $assessment->user_id)->count())->toBe(2);
+    expect(AiAssessment::query()->where('user_id', $assessment->user_id)->count())->toBe(1);
+    Queue::assertNothingPushed();
 });
 
 it('shows the trail grouped by theme, in the order to watch, with a link and a tip per video', function (): void {
@@ -161,7 +163,7 @@ it('shows the trail grouped by theme, in the order to watch, with a link and a t
 it('says when a finished assessment has no videos', function (): void {
     $assessment = AiAssessment::factory()->finished()->create();
 
-    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')->assertSee('Desta vez não houve vídeos para recomendar.');
+    Livewire::actingAs($assessment->user)->test(Show::class)->call('openFlyout')->assertSee('Desta vez a busca de vídeos não funcionou');
 });
 
 it('shows the next question when the agent\'s turn ends', function (): void {
