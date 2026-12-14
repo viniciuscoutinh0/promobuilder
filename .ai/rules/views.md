@@ -44,3 +44,4 @@ Stack: Flux **Pro** 2.x + Tailwind **v4** (CSS-first, `resources/css/app.css` â€
 - Prefer Flux tokens/variants over ad-hoc palette values; keep arbitrary values (`[13px]`) out unless there is no scale step.
 
 After changing assets the user must run the project's asset build (`npm run dev` / `npm run build`, or the container equivalent such as `docker compose exec -T <app_service> npm run build`).
+- A tab of the project's Mais panel follows one shape: `h-full overflow-y-auto p-4`, then `mx-auto max-w-3xl space-y-6`, a `flux:heading size="lg" level="2"` with a line of `flux:text`, and one `flux:card body="inset" variant="soft"` per section (heading with the count, subheading with the hint). A list of items inside it uses `<x-tile.grid>` and `<x-tile>`; an empty list uses `<x-empty-state>`. Banco is the exception: it is a table editor with its own sidebar.
