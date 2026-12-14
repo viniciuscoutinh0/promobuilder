@@ -1,7 +1,7 @@
-<div class="@container p-4">
-    <div class="max-w-4xl space-y-8">
-        <div>
-            <flux:heading size="lg">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:heading>
+<div class="h-full overflow-y-auto p-4">
+    <div class="mx-auto max-w-3xl space-y-6">
+        <div class="space-y-1">
+            <flux:heading size="lg" level="2">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:heading>
             <flux:text>Tabelas e relatórios dos sistemas da casa que o app pode ler. A IA só usa os disponíveis neste projeto.</flux:text>
             @unless ($this->canChooseData)
                 <flux:text class="mt-1 text-sm">{{ App\Livewire\Projects\DataAccess::ONLY_OWNER }}</flux:text>
@@ -18,13 +18,13 @@
             @php($options = $this->companyData[$group])
             @continue($options === [] && $group !== 'available')
 
-            <section class="space-y-2" aria-labelledby="data-{{ $group }}">
-                <div class="flex items-baseline justify-between gap-3">
-                    <flux:heading size="sm" id="data-{{ $group }}">{{ $heading }} <span class="font-normal text-zinc-500">· {{ count($options) }}</span></flux:heading>
-                    <flux:text class="text-xs">{{ $hint }}</flux:text>
-                </div>
-
-                <div class="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
+            <flux:card body="inset" variant="soft" aria-labelledby="data-{{ $group }}">
+                <flux:card.header>
+                    <flux:card.heading id="data-{{ $group }}">{{ $heading }} <span class="font-normal text-zinc-500">· {{ count($options) }}</span></flux:card.heading>
+                    <flux:card.subheading>{{ $hint }}</flux:card.subheading>
+                </flux:card.header>
+                <flux:card.body class="@container p-2">
+                <div class="grid grid-cols-1 gap-2 @xl:grid-cols-2">
                 @forelse ($options as $option)
                     {{-- @php() one-liners: Blade breaks when a file mixes @php() with an @php block. --}}
                     @php($source = $option->source)
@@ -32,7 +32,7 @@
                     {{-- One card per source, icon + name + one line, like an integrations list: the fields show on hover. --}}
                     <div class="flex items-center gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700" wire:key="{{ $option->key() }}" title="{{ $fields }}">
                         <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                            <flux:icon :icon="$option->kind === App\Enums\GrantableKind::Dataset ? 'table-cells' : 'document-chart-bar'" class="size-5" />
+                            <flux:icon :icon="$option->kind === App\Enums\GrantableKind::Dataset ? 'table-cells' : 'document-chart-bar'" variant="mini" />
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5">
@@ -64,10 +64,11 @@
                         </div>
                     </div>
                 @empty
-                    <flux:text class="text-sm @2xl:col-span-2">Nenhum dado ainda. Adicione um livre ou peça acesso aos que precisam de permissão.</flux:text>
+                    <flux:text class="text-sm @xl:col-span-2 p-2">Nenhum dado ainda. Adicione um livre ou peça acesso aos que precisam de permissão.</flux:text>
                 @endforelse
                 </div>
-            </section>
+                </flux:card.body>
+            </flux:card>
         @endforeach
     </div>
 
