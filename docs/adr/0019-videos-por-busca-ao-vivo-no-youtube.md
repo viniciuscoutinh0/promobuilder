@@ -15,7 +15,7 @@ Um modelo que recomenda vídeos de memória inventa links. Uma busca ao vivo nã
 - O vídeo recomendado é guardado como a busca o devolveu (snapshot), com uma dica escrita pelo agente sobre o que tentar no PromoBuilder. A página nunca busca de novo.
 - O alinhamento com a ferramenta vem do prompt: ele descreve os recursos do PromoBuilder, e o agente busca temas gerais que levam até eles.
 - A chave fica em `YOUTUBE_API_KEY` no `.env`. Sem ela, ou sem modelo para o papel Onboarding, a avaliação some da navegação.
-- Se a busca falhar (cota, rede, chave), a avaliação termina com o nível e sem vídeos, e a página avisa para refazer mais tarde.
+- Se a busca falhar (cota, rede, chave), a avaliação termina com o nível e sem vídeos, e a página avisa que a busca não funcionou. Embora a avaliação seja feita uma única vez (2026-12-14), essa pessoa pode fazê-la de novo para receber a trilha.
 
 ## Consequências
 

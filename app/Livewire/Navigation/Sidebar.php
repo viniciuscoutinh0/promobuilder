@@ -57,7 +57,7 @@ final class Sidebar extends Component
 
         return $this->assessmentsAvailable
             && $user->ai_callout_dismissed_at === null
-            && ! $user->aiAssessments()->finished()->exists();
+            && ! $user->aiAssessments()->whereNotNull('level')->exists();
     }
 
     /** The first conclusion ends the invitation at once, not on the next page. */

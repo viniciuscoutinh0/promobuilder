@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Assessments;
 
+use App\Exceptions\Assessments\AssessmentConcluded;
 use App\Models\AiAssessment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,9 @@ final readonly class StartAssessment
 {
     public function __construct(private QueueAssessmentTurn $queueTurn) {}
 
+    /**
+     * @throws AssessmentConcluded
+     */
     public function handle(User $user): AiAssessment
     {
         return DB::transaction(function () use ($user): AiAssessment {
@@ -25,6 +29,11 @@ final readonly class StartAssessment
 
             if ($latest !== null && ! $latest->isFinished()) {
                 return $latest;
+            }
+
+            // Done once: one that ended without a level, or without videos because the search failed, does not count.
+            if ($user->aiAssessments()->whereNotNull('level')->where('videos', '!=', '[]')->exists()) {
+                throw AssessmentConcluded::for($user);
             }
 
             $assessment = $user->aiAssessments()->create();

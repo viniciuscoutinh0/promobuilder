@@ -26,7 +26,7 @@
                     <ul class="space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
                         <li class="flex items-center gap-2"><flux:icon.clock variant="mini" class="text-zinc-400" /> Cerca de 2 minutos, uma pergunta por vez</li>
                         <li class="flex items-center gap-2"><flux:icon.cursor-arrow-rays variant="mini" class="text-zinc-400" /> Clique numa opção ou responda com suas palavras</li>
-                        <li class="flex items-center gap-2"><flux:icon.check-circle variant="mini" class="text-zinc-400" /> Não há resposta errada</li>
+                        <li class="flex items-center gap-2"><flux:icon.check-circle variant="mini" class="text-zinc-400" /> Não há resposta errada, e a avaliação é feita uma única vez</li>
                         @if (! auth()->user()->aiAssessments()->whereNotNull('level')->exists())
                             <li class="flex items-center gap-2"><flux:icon.gift variant="mini" class="text-zinc-400" /> {{ Number::format(\App\Models\AiAssessment::REWARD_NAKANOS, locale: 'pt_BR') }} nakanos de presente ao concluir</li>
                         @endif
@@ -90,10 +90,13 @@
                             </section>
                         @endforeach
                     @else
-                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez não houve vídeos para recomendar. Refaça a avaliação mais tarde para recebê-los." />
+                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez a busca de vídeos não funcionou, e a trilha ficou vazia.">
+                            <x-slot name="actions">
+                                <flux:button size="sm" icon="arrow-path" wire:click="start">Fazer de novo para receber a trilha</flux:button>
+                            </x-slot>
+                        </flux:callout>
                     @endif
 
-                    <flux:button size="sm" variant="subtle" icon="arrow-path" wire:click="start">Refazer a avaliação</flux:button>
                 </div>
             @elseif ($turn?->isLost())
                 <flux:callout variant="danger" icon="exclamation-triangle" heading="Não consegui preparar a próxima pergunta.">

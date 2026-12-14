@@ -114,7 +114,16 @@ final class Show extends Component
     {
         abort_unless($this->open, 404);
 
-        $this->watch(app(StartAssessment::class)->handle(Auth::user())->messages()->latest('id')->first());
+        try {
+            $assessment = app(StartAssessment::class)->handle(Auth::user());
+        } catch (AssessmentException) {
+            Flux::toast('Você já concluiu a sua avaliação.', variant: 'warning');
+            unset($this->assessment, $this->messages, $this->question);
+
+            return;
+        }
+
+        $this->watch($assessment->messages()->latest('id')->first());
     }
 
     public function choose(int $index): void
