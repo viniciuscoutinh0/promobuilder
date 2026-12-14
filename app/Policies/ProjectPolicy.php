@@ -36,9 +36,9 @@ final class ProjectPolicy
     }
 
     /**
-     * Asking an admin for a dataset or named query: the owner answers for what the app reads.
+     * Choosing the company data the app reads: adding free sources and asking for restricted ones (ADR 0020).
      */
-    public function requestData(User $user, Project $project): bool
+    public function chooseData(User $user, Project $project): bool
     {
         return $this->isOwner($user, $project);
     }

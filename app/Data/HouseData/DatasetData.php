@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Data\HouseData;
 
+use App\Enums\SourceAccess;
+
 final readonly class DatasetData
 {
     /**
@@ -17,5 +19,6 @@ final readonly class DatasetData
         public string $source,
         public array $columns,
         public bool $isActive,
+        public SourceAccess $access,
     ) {}
 }

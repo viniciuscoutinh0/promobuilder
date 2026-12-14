@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
+use App\Models\DataGrant;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\Project;
-use App\Models\ProjectDataGrant;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
@@ -117,7 +117,7 @@ function contractProject(array $seed): Project
         'source' => 'produtos',
         'columns' => [['name' => 'id', 'type' => 'integer'], ['name' => 'nome', 'type' => 'string'], ['name' => 'preco', 'type' => 'decimal']],
     ]);
-    ProjectDataGrant::factory()->approved()->for($project)->for($dataset, 'grantable')->create();
+    DataGrant::factory()->approved()->for($project->owner)->for($dataset, 'grantable')->create();
 
     return $project;
 }

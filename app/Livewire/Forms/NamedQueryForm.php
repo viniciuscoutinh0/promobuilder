@@ -7,6 +7,7 @@ namespace App\Livewire\Forms;
 use App\Data\HouseData\NamedQueryData;
 use App\Enums\ColumnType;
 use App\Enums\GrantableKind;
+use App\Enums\SourceAccess;
 use App\Models\NamedQuery;
 use App\Services\HouseData\ReadOnlySql;
 use Illuminate\Validation\Rule;
@@ -33,6 +34,11 @@ final class NamedQueryForm extends Form
 
     public bool $is_active = true;
 
+    /** "Requer permissão": a restricted source is also global (ADR 0020). */
+    public bool $is_restricted = true;
+
+    public bool $is_global = true;
+
     public function fillFrom(NamedQuery $query): void
     {
         $this->queryId = $query->id;
@@ -43,6 +49,8 @@ final class NamedQueryForm extends Form
         $this->sql = $query->sql;
         $this->parameters = $query->parameters;
         $this->is_active = $query->is_active;
+        $this->is_restricted = $query->is_restricted;
+        $this->is_global = $query->is_global;
     }
 
     public function toData(): NamedQueryData
@@ -61,6 +69,7 @@ final class NamedQueryForm extends Form
                 'required' => (bool) ($parameter['required'] ?? false),
             ], $data['parameters'] ?? [])),
             isActive: (bool) $data['is_active'],
+            access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
         );
     }
 
@@ -81,6 +90,8 @@ final class NamedQueryForm extends Form
             'parameters.*.type' => ['required', Rule::enum(ColumnType::class)],
             'parameters.*.required' => ['boolean'],
             'is_active' => ['boolean'],
+            'is_restricted' => ['boolean'],
+            'is_global' => ['boolean'],
         ];
     }
 

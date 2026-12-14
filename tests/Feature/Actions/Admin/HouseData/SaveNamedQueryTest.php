@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Admin\HouseData\SaveNamedQuery;
 use App\Data\HouseData\NamedQueryData;
+use App\Enums\SourceAccess;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Models\DbConnection;
 
@@ -17,6 +18,7 @@ function namedQueryData(DbConnection $connection, array $overrides = []): NamedQ
         'sql' => 'select loja, sum(total) as total from vendas where loja = :loja group by loja',
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true]],
         'isActive' => true,
+        'access' => SourceAccess::Approval,
         ...$overrides,
     ]);
 }

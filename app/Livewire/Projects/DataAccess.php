@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\Data\AddProjectDataSource;
+use App\Actions\Projects\Data\RemoveProjectDataSource;
 use App\Actions\Projects\Data\RequestDataAccess;
+use App\Data\HouseData\DataSourceOptionData;
 use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
+use App\Exceptions\HouseData\DataSourceAccessMismatch;
 use App\Exceptions\HouseData\DataSourceUnavailable;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\User;
+use App\Queries\HouseData\ProjectDataOptionsQuery;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
@@ -25,7 +29,7 @@ final class DataAccess extends Component
 {
     use AuthorizesProject;
 
-    public const string ONLY_OWNER = 'Só o dono do projeto pode pedir acesso.';
+    public const string ONLY_OWNER = 'Só o dono do projeto escolhe os dados do app.';
 
     /** Name of this Mais section and of the menu items that open it; the agent sends people to it by this name. */
     public const string TITLE = 'Dados da empresa';
@@ -49,50 +53,60 @@ final class DataAccess extends Component
     }
 
     #[Computed]
-    public function canRequest(): bool
+    public function canChoose(): bool
     {
         /** @var User $user */
         $user = auth()->user();
 
-        return $user->can('requestData', $this->project);
+        return $user->can('chooseData', $this->project);
     }
 
     /**
-     * @return Collection<int, Dataset>
+     * @return array{available: list<DataSourceOptionData>, free: list<DataSourceOptionData>, restricted: list<DataSourceOptionData>}
      */
     #[Computed]
-    public function datasets(): Collection
+    public function options(): array
     {
-        return Dataset::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'columns']);
+        return app(ProjectDataOptionsQuery::class)->handle($this->project);
     }
 
-    /**
-     * @return Collection<int, NamedQuery>
-     */
-    #[Computed]
-    public function queries(): Collection
+    public function add(string $type, int $id, AddProjectDataSource $add): void
     {
-        return NamedQuery::query()->available()->orderBy('label')->get(['id', 'name', 'label', 'description', 'parameters']);
-    }
+        $source = $this->chosen($type, $id);
 
-    /**
-     * @return array<string, GrantStatus> "dataset:1" => status
-     */
-    #[Computed]
-    public function statuses(): array
-    {
-        $statuses = [];
-
-        foreach ($this->project->dataGrants()->get(['grantable_type', 'grantable_id', 'status']) as $grant) {
-            $statuses[$grant->grantable_type.':'.$grant->grantable_id] = $grant->status;
+        if ($source === null) {
+            return;
         }
 
-        return $statuses;
+        try {
+            $add->handle($this->project, $source);
+        } catch (DataSourceUnavailable|DataSourceAccessMismatch) {
+            Flux::toast('Esse dado não pode ser adicionado agora.', variant: 'danger');
+
+            return;
+        }
+
+        unset($this->options);
+        Flux::toast("{$source->label} disponível neste projeto.");
+    }
+
+    public function remove(string $type, int $id, RemoveProjectDataSource $remove): void
+    {
+        $source = $this->chosen($type, $id);
+
+        if ($source === null) {
+            return;
+        }
+
+        $remove->handle($this->project, $source);
+
+        unset($this->options);
+        Flux::toast("{$source->label} saiu deste projeto.");
     }
 
     public function startRequest(string $type, int $id): void
     {
-        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
+        if (! $this->allowed('chooseData', self::ONLY_OWNER)) {
             return;
         }
 
@@ -105,33 +119,23 @@ final class DataAccess extends Component
 
     public function request(RequestDataAccess $requestAccess): void
     {
-        if (! $this->allowed('requestData', self::ONLY_OWNER)) {
-            return;
-        }
-
         $this->validate();
 
-        $kind = GrantableKind::tryFrom((string) $this->requestType);
-        $source = $kind === null ? null : $kind->modelClass()::query()->find($this->requestId);
+        $source = $this->chosen((string) $this->requestType, (int) $this->requestId);
 
         if ($source === null) {
-            Flux::toast('Esse dado não existe mais.', variant: 'danger');
-
             return;
         }
-
-        /** @var User $user */
-        $user = auth()->user();
 
         try {
-            $grant = $requestAccess->handle($this->project, $user, $source, $this->reason);
-        } catch (DataSourceUnavailable) {
-            Flux::toast('Esse dado está desativado.', variant: 'danger');
+            $grant = $requestAccess->handle($this->project->owner, $source, $this->reason);
+        } catch (DataSourceUnavailable|DataSourceAccessMismatch) {
+            Flux::toast('Esse dado não pode ser pedido agora.', variant: 'danger');
 
             return;
         }
 
-        unset($this->statuses);
+        unset($this->options);
         $this->reset('reason', 'requestType', 'requestId');
         Flux::modal('data-request')->close();
         Flux::toast($grant->status === GrantStatus::Approved ? 'Esse dado já está liberado.' : 'Pedido enviado ao admin.');
@@ -140,5 +144,23 @@ final class DataAccess extends Component
     public function render(): View
     {
         return view('livewire.projects.data-access');
+    }
+
+    /**
+     * The source an owner's action is about, or null after telling them why not.
+     */
+    private function chosen(string $type, int $id): Dataset|NamedQuery|null
+    {
+        if (! $this->allowed('chooseData', self::ONLY_OWNER)) {
+            return null;
+        }
+
+        $source = GrantableKind::tryFrom($type)?->modelClass()::query()->find($id);
+
+        if ($source === null) {
+            Flux::toast('Esse dado não existe mais.', variant: 'danger');
+        }
+
+        return $source;
     }
 }

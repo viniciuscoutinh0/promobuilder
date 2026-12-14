@@ -9,10 +9,11 @@ use App\Exceptions\HouseData\HouseDataException;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Models\NamedQuery;
 use App\Services\HouseData\ReadOnlySql;
+use Illuminate\Support\Facades\DB;
 
 final readonly class SaveNamedQuery
 {
-    public function __construct(private ReadOnlySql $sql, private DescribeNamedQuery $describe) {}
+    public function __construct(private ReadOnlySql $sql, private DescribeNamedQuery $describe, private ApproveProjectUses $approveProjectUses) {}
 
     public function handle(?NamedQuery $query, NamedQueryData $data): NamedQuery
     {
@@ -34,6 +35,7 @@ final readonly class SaveNamedQuery
         ], $data->parameters);
 
         $query ??= new NamedQuery;
+        $wasFree = $query->exists && ! $query->is_restricted;
         $query->fill([
             'db_connection_id' => $data->connectionId,
             'name' => $data->name,
@@ -43,7 +45,16 @@ final readonly class SaveNamedQuery
             'parameters' => $parameters,
             'columns' => null,
             'is_active' => $data->isActive,
-        ])->save();
+            ...$data->access->flags(),
+        ]);
+
+        DB::transaction(function () use ($query, $wasFree): void {
+            $query->save();
+
+            if ($wasFree && $query->is_restricted) {
+                $this->approveProjectUses->handle($query);
+            }
+        });
 
         try {
             $this->describe->handle($query);

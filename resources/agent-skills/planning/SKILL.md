@@ -32,7 +32,7 @@ Every option you offer, and above all the one you recommend, must be buildable h
 
 ## Company data
 - Offer only the datasets and queries approved for this project (listed under "Company data" in your instructions), plus the option "Preciso de outro dado".
-- If the person picks "Preciso de outro dado", record it in SPEC.md under Dados as "Pedido de acesso pendente: <what they need>". The screen uses example data in src/data until an admin approves the access the person requests (where: "Company data" in your instructions).
+- If the person picks "Preciso de outro dado", record it in SPEC.md under Dados as "Pedido de acesso pendente: <what they need>". The screen uses example data in src/data until the project owner adds that data or an admin approves the request (where: "Company data" in your instructions).
 
 ## When to stop
 Stop asking when every branch is settled or the round limit is reached. Then write SPEC.md.

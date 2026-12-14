@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\SourceAccess;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -30,6 +31,13 @@ final class DatasetFactory extends Factory
                 ['name' => 'preco', 'type' => 'decimal'],
             ],
             'is_active' => true,
+            'is_restricted' => true,
+            'is_global' => true,
         ];
+    }
+
+    public function access(SourceAccess $access): static
+    {
+        return $this->state(fn (array $attributes): array => $access->flags());
     }
 }

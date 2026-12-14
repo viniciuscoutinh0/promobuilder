@@ -22,7 +22,12 @@
                     @forelse ($this->datasets as $dataset)
                         <flux:table.row :key="$dataset->id">
                             <flux:table.cell>
-                                <div class="font-medium">{{ $dataset->label }}</div>
+                                <div class="flex items-center gap-1.5 font-medium">
+                                    {{ $dataset->label }}
+                                    @if ($dataset->access() !== \App\Enums\SourceAccess::Approval)
+                                        <flux:badge size="sm" :color="$dataset->access()->color()">{{ $dataset->access()->label() }}</flux:badge>
+                                    @endif
+                                </div>
                                 <div class="font-mono text-xs text-zinc-500">{{ $dataset->name }}</div>
                             </flux:table.cell>
                             <flux:table.cell>{{ $dataset->connection->name }} · {{ $dataset->source }}</flux:table.cell>
@@ -84,6 +89,7 @@
             </div>
             <flux:textarea wire:model="form.description" label="Descrição" rows="2"
                 description="Mostrada a quem pede acesso e enviada à IA junto com as colunas." />
+            <x-admin.source-access />
             <flux:switch wire:model="form.is_active" label="Ativo" />
 
             <div class="flex justify-end gap-2">

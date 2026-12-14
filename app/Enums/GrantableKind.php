@@ -8,7 +8,7 @@ use App\Models\Dataset;
 use App\Models\NamedQuery;
 
 /**
- * The value is the morph alias stored in project_data_grants.grantable_type.
+ * The value is the morph alias stored in grantable_type of data_grants and project_data_sources.
  */
 enum GrantableKind: string
 {

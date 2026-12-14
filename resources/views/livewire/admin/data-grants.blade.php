@@ -1,4 +1,4 @@
-<x-admin.page title="Acessos a dados" subtitle="Pedidos dos donos de projeto para usar datasets e queries nos apps.">
+<x-admin.page title="Acessos a dados" subtitle="Pedidos de pessoas para usar datasets e queries com permissão. Aprovado, vale em todos os projetos de que a pessoa é dona.">
     <x-slot:actions class="w-48 shrink-0">
         <flux:select variant="listbox" wire:model.live="filters.status">
             @foreach ($statuses as $status)
@@ -18,7 +18,7 @@
         <flux:card.body>
             <flux:table bleed :paginate="$this->grants">
                 <flux:table.columns>
-                    <flux:table.column>Projeto</flux:table.column>
+                    <flux:table.column>Pessoa</flux:table.column>
                     <flux:table.column>Dado</flux:table.column>
                     <flux:table.column>Motivo</flux:table.column>
                     <flux:table.column>Pedido</flux:table.column>
@@ -28,7 +28,10 @@
                 <flux:table.rows>
                     @forelse ($this->grants as $grant)
                         <flux:table.row :key="$grant->id">
-                            <flux:table.cell class="font-medium">{{ $grant->project->name }}</flux:table.cell>
+                            <flux:table.cell>
+                                <div class="font-medium">{{ $grant->user->name }}</div>
+                                <div class="text-xs text-zinc-500">{{ $grant->user->email }}</div>
+                            </flux:table.cell>
                             <flux:table.cell>
                                 @if ($grant->grantable)
                                     <div>{{ $grant->grantable->label }}</div>
@@ -38,13 +41,10 @@
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell class="max-w-xs whitespace-normal">{{ $grant->reason }}</flux:table.cell>
-                            <flux:table.cell>
-                                <div>{{ $grant->requester?->name ?? '—' }}</div>
-                                <div class="text-xs text-zinc-500"><x-datetime :value="$grant->created_at" /></div>
-                            </flux:table.cell>
+                            <flux:table.cell class="text-zinc-500"><x-datetime :value="$grant->created_at" /></flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:dropdown position="bottom" align="end">
-                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações do pedido de {{ $grant->project->name }}" />
+                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações do pedido de {{ $grant->user->name }}" />
                                     <flux:menu>
                                         @if ($grant->status !== App\Enums\GrantStatus::Approved)
                                             <flux:menu.item icon="check" wire:click="approve({{ $grant->id }})">Aprovar</flux:menu.item>
@@ -54,7 +54,7 @@
                                                 <flux:menu.separator />
                                             @endif
                                             <flux:menu.item icon="x-mark" variant="danger" wire:click="reject({{ $grant->id }})"
-                                                wire:confirm="{{ $grant->status === App\Enums\GrantStatus::Approved ? 'Revogar o acesso? O app deixa de ler esse dado na hora.' : 'Recusar o pedido?' }}">
+                                                wire:confirm="{{ $grant->status === App\Enums\GrantStatus::Approved ? 'Revogar o acesso? Os apps de todos os projetos dessa pessoa deixam de ler esse dado na hora.' : 'Recusar o pedido?' }}">
                                                 {{ $grant->status === App\Enums\GrantStatus::Approved ? 'Revogar' : 'Recusar' }}
                                             </flux:menu.item>
                                         @endif

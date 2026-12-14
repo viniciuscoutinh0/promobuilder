@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\Admin\HouseData\DecideDataGrant;
 use App\Enums\GrantStatus;
-use App\Models\ProjectDataGrant;
+use App\Models\DataGrant;
 use App\Models\User;
 
 it('records the decision and who made it', function (bool $approve, GrantStatus $status): void {
     $this->freezeSecond();
     $admin = User::factory()->admin()->create();
-    $grant = ProjectDataGrant::factory()->create();
+    $grant = DataGrant::factory()->create();
 
     app(DecideDataGrant::class)->handle($grant, $admin, $approve);
 

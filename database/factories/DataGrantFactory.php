@@ -6,15 +6,15 @@ namespace Database\Factories;
 
 use App\Enums\GrantableKind;
 use App\Enums\GrantStatus;
+use App\Models\DataGrant;
 use App\Models\Dataset;
-use App\Models\Project;
-use App\Models\ProjectDataGrant;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<ProjectDataGrant>
+ * @extends Factory<DataGrant>
  */
-final class ProjectDataGrantFactory extends Factory
+final class DataGrantFactory extends Factory
 {
     /**
      * @return array<string, mixed>
@@ -22,12 +22,11 @@ final class ProjectDataGrantFactory extends Factory
     public function definition(): array
     {
         return [
-            'project_id' => Project::factory(),
+            'user_id' => User::factory(),
             'grantable_type' => GrantableKind::Dataset->value,
             'grantable_id' => Dataset::factory(),
             'status' => GrantStatus::Pending,
             'reason' => 'Mostrar o catálogo no app.',
-            'requested_by' => null,
             'decided_by' => null,
             'decided_at' => null,
         ];

@@ -4,32 +4,36 @@ declare(strict_types=1);
 
 namespace App\Actions\Projects\Data;
 
-use App\Actions\Projects\LockProject;
 use App\Enums\GrantStatus;
+use App\Exceptions\HouseData\DataSourceAccessMismatch;
 use App\Exceptions\HouseData\DataSourceUnavailable;
+use App\Models\DataGrant;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
-use App\Models\Project;
-use App\Models\ProjectDataGrant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * A project owner asks for a restricted source; approved, it counts in all their projects (ADR 0020).
+ */
 final readonly class RequestDataAccess
 {
-    public function __construct(private LockProject $lockProject) {}
-
-    public function handle(Project $project, User $requester, Dataset|NamedQuery $source, string $reason): ProjectDataGrant
+    public function handle(User $owner, Dataset|NamedQuery $source, string $reason): DataGrant
     {
         if (! $source->isAvailable()) {
             throw DataSourceUnavailable::inactive($source);
         }
 
-        return DB::transaction(function () use ($project, $requester, $source, $reason): ProjectDataGrant {
-            // Serializes the first request too: there is no grant row to lock yet.
-            $this->lockProject->handle($project);
+        if (! $source->is_restricted) {
+            throw DataSourceAccessMismatch::needsNoRequest($source);
+        }
 
-            $grant = ProjectDataGrant::query()
-                ->where('project_id', $project->id)
+        return DB::transaction(function () use ($owner, $source, $reason): DataGrant {
+            // Serializes the first request too: there is no grant row to lock yet.
+            User::query()->lockForUpdate()->find($owner->id);
+
+            $grant = DataGrant::query()
+                ->where('user_id', $owner->id)
                 ->where('grantable_type', $source->getMorphClass())
                 ->where('grantable_id', $source->id)
                 ->lockForUpdate()
@@ -39,11 +43,10 @@ final readonly class RequestDataAccess
                 return $grant;
             }
 
-            $grant ??= new ProjectDataGrant(['project_id' => $project->id, 'grantable_type' => $source->getMorphClass(), 'grantable_id' => $source->id]);
+            $grant ??= new DataGrant(['user_id' => $owner->id, 'grantable_type' => $source->getMorphClass(), 'grantable_id' => $source->id]);
             $grant->fill([
                 'status' => GrantStatus::Pending,
                 'reason' => $reason,
-                'requested_by' => $requester->id,
                 'decided_by' => null,
                 'decided_at' => null,
             ])->save();

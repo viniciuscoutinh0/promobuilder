@@ -6,6 +6,7 @@ namespace App\Livewire\Forms;
 
 use App\Data\HouseData\DatasetData;
 use App\Enums\GrantableKind;
+use App\Enums\SourceAccess;
 use App\Models\Dataset;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
@@ -31,6 +32,11 @@ final class DatasetForm extends Form
 
     public bool $is_active = true;
 
+    /** "Requer permissão": a restricted source is also global (ADR 0020). */
+    public bool $is_restricted = true;
+
+    public bool $is_global = true;
+
     public function fillFrom(Dataset $dataset): void
     {
         $this->datasetId = $dataset->id;
@@ -41,6 +47,8 @@ final class DatasetForm extends Form
         $this->label = $dataset->label;
         $this->description = (string) $dataset->description;
         $this->is_active = $dataset->is_active;
+        $this->is_restricted = $dataset->is_restricted;
+        $this->is_global = $dataset->is_global;
     }
 
     public function toData(): DatasetData
@@ -55,6 +63,7 @@ final class DatasetForm extends Form
             source: $data['source'],
             columns: array_values(array_map(strval(...), $data['columns'])),
             isActive: (bool) $data['is_active'],
+            access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
         );
     }
 
@@ -73,6 +82,8 @@ final class DatasetForm extends Form
             'label' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['boolean'],
+            'is_restricted' => ['boolean'],
+            'is_global' => ['boolean'],
         ];
     }
 

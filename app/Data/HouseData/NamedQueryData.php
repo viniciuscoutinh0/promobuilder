@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Data\HouseData;
 
+use App\Enums\SourceAccess;
+
 final readonly class NamedQueryData
 {
     /**
@@ -17,5 +19,6 @@ final readonly class NamedQueryData
         public string $sql,
         public array $parameters,
         public bool $isActive,
+        public SourceAccess $access,
     ) {}
 }

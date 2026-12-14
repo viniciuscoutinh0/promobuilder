@@ -9,10 +9,11 @@ use App\Exceptions\HouseData\InvalidDataset;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Services\HouseData\HouseDatabase;
+use Illuminate\Support\Facades\DB;
 
 final readonly class SaveDataset
 {
-    public function __construct(private HouseDatabase $database) {}
+    public function __construct(private HouseDatabase $database, private ApproveProjectUses $approveProjectUses) {}
 
     public function handle(?Dataset $dataset, DatasetData $data): Dataset
     {
@@ -31,6 +32,7 @@ final readonly class SaveDataset
         }
 
         $dataset ??= new Dataset;
+        $wasFree = $dataset->exists && ! $dataset->is_restricted;
         $dataset->fill([
             'db_connection_id' => $connection->id,
             'name' => $data->name,
@@ -42,7 +44,16 @@ final readonly class SaveDataset
                 array_values(array_unique($data->columns)),
             ),
             'is_active' => $data->isActive,
-        ])->save();
+            ...$data->access->flags(),
+        ]);
+
+        DB::transaction(function () use ($dataset, $wasFree): void {
+            $dataset->save();
+
+            if ($wasFree && $dataset->is_restricted) {
+                $this->approveProjectUses->handle($dataset);
+            }
+        });
 
         return $dataset;
     }

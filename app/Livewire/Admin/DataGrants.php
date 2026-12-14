@@ -7,7 +7,7 @@ namespace App\Livewire\Admin;
 use App\Actions\Admin\HouseData\DecideDataGrant;
 use App\Enums\GrantStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
-use App\Models\ProjectDataGrant;
+use App\Models\DataGrant;
 use App\Models\User;
 use App\Queries\Admin\DataGrantsForAdminQuery;
 use Flux\Flux;
@@ -37,7 +37,7 @@ final class DataGrants extends Component
     }
 
     /**
-     * @return LengthAwarePaginator<int, ProjectDataGrant>
+     * @return LengthAwarePaginator<int, DataGrant>
      */
     #[Computed]
     public function grants(): LengthAwarePaginator
@@ -70,7 +70,7 @@ final class DataGrants extends Component
         /** @var User $admin */
         $admin = auth()->user();
 
-        $grant = ProjectDataGrant::query()->find($id);
+        $grant = DataGrant::query()->find($id);
 
         if ($grant === null) {
             Flux::toast('Esse pedido não existe mais.', variant: 'danger');

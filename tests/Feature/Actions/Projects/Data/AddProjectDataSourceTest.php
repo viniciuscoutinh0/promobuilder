@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\Projects\Data\AddProjectDataSource;
+use App\Enums\SourceAccess;
+use App\Exceptions\HouseData\DataSourceAccessMismatch;
+use App\Exceptions\HouseData\DataSourceUnavailable;
+use App\Models\Dataset;
+use App\Models\Project;
+use App\Models\ProjectDataSource;
+
+it('adds a free source to the project once', function (): void {
+    $project = Project::factory()->create();
+    $free = Dataset::factory()->access(SourceAccess::Free)->create();
+
+    app(AddProjectDataSource::class)->handle($project, $free);
+    app(AddProjectDataSource::class)->handle($project, $free);
+
+    expect(ProjectDataSource::query()->sole())
+        ->project_id->toBe($project->id)
+        ->grantable_id->toBe($free->id);
+});
+
+it('refuses a restricted source', function (): void {
+    expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), Dataset::factory()->create()))
+        ->toThrow(DataSourceAccessMismatch::class);
+});
+
+it('refuses an inactive source', function (): void {
+    $inactive = Dataset::factory()->access(SourceAccess::Free)->create(['is_active' => false]);
+
+    expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), $inactive))
+        ->toThrow(DataSourceUnavailable::class);
+});

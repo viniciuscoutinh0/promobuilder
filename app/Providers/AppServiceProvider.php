@@ -31,7 +31,7 @@ final class AppServiceProvider extends ServiceProvider
     {
         Event::listen(SocialiteWasCalled::class, [AzureExtendSocialite::class, 'handle']);
 
-        // Stable names in project_data_grants.grantable_type, independent of class names.
+        // Stable names in grantable_type of data_grants and project_data_sources, independent of class names.
         Relation::morphMap(GrantableKind::morphMap());
 
         Gate::define('admin', fn (User $user): bool => $user->is_admin);
