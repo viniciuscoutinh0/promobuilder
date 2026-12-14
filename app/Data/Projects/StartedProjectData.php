@@ -13,7 +13,7 @@ use App\Models\Project;
 final readonly class StartedProjectData
 {
     /**
-     * @param  list<string>  $refusals  one notice per attached file that could not be kept
+     * @param  list<string>  $refusals  one notice per attached file or tagged company data that could not be kept
      * @param  string|null  $notQueuedNotice  why the request was not sent, for people (when not queued)
      */
     public function __construct(

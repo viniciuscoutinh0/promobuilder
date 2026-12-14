@@ -158,10 +158,10 @@
                     <x-files.privacy-notice class="mb-2" />
                 @endif
                 <x-chat.skill-tags :skills="$this->taggedSkills" />
-                <x-chat.composer attachable :skills="$this->skillPicker" class="t-beam" :data-beam-active="$busy" placeholder="Peça uma mudança…"
+                <x-chat.composer attachable :skills="$this->skillPicker" :tagged-skill-ids="$skillIds" class="t-beam" :data-beam-active="$busy" placeholder="Peça uma mudança…"
                     :busy="$busy" :send-disabled="$this->attachmentsPending" :plan-disabled="$openRoundId !== null">
                     <x-slot name="menu">
-                        <flux:menu.item icon="circle-stack" x-on:click="$dispatch('project-section', { section: '{{ App\Enums\ProjectSection::CompanyData->value }}' })">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
+                        <x-chat.data-submenu :options="$this->companyData" :can-choose="$this->canChooseData" />
                         @if ($pendingDraftId !== null)
                             <flux:menu.item icon="document-text" wire:click="editSpec">Editar spec</flux:menu.item>
                         @endif

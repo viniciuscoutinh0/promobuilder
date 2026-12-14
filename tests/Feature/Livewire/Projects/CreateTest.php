@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\MessageRole;
 use App\Enums\ProjectKind;
+use App\Enums\SourceAccess;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Create;
 use App\Models\AgentSkill;
+use App\Models\Dataset;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -184,4 +186,42 @@ it('refuses a kind of project that does not exist', function (): void {
         ->assertHasErrors('kind');
 
     expect(Project::query()->count())->toBe(0);
+});
+
+it('adds the free company data tagged before the project exists', function (): void {
+    $free = Dataset::factory()->access(SourceAccess::Free)->create(['label' => 'Feriados']);
+    $other = Dataset::factory()->access(SourceAccess::Free)->create(['label' => 'Lojas']);
+
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->assertSeeHtml("tagDataSource('dataset', {$free->id})")
+        ->call('tagDataSource', 'dataset', $free->id)
+        ->call('tagDataSource', 'dataset', $other->id)
+        ->call('tagDataSource', 'dataset', $other->id)
+        ->assertSeeHtml('aria-label="Tirar Feriados do projeto"')
+        ->assertDontSeeHtml('aria-label="Tirar Lojas do projeto"')
+        ->set('prompt', 'Quero um app de escala nos feriados')
+        ->call('create');
+
+    expect(Dataset::query()->usableBy(Project::query()->sole())->pluck('id')->all())->toBe([$free->id]);
+});
+
+it('offers to ask for restricted company data before the project exists', function (): void {
+    $restricted = Dataset::factory()->create();
+
+    Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->assertSeeHtml("request-data-access', { type: 'dataset', id: {$restricted->id} }");
+});
+
+it('tells when tagged company data was restricted before the project was created', function (): void {
+    $free = Dataset::factory()->access(SourceAccess::Free)->create(['label' => 'Feriados']);
+
+    $page = Livewire::actingAs(User::factory()->creator()->create())->test(Create::class)
+        ->call('tagDataSource', 'dataset', $free->id);
+    $free->update(SourceAccess::Approval->flags());
+
+    $page->set('prompt', 'Quero um app de escala')
+        ->call('create')
+        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === 'Feriados não está mais livre e não entrou no projeto.');
+
+    expect(Dataset::query()->usableBy(Project::query()->sole())->count())->toBe(0);
 });

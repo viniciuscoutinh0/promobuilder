@@ -346,6 +346,7 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
   - MVP: somente leitura.
   - Implementação: o admin cadastra conexões (o botão "Testar" recusa login com permissão de escrita no SQL Server), datasets (colunas e tipos lidos do banco; tipos binários ficam de fora) e queries (uma única leitura, verificada ao salvar; executada em transação sempre desfeita, com parâmetros posicionais).
   - O dono adiciona fontes livres e pede as que precisam de permissão na seção "Dados da empresa" do **Mais** do projeto, agrupada em "Disponível neste projeto", "Livre" e "Requer permissão"; o admin aprova, recusa ou revoga em "Dados → Acessos", que lista pessoas. A revogação vale na próxima chamada, em todos os projetos da pessoa.
+  - O "+" dos composers (2026-12-14) tem os submenus "Habilidades" e "Dados da empresa", com até 8 itens por grupo. Na tela de criar, um dado livre vira etiqueta e entra no projeto quando ele é criado, e um dado com aprovação já pode ser pedido, porque o pedido é da pessoa.
   - Limites: 100 linhas por página de dataset, 1.000 linhas por query, 30 s de timeout, 8 consultas simultâneas por conexão. Erros do banco viram 502 sem detalhes para o app; o log guarda só o erro do driver, sem os valores enviados.
 
 ### Publicação e domínios

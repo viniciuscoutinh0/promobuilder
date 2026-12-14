@@ -7,4 +7,5 @@
 
     <livewire:projects.canvas :project="$project" />
 </div>
+<livewire:projects.data-request />
 </div>

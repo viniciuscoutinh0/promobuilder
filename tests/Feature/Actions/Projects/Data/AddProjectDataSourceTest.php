@@ -33,3 +33,12 @@ it('refuses an inactive source', function (): void {
     expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), $inactive))
         ->toThrow(DataSourceUnavailable::class);
 });
+
+it('refuses a source removed in the meantime', function (): void {
+    $free = Dataset::factory()->access(SourceAccess::Free)->create();
+    $loaded = Dataset::query()->find($free->id);
+    $free->delete();
+
+    expect(fn () => app(AddProjectDataSource::class)->handle(Project::factory()->create(), $loaded))
+        ->toThrow(DataSourceUnavailable::class);
+});

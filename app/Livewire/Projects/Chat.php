@@ -32,6 +32,7 @@ use App\Exceptions\Feedback\CannotRateMessage;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\AuthorizesProject;
+use App\Livewire\Concerns\ChoosesProjectData;
 use App\Livewire\Concerns\StoresProjectUploads;
 use App\Livewire\Concerns\TagsSkills;
 use App\Livewire\Concerns\ToastsChatRefusals;
@@ -61,6 +62,7 @@ use Livewire\WithFileUploads;
 final class Chat extends Component
 {
     use AuthorizesProject;
+    use ChoosesProjectData;
     use StoresProjectUploads;
     use TagsSkills;
     use ToastsChatRefusals;

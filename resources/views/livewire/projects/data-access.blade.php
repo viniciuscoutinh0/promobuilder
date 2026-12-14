@@ -3,7 +3,7 @@
         <div>
             <flux:heading size="lg">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:heading>
             <flux:text>Tabelas e relatórios dos sistemas da casa que o app pode ler. A IA só usa os disponíveis neste projeto.</flux:text>
-            @unless ($this->canChoose)
+            @unless ($this->canChooseData)
                 <flux:text class="mt-1 text-sm">{{ App\Livewire\Projects\DataAccess::ONLY_OWNER }}</flux:text>
             @endunless
         </div>
@@ -15,7 +15,7 @@
         ])
 
         @foreach ($groups as $group => [$heading, $hint])
-            @php($options = $this->options[$group])
+            @php($options = $this->companyData[$group])
             @continue($options === [] && $group !== 'available')
 
             <section class="space-y-2" aria-labelledby="data-{{ $group }}">
@@ -50,14 +50,14 @@
                             @if ($option->status)
                                 <flux:badge size="sm" :color="$option->status->color()">{{ $option->status->label() }}</flux:badge>
                             @endif
-                            @if ($this->canChoose)
+                            @if ($this->canChooseData)
                                 @if ($option->removable)
-                                    <flux:button size="sm" variant="ghost" wire:click="remove('{{ $option->kind->value }}', {{ $source->id }})"
+                                    <flux:button size="sm" variant="ghost" wire:click="removeDataSource('{{ $option->kind->value }}', {{ $source->id }})"
                                         wire:confirm="Tirar {{ $source->label }} deste projeto? O app deixa de ler esse dado.">Remover</flux:button>
                                 @elseif ($group === 'free')
-                                    <flux:button size="sm" icon="plus" wire:click="add('{{ $option->kind->value }}', {{ $source->id }})">Usar neste projeto</flux:button>
+                                    <flux:button size="sm" icon="plus" wire:click="addDataSource('{{ $option->kind->value }}', {{ $source->id }})">Usar neste projeto</flux:button>
                                 @elseif ($group === 'restricted' && $option->status !== App\Enums\GrantStatus::Pending)
-                                    <flux:button size="sm" wire:click="startRequest('{{ $option->kind->value }}', {{ $source->id }})">Pedir acesso</flux:button>
+                                    <flux:button size="sm" x-on:click="$dispatch('request-data-access', { type: '{{ $option->kind->value }}', id: {{ $source->id }} })">Pedir acesso</flux:button>
                                 @endif
                             @endif
                         </div>
@@ -69,19 +69,4 @@
         @endforeach
     </div>
 
-    <flux:modal name="data-request" class="w-full max-w-md">
-        <form wire:submit="request" class="space-y-5">
-            <div>
-                <flux:heading size="lg">Pedir acesso</flux:heading>
-                <flux:text class="mt-1">Aprovado, vale em todos os seus projetos.</flux:text>
-            </div>
-            <flux:textarea wire:model="reason" label="Para que o app vai usar?" rows="3" placeholder="Listar os produtos ativos na tela de pedidos." />
-            <div class="flex justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost">Cancelar</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary">Enviar pedido</flux:button>
-            </div>
-        </form>
-    </flux:modal>
 </div>
