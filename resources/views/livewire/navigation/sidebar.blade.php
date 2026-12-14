@@ -7,7 +7,7 @@
         :data-flux-sidebar-collapsed-desktop="$compact ? '' : null"
         class="border-e border-zinc-200 bg-zinc-50 max-lg:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-lg:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.header>
-            <flux:sidebar.brand :href="route('home')" name="PromoBuilder" wire:navigate>
+            <flux:sidebar.brand :href="route('home')" name="Builder" wire:navigate>
                 <x-slot name="logo">
                     <x-brand-mark />
                 </x-slot>
@@ -62,7 +62,7 @@
             <div class="relative mx-1 rounded-lg border border-zinc-200 bg-white p-3 in-data-flux-sidebar-collapsed-desktop:hidden dark:border-zinc-700 dark:bg-zinc-800">
                 <flux:button size="xs" variant="subtle" icon="x-mark" class="absolute! end-1 top-1" wire:click="dismissAiCallout" aria-label="Fechar convite" />
                 <div class="pe-5 text-sm font-medium text-zinc-800 dark:text-zinc-100">Descubra o seu nível em IA</div>
-                <flux:text size="sm" class="mt-1">Uma conversa rápida e vídeos para começar no PromoBuilder.</flux:text>
+                <flux:text size="sm" class="mt-1">Uma conversa rápida e vídeos para começar no Builder.</flux:text>
                 <flux:button size="sm" class="mt-2" icon="academic-cap" wire:click="openAssessment">Começar</flux:button>
             </div>
         @endif
@@ -111,7 +111,7 @@
     <flux:header class="border-b border-zinc-200 bg-white min-h-[calc(3.5rem+env(safe-area-inset-top,0px))]! pt-[env(safe-area-inset-top,0px)] lg:hidden dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.toggle icon="bars-2" inset="left" aria-label="Abrir menu" />
         <flux:spacer />
-        <flux:brand :href="route('home')" name="PromoBuilder" wire:navigate>
+        <flux:brand :href="route('home')" name="Builder" wire:navigate>
             <x-slot name="logo">
                 <x-brand-mark />
             </x-slot>

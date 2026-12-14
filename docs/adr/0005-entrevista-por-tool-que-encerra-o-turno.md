@@ -9,7 +9,7 @@ O agente precisa fazer rodadas de perguntas de múltipla escolha e esperar as re
 - para retomar, o histórico precisa trazer a última mensagem do assistente com as chamadas de tool;
 - o estado pausado só é guardado pelo `DatabaseConversationStore`.
 
-O PromoBuilder guarda o próprio histórico, só com o texto das mensagens, e o `CodeAgent` não usa o store do `laravel/ai`. Saída estruturada também não serve, porque não funciona com streaming.
+O Builder guarda o próprio histórico, só com o texto das mensagens, e o `CodeAgent` não usa o store do `laravel/ai`. Saída estruturada também não serve, porque não funciona com streaming.
 
 ## Decisão
 

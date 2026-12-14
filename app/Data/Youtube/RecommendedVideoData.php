@@ -6,7 +6,7 @@ namespace App\Data\Youtube;
 
 /**
  * A video of an assessment's trail: as its search found it, the theme it belongs to and what to try in
- * PromoBuilder after it.
+ * Builder after it.
  */
 final readonly class RecommendedVideoData
 {

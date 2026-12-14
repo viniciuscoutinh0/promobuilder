@@ -1,6 +1,6 @@
 # Glossário
 
-Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e docs.
+Termos do domínio do Builder. Use estes nomes em código, issues, testes e docs.
 
 - **Agente (de código)**: o `CodeAgent` que lê e escreve arquivos do projeto a partir do chat. Não confundir com agentes de desenvolvimento (Claude Code) que trabalham neste repo.
 - **Projeto**: um app ou uma apresentação gerada. Tem tipo, repositório Git próprio, membros, versões e banco SQLite.
@@ -29,13 +29,13 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Resposta cancelada**: resposta do agente interrompida pelo botão Parar; não cria versão nem entra no histórico do agente (fatia 12).
 - **Arquivo do projeto**: arquivo enviado pela pessoa (Excel, Word, PowerPoint, PDF, imagem), guardado fora do git em `project_files`, com o texto extraído para o agente (fatia 13). Não confundir com os arquivos do código do app no workspace.
 - **Nakano** (plural **nakanos**): crédito que a pessoa gasta com o agente; 1 nakano = 1.000 tokens. Cada pessoa tem um saldo, e cada movimento (saldo inicial, ajuste do admin, resposta do agente) fica no extrato (ADR 0010). Substitui a antiga cota diária de tokens.
-- **Convite**: projeto compartilhado com um e-mail da empresa que ainda não entrou no PromoBuilder (`project_invitations`). A pessoa recebe um e-mail e vira membro, com o papel do convite, no primeiro login (ADR 0011).
+- **Convite**: projeto compartilhado com um e-mail da empresa que ainda não entrou no Builder (`project_invitations`). A pessoa recebe um e-mail e vira membro, com o papel do convite, no primeiro login (ADR 0011).
 - **E-mails do app**: recurso que o dono liga no projeto para o app mandar e-mails transacionais pelo gateway, só para domínios permitidos e só a partir de templates (ADR 0012). Não confundir com os e-mails da própria plataforma (convites, compartilhamento, avisos).
 - **Template de e-mail**: par `emails/<nome>.html` e `emails/<nome>.json` no repo do projeto, com o assunto e as variáveis. É congelado na versão pelo build; o app só escolhe o template e passa as variáveis.
 - **Provedor de e-mail**: conta de envio (SMTP, Resend ou SES) cadastrada pelo admin. Um só fica ativo para a empresa toda.
 - **Envio**: um e-mail aceito pelo gateway, com destinatários, template e status (`queued`, `sent`, `failed`, `canceled`). O log guarda só os metadados, nunca o corpo.
 - **Perfil**: setor, cargo, local e e-mail do gestor direto de uma pessoa, copiados do Entra a cada login e entregues aos apps por `pb.user.me()` (ADR 0013).
-- **Papel do app**: nome que um app declara no `app.config.json` (como `aprovador`) para dar a algumas pessoas mais acesso às tabelas dele. Não confundir com o papel do membro do projeto (dono, editor, viewer), que vale no PromoBuilder e não dentro do app.
+- **Papel do app**: nome que um app declara no `app.config.json` (como `aprovador`) para dar a algumas pessoas mais acesso às tabelas dele. Não confundir com o papel do membro do projeto (dono, editor, viewer), que vale no Builder e não dentro do app.
 - **Admin do app**: papel embutido em todo app; quem o tem atribui e revoga os papéis do app. O dono do projeto sempre o tem.
 - **Atribuição**: um papel do app dado a um e-mail da empresa ou a um grupo, num ambiente (preview ou produção), com escopo opcional.
 - **Escopo**: valores presos a uma atribuição (como `{ setor: "Compras" }`) que limitam as linhas que o papel alcança.
@@ -49,5 +49,5 @@ Termos do domínio do PromoBuilder. Use estes nomes em código, issues, testes e
 - **Entrega**: cada execução de um agendamento, com status, tentativas e os arquivos mandados. Não confundir com **Envio**, o e-mail que um app manda pelo gateway.
 - **Avaliação de IA**: entrevista que o agente de avaliação conduz em "Aprender IA", fora de qualquer projeto, com uma pergunta de opções por vez, que termina com o nível dela e vídeos recomendados (ADR 0019). Não gasta nakanos. Cada pessoa conclui uma única avaliação; só pode ser feita de novo a que terminou sem nível ou sem vídeos, porque a busca falhou.
 - **Nível de IA**: conclusão de uma avaliação: Iniciante, Intermediário ou Avançado. Uma avaliação que chega à 10ª mensagem sem conclusão termina sem nível.
-- **Recomendação de vídeo**: vídeo do YouTube que uma busca da própria avaliação encontrou, guardado como estava na busca (id, título, canal, miniatura), com o tema da trilha a que pertence e uma dica do que tentar depois no PromoBuilder.
+- **Recomendação de vídeo**: vídeo do YouTube que uma busca da própria avaliação encontrou, guardado como estava na busca (id, título, canal, miniatura), com o tema da trilha a que pertence e uma dica do que tentar depois no Builder.
 - **Trilha**: os vídeos recomendados por uma avaliação, de 10 a 15, agrupados por tema e na ordem para assistir.

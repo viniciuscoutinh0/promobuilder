@@ -5,7 +5,7 @@
         <header class="flex items-center justify-between gap-4 px-6 py-4">
             <span class="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-white">
                 <x-brand-mark size="lg" />
-                PromoBuilder
+                Builder
             </span>
             <flux:text size="sm">Problemas para entrar? <span class="font-medium text-zinc-800 dark:text-white">Fale com a TI</span></flux:text>
         </header>
@@ -14,7 +14,7 @@
             <div class="grid w-full max-w-sm rounded-2xl border border-zinc-200 bg-zinc-100 p-1.5 lg:max-w-4xl lg:grid-cols-2 dark:border-zinc-700 dark:bg-[color-mix(in_oklab,var(--color-zinc-800)_60%,var(--color-zinc-900))]">
                 <section class="flex flex-col items-center justify-center gap-6 rounded-xl bg-white px-6 py-12 text-center shadow-xs ring-1 ring-zinc-900/5 sm:px-10 dark:bg-zinc-800 dark:ring-white/10">
                     <div class="space-y-2">
-                        <flux:heading size="xl" level="1">Boas-vindas ao PromoBuilder</flux:heading>
+                        <flux:heading size="xl" level="1">Boas-vindas ao Builder</flux:heading>
                         <flux:text>Use a sua conta Microsoft da Promofarma, a mesma do e-mail e do Teams.</flux:text>
                     </div>
 

@@ -1,4 +1,4 @@
-// Injected into preview builds only. While the PromoBuilder page turns on visual editing, it
+// Injected into preview builds only. While the Builder page turns on visual editing, it
 // outlines the element under the pointer and, on click, sends that element's data-src mark to
 // the page. Listens only to the embedding page, and only when its origin is known.
 (function () {

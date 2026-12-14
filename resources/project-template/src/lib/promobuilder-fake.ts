@@ -1,4 +1,4 @@
-// In-memory PromoBuilder backend for tests. Maintained by the platform: never edit this file.
+// In-memory Builder backend for tests. Maintained by the platform: never edit this file.
 //
 // installFakePb() replaces fetch with a fake of the platform API, so components and hooks use the
 // real SDK (src/lib/promobuilder.ts) against data kept in memory:

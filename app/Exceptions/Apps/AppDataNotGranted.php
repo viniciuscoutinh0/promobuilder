@@ -11,7 +11,7 @@ final class AppDataNotGranted extends AppException
 {
     public static function for(GrantableKind $kind, string $name): self
     {
-        return new self("The project has no approved access to {$kind->sdkName()} \"{$name}\". The project owner requests it in PromoBuilder (\"".DataAccess::TITLE.'") and an admin approves it.');
+        return new self("The project has no approved access to {$kind->sdkName()} \"{$name}\". The project owner requests it in Builder (\"".DataAccess::TITLE.'") and an admin approves it.');
     }
 
     public function status(): int

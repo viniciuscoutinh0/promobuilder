@@ -63,7 +63,7 @@ it('records the send without its body and queues it rendered from the served ver
     Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => $job->sendId === $send->id
         && $job->email->subject === 'Troca 7'
         && str_contains($job->email->html, '<p>Troca 7 registrada.</p>')
-        && str_contains($job->email->html, 'Enviado pelo app Trocas via PromoBuilder'));
+        && str_contains($job->email->html, 'Enviado pelo app Trocas via Builder'));
 });
 
 it('marks a preview email and says where it would have gone', function (): void {

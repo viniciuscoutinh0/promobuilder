@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  */
 final readonly class ProjectWorkspace
 {
-    private const string AUTHOR_NAME = 'PromoBuilder';
+    private const string AUTHOR_NAME = 'Builder';
 
     private const string AUTHOR_EMAIL = 'promobuilder@localhost';
 

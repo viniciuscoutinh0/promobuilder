@@ -60,11 +60,11 @@ final class ProjectShared extends Mailable implements ShouldQueue
         return $this->invitation ? [
             'subject' => "{$by} convidou você para \"{$project}\"",
             'headline' => "{$by} convidou você para o projeto {$project}",
-            'intro' => 'Entre no PromoBuilder com a sua conta da empresa para começar. O projeto já vai estar lá.',
+            'intro' => 'Entre no Builder com a sua conta da empresa para começar. O projeto já vai estar lá.',
         ] : [
             'subject' => "{$by} compartilhou \"{$project}\" com você",
             'headline' => "{$by} compartilhou o projeto {$project}",
-            'intro' => 'O projeto já aparece na sua lista no PromoBuilder.',
+            'intro' => 'O projeto já aparece na sua lista no Builder.',
         ];
     }
 }

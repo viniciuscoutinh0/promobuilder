@@ -4,7 +4,7 @@ Data: 2026-12-08. Status: aceita.
 
 ## Contexto
 
-O dono só conseguia compartilhar um projeto com quem já tinha entrado no PromoBuilder: a pessoa nasce no primeiro login pelo Entra ID. Para quem ainda não tinha entrado, não havia caminho. E quem recebia um projeto só descobria abrindo a lista de projetos.
+O dono só conseguia compartilhar um projeto com quem já tinha entrado no Builder: a pessoa nasce no primeiro login pelo Entra ID. Para quem ainda não tinha entrado, não havia caminho. E quem recebia um projeto só descobria abrindo a lista de projetos.
 
 ## Decisão
 

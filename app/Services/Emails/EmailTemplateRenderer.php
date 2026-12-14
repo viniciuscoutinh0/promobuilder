@@ -29,7 +29,7 @@ final readonly class EmailTemplateRenderer
         $strings = array_map(fn (mixed $value): string => is_string($value) ? $value : (string) Number::format($value, maxPrecision: 6, locale: 'pt_BR'), $values);
         $content = $this->fill($template->html, array_map(fn (string $value): string => e($value), $strings));
         $subject = Str::limit(trim((string) preg_replace('/\s+/', ' ', $this->fill($template->subject, $strings))), 250, '…');
-        $footer = "Enviado pelo app {$appName} via PromoBuilder.";
+        $footer = "Enviado pelo app {$appName} via Builder.";
 
         $html = view('mail.apps.layout', ['appName' => $appName, 'content' => $content, 'notice' => $previewNotice, 'footer' => $footer])->render();
         $text = implode("\n\n", array_filter([$previewNotice, $this->plain($content), "—\n{$footer}"]));

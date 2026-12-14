@@ -16,12 +16,12 @@ final class AppEmailsUnavailable extends AppException
 
     public static function disabled(): self
     {
-        return new self('The app\'s emails are off. The project owner turns them on in PromoBuilder (Mais → E-mails).', 403, 'emails_disabled');
+        return new self('The app\'s emails are off. The project owner turns them on in Builder (Mais → E-mails).', 403, 'emails_disabled');
     }
 
     public static function notConfigured(): self
     {
-        return new self('The PromoBuilder admins have not configured the apps\' emails yet.', 503, 'emails_not_configured');
+        return new self('The Builder admins have not configured the apps\' emails yet.', 503, 'emails_not_configured');
     }
 
     public function status(): int
