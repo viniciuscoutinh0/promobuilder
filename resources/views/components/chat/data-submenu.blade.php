@@ -8,6 +8,7 @@
     $limit = 8;
     $new = $pending !== null;
     $groups = ['available' => 'Disponível', 'free' => 'Livre', 'restricted' => 'Requer permissão'];
+    $empty = array_merge(...array_values($options)) === [];
     $openSection = "\$dispatch('project-section', { section: '".App\Enums\ProjectSection::CompanyData->value."' })";
 @endphp
 
@@ -17,7 +18,7 @@
             <flux:menu.item disabled class="whitespace-normal">{{ App\Livewire\Projects\DataAccess::ONLY_OWNER }}</flux:menu.item>
         @endunless
 
-        @if (array_merge(...array_values($options)) === [])
+        @if ($empty)
             <flux:menu.item disabled>Nenhum dado liberado ainda.</flux:menu.item>
         @endif
 
@@ -57,7 +58,10 @@
         @endforeach
 
         @unless ($new)
-            <flux:menu.separator />
+            {{-- A group already closes with its own separator; a second one drew a double line. --}}
+            @if ($empty)
+                <flux:menu.separator />
+            @endif
             <flux:menu.item icon="cog-6-tooth" x-on:click="{!! $openSection !!}">Gerenciar dados…</flux:menu.item>
         @endunless
     </div>
