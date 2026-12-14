@@ -24,13 +24,20 @@ it('starts an assessment with the agent\'s first question queued', function (): 
     Queue::assertPushed(RunAssessmentTurnJob::class, fn (RunAssessmentTurnJob $job): bool => $job->answerId === $turn->id);
 });
 
-it('refuses a second assessment once one concluded a level', function (): void {
+it('refuses a second assessment once one concluded a level with its trail', function (): void {
     Queue::fake([RunAssessmentTurnJob::class]);
-    $concluded = AiAssessment::factory()->finished()->create();
+    $concluded = AiAssessment::factory()->withTrail()->create();
 
     expect(fn () => app(StartAssessment::class)->handle($concluded->user))->toThrow(AssessmentConcluded::class)
         ->and(AiAssessment::query()->count())->toBe(1);
     Queue::assertNothingPushed();
+});
+
+it('starts again after a conclusion whose search failed, so the person gets a trail', function (): void {
+    Queue::fake([RunAssessmentTurnJob::class]);
+    $withoutVideos = AiAssessment::factory()->finished()->create(['videos' => []]);
+
+    expect(app(StartAssessment::class)->handle($withoutVideos->user)->id)->not->toBe($withoutVideos->id);
 });
 
 it('starts again after an assessment that ended without a level, keeping the old one', function (): void {

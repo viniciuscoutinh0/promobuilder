@@ -90,7 +90,11 @@
                             </section>
                         @endforeach
                     @else
-                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez a busca de vídeos não funcionou, e a trilha ficou vazia." />
+                        <flux:callout variant="warning" icon="exclamation-triangle" heading="Desta vez a busca de vídeos não funcionou, e a trilha ficou vazia.">
+                            <x-slot name="actions">
+                                <flux:button size="sm" icon="arrow-path" wire:click="start">Fazer de novo para receber a trilha</flux:button>
+                            </x-slot>
+                        </flux:callout>
                     @endif
 
                 </div>

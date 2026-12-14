@@ -31,8 +31,8 @@ final readonly class StartAssessment
                 return $latest;
             }
 
-            // Done once: an assessment that ended without a level does not count.
-            if ($user->aiAssessments()->whereNotNull('level')->exists()) {
+            // Done once: one that ended without a level, or without videos because the search failed, does not count.
+            if ($user->aiAssessments()->whereNotNull('level')->where('videos', '!=', '[]')->exists()) {
                 throw AssessmentConcluded::for($user);
             }
 

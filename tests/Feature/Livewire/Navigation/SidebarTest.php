@@ -106,6 +106,12 @@ describe('the AI assessment', function (): void {
         $component->dispatch('ai-assessment-rewarded')->assertDontSee('Descubra o seu nível em IA');
     });
 
+    it('keeps inviting after an assessment that ended without a level', function (): void {
+        $ended = AiAssessment::factory()->create(['finished_at' => now()]);
+
+        Livewire::actingAs($ended->user)->test(Sidebar::class)->assertSee('Descubra o seu nível em IA');
+    });
+
     it('closes the invitation for good', function (): void {
         $user = User::factory()->create();
 
