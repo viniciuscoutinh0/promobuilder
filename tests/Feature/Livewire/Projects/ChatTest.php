@@ -12,14 +12,18 @@ use App\Enums\NakanoTransactionKind;
 use App\Enums\ProjectFileStatus;
 use App\Enums\ProjectRole;
 use App\Enums\QuestionType;
+use App\Enums\SourceAccess;
 use App\Enums\SpecDraftState;
 use App\Enums\VersionSource;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\ExtractProjectFileJob;
 use App\Jobs\GenerateChangeJob;
 use App\Livewire\Projects\Chat;
+use App\Livewire\Projects\DataAccess;
+use App\Livewire\Projects\DataRequest;
 use App\Models\AgentSkill;
 use App\Models\AiSettings;
+use App\Models\Dataset;
 use App\Models\Group;
 use App\Models\Message;
 use App\Models\MessageFeedback;
@@ -792,4 +796,48 @@ it('tells the menu to refresh the balance when an answer finishes', function ():
         ->assertNotDispatched('nakanos-changed')
         ->call('onGenerationUpdated', ['message_id' => $answer->id, 'status' => 'completed', 'content' => 'Pronto.', 'activity' => null])
         ->assertDispatched('nakanos-changed');
+});
+
+it('offers company data in the + menu and lets the owner add a free source there', function (): void {
+    $project = Project::factory()->create();
+    $free = Dataset::factory()->access(SourceAccess::Free)->create(['label' => 'Feriados']);
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSeeHtml("addDataSource('dataset', {$free->id})")
+        ->call('addDataSource', 'dataset', $free->id)
+        ->assertDispatched(DataRequest::CHANGED);
+
+    expect(Dataset::query()->usableBy($project)->pluck('id')->all())->toBe([$free->id]);
+});
+
+it('shows editors the company data without letting them choose', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $free = Dataset::factory()->access(SourceAccess::Free)->create();
+
+    Livewire::actingAs($editor)->test(Chat::class, ['project' => $project])
+        ->assertSee(DataAccess::ONLY_OWNER)
+        ->call('addDataSource', 'dataset', $free->id);
+
+    expect(Dataset::query()->usableBy($project)->count())->toBe(0);
+});
+
+it('checks the tagged skills in the + menu', function (): void {
+    $project = Project::factory()->create();
+    $skill = AgentSkill::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSeeHtml("tagSkill({$skill->id})")
+        ->call('tagSkill', $skill->id)
+        ->assertSeeHtml("untagSkill({$skill->id})");
+});
+
+it('lists up to eight sources per group in the + menu and links to the rest', function (): void {
+    $project = Project::factory()->create();
+    $sources = Dataset::factory()->access(SourceAccess::Free)->count(9)->sequence(fn ($s) => ['label' => 'Fonte '.$s->index])->create();
+
+    Livewire::actingAs($project->owner)->test(Chat::class, ['project' => $project])
+        ->assertSeeHtml("addDataSource('dataset', {$sources[7]->id})")
+        ->assertDontSeeHtml("addDataSource('dataset', {$sources[8]->id})")
+        ->assertSee('Ver todos (9)');
 });

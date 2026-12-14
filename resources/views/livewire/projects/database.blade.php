@@ -11,13 +11,11 @@
         @endif
 
         <flux:navlist class="min-h-0 flex-1 overflow-y-auto">
-            @forelse ($this->tables as $name => $schema)
+            @foreach ($this->tables as $name => $schema)
                 <flux:navlist.item wire:key="table-{{ $name }}" icon:variant="mini" icon="table-cells" :current="$name === $table" wire:click="selectTable({{ \Illuminate\Support\Js::from($name) }})">
                     {{ $name }}
                 </flux:navlist.item>
-            @empty
-                <flux:text size="sm">O app ainda não tem tabelas.</flux:text>
-            @endforelse
+            @endforeach
         </flux:navlist>
 
         <div class="space-y-1 text-xs text-zinc-500">
@@ -217,8 +215,8 @@
                 </div>
             </div>
         @else
-            <div class="flex flex-1 items-center justify-center p-8 text-center">
-                <flux:text>O app ainda não tem tabelas neste ambiente. Peça no chat para guardar dados e a IA cria as tabelas.</flux:text>
+            <div class="flex flex-1 items-center justify-center p-8">
+                <x-empty-state class="w-full max-w-md px-6" icon="table-cells" heading="Nenhuma tabela neste ambiente" text="Peça no chat para guardar dados e a IA cria as tabelas." />
             </div>
         @endif
     </section>

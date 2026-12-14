@@ -8,11 +8,15 @@ use App\Actions\Chat\SendMessage;
 use App\Actions\Files\ExtractProjectFile;
 use App\Actions\Files\StoreProjectUploads;
 use App\Actions\Nakanos\EnsureNakanos;
+use App\Actions\Projects\Data\AddProjectDataSource;
 use App\Actions\Skills\ResolveMessageSkills;
 use App\Data\Chat\ChatRequestData;
 use App\Data\Projects\StartedProjectData;
 use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
+use App\Exceptions\HouseData\HouseDataException;
+use App\Models\Dataset;
+use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -31,15 +35,17 @@ final readonly class StartProjectFromPrompt
         private StoreProjectUploads $storeUploads,
         private ExtractProjectFile $extractProjectFile,
         private ResolveMessageSkills $resolveSkills,
+        private AddProjectDataSource $addDataSource,
     ) {}
 
     /**
      * @param  list<UploadedFile>  $uploads  files attached on the new project screen
      * @param  list<int>  $skills  catalog skills tagged on the first request (ADR 0008)
+     * @param  list<Dataset|NamedQuery>  $dataSources  free company data tagged on the new project screen (ADR 0020)
      *
      * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
      */
-    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = []): StartedProjectData
+    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = [], array $dataSources = []): StartedProjectData
     {
         $this->ensureNakanos->handle($owner);
         // Checked before anything is created, so a refused skill leaves no empty project behind.
@@ -47,6 +53,8 @@ final readonly class StartProjectFromPrompt
 
         $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt), $kind);
         $stored = $this->storeUploads->handle($project, $owner, $uploads);
+        // Added before the first request, so the agent sees their schema in its first answer.
+        $refusals = [...$stored->refusals, ...$this->addDataSources($project, $dataSources)];
 
         // The first request runs right away and must see the text of its attachments; the queued
         // extraction then finds each file read and stops.
@@ -58,9 +66,28 @@ final readonly class StartProjectFromPrompt
             $this->sendMessage->handle($project, $owner, ChatRequestData::typed($prompt, $planMode, $stored->ids(), $skills));
         } catch (NakanosExhausted $exception) {
             // Spent by another tab in the meantime: the project exists, the request did not run.
-            return new StartedProjectData($project, queued: false, refusals: $stored->refusals, notQueuedNotice: $exception->notice());
+            return new StartedProjectData($project, queued: false, refusals: $refusals, notQueuedNotice: $exception->notice());
         }
 
-        return new StartedProjectData($project, queued: true, refusals: $stored->refusals);
+        return new StartedProjectData($project, queued: true, refusals: $refusals);
+    }
+
+    /**
+     * @param  list<Dataset|NamedQuery>  $sources
+     * @return list<string> one notice per source no longer free, active or there
+     */
+    private function addDataSources(Project $project, array $sources): array
+    {
+        $refusals = [];
+
+        foreach ($sources as $source) {
+            try {
+                $this->addDataSource->handle($project, $source);
+            } catch (HouseDataException) {
+                $refusals[] = "{$source->label} não pôde entrar no projeto.";
+            }
+        }
+
+        return $refusals;
     }
 }

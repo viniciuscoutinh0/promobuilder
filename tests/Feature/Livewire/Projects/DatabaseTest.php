@@ -145,7 +145,7 @@ it('explains when the app has no database yet', function (): void {
     $project = Project::factory()->create();
 
     Livewire::actingAs($project->owner)->test(Database::class, ['project' => $project])
-        ->assertSee('O app ainda não tem tabelas');
+        ->assertSee('Nenhuma tabela neste ambiente');
 });
 
 describe('editing', function (): void {

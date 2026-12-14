@@ -1,7 +1,8 @@
 {{-- The send button turns into Parar (wire `stop`) while the agent works (`busy`). The text stays
      editable meanwhile: disabling the Flux composer would disable Parar too.
      Binds the Livewire `prompt` and `planMode` properties. Extra attributes land on the composer.
-     `skills` (the TagsSkills picker data) adds the skill picker: + menu item and "/" at the start. --}}
+     `skills` (the TagsSkills picker data) adds the skill picker: + submenu and "/" at the start; `taggedSkillIds`
+     checks the skills already on the request. --}}
 @props([
     'placeholder',
     'sendLabel' => 'Enviar',
@@ -12,6 +13,7 @@
     'attachable' => false,
     'sendDisabled' => false,
     'skills' => null,
+    'taggedSkillIds' => [],
 ])
 
 {{-- Attachable: the + menu picks files and Ctrl+V pastes images; both upload to `pendingUploads`
@@ -38,7 +40,7 @@
                         <flux:menu.item icon="paper-clip" x-on:click="$refs.attach.click()">Anexar arquivo</flux:menu.item>
                     @endif
                     @if ($skills !== null)
-                        <flux:menu.item icon="sparkles" x-on:click="$dispatch('skill-picker-open')">Habilidades <span class="ms-auto ps-3 text-xs text-zinc-400">/</span></flux:menu.item>
+                        <x-chat.skills-submenu :catalog="$skills['catalog']" :tagged="$taggedSkillIds" />
                     @endif
                     {{ $menu }}
                 </flux:menu>

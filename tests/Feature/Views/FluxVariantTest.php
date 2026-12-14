@@ -23,7 +23,7 @@ function bladeViews(): array
 
 it('renders standalone icons with an explicit solid, mini or micro variant', function (): void {
     foreach (bladeViews() as $path => $contents) {
-        preg_match_all('/<flux:icon\.[a-z0-9-]+\b[^>]*>/', $contents, $matches);
+        preg_match_all('/<flux:icon(?:\.[a-z0-9-]+\b|\s)(?:->|[^>])*>/', $contents, $matches);
 
         foreach ($matches[0] as $tag) {
             expect($tag)->toMatch('/\bvariant="(solid|mini|micro)"/', "{$path}: {$tag}");

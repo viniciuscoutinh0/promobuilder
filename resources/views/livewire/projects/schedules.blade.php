@@ -22,15 +22,15 @@
         @endunless
 
         @forelse ($this->schedules as $schedule)
-            <flux:card wire:key="schedule-{{ $schedule->id }}" class="space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="space-y-1">
-                        <flux:heading>{{ $schedule->summary() }}</flux:heading>
-                        <flux:text size="sm">
+            <flux:card body="inset" variant="soft" wire:key="schedule-{{ $schedule->id }}">
+                <flux:card.header class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                        <flux:card.heading>{{ $schedule->summary() }}</flux:card.heading>
+                        <flux:card.subheading>
                             {{ $schedule->formats->map(fn ($format) => $format->label())->implode(' e ') }}
                             · com o acesso de {{ $schedule->owner?->name ?? 'ninguém (salve de novo)' }}
                             · próxima em {{ $schedule->next_run_at->setTimezone(DeckSchedule::TIMEZONE)->format('d/m H:i') }}
-                        </flux:text>
+                        </flux:card.subheading>
                         <div class="flex flex-wrap gap-1 pt-1">
                             @foreach ($schedule->users as $user)
                                 <flux:badge size="sm" wire:key="schedule-{{ $schedule->id }}-user-{{ $user->id }}">{{ $user->name }}</flux:badge>
@@ -42,20 +42,19 @@
                     </div>
                     <div class="flex gap-1">
                         <flux:button size="sm" icon="paper-airplane" wire:click="resend({{ $schedule->id }})">Enviar agora</flux:button>
-                        <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $schedule->id }})" aria-label="Editar agendamento" />
-                        <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $schedule->id }})" wire:confirm="Excluir este agendamento? As entregas já feitas saem do histórico." aria-label="Excluir agendamento" />
+                        <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $schedule->id }})" tooltip="Editar" aria-label="Editar agendamento" />
+                        <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $schedule->id }})" wire:confirm="Excluir este agendamento? As entregas já feitas saem do histórico." tooltip="Excluir" aria-label="Excluir agendamento" />
                     </div>
-                </div>
-
-                @if ($schedule->deliveries->isNotEmpty())
-                    <flux:table>
+                </flux:card.header>
+                <flux:card.body>
+                    <flux:table bleed>
                         <flux:table.columns>
                             <flux:table.column>Entrega</flux:table.column>
                             <flux:table.column>Situação</flux:table.column>
                             <flux:table.column>Detalhe</flux:table.column>
                         </flux:table.columns>
                         <flux:table.rows>
-                            @foreach ($schedule->deliveries as $delivery)
+                            @forelse ($schedule->deliveries as $delivery)
                                 <flux:table.row :key="'delivery-'.$delivery->id">
                                     <flux:table.cell class="whitespace-nowrap">
                                         {{ $delivery->created_at->setTimezone(DeckSchedule::TIMEZONE)->format('d/m H:i') }}
@@ -72,13 +71,17 @@
                                         @endif
                                     </flux:table.cell>
                                 </flux:table.row>
-                            @endforeach
+                            @empty
+                                <flux:table.row>
+                                    <flux:table.cell colspan="3" class="text-center text-zinc-500">Nenhuma entrega ainda. A primeira sai na próxima data.</flux:table.cell>
+                                </flux:table.row>
+                            @endforelse
                         </flux:table.rows>
                     </flux:table>
-                @endif
+                </flux:card.body>
             </flux:card>
         @empty
-            <flux:text>Nenhum agendamento ainda.</flux:text>
+            <x-empty-state icon="calendar-days" heading="Nenhum agendamento ainda" text="Crie um para o deck publicado chegar por e-mail todo dia, toda semana ou todo mês." />
         @endforelse
     </div>
 

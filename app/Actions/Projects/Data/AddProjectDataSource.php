@@ -28,7 +28,9 @@ final readonly class AddProjectDataSource
         // into approvals, and a use written after that sweep would be lost.
         return DB::transaction(function () use ($project, $source): ProjectDataSource {
             // Only a free source: a use of an open one would outlive the admin taking it out of every project.
-            if ($source->newQuery()->lockForUpdate()->findOrFail($source->id)->access() !== SourceAccess::Free) {
+            $current = $source->newQuery()->lockForUpdate()->find($source->id) ?? throw DataSourceUnavailable::inactive($source);
+
+            if ($current->access() !== SourceAccess::Free) {
                 throw DataSourceAccessMismatch::notFree($source);
             }
 

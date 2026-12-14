@@ -63,14 +63,11 @@ trait TagsSkills
         } catch (SkillNotAvailable $exception) {
             Flux::toast($exception->notice(), variant: 'danger');
         }
-
-        unset($this->taggedSkills);
     }
 
     public function untagSkill(int $id): void
     {
         $this->skillIds = array_values(array_filter($this->skillIds, fn (int $tagged): bool => $tagged !== $id));
-        unset($this->taggedSkills);
     }
 
     /**

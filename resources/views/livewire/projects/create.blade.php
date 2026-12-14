@@ -26,8 +26,10 @@
                 @endif
                 <flux:error name="pendingUploads.*" class="mb-2" />
                 <x-chat.skill-tags :skills="$this->taggedSkills" />
-                <x-chat.composer attachable :skills="$this->skillPicker" class="shadow-lg" :placeholder="$placeholder" :rows="3" send-label="Criar projeto">
+                <x-chat.data-tags :sources="$this->taggedDataSources" />
+                <x-chat.composer attachable :skills="$this->skillPicker" :tagged-skill-ids="$skillIds" class="shadow-lg" :placeholder="$placeholder" :rows="3" send-label="Criar projeto">
                     <x-slot name="menu">
+                        <x-chat.data-submenu :options="$this->companyData" :pending="$dataSourceKeys" />
                         <flux:menu.group heading="Começar de um exemplo">
                             @foreach ($suggestions as $suggestion)
                                 <flux:menu.item :icon="$suggestion['icon']" wire:click="$set('prompt', {{ \Illuminate\Support\Js::from($suggestion['prompt']) }})">{{ $suggestion['label'] }}</flux:menu.item>
@@ -53,4 +55,5 @@
             </flux:callout>
         @endif
     </div>
+    <livewire:projects.data-request />
 </div>

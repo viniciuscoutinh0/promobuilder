@@ -6,6 +6,7 @@ use App\Enums\ProjectSection;
 use App\Enums\SourceAccess;
 use App\Livewire\Projects\Chat;
 use App\Livewire\Projects\DataAccess;
+use App\Livewire\Projects\DataRequest;
 use App\Livewire\Projects\Header;
 use App\Models\DataGrant;
 use App\Models\Dataset;
@@ -26,7 +27,7 @@ it('groups the active sources by what the project can do with them', function ()
     Dataset::factory()->for(DbConnection::factory()->inactive(), 'connection')->create(['label' => 'Conexão desligada']);
 
     Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
-        ->assertSeeHtmlInOrder(['id="data-available"', 'Produtos ativos', 'Lojas abertas', 'id="data-free"', 'Feriados', 'Usar neste projeto', 'id="data-restricted"', 'Vendas por loja', 'Pedir acesso'])
+        ->assertSeeHtmlInOrder(['id="data-available"', 'Produtos ativos', 'Lojas abertas', 'id="data-free"', 'Feriados', 'Usar Feriados neste projeto', 'id="data-restricted"', 'Vendas por loja', 'Pedir acesso'])
         ->assertDontSee('Desligado')
         ->assertDontSee('Conexão desligada');
 });
@@ -36,12 +37,12 @@ it('lets the owner add a free source and take it out', function (): void {
     $free = Dataset::factory()->access(SourceAccess::Free)->create(['label' => 'Feriados']);
 
     $page = Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
-        ->call('add', 'dataset', $free->id)
+        ->call('addDataSource', 'dataset', $free->id)
         ->assertSeeHtmlInOrder(['id="data-available"', 'Feriados', 'Remover']);
 
     expect(Dataset::query()->usableBy($project)->count())->toBe(1);
 
-    $page->call('remove', 'dataset', $free->id)->assertSee('Usar neste projeto');
+    $page->call('removeDataSource', 'dataset', $free->id)->assertSeeHtml('Usar Feriados neste projeto');
 
     expect(Dataset::query()->usableBy($project)->count())->toBe(0);
 });
@@ -52,50 +53,33 @@ it('does not let editors add a free source', function (): void {
     $free = Dataset::factory()->access(SourceAccess::Free)->create();
 
     Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
-        ->assertDontSee('Usar neste projeto')
-        ->call('add', 'dataset', $free->id)
+        ->assertDontSeeHtml("addDataSource('dataset', {$free->id})")
+        ->call('addDataSource', 'dataset', $free->id)
         ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === DataAccess::ONLY_OWNER);
 
     expect(Dataset::query()->usableBy($project)->count())->toBe(0);
 });
 
-it('lets the owner request access', function (): void {
+it('shows a request the owner sent from anywhere', function (): void {
     $project = Project::factory()->create();
     $dataset = Dataset::factory()->create();
 
-    Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
-        ->call('startRequest', 'dataset', $dataset->id)
-        ->set('reason', 'Listar produtos no app')
-        ->call('request')
-        ->assertHasNoErrors()
-        ->assertSee('Aguardando')
-        ->assertDontSeeHtml("startRequest('dataset'");
+    $page = Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
+        ->assertSeeHtml("request-data-access', { type: 'dataset', id: {$dataset->id} }");
 
-    expect(DataGrant::query()->sole()->user_id)->toBe($project->owner_id);
+    DataGrant::factory()->for($project->owner)->for($dataset, 'grantable')->create();
+
+    $page->dispatch(DataRequest::CHANGED)->assertSee('Aguardando');
 });
 
-it('requires a reason', function (): void {
-    $project = Project::factory()->create();
-    $dataset = Dataset::factory()->create();
-
-    Livewire::actingAs($project->owner)->test(DataAccess::class, ['project' => $project])
-        ->call('startRequest', 'dataset', $dataset->id)
-        ->call('request')
-        ->assertHasErrors(['reason']);
-});
-
-it('does not let editors request access', function (): void {
+it('does not offer editors to ask for access', function (): void {
     $project = Project::factory()->create();
     $editor = ProjectMember::factory()->for($project)->create()->user;
-    $dataset = Dataset::factory()->create();
+    Dataset::factory()->create();
 
     Livewire::actingAs($editor)->test(DataAccess::class, ['project' => $project])
-        ->call('startRequest', 'dataset', $dataset->id)
-        ->assertDispatched('toast-show', fn (string $name, array $params): bool => $params['slots']['text'] === DataAccess::ONLY_OWNER)
-        ->set('reason', 'Listar produtos')
-        ->call('request');
-
-    expect(DataGrant::query()->count())->toBe(0);
+        ->assertSee(DataAccess::ONLY_OWNER)
+        ->assertDontSeeHtml('request-data-access');
 });
 
 it('is hidden from users who cannot view the project', function (): void {

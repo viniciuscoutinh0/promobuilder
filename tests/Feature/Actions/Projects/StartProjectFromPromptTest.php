@@ -6,11 +6,13 @@ use App\Actions\Projects\StartProjectFromPrompt;
 use App\Enums\MessageRole;
 use App\Enums\ProjectFileStatus;
 use App\Enums\ProjectKind;
+use App\Enums\SourceAccess;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
 use App\Models\AgentSkill;
+use App\Models\Dataset;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -91,4 +93,15 @@ it('creates the project of the chosen kind', function (): void {
     $started = app(StartProjectFromPrompt::class)->handle($user, ProjectKind::Deck, 'Resultado semanal de vendas', planMode: true);
 
     expect($started->project->kind)->toBe(ProjectKind::Deck);
+});
+
+it('adds the tagged free company data and reports a source that is no longer free', function (): void {
+    $user = User::factory()->creator()->create();
+    $free = Dataset::factory()->access(SourceAccess::Free)->create();
+    $restricted = Dataset::factory()->create(['label' => 'Vendas']);
+
+    $started = app(StartProjectFromPrompt::class)->handle($user, ProjectKind::App, 'Quero um app', planMode: false, dataSources: [$free, $restricted]);
+
+    expect(Dataset::query()->usableBy($started->project)->pluck('id')->all())->toBe([$free->id])
+        ->and($started->refusals)->toBe(['Vendas não pôde entrar no projeto.']);
 });
