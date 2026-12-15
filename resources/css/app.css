@@ -97,6 +97,14 @@
     }
 }
 
+/* Flux cards already draw the light inner line in dark; the outer dark line of panel-edge completes
+   them, on every page at once. Filled cards have no edge. */
+@layer components {
+    .dark [data-flux-card]:not([data-flux-card-variant="filled"]) {
+        outline: 1px solid color-mix(in oklab, var(--color-black) 35%, transparent);
+    }
+}
+
 /* Flux puts the pagination of a bleed table flush with the card's bottom edge; give it the same room as its top. */
 @layer components {
     [data-flux-table-bleed] > [data-flux-pagination] { padding-bottom: 0.75rem; }
