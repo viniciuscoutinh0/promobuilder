@@ -32,7 +32,7 @@
                 <flux:select variant="listbox" searchable wire:model.live="filters.user" aria-label="Pessoa">
                     <flux:select.option value="">Todas as pessoas</flux:select.option>
                     @foreach ($this->users as $user)
-                        <flux:select.option :value="(string) $user->id" wire:key="user-{{ $user->id }}">{{ $user->name }}</flux:select.option>
+                        <flux:select.option :value="(string) $user->id" wire:key="user-{{ $user->id }}"><x-slot:icon><flux:avatar size="xs" circle :name="$user->name" :initials="$user->initials" class="me-2" /></x-slot:icon>{{ $user->name }}</flux:select.option>
                     @endforeach
                 </flux:select>
             </div>
