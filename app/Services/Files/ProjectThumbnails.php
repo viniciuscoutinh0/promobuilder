@@ -32,7 +32,7 @@ final readonly class ProjectThumbnails
      */
     public function takenAt(Project $project): ?int
     {
-        return $this->disk()->exists($this->path($project)) ? $this->disk()->lastModified($this->path($project)) : null;
+        return rescue(fn (): int => $this->disk()->lastModified($this->path($project)), null, report: false);
     }
 
     public function response(Project $project): StreamedResponse

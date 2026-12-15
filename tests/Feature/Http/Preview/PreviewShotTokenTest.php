@@ -27,6 +27,18 @@ it('serves the build of the token version to the exporter', function (): void {
         ->assertHeader('X-Preview-Version', '3');
 });
 
+// Redis gives a bare number back as a string: the array cache of the other tests would hide that.
+it('serves the build when the token lives in Redis, as in production', function (): void {
+    config()->set('cache.default', 'redis');
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->create(['number' => 7]);
+
+    $this->withHeaders([DeckContract::exportTokenHeader() => app(ExportTokens::class)->issueForPreview($version)])
+        ->get(previewShotHost($project, '/__pb/check'))
+        ->assertNoContent()
+        ->assertHeader('X-Preview-Version', '7');
+});
+
 it('refuses a token of another project, an expired one, a forged one and a deck export token', function (): void {
     $project = Project::factory()->create();
     $version = Version::factory()->for($project)->create();

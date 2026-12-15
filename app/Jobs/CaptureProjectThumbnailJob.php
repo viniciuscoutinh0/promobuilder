@@ -10,7 +10,6 @@ use App\Models\Version;
 use App\Services\Exports\ExporterClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Photographs a successful build for the project's card. One try: the card keeps its last photo,
@@ -47,7 +46,8 @@ final class CaptureProjectThumbnailJob implements ShouldQueue
         try {
             $action->handle($version);
         } catch (ExportFailed $exception) {
-            Log::warning('Project thumbnail not taken: '.$exception->getMessage(), ['version_id' => $version->id]);
+            // Reported, not retried: a broken setup (nginx not reloaded, say) must not fail in silence.
+            report($exception);
         }
     }
 }
