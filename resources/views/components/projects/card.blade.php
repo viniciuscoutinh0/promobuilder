@@ -1,5 +1,5 @@
-{{-- docs/design.md, "Layout inspirado no Lovable". The thumbnail is the project's initial on a color
-     of its own until screenshots of the app exist. --}}
+{{-- docs/design.md, "Layout inspirado no Lovable". The thumbnail is a photo of the app taken after
+     each successful build; until the first one, the project's initial on a color of its own. --}}
 @props(['project'])
 
 @php
@@ -14,11 +14,16 @@
         'bg-lime-100 text-lime-700 dark:bg-lime-500/20 dark:text-lime-300',
     ];
     $tone = $tones[$project->id % count($tones)];
+    $photo = app(\App\Services\Files\ProjectThumbnails::class)->version($project);
 @endphp
 
 <a href="{{ route('projects.show', $project) }}" wire:navigate {{ $attributes->class('t-press group block space-y-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent') }}>
     <div data-project-thumbnail @class(['relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-xl border border-zinc-200 transition-colors duration-(--duration-quick) ease-[ease] group-hover:border-zinc-400 dark:border-zinc-700 dark:group-hover:border-zinc-500', $tone])>
-        <span class="text-5xl font-semibold tracking-tight opacity-80" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($project->name), 0, 1)) }}</span>
+        @if ($photo !== null)
+            <img src="{{ route('projects.thumbnail', $project) }}?v={{ $photo }}" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full bg-white object-cover object-top">
+        @else
+            <span class="text-5xl font-semibold tracking-tight opacity-80" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($project->name), 0, 1)) }}</span>
+        @endif
         <span class="absolute end-2 top-2 flex size-7 items-center justify-center rounded-md bg-white/80 text-zinc-600 dark:bg-zinc-800/80 dark:text-zinc-300" title="{{ $project->kind->label() }}" data-project-kind="{{ $project->kind->value }}">
             <flux:icon :icon="$project->kind->icon()" variant="mini" />
             <span class="sr-only">{{ $project->kind->label() }}</span>

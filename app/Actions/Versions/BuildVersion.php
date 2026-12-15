@@ -16,6 +16,7 @@ use App\Exceptions\AppData\InvalidAppSql;
 use App\Exceptions\Apps\AppException;
 use App\Exceptions\Emails\InvalidEmailTemplate;
 use App\Exceptions\HouseData\DataSourceNotApproved;
+use App\Jobs\CaptureProjectThumbnailJob;
 use App\Models\Version;
 use App\Services\Builder\BuilderClient;
 use App\Services\Builder\BuilderContract;
@@ -101,6 +102,7 @@ final readonly class BuildVersion
         ]);
 
         VersionUpdated::send($version);
+        CaptureProjectThumbnailJob::dispatch($version->id);
 
         return $version;
     }

@@ -18,3 +18,4 @@ O `.pptx` e o PDF precisam sair tanto do botão de baixar quanto das entregas ag
 - Um gerador só, e a exportação fica registrada em nome de quem pediu.
 - O gateway ganha uma segunda forma de autenticação, que precisa do mesmo cuidado do cookie: escopo mínimo, validade curta e uso só pelo exportador.
 - Mais um serviço com Chromium para manter e limitar em CPU e memória.
+- O mesmo serviço tira a foto do preview para a miniatura do projeto (`POST /screenshot`), com um token próprio que só abre os arquivos de um build do preview. O gateway recusa esse token, então a foto sai sem dados.

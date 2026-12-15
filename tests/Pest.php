@@ -7,6 +7,7 @@ use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\HostKind;
 use App\Enums\VersionSource;
+use App\Jobs\CaptureProjectThumbnailJob;
 use App\Models\AiSettings;
 use App\Models\MailProvider;
 use App\Models\Project;
@@ -21,9 +22,12 @@ use Illuminate\Mail\Mailer;
 use Illuminate\Mail\MailManager;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)
+    // Every successful build asks the exporter for a photo; on the sync queue that would leave the test.
+    ->beforeEach(fn () => Queue::fake([CaptureProjectThumbnailJob::class]))
     ->afterEach(function (): void {
         foreach ($GLOBALS['temporaryFiles'] ?? [] as $path) {
             is_dir($path) ? File::deleteDirectory($path) : File::delete($path);
