@@ -29,7 +29,7 @@ services:
   # Each job's own $timeout overrides --timeout; the queues are guarded by tests/Feature/Jobs/ExportDeckJobTest.php.
   # Two workers, as the exporter draws two files at a time (MAX_PARALLEL in .docker/exporter/server.mjs).
   builder_export_worker:
-    command: php artisan queue:work redis --queue=exports,deliveries --sleep=1 --tries=1 --timeout=150
+    command: php artisan queue:work redis --queue=exports,deliveries,thumbnails --sleep=1 --tries=1 --timeout=150
     restart: unless-stopped
     deploy:
       replicas: 2

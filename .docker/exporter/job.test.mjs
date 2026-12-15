@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contract } from "./contract.mjs";
-import { parseJob } from "./job.mjs";
+import { parseJob, parseShot } from "./job.mjs";
 
 const token = "t".repeat(64);
 const view = `http://vendas.apps.promofarma.int:8081/?${contract.export.query}`;
@@ -25,5 +25,26 @@ test("refuses other addresses, schemes, formats, tokens and time limits", () => 
     null,
   ]) {
     assert.equal(parseJob(body), null);
+  }
+});
+
+const preview = "http://01jx0000000000000000000000.preview.promofarma.int:8081/";
+
+test("takes a preview address to photograph with a token and a time limit", () => {
+  assert.deepEqual(parseShot({ url: preview, token, timeoutMs: 30_000 }), { url: preview, token, timeoutMs: 30_000 });
+});
+
+test("refuses a photo of other schemes, credentials, tokens and time limits", () => {
+  const job = { url: preview, token, timeoutMs: 30_000 };
+  for (const body of [
+    { ...job, url: "file:///etc/passwd" },
+    { ...job, url: "http://user:pass@01jx0000000000000000000000.preview.promofarma.int/" },
+    { ...job, url: "not a url" },
+    { ...job, token: "short" },
+    { ...job, timeoutMs: 0 },
+    { ...job, timeoutMs: "30000" },
+    null,
+  ]) {
+    assert.equal(parseShot(body), null);
   }
 });

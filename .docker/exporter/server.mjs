@@ -1,13 +1,15 @@
 // Exporter of the presentations (ADR 0016): opens a published deck in Chromium with a short export
-// token and answers with its .pptx or PDF. Holds no database credential and no platform secret:
+// token and answers with its .pptx or PDF. It also photographs a preview build for the project's
+// thumbnail (/screenshot), with a token that serves the build's files only. Holds no database credential and no platform secret:
 // the token it gets reads one deck version as one person, through nginx's internal export port.
 // A failure answers {"error": code} (errors.mjs); the platform words it for the person.
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { chromium } from "playwright";
 import { ExportError, timeout } from "./errors.mjs";
-import { parseJob, TYPES } from "./job.mjs";
+import { parseJob, parseShot, TYPES } from "./job.mjs";
 import { render } from "./render.mjs";
+import { screenshot } from "./shot.mjs";
 
 const PORT = 8080;
 const TOKEN = process.env.EXPORTER_TOKEN ?? "";
@@ -86,9 +88,15 @@ async function readJson(request) {
   }
 }
 
-async function exportDeck(request) {
-  const startedAt = Date.now();
-  const job = parseJob(await readJson(request));
+/**
+ * Runs one job in a Chromium slot.
+ * @template T
+ * @param {{ timeoutMs: number } | null} job
+ * @param {number} startedAt
+ * @param {(browser: import("playwright").Browser, deadline: number) => Promise<T>} work
+ * @returns {Promise<T>}
+ */
+async function inSlot(job, startedAt, work) {
   if (job === null) throw new ExportError("invalid_request", 422);
 
   // The time limit counts from the request: waiting for a slot spends it too.
@@ -96,22 +104,37 @@ async function exportDeck(request) {
   await slot();
   try {
     if (Date.now() >= deadline) throw timeout();
-    return { file: await render(await sharedBrowser(), job, deadline), type: TYPES[job.format] };
+    return await work(await sharedBrowser(), deadline);
   } finally {
     release();
   }
 }
+
+async function exportDeck(request) {
+  const startedAt = Date.now();
+  const job = parseJob(await readJson(request));
+  return { file: await inSlot(job, startedAt, (browser, deadline) => render(browser, job, deadline)), type: TYPES[job.format] };
+}
+
+async function photographPreview(request) {
+  const startedAt = Date.now();
+  const job = parseShot(await readJson(request));
+  return { file: await inSlot(job, startedAt, (browser, deadline) => screenshot(browser, job, deadline)), type: "image/jpeg" };
+}
+
+const ROUTES = { "/export": exportDeck, "/screenshot": photographPreview };
 
 const server = createServer(async (request, response) => {
   if (request.method === "GET" && request.url === "/health") {
     response.writeHead(204).end();
     return;
   }
-  if (request.method !== "POST" || request.url !== "/export") return reply(response, 404, "not_found");
+  const route = request.method === "POST" && Object.hasOwn(ROUTES, request.url) ? ROUTES[request.url] : undefined;
+  if (route === undefined) return reply(response, 404, "not_found");
   if (!authorized(request)) return reply(response, 401, "unauthorized");
 
   try {
-    const { file, type } = await exportDeck(request);
+    const { file, type } = await route(request);
     response.writeHead(200, { "Content-Type": type, "Content-Length": file.length });
     response.end(file);
   } catch (error) {

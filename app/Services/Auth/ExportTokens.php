@@ -15,9 +15,10 @@ use Illuminate\Support\Str;
 
 /**
  * Short tokens that let the exporter open a published deck and read its data as one person (ADR
- * 0016). Only the hash reaches the cache. The token travels only in the deck contract's export
- * header, which nginx passes on its internal export port alone: it is never a cookie, and never
- * opens the preview.
+ * 0016), or open one preview build to photograph it for the project's thumbnail, without any data.
+ * Only the hash reaches the cache. The token travels only in the deck contract's export header,
+ * which nginx passes on its internal export port alone: it is never a cookie. Each kind lives under
+ * its own cache key, so one never passes for the other.
  */
 final readonly class ExportTokens
 {
@@ -31,6 +32,30 @@ final readonly class ExportTokens
         Cache::put($this->key($token), ['version_id' => $version->id, 'user_id' => $user->id], self::TTL_SECONDS);
 
         return $token;
+    }
+
+    /**
+     * A token that serves the preview build of one version and nothing else: the gateway refuses
+     * every export token on the preview host.
+     */
+    public function issueForPreview(Version $version): string
+    {
+        $token = Str::random(64);
+
+        // An array, as Redis gives a bare number back as a string.
+        Cache::put($this->previewKey($token), ['version_id' => $version->id], ExporterClient::SCREENSHOT_TIMEOUT_SECONDS);
+
+        return $token;
+    }
+
+    /**
+     * The version a live preview token opens, when it still exists.
+     */
+    public function findPreviewVersion(string $token): ?Version
+    {
+        $stored = $token === '' ? null : Cache::get($this->previewKey($token));
+
+        return is_array($stored) && is_int($stored['version_id'] ?? null) ? Version::query()->find($stored['version_id']) : null;
     }
 
     /**
@@ -68,5 +93,10 @@ final readonly class ExportTokens
     private function key(string $token): string
     {
         return 'export:token:'.hash('sha256', $token);
+    }
+
+    private function previewKey(string $token): string
+    {
+        return 'export:preview-token:'.hash('sha256', $token);
     }
 }

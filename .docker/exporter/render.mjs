@@ -1,12 +1,11 @@
-// Opens the published deck in Chromium as the exporter (ADR 0016) and turns it into a PDF or an
-// editable .pptx. The page only reaches the deck's own host: every other request is refused. A
-// redirect of the page itself (the token refused, nginx sending to the login) is followed by
-// Chromium without asking route(), so the page must end on the deck's host.
+// Opens the published deck in Chromium as the exporter (ADR 0016, page.mjs) and turns it into a PDF
+// or an editable .pptx.
 import { contract } from "./contract.mjs";
-import { deckUnavailable, timeout, unsupported } from "./errors.mjs";
+import { unsupported } from "./errors.mjs";
+import { withPage } from "./page.mjs";
 import { buildPptx, TONE_COLORS } from "./pptx.mjs";
 
-const { global: EXPORT_GLOBAL, slideAttribute: SLIDE_ATTRIBUTE, tokenHeader: TOKEN_HEADER } = contract.export;
+const { global: EXPORT_GLOBAL, slideAttribute: SLIDE_ATTRIBUTE } = contract.export;
 
 // Largest deck data read from the page, as JSON. The deck's code can put anything there; read
 // whole, a huge value would fill this process's memory and stop every export running beside it.
@@ -18,36 +17,9 @@ const MAX_DECK_CHARS = 1_000_000;
  * @param {number} deadline epoch milliseconds the file must be ready by
  * @returns {Promise<Buffer>}
  */
-export async function render(browser, { url, token, format }, deadline) {
-  const host = new URL(url).host;
-  const context = await browser.newContext({
-    viewport: { width: contract.slide.width, height: contract.slide.height },
-    deviceScaleFactor: 2,
-    locale: "pt-BR",
-    timezoneId: "America/Sao_Paulo",
-    extraHTTPHeaders: { [TOKEN_HEADER]: token },
-    serviceWorkers: "block",
-  });
-
-  // The one time limit: at the deadline the context closes, and every step still waiting on it fails.
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    context.close().catch(() => {});
-  }, deadline - Date.now());
-
-  try {
-    await context.route("**/*", (route) => (new URL(route.request().url()).host === host ? route.continue() : route.abort("blockedbyclient")));
-    // route() does not see WebSockets: a deck never needs one.
-    await context.routeWebSocket(/.*/, (socket) => socket.close());
-    const page = await context.newPage();
-    page.setDefaultTimeout(0);
-
-    const response = await page.goto(url, { waitUntil: "load" });
-    if (!response || !response.ok() || new URL(page.url()).host !== host) {
-      throw deckUnavailable(`HTTP ${response?.status() ?? "no response"} at ${page.url()}`);
-    }
-
+export function render(browser, { url, token, format }, deadline) {
+  const viewport = { width: contract.slide.width, height: contract.slide.height };
+  return withPage(browser, { url, token, viewport, deviceScaleFactor: 2 }, deadline, async (page) => {
     await page.waitForFunction((name) => window[name] !== undefined, EXPORT_GLOBAL);
     await page.evaluate(() => document.fonts.ready);
 
@@ -87,13 +59,7 @@ export async function render(browser, { url, token, format }, deadline) {
     }
 
     return await buildPptx(deck, palettes, pictures);
-  } catch (error) {
-    if (timedOut) throw timeout();
-    throw error;
-  } finally {
-    clearTimeout(timer);
-    await context.close().catch(() => {});
-  }
+  });
 }
 
 /** A file of the deck as a data URL with its size, or undefined when there is none or it does not load. */

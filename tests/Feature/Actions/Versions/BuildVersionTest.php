@@ -8,6 +8,7 @@ use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
 use App\Events\VersionUpdated;
+use App\Jobs\CaptureProjectThumbnailJob;
 use App\Jobs\GenerateChangeJob;
 use App\Models\DataGrant;
 use App\Models\NamedQuery;
@@ -287,4 +288,17 @@ describe('presentation data', function (): void {
 
         expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded);
     });
+});
+
+it('photographs a successful build for the project card, and never a failed one', function (): void {
+    Queue::fake([CaptureProjectThumbnailJob::class]);
+    Http::fake(['builder.test/build' => Http::sequence()->push(['ok' => true, 'log' => ''])->push(['ok' => false, 'failure' => 'code', 'log' => 'erro'])]);
+    $built = Version::factory()->pendingBuild()->create();
+    $broken = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($built);
+    app(BuildVersion::class)->handle($broken);
+
+    Queue::assertPushed(CaptureProjectThumbnailJob::class, 1);
+    Queue::assertPushed(CaptureProjectThumbnailJob::class, fn (CaptureProjectThumbnailJob $job): bool => $job->versionId === $built->id);
 });

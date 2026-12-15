@@ -11,10 +11,12 @@ use App\Models\Version;
 use App\Services\Auth\ExportTokens;
 use App\Services\Decks\DeckContract;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Asks the exporter (builder_exporter) for the file of a published deck, as one person (ADR 0016).
+ * Asks the exporter (builder_exporter) for the file of a published deck, as one person (ADR 0016),
+ * or for a photo of a preview build, without any data.
  */
 final readonly class ExporterClient
 {
@@ -26,6 +28,9 @@ final readonly class ExporterClient
      * the export token and the user's message derive from it.
      */
     public const int TIMEOUT_SECONDS = 110;
+
+    /** The longest one photo of a preview takes: a page of the app, not a whole deck. */
+    public const int SCREENSHOT_TIMEOUT_SECONDS = 40;
 
     /** The exporter stops this much earlier, so its "timeout" answer arrives before the connection is cut. */
     private const int EXPORTER_MARGIN_SECONDS = 10;
@@ -41,18 +46,11 @@ final readonly class ExporterClient
     {
         $url = "http://{$version->project->slug}.".config('promobuilder.apps_domain').':'.self::NGINX_EXPORT_PORT.'/?'.DeckContract::exportQuery();
 
-        try {
-            $response = Http::withToken((string) config('services.exporter.token'))
-                ->timeout(self::TIMEOUT_SECONDS)
-                ->post(rtrim((string) config('services.exporter.url'), '/').'/export', [
-                    'url' => $url,
-                    'token' => $this->tokens->issue($version, $user),
-                    'format' => $format->value,
-                    'timeoutMs' => (self::TIMEOUT_SECONDS - self::EXPORTER_MARGIN_SECONDS) * 1000,
-                ]);
-        } catch (ConnectionException $exception) {
-            throw ExportFailed::unavailable($exception);
-        }
+        $response = $this->post('/export', self::TIMEOUT_SECONDS, [
+            'url' => $url,
+            'token' => $this->tokens->issue($version, $user),
+            'format' => $format->value,
+        ]);
 
         if ($response->successful()) {
             return $response->body();
@@ -67,5 +65,45 @@ final readonly class ExporterClient
             $errors['unsupportedDeck'] => ExportFailed::unsupportedDeck(),
             default => ExportFailed::unexpected(),
         };
+    }
+
+    /**
+     * A JPEG of the version's preview, opened with a token that serves only its build's files.
+     *
+     * @throws ExportFailed
+     */
+    public function screenshot(Version $version): string
+    {
+        $url = "http://{$version->project->public_id}.".config('promobuilder.preview_domain').':'.self::NGINX_EXPORT_PORT.'/';
+
+        $response = $this->post('/screenshot', self::SCREENSHOT_TIMEOUT_SECONDS, [
+            'url' => $url,
+            'token' => $this->tokens->issueForPreview($version),
+        ]);
+
+        if ($response->successful()) {
+            return $response->body();
+        }
+
+        throw $response->json('error') === DeckContract::exportErrors()['timeout'] ? ExportFailed::tookTooLong() : ExportFailed::unexpected();
+    }
+
+    /**
+     * @param  array<string, string>  $job
+     *
+     * @throws ExportFailed
+     */
+    private function post(string $path, int $timeoutSeconds, array $job): Response
+    {
+        try {
+            return Http::withToken((string) config('services.exporter.token'))
+                ->timeout($timeoutSeconds)
+                ->post(rtrim((string) config('services.exporter.url'), '/').$path, [
+                    ...$job,
+                    'timeoutMs' => ($timeoutSeconds - self::EXPORTER_MARGIN_SECONDS) * 1000,
+                ]);
+        } catch (ConnectionException $exception) {
+            throw ExportFailed::unavailable($exception);
+        }
     }
 }
