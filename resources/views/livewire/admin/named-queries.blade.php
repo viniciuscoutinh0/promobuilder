@@ -73,7 +73,7 @@
             <flux:field>
                 <flux:label>SQL</flux:label>
                 <flux:description>Uma única leitura (SELECT ou WITH). Parâmetros com dois-pontos: :loja, :inicio.</flux:description>
-                <div x-data="sqlEditor" x-modelable="value" wire:model="form.sql" data-sql-editor
+                <div x-data="sqlEditor" x-intersect.once="start()" x-modelable="value" wire:model="form.sql" data-sql-editor
                     class="h-80 overflow-hidden rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white shadow-xs dark:border-white/10 dark:bg-white/10">
                     <div x-ref="editor" wire:ignore class="size-full"></div>
                 </div>

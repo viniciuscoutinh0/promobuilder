@@ -97,21 +97,29 @@ document.addEventListener('alpine:init', () => {
 
     // A SQL field bound with wire:model through x-modelable. The editor's DOM sits under wire:ignore,
     // so Livewire's morph leaves it alone; a value set from the server (open another query) is pushed in.
+    // start() runs the first time the field shows (x-intersect.once): the form lives in a closed flyout,
+    // and most visits to the page never open it.
     window.Alpine.data('sqlEditor', () => {
         let editor = null;
+        let themeObserver = null;
 
         return {
             value: '',
 
-            async init() {
+            async start() {
                 const monaco = await loadMonaco();
                 // Transparent, so the field wears the same surface as the Flux inputs around it.
                 for (const [name, base] of [['sql-light', 'vs'], ['sql-dark', 'vs-dark']]) {
                     monaco.editor.defineTheme(name, { base, inherit: true, rules: [], colors: { 'editor.background': '#00000000', 'editorGutter.background': '#00000000' } });
                 }
+                const theme = () => (document.documentElement.classList.contains('dark') ? 'sql-dark' : 'sql-light');
+
                 editor = monaco.editor.create(this.$refs.editor, {
                     value: this.value ?? '',
                     language: 'sql',
+                    ariaLabel: 'SQL',
+                    // Tab moves to the next field, so the form stays usable from the keyboard.
+                    tabFocusMode: true,
                     automaticLayout: true,
                     minimap: { enabled: false },
                     wordWrap: 'on',
@@ -120,7 +128,7 @@ document.addEventListener('alpine:init', () => {
                     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace',
                     tabSize: 4,
                     padding: { top: 8, bottom: 8 },
-                    theme: document.documentElement.classList.contains('dark') ? 'sql-dark' : 'sql-light',
+                    theme: theme(),
                 });
                 editor.onDidChangeModelContent(() => {
                     this.value = editor.getValue();
@@ -128,9 +136,14 @@ document.addEventListener('alpine:init', () => {
                 this.$watch('value', (value) => {
                     if (editor.getValue() !== (value ?? '')) editor.setValue(value ?? '');
                 });
+
+                // The user menu switches the theme without a reload.
+                themeObserver = new MutationObserver(() => monaco.editor.setTheme(theme()));
+                themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
             },
 
             destroy() {
+                themeObserver?.disconnect();
                 editor?.dispose();
             },
         };
