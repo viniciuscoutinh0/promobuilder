@@ -84,6 +84,14 @@ final class ProjectPolicy
     }
 
     /**
+     * Mais → Análises: the visits of the published project, for the owner, editors and admins.
+     */
+    public function viewAnalytics(User $user, Project $project): bool
+    {
+        return $user->is_admin || $this->update($user, $project);
+    }
+
+    /**
      * Mais → Papéis: the owner sees and changes who holds the app's roles, without the app's own screen (ADR 0013).
      */
     public function manageAppRoles(User $user, Project $project): bool

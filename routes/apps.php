@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\HostKind;
+use App\Http\Controllers\Apps\AnalyticsController;
 use App\Http\Controllers\Apps\DeckExportController;
 use App\Http\Controllers\Auth\HostAuthController;
 use App\Http\Controllers\Publishing\PublishedAppController;
@@ -23,6 +24,9 @@ Route::domain('{'.HostKind::App->routeParameter().'}.'.config('promobuilder.apps
             ->name('apps.api.')
             ->group(function (): void {
                 require base_path('routes/gateway.php');
+
+                // Page views for the project's Análises: the published app only, never the preview.
+                Route::post('/analytics/view', [AnalyticsController::class, 'view'])->name('analytics.view');
 
                 // Downloads of a published deck (ADR 0016): only on the published host, never the preview.
                 Route::prefix('exports')->name('exports.')->group(function (): void {

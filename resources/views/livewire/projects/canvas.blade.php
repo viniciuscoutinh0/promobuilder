@@ -156,6 +156,11 @@
             </flux:navlist>
         </nav>
         <div class="min-h-0 min-w-0 flex-1">
+            @if (in_array(App\Enums\ProjectSection::Analytics, $this->sections, true))
+                <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Analytics->value }}'" x-cloak>
+                    <livewire:projects.analytics :project="$project" lazy />
+                </div>
+            @endif
             <div class="h-full" x-show="section === '{{ App\Enums\ProjectSection::Skills->value }}'" x-cloak>
                 <livewire:projects.skills :project="$project" lazy />
             </div>

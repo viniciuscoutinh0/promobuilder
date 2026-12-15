@@ -22,6 +22,12 @@ Schedule::command('promobuilder:prune-email-sends')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Análises: page views keep 90 days, then only their daily totals stay (AppPageView::KEEP_DAYS).
+Schedule::command('promobuilder:prune-app-page-views')
+    ->dailyAt('03:20')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Deck export files no download serves any more (DeckExports::KEEP_SECONDS, ADR 0016).
 Schedule::command('promobuilder:prune-deck-exports')
     ->everyFiveMinutes()

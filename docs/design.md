@@ -296,6 +296,21 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - A sidebar mostra "Aprender IA" a todos e um convite a quem nunca concluiu uma avaliação, até concluir ou fechar (`users.ai_callout_dismissed_at`). Sem `YOUTUBE_API_KEY` ou sem modelo, tudo isso some.
 - O admin vê em "Níveis em IA" o resultado mais recente de cada pessoa, com filtro por nível.
 
+### Análises (issue #105, ADR 0021)
+
+- O **Mais** de cada projeto tem uma seção nova, "Análises", que vem primeiro. O dono, os editores e os admins veem a seção; os viewers não.
+- A seção mede só a versão publicada:
+  - **Visitas:** uma pessoa abre o app, e a visita acaba depois de 30 minutos sem ver nenhuma página.
+  - **Pessoas:** quantas pessoas diferentes abriram o app no período.
+  - **Páginas vistas:** uma por troca de rota.
+- Quem participa do projeto não conta.
+- A tela mostra o link do app, o período (7, 30 ou 90 dias, padrão 7) e o gráfico por dia no fuso de São Paulo. Um seletor escolhe entre Visitas, Pessoas e Páginas vistas.
+- As abas de departamento filtram o gráfico e as páginas: "Todos", até 5 departamentos e "Outros". Um grupo com menos de 3 pessoas no período não vira aba.
+- O card "Páginas" mostra as 10 páginas mais vistas. Ele não aparece nas apresentações, que mostram só Visitas e Pessoas.
+- A tela mostra só números, nunca nomes.
+- As páginas vistas ficam 90 dias. Depois, ficam só os totais de cada dia.
+- Ficam de fora: visitas em tempo real, pedir ao agente uma análise, exportar CSV, ranking por slide e uma visão geral para admins.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
