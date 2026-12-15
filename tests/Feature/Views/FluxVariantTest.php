@@ -6,7 +6,7 @@ use Symfony\Component\Finder\Finder;
 
 /**
  * Flux variants the views must ask for (.ai/rules/views.md): icons solid or mini, never the outline
- * default; selects as listbox, never the native select.
+ * default; selects as listbox, never the native select; person avatars as circles.
  *
  * @return array<string, string>
  */
@@ -55,6 +55,21 @@ it('renders every select as a listbox', function (): void {
 
         foreach ($matches[0] as $tag) {
             expect($tag)->toMatch('/\bvariant="listbox"/', "{$path}: {$tag}");
+        }
+    }
+});
+
+it('draws every person avatar as a circle', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        preg_match_all('/<flux:(?:avatar|profile|sidebar\.profile)\b(?:->|[^>])*>/', $contents, $matches);
+
+        foreach ($matches[0] as $tag) {
+            // A person's avatar shows a name, initials or a photo; an icon avatar (a file kind) is not one.
+            if (str_starts_with($tag, '<flux:avatar') && ! preg_match('/\s:?(?:name|initials|src)=/', $tag)) {
+                continue;
+            }
+
+            expect($tag)->toMatch('/\scircle\b/', "{$path}: {$tag}");
         }
     }
 });
