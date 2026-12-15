@@ -20,9 +20,4 @@ enum RoutineSource: string
     {
         return $this === self::Table || $this === self::Dataset;
     }
-
-    public function takesParams(): bool
-    {
-        return ! $this->takesWhere();
-    }
 }

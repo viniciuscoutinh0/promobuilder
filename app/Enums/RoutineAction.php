@@ -15,9 +15,4 @@ enum RoutineAction: string
     case Insert = 'insert';
     /** Each row read, in the table the routine reads. */
     case Update = 'update';
-
-    public function perRow(): bool
-    {
-        return $this !== self::Email;
-    }
 }

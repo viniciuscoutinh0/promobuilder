@@ -9,6 +9,7 @@ use App\Enums\RoutineRunStatus;
 use App\Enums\RoutineTrigger;
 use App\Jobs\RunRoutineJob;
 use App\Mail\RoutineFailed as RoutineFailedMail;
+use App\Models\AppRoutine;
 use App\Models\Project;
 use App\Models\RoutineRun;
 use App\Models\Version;
@@ -30,6 +31,7 @@ function publishedFailingRoutine(): Project
         ]],
     ]);
     $project->update(['published_version_id' => $version->id]);
+    AppRoutine::factory()->for($project)->create();
 
     return $project->refresh();
 }
@@ -49,9 +51,12 @@ it('runs the routine as the project owner on the published app and tells them on
     Mail::assertQueued(RoutineFailedMail::class, fn (RoutineFailedMail $mail): bool => $mail->hasTo($project->owner->email));
 });
 
-it('does nothing for a project or routine that is gone', function (): void {
+it('does nothing for a project or routine that is gone or turned off', function (): void {
     Mail::fake();
     $project = publishedFailingRoutine();
+    $off = publishedFailingRoutine();
+    $off->appRoutines()->delete();
+    (new RunRoutineJob($off->id, 'estoque-baixo'))->handle(app(RunRoutine::class), app(NotifyRoutineFailure::class));
 
     (new RunRoutineJob($project->id, 'outra'))->handle(app(RunRoutine::class), app(NotifyRoutineFailure::class));
     (new RunRoutineJob(999, 'estoque-baixo'))->handle(app(RunRoutine::class), app(NotifyRoutineFailure::class));

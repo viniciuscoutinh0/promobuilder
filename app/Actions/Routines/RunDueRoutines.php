@@ -30,7 +30,7 @@ final readonly class RunDueRoutines
                     return 0;
                 }
 
-                $routine = $enabled->project()->firstOrFail()->publishedVersion()->first()?->routine($enabled->name);
+                $routine = $enabled->project()->firstOrFail()->publishedRoutine($enabled->name);
                 $enabled->update(['next_run_at' => $routine?->schedule->nextRunAfter(now()->toImmutable())]);
 
                 if ($routine === null) {

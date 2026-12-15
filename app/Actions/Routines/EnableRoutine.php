@@ -19,7 +19,7 @@ final readonly class EnableRoutine
      */
     public function handle(Project $project, string $name, User $by): AppRoutine
     {
-        $routine = $project->publishedVersion()->first()?->routine($name) ?? throw RoutineNotFound::named($name);
+        $routine = $project->publishedRoutine($name) ?? throw RoutineNotFound::named($name);
 
         return AppRoutine::query()->updateOrCreate(
             ['project_id' => $project->id, 'name' => $name],

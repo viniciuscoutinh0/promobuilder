@@ -74,6 +74,8 @@ it('refuses a routine the platform could not run', function (array $routine, str
     'two sources' => [validRoutine(['read' => ['table' => 'produtos', 'dataset' => 'x']]), 'exactly one'],
     'unknown table' => [validRoutine(['read' => ['table' => 'clientes']]), 'table "clientes"'],
     'unknown app query' => [validRoutine(['read' => ['query' => 'nada']]), 'query "nada"'],
+    'params on a table' => [validRoutine(['read' => ['table' => 'produtos', 'params' => ['a' => 1]]]), 'takes where, not "params"'],
+    'extra key on an action' => [validRoutine(['actions' => [['insert' => ['table' => 'alertas', 'values' => ['x' => 1]], 'where' => []]]]), 'exactly one'],
     'where not an object' => [validRoutine(['read' => ['table' => 'produtos', 'where' => ['a']]]), 'where'],
     'no actions' => [validRoutine(['actions' => []]), 'actions'],
     'two kinds in one action' => [validRoutine(['actions' => [['email' => [], 'insert' => []]]]), 'exactly one'],

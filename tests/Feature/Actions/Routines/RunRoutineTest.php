@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Apps\CreateAppRow;
 use App\Actions\Routines\RunRoutine;
 use App\Data\AppData\AppMigrationData;
 use App\Data\Emails\EmailTemplateData;
@@ -32,7 +33,6 @@ beforeEach(function (): void {
     Queue::fake([SendAppEmailJob::class]);
     Storage::fake('local');
     config()->set('promobuilder.invite_domains', ['promofarma.com.br']);
-    MailSettings::current()->update(['mail_provider_id' => MailProvider::factory()->tested()->create()->id]);
 });
 
 /**
@@ -41,6 +41,7 @@ beforeEach(function (): void {
  */
 function appWithRoutine(array $routine, array $tables = ['produtos' => ['access' => 'shared'], 'alertas' => ['access' => 'shared']]): Project
 {
+    MailSettings::current()->update(['mail_provider_id' => MailProvider::factory()->tested()->create()->id]);
     $project = Project::factory()->create(['emails_enabled_at' => now()]);
 
     foreach (AppEnvironment::cases() as $environment) {
@@ -94,7 +95,8 @@ it('emails the rows read once, with their count and a CSV of them', function ():
     Queue::assertPushed(SendAppEmailJob::class, fn (SendAppEmailJob $job): bool => str_contains($job->email->html, '2 em dia 2026-12-15'));
 
     $csv = Storage::disk('local')->get(collect(Storage::disk('local')->allFiles())->sole());
-    expect(str_getcsv(explode("\n", trim($csv))[0]))->toContain('nome', 'estoque')
+    expect($csv)->toStartWith("\u{FEFF}")
+        ->and(str_getcsv(explode("\n", trim($csv, "\u{FEFF}\n"))[0]))->toContain('nome', 'estoque')
         ->and($csv)->toContain('Dipirona')->toContain('Vitamina C')->not->toContain('Dorflex');
 });
 
@@ -125,13 +127,24 @@ it('skips the actions when the read found no rows', function (): void {
         ->and(EmailSend::query()->count())->toBe(0);
 });
 
-it('runs the actions without rows when the routine runs always', function (): void {
+it('runs the actions without rows when the routine runs always, without an empty CSV', function (): void {
     $project = appWithRoutine(['onlyWithRows' => false, 'read' => ['table' => 'produtos', 'where' => ['estoque' => ['lt' => 0]]], 'actions' => [
-        ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => '{{count}}', 'dia' => '{{today}}']]],
+        ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => '{{count}}', 'dia' => '{{today}}'], 'attachRows' => 'produtos.csv']],
     ]]);
 
     expect(runRoutine($project)->status)->toBe(RoutineRunStatus::Succeeded)
-        ->and(EmailSend::query()->count())->toBe(1);
+        ->and(EmailSend::query()->sole()->attachments)->toBeNull();
+});
+
+it('records an unexpected error as a failed run', function (): void {
+    $project = appWithRoutine(lowStockRoutine([['insert' => ['table' => 'alertas', 'values' => ['produto' => '{{row.nome}}']]]]));
+    $this->mock(CreateAppRow::class)->shouldReceive('handle')->andThrow(new ErrorException('Array to string conversion'));
+
+    $run = runRoutine($project);
+
+    expect($run->status)->toBe(RoutineRunStatus::Failed)
+        ->and($run->error)->toContain('unexpected error')
+        ->and($run->exists)->toBeTrue();
 });
 
 it('reads a company query the project has got', function (): void {

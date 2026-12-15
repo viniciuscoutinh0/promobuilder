@@ -152,6 +152,11 @@ final readonly class RoutineCompiler
         $source = RoutineSource::from($this->onlyKey($path, 'read', $read, array_column(RoutineSource::cases(), 'value')));
         /** @var array<string, mixed> $read */
         $name = $read[$source->value];
+        $extra = $source->takesWhere() ? 'where' : 'params';
+
+        foreach (array_diff(array_keys($read), [$source->value, $extra]) as $key) {
+            throw InvalidRoutine::in($path, "read.{$source->value} takes {$extra}, not \"{$key}\".");
+        }
 
         if (! is_string($name) || $name === '') {
             throw InvalidRoutine::in($path, "read.{$source->value} must be a name.");
@@ -165,7 +170,6 @@ final readonly class RoutineCompiler
             throw InvalidRoutine::in($path, "query \"{$name}\" is not in db/queries.");
         }
 
-        $extra = $source->takesWhere() ? 'where' : 'params';
         $value = $read[$extra] ?? [];
         if (! is_array($value) || ($value !== [] && array_is_list($value))) {
             throw InvalidRoutine::in($path, "read.{$extra} must be an object.");
@@ -326,7 +330,7 @@ final readonly class RoutineCompiler
         $keys = is_array($object) && $object !== [] && ! array_is_list($object) ? array_keys($object) : [];
         $known = array_values(array_intersect($keys, $allowed));
 
-        if (count($known) !== 1 || count($keys) > 1 + count(array_intersect($keys, ['where', 'params']))) {
+        if (count($known) !== 1 || ($where !== 'read' && count($keys) > 1)) {
             throw InvalidRoutine::in($path, "{$where} must have exactly one of ".implode(', ', $allowed).'.');
         }
 

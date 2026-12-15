@@ -28,17 +28,26 @@ final class RunRoutineJob implements ShouldQueue
 
     public function __construct(public int $projectId, public string $name) {}
 
+    /**
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [];
+    }
+
     public function handle(RunRoutine $run, NotifyRoutineFailure $notify): void
     {
         $project = Project::query()->with('owner')->find($this->projectId);
-        if ($project === null) {
+        // Gone, or turned off since it was queued.
+        if ($project === null || ! $project->appRoutines()->where('name', $this->name)->exists()) {
             return;
         }
 
         try {
             $result = $run->handle($project, $this->name, AppEnvironment::Production, $project->owner, RoutineTrigger::Schedule);
         } catch (RoutineNotFound) {
-            // Unpublished or removed since it was queued.
+            // Unpublished, or the published version lost it, since it was queued.
             return;
         }
 
