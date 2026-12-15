@@ -79,7 +79,7 @@
         </flux:sidebar.nav>
 
         <flux:dropdown position="top" align="start">
-            <flux:sidebar.profile :name="auth()->user()->name" :initials="auth()->user()->initials" />
+            <flux:sidebar.profile circle :name="auth()->user()->name" :initials="auth()->user()->initials" />
 
             <flux:menu>
                 <flux:menu.item disabled>{{ auth()->user()->email }}</flux:menu.item>
