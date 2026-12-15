@@ -45,3 +45,9 @@ Schedule::command('promobuilder:prune-builds')
     ->dailyAt('03:45')
     ->withoutOverlapping()
     ->onOneServer();
+
+// App routines (ADR 0022).
+Schedule::command('promobuilder:run-routines')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();

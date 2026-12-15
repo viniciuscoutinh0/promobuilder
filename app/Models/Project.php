@@ -161,6 +161,22 @@ final class Project extends Model
     }
 
     /**
+     * @return HasMany<AppRoutine, $this>
+     */
+    public function appRoutines(): HasMany
+    {
+        return $this->hasMany(AppRoutine::class);
+    }
+
+    /**
+     * @return HasMany<RoutineRun, $this>
+     */
+    public function routineRuns(): HasMany
+    {
+        return $this->hasMany(RoutineRun::class);
+    }
+
+    /**
      * @return HasMany<DeckSchedule, $this>
      */
     public function deckSchedules(): HasMany
