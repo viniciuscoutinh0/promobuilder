@@ -32,7 +32,7 @@ it('hides the photo from people outside the project and answers 404 without one'
     $this->actingAs(User::factory()->create())->get(route('projects.thumbnail', $project))->assertForbidden();
 });
 
-it('shows the photo on the card, or the initial until there is one', function (): void {
+it('shows the photo over the initial, which stays when there is no photo or it does not load', function (): void {
     $user = User::factory()->creator()->create();
     $photographed = Project::factory()->for($user, 'owner')->create(['name' => 'Vendas']);
     Project::factory()->for($user, 'owner')->create(['name' => 'Estoque']);
@@ -40,6 +40,7 @@ it('shows the photo on the card, or the initial until there is one', function ()
 
     Livewire::actingAs($user)->test(Index::class)
         ->assertSeeHtml(route('projects.thumbnail', $photographed).'?v=')
+        ->assertSeeHtml('onerror="this.remove()"')
         ->assertSeeHtml('>E</span>')
-        ->assertDontSeeHtml('>V</span>');
+        ->assertSeeHtml('>V</span>');
 });
