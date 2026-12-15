@@ -17,7 +17,7 @@ final class ProjectThumbnailController
     public function __invoke(Project $project, ProjectThumbnails $thumbnails): StreamedResponse
     {
         Gate::authorize('view', $project);
-        abort_if($thumbnails->version($project) === null, 404);
+        abort_if($thumbnails->takenAt($project) === null, 404);
 
         return $thumbnails->response($project);
     }

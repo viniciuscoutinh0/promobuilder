@@ -28,11 +28,20 @@ final readonly class CaptureProjectThumbnail
     {
         $project = $version->project()->firstOrFail();
 
-        // A newer build took (or will take) the photo: never replace it with an older one.
-        if ($project->latestBuiltVersion()->value('id') !== $version->id) {
+        if (! $this->isNewestBuild($version)) {
             return;
         }
 
-        $this->thumbnails->store($project, $this->exporter->screenshot($version));
+        $photo = $this->exporter->screenshot($version);
+
+        // Again after the photo: a newer build may have taken and stored its own meanwhile.
+        if ($this->isNewestBuild($version)) {
+            $this->thumbnails->store($project, $photo);
+        }
+    }
+
+    private function isNewestBuild(Version $version): bool
+    {
+        return (int) Version::query()->where('project_id', $version->project_id)->built()->max('number') === $version->number;
     }
 }

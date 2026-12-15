@@ -38,7 +38,7 @@ it('refuses a token of another project, an expired one, a forged one and a deck 
     }
 
     $token = $tokens->issueForPreview($version);
-    $this->travel(ExportTokens::TTL_SECONDS + 1)->seconds();
+    $this->travel(ExporterClient::SCREENSHOT_TIMEOUT_SECONDS + 1)->seconds();
     $this->withHeaders([DeckContract::exportTokenHeader() => $token])->get(previewShotHost($project, '/__pb/check'))->assertUnauthorized();
 });
 

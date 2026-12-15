@@ -47,7 +47,21 @@ it('skips a version that is no longer the newest build', function (): void {
     app(CaptureProjectThumbnail::class)->handle($old);
 
     Http::assertNothingSent();
-    expect(app(ProjectThumbnails::class)->version($project))->toBeNull();
+    expect(app(ProjectThumbnails::class)->takenAt($project))->toBeNull();
+});
+
+it('drops its photo when a newer version is built while it is taken', function (): void {
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->create(['number' => 1]);
+    Http::fake(['exporter.test/screenshot' => function () use ($project) {
+        Version::factory()->for($project)->create(['number' => 2]);
+
+        return Http::response('old-photo');
+    }]);
+
+    app(CaptureProjectThumbnail::class)->handle($version);
+
+    expect(app(ProjectThumbnails::class)->takenAt($project))->toBeNull();
 });
 
 it('keeps the last photo when the exporter fails', function (): void {

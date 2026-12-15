@@ -30,7 +30,7 @@ final readonly class ProjectThumbnails
     /**
      * When the photo last changed, to tell browsers a new one exists; null while there is none.
      */
-    public function version(Project $project): ?int
+    public function takenAt(Project $project): ?int
     {
         return $this->disk()->exists($this->path($project)) ? $this->disk()->lastModified($this->path($project)) : null;
     }

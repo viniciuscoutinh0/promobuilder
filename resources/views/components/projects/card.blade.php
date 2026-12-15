@@ -1,6 +1,6 @@
 {{-- docs/design.md, "Layout inspirado no Lovable". The thumbnail is a photo of the app taken after
      each successful build; until the first one, the project's initial on a color of its own. --}}
-@props(['project'])
+@props(['project', 'photo' => null])
 
 @php
     $tones = [
@@ -14,7 +14,6 @@
         'bg-lime-100 text-lime-700 dark:bg-lime-500/20 dark:text-lime-300',
     ];
     $tone = $tones[$project->id % count($tones)];
-    $photo = app(\App\Services\Files\ProjectThumbnails::class)->version($project);
 @endphp
 
 <a href="{{ route('projects.show', $project) }}" wire:navigate {{ $attributes->class('t-press group block space-y-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent') }}>

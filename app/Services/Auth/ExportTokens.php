@@ -43,7 +43,7 @@ final readonly class ExportTokens
         $token = Str::random(64);
 
         // An array, as Redis gives a bare number back as a string.
-        Cache::put($this->previewKey($token), ['version_id' => $version->id], self::TTL_SECONDS);
+        Cache::put($this->previewKey($token), ['version_id' => $version->id], ExporterClient::SCREENSHOT_TIMEOUT_SECONDS);
 
         return $token;
     }
