@@ -85,14 +85,15 @@
     ui-composer[rows="3"] textarea { min-height: calc(3lh + 0.75rem); }
 }
 
-/* Edge of a panel that sits on the sidebar's surface (the page and the project's canvas): a thin line
-   in light; in dark, a lighter inner line over a darker outer one, so the panel reads as raised. */
+/* Edge of a raised surface: the page and canvas panels, and the cards. A thin zinc line in light; in
+   dark a lighter inner line over a darker outer one. The outer line is an outline, so it adds to the
+   element's own shadows and a focus outline still replaces it. */
 @utility panel-edge {
     border-width: 1px;
     border-color: var(--color-zinc-200);
     &:where(.dark, .dark *) {
-        border-color: rgb(255 255 255 / 0.1);
-        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+        border-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+        outline: 1px solid color-mix(in oklab, var(--color-black) 35%, transparent);
     }
 }
 

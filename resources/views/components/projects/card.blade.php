@@ -20,7 +20,7 @@
     $people = $project->members->pluck('user')->prepend($project->owner);
 @endphp
 
-<a href="{{ route('projects.show', $project) }}" wire:navigate {{ $attributes->class('t-press group flex flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-xs transition-[border-color,box-shadow] duration-(--duration-quick) ease-[ease] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-zinc-700 dark:bg-zinc-900/40 dark:hover:border-zinc-600') }}>
+<a href="{{ route('projects.show', $project) }}" wire:navigate {{ $attributes->class('t-press group flex flex-col rounded-xl panel-edge bg-white p-2 shadow-xs transition-[border-color,box-shadow] duration-(--duration-quick) ease-[ease] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-zinc-900/40 dark:hover:border-zinc-600') }}>
     <div data-project-thumbnail @class(['relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg', $tone])>
         <span class="text-5xl font-semibold tracking-tight opacity-80" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($project->name), 0, 1)) }}</span>
         @if ($photo !== null)
