@@ -54,7 +54,7 @@
         </flux:card.body>
     </flux:card>
 
-    <flux:modal name="query-form" class="w-full max-w-2xl">
+    <flux:modal name="query-form" flyout class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $form->queryId ? 'Editar query' : 'Nova query' }}</flux:heading>
 
@@ -70,8 +70,15 @@
             </div>
             <flux:textarea wire:model="form.description" label="Descrição" rows="2" />
 
-            <flux:textarea wire:model="form.sql" label="SQL" rows="8" class="font-mono text-sm"
-                description="Uma única leitura (SELECT ou WITH). Parâmetros com dois-pontos: :loja, :inicio." />
+            <flux:field>
+                <flux:label>SQL</flux:label>
+                <flux:description>Uma única leitura (SELECT ou WITH). Parâmetros com dois-pontos: :loja, :inicio.</flux:description>
+                <div x-data="sqlEditor" x-modelable="value" wire:model="form.sql" data-sql-editor
+                    class="h-80 overflow-hidden rounded-lg border border-zinc-200 border-b-zinc-300/80 bg-white shadow-xs dark:border-white/10 dark:bg-white/10">
+                    <div x-ref="editor" wire:ignore class="size-full"></div>
+                </div>
+                <flux:error name="form.sql" />
+            </flux:field>
 
             <div class="space-y-2">
                 <div class="flex items-center justify-between">

@@ -1,5 +1,5 @@
-// Monaco editor for the project code tab. Loaded lazily: the bundle is large and most visits
-// never open the code tab.
+// Monaco editors: the project code tab and the SQL field of the admin queries. Loaded lazily: the
+// bundle is large and most visits never open either.
 let monacoPromise = null;
 
 function loadMonaco() {
@@ -91,6 +91,47 @@ document.addEventListener('alpine:init', () => {
                 if (! editor || this.readOnly || ! this.dirty) return;
 
                 $wire.save(this.path, editor.getValue());
+            },
+        };
+    });
+
+    // A SQL field bound with wire:model through x-modelable. The editor's DOM sits under wire:ignore,
+    // so Livewire's morph leaves it alone; a value set from the server (open another query) is pushed in.
+    window.Alpine.data('sqlEditor', () => {
+        let editor = null;
+
+        return {
+            value: '',
+
+            async init() {
+                const monaco = await loadMonaco();
+                // Transparent, so the field wears the same surface as the Flux inputs around it.
+                for (const [name, base] of [['sql-light', 'vs'], ['sql-dark', 'vs-dark']]) {
+                    monaco.editor.defineTheme(name, { base, inherit: true, rules: [], colors: { 'editor.background': '#00000000', 'editorGutter.background': '#00000000' } });
+                }
+                editor = monaco.editor.create(this.$refs.editor, {
+                    value: this.value ?? '',
+                    language: 'sql',
+                    automaticLayout: true,
+                    minimap: { enabled: false },
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    fontSize: 13,
+                    fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace',
+                    tabSize: 4,
+                    padding: { top: 8, bottom: 8 },
+                    theme: document.documentElement.classList.contains('dark') ? 'sql-dark' : 'sql-light',
+                });
+                editor.onDidChangeModelContent(() => {
+                    this.value = editor.getValue();
+                });
+                this.$watch('value', (value) => {
+                    if (editor.getValue() !== (value ?? '')) editor.setValue(value ?? '');
+                });
+            },
+
+            destroy() {
+                editor?.dispose();
             },
         };
     });
