@@ -84,6 +84,16 @@
             <flux:menu>
                 <flux:menu.item disabled>{{ auth()->user()->email }}</flux:menu.item>
                 <flux:menu.separator />
+                {{-- Flux keeps the choice in localStorage; @fluxAppearance applies it before the first paint. --}}
+                <div class="px-2 py-1.5">
+                    <flux:text size="sm" class="mb-1.5">Tema</flux:text>
+                    <flux:radio.group x-data variant="segmented" size="sm" x-model="$flux.appearance" aria-label="Tema">
+                        <flux:radio value="light" icon="sun">Claro</flux:radio>
+                        <flux:radio value="dark" icon="moon">Escuro</flux:radio>
+                        <flux:radio value="system" icon="computer-desktop">Sistema</flux:radio>
+                    </flux:radio.group>
+                </div>
+                <flux:menu.separator />
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <flux:menu.item type="submit" icon="arrow-right-start-on-rectangle">Sair</flux:menu.item>
