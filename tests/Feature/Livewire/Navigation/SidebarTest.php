@@ -130,3 +130,9 @@ describe('the AI assessment', function (): void {
             ->assertDontSee('Descubra o seu nível em IA');
     });
 });
+
+it('lets the person pick the theme in the user menu: light, dark or the system one', function (): void {
+    Livewire::actingAs(User::factory()->create())->test(Sidebar::class)
+        ->assertSeeHtml('x-model="$flux.appearance"')
+        ->assertSeeInOrder(['Tema', 'Claro', 'Escuro', 'Sistema', 'Sair']);
+});

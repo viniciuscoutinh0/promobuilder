@@ -15,7 +15,7 @@
                     <div class="min-w-0 flex-1">
                         <flux:select variant="listbox" searchable wire:model="userId" label="Pessoa" placeholder="Escolha a pessoa">
                             @foreach ($this->candidates as $candidate)
-                                <flux:select.option :value="$candidate->id" wire:key="candidate-{{ $candidate->id }}">{{ $candidate->name }}</flux:select.option>
+                                <flux:select.option :value="$candidate->id" wire:key="candidate-{{ $candidate->id }}"><x-slot:icon><flux:avatar size="xs" circle :name="$candidate->name" :initials="$candidate->initials" class="me-2" /></x-slot:icon>{{ $candidate->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                     </div>

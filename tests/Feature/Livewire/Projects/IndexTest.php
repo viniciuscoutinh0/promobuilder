@@ -75,3 +75,18 @@ it('shows on each card whether the project is an app or a presentation', functio
         ->assertSeeHtml('data-project-kind="deck"')
         ->assertSee('Apresentação');
 });
+
+it('shows who works on each project: the owner first, three people at most and the rest behind +N', function (): void {
+    $owner = User::factory()->create(['name' => 'Ana Souza']);
+    $project = Project::factory()->for($owner, 'owner')->create(['name' => 'Trocas']);
+    foreach (['Bruno Lima', 'Carla Dias', 'Davi Melo', 'Eva Rocha'] as $name) {
+        ProjectMember::factory()->for($project)->for(User::factory()->create(['name' => $name]))->create();
+    }
+
+    $html = Livewire::actingAs($owner)->test(Index::class)
+        ->assertSeeInOrder(['Ana Souza', 'Bruno Lima', 'Carla Dias', '+2'])
+        ->assertSee('Davi Melo, Eva Rocha') // the +2's tooltip
+        ->html();
+
+    expect(substr_count($html, 'data-slot="avatar"'))->toBe(4);
+});

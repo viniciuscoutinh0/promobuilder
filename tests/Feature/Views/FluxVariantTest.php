@@ -73,3 +73,15 @@ it('draws every person avatar as a circle', function (): void {
         }
     }
 });
+
+it('shows a circle avatar beside each person in a select', function (): void {
+    foreach (bladeViews() as $path => $contents) {
+        preg_match_all('/<flux:select\.option\b(?:->|[^>])*>(.*?)<\/flux:select\.option>/s', $contents, $matches);
+
+        foreach ($matches[1] as $option) {
+            if (preg_match('/\$(?:user|candidate|person|member)->name\b/', $option)) {
+                expect($option)->toMatch('/<flux:avatar\b[^>]*\scircle\b/', "{$path}: {$option}");
+            }
+        }
+    }
+});

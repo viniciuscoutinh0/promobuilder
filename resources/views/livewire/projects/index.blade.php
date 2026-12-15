@@ -1,15 +1,20 @@
 <div class="mx-auto max-w-6xl space-y-6 p-6 lg:p-8">
-    <div class="flex items-center justify-between gap-4">
-        <flux:heading size="xl" level="1">Projetos</flux:heading>
+    {{-- Same header as the other pages (x-admin.page): title and subtitle, the action aligned to their foot. --}}
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <flux:heading size="xl" level="1">Projetos</flux:heading>
+            <flux:text>Apps e apresentações que você criou ou que compartilharam com você.</flux:text>
+        </div>
 
         @if ($this->canCreate)
             <flux:button variant="primary" icon="plus" :href="route('projects.create')" wire:navigate>Novo projeto</flux:button>
         @endif
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="max-w-xs" aria-label="Buscar projetos" />
-        <flux:radio.group wire:model.live="filters.scope" variant="segmented" size="sm" aria-label="Quais projetos" class="max-w-full overflow-x-auto">
+    {{-- Search and scope at one size, spread to the grid's edges. --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="w-full sm:w-96" aria-label="Buscar projetos" />
+        <flux:radio.group wire:model.live="filters.scope" variant="segmented" aria-label="Quais projetos" class="w-full max-w-full overflow-x-auto sm:w-96">
             @foreach ($scopes as $scope)
                 <flux:radio :value="$scope->value" :label="$scope->label()" />
             @endforeach
