@@ -242,6 +242,11 @@ final readonly class RoutineCompiler
             $this->checkValue($path, $where, $value, perRow: false);
         }
 
+        $missing = array_diff(array_keys($template->variables), array_keys($vars));
+        if ($missing !== []) {
+            throw InvalidRoutine::in($path, "{$where}: template \"{$template->name}\" needs the variables: ".implode(', ', $missing).'.');
+        }
+
         $csv = $email['attachRows'] ?? null;
         if ($csv !== null && (! is_string($csv) || preg_match('/^[\w\- ]{1,100}\.csv$/u', $csv) !== 1)) {
             throw InvalidRoutine::in($path, "{$where}.attachRows must be a file name ending in .csv, like produtos.csv.");
