@@ -3,6 +3,9 @@
 Termos do domínio do Builder. Use estes nomes em código, issues, testes e docs.
 
 - **Agente (de código)**: o `CodeAgent` que lê e escreve arquivos do projeto a partir do chat. Não confundir com agentes de desenvolvimento (Claude Code) que trabalham neste repo.
+- **Análises**: seção do Mais com as visitas da versão publicada de um projeto (ADR 0021).
+- **Visita**: uma pessoa abrindo o app publicado. Acaba depois de 30 minutos sem ver nenhuma página.
+- **Página vista**: uma troca de rota no app publicado, com ids trocados por `:id` (`/pedidos/:id`).
 - **Projeto**: um app ou uma apresentação gerada. Tem tipo, repositório Git próprio, membros, versões e banco SQLite.
 - **Tipo de projeto**: app ou apresentação, escolhido ao criar o projeto e fixo depois (ADR 0014).
 - **Versão**: commit do projeto registrado na plataforma, com origem (`template`, `chat`, `autofix`, `manual`, `visual`, `spec`, `restore`) e status de build.

@@ -9,6 +9,7 @@ namespace App\Enums;
  */
 enum ProjectSection: string
 {
+    case Analytics = 'analises';
     case Skills = 'habilidades';
     case CompanyData = 'dados';
     case Database = 'banco';
@@ -19,6 +20,7 @@ enum ProjectSection: string
     public function label(): string
     {
         return match ($this) {
+            self::Analytics => 'Análises',
             self::Database => 'Banco',
             self::Skills => 'Habilidades',
             self::CompanyData => 'Dados da empresa',
@@ -31,6 +33,7 @@ enum ProjectSection: string
     public function icon(): string
     {
         return match ($this) {
+            self::Analytics => 'chart-bar',
             self::Database => 'circle-stack',
             self::Skills => 'sparkles',
             self::CompanyData => 'building-office-2',

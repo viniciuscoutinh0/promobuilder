@@ -59,6 +59,8 @@ const ELEMENT_PICKER = (await readFile(path.join(path.dirname(fileURLToPath(impo
   .replace("__DECK_FIELD_ATTRIBUTE__", DECK.field.attribute)
   .replace("__DECK_SOURCE__", DECK.source);
 
+const TRACKER = await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "tracker.js"), "utf8");
+
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 // What differs per kind of project, under TEMPLATE/kinds/<kind>: its package.json and its platform
@@ -113,6 +115,13 @@ async function injectPreviewScripts(outDir, version) {
   // First in <head>, so errors thrown while the app boots are caught too.
   const scripts = ERROR_REPORTER.replace("__PLATFORM_ORIGIN__", PLATFORM_ORIGIN) + `<script>${ELEMENT_PICKER.replace("__VERSION__", String(version))}</script>`;
   await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + scripts));
+}
+
+// Injected into published builds only: counts the routes people open, for Mais → Análises.
+async function injectLiveScripts(outDir) {
+  const file = path.join(outDir, "index.html");
+  const html = await readFile(file, "utf8");
+  await writeFile(file, html.replace(/<\/head>/i, (match) => `<script>${TRACKER}</script>` + match));
 }
 
 // Both builds of a version share one BUILD_TIMEOUT_MS budget, so the platform's timeout still holds.
@@ -272,12 +281,13 @@ async function build({ project, sha, kind, version, checks }) {
     }
     await injectPreviewScripts(previewDir, version);
 
-    // Same code without the preview-only marks and scripts: what a publish of this version serves.
+    // Same code without the preview-only marks and scripts, plus the visits tracker: what a publish of this version serves.
     const live = await viteBuild(workdir, liveDir, {}, deadline);
     if (!live.ok) {
       const log = `${preview.output}\nPublished build failed:\n${live.output}`;
       return buildFailure(runFailure(live, "code"), log.slice(-MAX_LOG_CHARS), files);
     }
+    await injectLiveScripts(liveDir);
 
     return { ok: true, failure: null, log: preview.output.slice(-MAX_LOG_CHARS), ...files };
   } finally {

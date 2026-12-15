@@ -61,6 +61,7 @@ final class Canvas extends Component
     public function sections(): array
     {
         return array_values(array_filter(ProjectSection::cases(), fn (ProjectSection $section): bool => $this->project->kind->serves($section) && match ($section) {
+            ProjectSection::Analytics => Auth::user()->can('viewAnalytics', $this->project),
             ProjectSection::Database => $this->canSeeData,
             ProjectSection::Roles => $this->canManageRoles,
             ProjectSection::Schedules => Auth::user()->can('manageDeckSchedules', $this->project),
