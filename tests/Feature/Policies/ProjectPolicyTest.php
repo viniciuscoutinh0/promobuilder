@@ -186,3 +186,27 @@ it('lets the owner and editors of a deck manage its schedules, and nobody else',
         ->and(User::factory()->create()->can('manageDeckSchedules', $deck))->toBeFalse()
         ->and($app->owner->can('manageDeckSchedules', $app))->toBeFalse();
 });
+
+it('lets only the owner of an app turn its routines on and off', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $deck = Project::factory()->deck()->create();
+
+    expect($project->owner->can('manageRoutines', $project))->toBeTrue()
+        ->and($editor->can('manageRoutines', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('manageRoutines', $project))->toBeFalse()
+        ->and($deck->owner->can('manageRoutines', $deck))->toBeFalse();
+});
+
+it('lets the owner and editors of an app run its routines on the preview, and nobody else', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+    $viewer = ProjectMember::factory()->viewer()->for($project)->create()->user;
+    $deck = Project::factory()->deck()->create();
+
+    expect($project->owner->can('runRoutines', $project))->toBeTrue()
+        ->and($editor->can('runRoutines', $project))->toBeTrue()
+        ->and($viewer->can('runRoutines', $project))->toBeFalse()
+        ->and(User::factory()->create()->can('runRoutines', $project))->toBeFalse()
+        ->and($deck->owner->can('runRoutines', $deck))->toBeFalse();
+});

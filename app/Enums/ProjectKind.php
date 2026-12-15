@@ -41,7 +41,7 @@ enum ProjectKind: string
     public function serves(ProjectSection $section): bool
     {
         return match ($section) {
-            ProjectSection::Emails, ProjectSection::Roles => $this === self::App,
+            ProjectSection::Emails, ProjectSection::Roles, ProjectSection::Routines => $this === self::App,
             ProjectSection::Schedules => $this === self::Deck,
             default => true,
         };
