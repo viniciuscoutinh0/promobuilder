@@ -57,7 +57,7 @@
                     </flux:select>
                 </div>
 
-                @if ($data->visits === 0)
+                @if ($data->pageViews === 0)
                     <x-empty-state icon="chart-bar" heading="Nenhuma visita nos últimos {{ $days }} dias"
                         text="Apps e apresentações publicados antes das Análises começam a contar na próxima versão publicada." />
                 @else

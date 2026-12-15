@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class AppPageView extends Model
 {
-    /** São Paulo has no daylight saving time: one fixed offset for every day. */
-    public const string TIMEZONE = 'America/Sao_Paulo';
+    /** The company's days, as the deck schedules count them. */
+    public const string TIMEZONE = DeckSchedule::TIMEZONE;
 
     /** A visit ends after this long without a page view. */
     public const int VISIT_GAP_MINUTES = 30;

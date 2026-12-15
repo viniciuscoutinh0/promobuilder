@@ -75,3 +75,12 @@ it('leaves the pages out of a deck', function (): void {
         ->assertDontSee('/pedidos')
         ->assertSee('Comercial');
 });
+
+it('draws the chart for page views of a visit that started before the period', function (): void {
+    $project = Project::factory()->create();
+    $project->update(['published_version_id' => Version::factory()->for($project)->create()->id]);
+    AppPageView::query()->create(['project_id' => $project->id, 'user_id' => User::factory()->create()->id, 'department' => null, 'path' => '/', 'day' => now('America/Sao_Paulo')->toDateString(), 'starts_visit' => false, 'viewed_at' => now()]);
+
+    Livewire::actingAs($project->owner)->test(Analytics::class, ['project' => $project->refresh()])
+        ->assertDontSee('Nenhuma visita');
+});
