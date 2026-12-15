@@ -8,13 +8,16 @@ use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Events\VersionUpdated;
 use App\Models\Version;
+use App\Services\Files\ProjectThumbnails;
 
 /**
  * Marks an unfinished build as failed and tells everyone watching the project. A build that
- * already finished keeps its result.
+ * already finished keeps its result. The newest version failing takes the photo off its project's card.
  */
 final readonly class FailBuild
 {
+    public function __construct(private ProjectThumbnails $thumbnails) {}
+
     /**
      * @return bool Whether the build was failed.
      */
@@ -36,6 +39,11 @@ final readonly class FailBuild
 
         $version->refresh();
         VersionUpdated::send($version);
+
+        // The newest version failed: its card goes back to the project's initial (docs/design.md).
+        if (Version::query()->newerThan($version)->doesntExist()) {
+            $this->thumbnails->forget($version->project()->firstOrFail());
+        }
 
         return true;
     }

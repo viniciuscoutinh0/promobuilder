@@ -52,6 +52,17 @@ final class Version extends Model
     }
 
     /**
+     * Later versions of the same project, built or not.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function newerThan(Builder $query, self $version): void
+    {
+        $query->where('project_id', $version->project_id)->where('number', '>', $version->number);
+    }
+
+    /**
      * A template the build froze in this version, or null (ADR 0012).
      */
     public function emailTemplate(string $name): ?EmailTemplateData

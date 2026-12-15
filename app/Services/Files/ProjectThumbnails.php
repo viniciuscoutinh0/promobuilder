@@ -27,6 +27,11 @@ final readonly class ProjectThumbnails
         $this->disk()->put($this->path($project), $jpeg);
     }
 
+    public function forget(Project $project): void
+    {
+        $this->disk()->delete($this->path($project));
+    }
+
     /**
      * When the photo last changed, to tell browsers a new one exists; null while there is none.
      */

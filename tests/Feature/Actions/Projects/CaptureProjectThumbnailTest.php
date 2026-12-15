@@ -64,6 +64,17 @@ it('drops its photo when a newer version is built while it is taken', function (
     expect(app(ProjectThumbnails::class)->takenAt($project))->toBeNull();
 });
 
+it('skips an older build once a newer version exists, even before that one is built', function (): void {
+    $project = Project::factory()->create();
+    $built = Version::factory()->for($project)->create(['number' => 1]);
+    Version::factory()->pendingBuild()->for($project)->create(['number' => 2]);
+    Http::fake();
+
+    app(CaptureProjectThumbnail::class)->handle($built);
+
+    Http::assertNothingSent();
+});
+
 it('keeps the last photo when the exporter fails', function (): void {
     $project = Project::factory()->create();
     $version = Version::factory()->for($project)->create();
