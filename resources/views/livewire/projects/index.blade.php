@@ -11,10 +11,10 @@
         @endif
     </div>
 
-    {{-- Search and scope at one height, spread to the grid's edges. --}}
+    {{-- Search and scope at one size, spread to the grid's edges. --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="w-full sm:max-w-sm" aria-label="Buscar projetos" />
-        <flux:radio.group wire:model.live="filters.scope" variant="segmented" aria-label="Quais projetos" class="max-w-full overflow-x-auto">
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar projetos…" clearable class="w-full sm:w-96" aria-label="Buscar projetos" />
+        <flux:radio.group wire:model.live="filters.scope" variant="segmented" aria-label="Quais projetos" class="w-full max-w-full overflow-x-auto sm:w-96">
             @foreach ($scopes as $scope)
                 <flux:radio :value="$scope->value" :label="$scope->label()" />
             @endforeach
