@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Schedules\ScheduleData;
 use App\Enums\DeckExportFormat;
-use App\Enums\DeckFrequency;
+use App\Enums\Frequency;
 use Carbon\CarbonImmutable;
 use Database\Factories\DeckScheduleFactory;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
@@ -26,14 +27,11 @@ final class DeckSchedule extends Model
     /** @use HasFactory<DeckScheduleFactory> */
     use HasFactory;
 
-    /** People pick the time in Brasília; next_run_at is stored in UTC. */
-    public const string TIMEZONE = 'America/Sao_Paulo';
+    public const string TIMEZONE = ScheduleData::TIMEZONE;
 
-    /** Every month has a 28th. */
-    public const int LAST_MONTH_DAY = 28;
+    public const int LAST_MONTH_DAY = ScheduleData::LAST_MONTH_DAY;
 
-    /** ISO weekday (1 is Monday) => name. */
-    public const array WEEKDAYS = [1 => 'Segunda', 2 => 'Terça', 3 => 'Quarta', 4 => 'Quinta', 5 => 'Sexta', 6 => 'Sábado', 7 => 'Domingo'];
+    public const array WEEKDAYS = ScheduleData::WEEKDAYS;
 
     /**
      * @return BelongsTo<Project, $this>
@@ -75,56 +73,25 @@ final class DeckSchedule extends Model
         return $this->hasMany(DeckDelivery::class);
     }
 
-    /**
-     * The first run strictly after $now, in UTC.
-     */
     public function nextRunAfter(CarbonImmutable $now): CarbonImmutable
     {
-        [$hour, $minute] = array_map(intval(...), explode(':', $this->time));
-        $local = $now->setTimezone(self::TIMEZONE);
-        $candidate = $local->setTime($hour, $minute);
-
-        $candidate = match ($this->frequency) {
-            DeckFrequency::Daily => $candidate,
-            DeckFrequency::Weekly => $candidate->addDays(((int) $this->weekday - $candidate->dayOfWeekIso + 7) % 7),
-            DeckFrequency::Monthly => $candidate->setDay((int) $this->month_day),
-        };
-
-        if ($candidate->lessThanOrEqualTo($local)) {
-            $candidate = match ($this->frequency) {
-                DeckFrequency::Daily => $candidate->addDay(),
-                DeckFrequency::Weekly => $candidate->addWeek(),
-                DeckFrequency::Monthly => $candidate->addMonthNoOverflow(),
-            };
-        }
-
-        return $candidate->setTimezone('UTC');
+        return $this->schedule()->nextRunAfter($now);
     }
 
-    /**
-     * When it runs, as people read it: "Toda segunda-feira às 08:00".
-     */
     public function summary(): string
     {
-        return match ($this->frequency) {
-            DeckFrequency::Daily => "Todo dia às {$this->time}",
-            DeckFrequency::Weekly => $this->weekdayInSentence()." às {$this->time}",
-            DeckFrequency::Monthly => "Todo dia {$this->month_day} do mês às {$this->time}",
-        };
+        return $this->schedule()->summary();
     }
 
-    private function weekdayInSentence(): string
+    private function schedule(): ScheduleData
     {
-        $name = mb_strtolower(self::WEEKDAYS[$this->weekday] ?? '');
-
-        // Saturday and Sunday are masculine and take no "-feira".
-        return $this->weekday >= 6 ? "Todo {$name}" : "Toda {$name}-feira";
+        return new ScheduleData($this->frequency, $this->time, $this->weekday, $this->month_day);
     }
 
     protected function casts(): array
     {
         return [
-            'frequency' => DeckFrequency::class,
+            'frequency' => Frequency::class,
             'formats' => AsEnumCollection::of(DeckExportFormat::class),
             'next_run_at' => 'datetime',
             'weekday' => 'integer',

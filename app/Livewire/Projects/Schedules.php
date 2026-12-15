@@ -6,7 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Decks\StartDeckDelivery;
 use App\Enums\DeckExportFormat;
-use App\Enums\DeckFrequency;
+use App\Enums\Frequency;
 use App\Exceptions\Decks\DeliveryInFlight;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\DeckSchedule;
@@ -39,7 +39,7 @@ final class Schedules extends Component
     #[Locked]
     public ?int $editingId = null;
 
-    public string $frequency = DeckFrequency::Weekly->value;
+    public string $frequency = Frequency::Weekly->value;
 
     public int $weekday = 1;
 
@@ -139,9 +139,9 @@ final class Schedules extends Component
         }
 
         $data = $this->validate([
-            'frequency' => ['required', Rule::enum(DeckFrequency::class)],
-            'weekday' => ['required_if:frequency,'.DeckFrequency::Weekly->value, 'integer', Rule::in(array_keys(DeckSchedule::WEEKDAYS))],
-            'monthDay' => ['required_if:frequency,'.DeckFrequency::Monthly->value, 'integer', 'between:1,'.DeckSchedule::LAST_MONTH_DAY],
+            'frequency' => ['required', Rule::enum(Frequency::class)],
+            'weekday' => ['required_if:frequency,'.Frequency::Weekly->value, 'integer', Rule::in(array_keys(DeckSchedule::WEEKDAYS))],
+            'monthDay' => ['required_if:frequency,'.Frequency::Monthly->value, 'integer', 'between:1,'.DeckSchedule::LAST_MONTH_DAY],
             'time' => ['required', 'date_format:H:i'],
             'userIds' => ['array', 'required_without:groupIds'],
             'userIds.*' => ['integer', Rule::in($this->audienceUsers->modelKeys())],
@@ -156,9 +156,9 @@ final class Schedules extends Component
             'formats.required' => 'Escolha .pptx, PDF ou os dois.',
         ]);
 
-        $frequency = DeckFrequency::from($data['frequency']);
-        $weekday = $frequency === DeckFrequency::Weekly ? (int) $data['weekday'] : null;
-        $monthDay = $frequency === DeckFrequency::Monthly ? (int) $data['monthDay'] : null;
+        $frequency = Frequency::from($data['frequency']);
+        $weekday = $frequency === Frequency::Weekly ? (int) $data['weekday'] : null;
+        $monthDay = $frequency === Frequency::Monthly ? (int) $data['monthDay'] : null;
 
         DB::transaction(function () use ($data, $frequency, $weekday, $monthDay): void {
             $schedule = $this->editingId === null ? new DeckSchedule(['project_id' => $this->project->id]) : $this->project->deckSchedules()->findOrFail($this->editingId);
@@ -218,7 +218,7 @@ final class Schedules extends Component
     public function render(): View
     {
         return view('livewire.projects.schedules', [
-            'frequencies' => DeckFrequency::cases(),
+            'frequencies' => Frequency::cases(),
             'exportFormats' => DeckExportFormat::cases(),
         ]);
     }

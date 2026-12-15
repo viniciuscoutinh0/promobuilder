@@ -1,13 +1,16 @@
-// The email templates of the app (emails/*.html and emails/*.json), read from an exported commit for
-// the platform, which validates them and freezes them in the version (ADR 0012).
+// Folders of the app the platform validates and freezes in the version, read from an exported
+// commit: the email templates (emails/*.html and *.json, ADR 0012) and the routines
+// (routines/*.json, ADR 0022).
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { EMAILS } from "./contract.mjs";
+import { EMAILS, ROUTINES } from "./contract.mjs";
 
-// {files: {"<name>.html": contents, "<name>.json": contents}}, or {error} for a folder the platform
-// could not take.
-export async function readEmailFiles(directory) {
-  const { dir: relative, maxFiles, maxFileBytes } = EMAILS;
+export const readEmailFiles = (directory) => readFolderFiles(directory, EMAILS, [".html", ".json"]);
+
+export const readRoutineFiles = (directory) => readFolderFiles(directory, ROUTINES, [".json"]);
+
+// {files: {"<name>.<ext>": contents}}, or {error} for a folder the platform could not take.
+async function readFolderFiles(directory, { dir: relative, maxFiles, maxFileBytes }, extensions) {
   const dir = path.join(directory, relative);
   let info;
   try {
@@ -19,9 +22,9 @@ export async function readEmailFiles(directory) {
   if (!info.isDirectory()) {
     return { error: `${relative} must be a directory.` };
   }
-  const names = (await readdir(dir)).filter((name) => name.endsWith(".html") || name.endsWith(".json")).sort();
+  const names = (await readdir(dir)).filter((name) => extensions.some((extension) => name.endsWith(extension))).sort();
   if (names.length > maxFiles) {
-    return { error: `${relative} has more than ${maxFiles} template files.` };
+    return { error: `${relative} has more than ${maxFiles} files.` };
   }
   const files = {};
   for (const name of names) {

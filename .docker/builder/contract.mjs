@@ -36,6 +36,9 @@ export const DB = contract.db;
 // The app's email templates (ADR 0012): emails/<name>.html and emails/<name>.json, returned with
 // every build for the platform to validate and freeze in the version.
 export const EMAILS = contract.emails;
+// The app's routines (ADR 0022): routines/<name>.json, returned with every build for the platform
+// to validate and freeze in the version.
+export const ROUTINES = contract.routines;
 // The app's data access rules, returned with every build for the platform to validate. The
 // platform writes none above maxBytes, so a size refusal here never fails a build.
 export const APP_CONFIG = contract.appConfig;
