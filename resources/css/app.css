@@ -85,6 +85,18 @@
     ui-composer[rows="3"] textarea { min-height: calc(3lh + 0.75rem); }
 }
 
+/* Edge of a raised surface: the page and canvas panels, and the cards. A thin zinc line in light; in
+   dark a lighter inner line over a darker outer one. The outer line is an outline, so it adds to the
+   element's own shadows and a focus outline still replaces it. */
+@utility panel-edge {
+    border-width: 1px;
+    border-color: var(--color-zinc-200);
+    &:where(.dark, .dark *) {
+        border-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+        outline: 1px solid color-mix(in oklab, var(--color-black) 35%, transparent);
+    }
+}
+
 /* Flux puts the pagination of a bleed table flush with the card's bottom edge; give it the same room as its top. */
 @layer components {
     [data-flux-table-bleed] > [data-flux-pagination] { padding-bottom: 0.75rem; }

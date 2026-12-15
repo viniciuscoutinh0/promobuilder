@@ -5,7 +5,7 @@
          width; Flux's boot resets it to open and the script below collapses it again before the next paint. --}}
     <flux:sidebar sticky collapsible :persist="$compact ? 'false' : null"
         :data-flux-sidebar-collapsed-desktop="$compact ? '' : null"
-        class="border-e border-zinc-200 bg-zinc-50 max-lg:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-lg:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-zinc-700 dark:bg-zinc-900">
+        class="max-lg:border-e border-zinc-200 bg-zinc-50 max-lg:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-lg:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-zinc-700 dark:bg-zinc-900">
         <flux:sidebar.header>
             <flux:sidebar.brand :href="route('home')" name="Builder" wire:navigate>
                 <x-slot name="logo">

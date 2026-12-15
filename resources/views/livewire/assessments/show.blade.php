@@ -64,7 +64,7 @@
                                         @php($video = $recommendation->video)
                                         @php($position++)
                                         <a wire:key="video-{{ $video->id }}" href="{{ $video->url() }}" target="_blank" rel="noopener noreferrer"
-                                            class="group flex flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-xs transition-[border-color,box-shadow] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-zinc-700 dark:bg-zinc-900/40 dark:hover:border-zinc-600">
+                                            class="group flex flex-col rounded-xl panel-edge bg-white p-2 shadow-xs transition-[border-color,box-shadow] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-zinc-900/40 dark:hover:border-zinc-600">
                                             <div class="relative aspect-video overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
                                                 @if ($video->thumbnailUrl)
                                                     <img src="{{ $video->thumbnailUrl }}" alt="" loading="lazy" class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
