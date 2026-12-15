@@ -311,6 +311,13 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - As páginas vistas ficam 90 dias. Depois, ficam só os totais de cada dia.
 - Ficam de fora: visitas em tempo real, pedir ao agente uma análise, exportar CSV, ranking por slide e uma visão geral para admins.
 
+### Rotinas (fatia 22, ADR 0022)
+
+- O app faz tarefas no horário sem ninguém abri-lo. Cada rotina é um arquivo `routines/<nome>.json` que o agente escreve (skill `routines`), conferido e congelado na versão pelo build.
+- A rotina lê uma fonte (tabela do app, consulta de `db/queries`, dataset ou consulta nomeada da empresa), até 500 linhas. Depois manda um e-mail por template, com as linhas num CSV opcional, insere uma linha por linha lida e atualiza as linhas lidas. Sem linhas, ela não faz nada, a menos que diga `runWhen: "always"`.
+- Mais → Rotinas lista as rotinas da última versão com o horário. O dono liga e desliga as que a versão publicada tem. Elas rodam no app publicado com o acesso do dono. O dono e os editores rodam qualquer uma no preview, com o próprio acesso, e os e-mails vão só para quem rodou. As últimas 20 execuções aparecem com o resultado e o motivo da falha.
+- Horário: todo dia, toda semana ou todo mês, em Brasília. Uma falha agendada avisa o dono por e-mail, no máximo uma vez por dia por rotina.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.
@@ -420,6 +427,7 @@ Cada fatia é utilizável sozinha.
 16. **Papéis e regras de acesso dos apps.** 16a: perfil do Entra. 16b: papéis e atribuições. 16c: regras `managedBy` e `managerColumns` em `per-user`. 16d: Mais → Papéis. 16e: skill `permissions` e eval. 16f: `managerColumns` em `shared`. 16g: regras com `match`, sem papel e com escopo. 16h: eval do gestor do setor. ADR 0013.
 17. **Modo apresentação.** 17a: tipo de projeto, template do deck, layouts e apresentador (deck ao vivo, sem exportação). 17b: agente, skills por tipo, roteiro no `SPEC.md`, validação do `deck.ts` no build e evals. 17c: serviço de exportação, token do gateway e download no deck publicado. 17d: Visual Edits no `deck.ts`. 17e: agendamento e entregas. Detalhe na seção "Modo apresentação". ADRs 0014 a 0017.
 18. **Visual das apresentações.** Fundo por slide, selo, formas do canto, faixa de destaque e os layouts `cards`, `steps`, `stats` e `tags`, no web e no `.pptx`. Detalhe na seção "Modo apresentação". ADR 0018.
+22. **Rotinas.** Arquivos `routines/*.json` conferidos no build, execução com o acesso do dono, agendador por minuto, Mais → Rotinas e skill `routines`. Detalhe na seção "Rotinas". ADR 0022.
 
 ### Fatia 1 em detalhe
 
