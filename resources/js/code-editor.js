@@ -122,6 +122,8 @@ document.addEventListener('alpine:init', () => {
                     tabFocusMode: true,
                     automaticLayout: true,
                     minimap: { enabled: false },
+                    // Its pinned lines take the editor's background, transparent here, and would overlap the text.
+                    stickyScroll: { enabled: false },
                     wordWrap: 'on',
                     scrollBeyondLastLine: false,
                     fontSize: 13,
