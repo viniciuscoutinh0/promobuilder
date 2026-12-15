@@ -39,7 +39,8 @@
         <p class="mt-1 truncate text-sm font-medium text-zinc-900 dark:text-white" title="{{ $project->name }}">{{ $project->name }}</p>
         <flux:separator variant="subtle" class="my-3" />
         <div class="mt-auto flex items-center justify-between gap-3">
-            <flux:avatar.group>
+            {{-- The group's ring separates stacked avatars; in dark it must be the card's own surface (zinc-900/40 over the zinc-800 page), not Flux's zinc-900, or it shows as a dark halo. --}}
+            <flux:avatar.group class="dark:**:ring-[color-mix(in_oklab,var(--color-zinc-900)_40%,var(--color-zinc-800))]!">
                 @foreach ($people->take(3) as $person)
                     <flux:avatar size="xs" circle tooltip :name="$person->name" :initials="$person->initials" />
                 @endforeach
