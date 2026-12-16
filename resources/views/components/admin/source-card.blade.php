@@ -48,7 +48,7 @@
         @unless ($source->is_active)
             <flux:badge size="sm" color="zinc">{{ $inactive }}</flux:badge>
         @endunless
-        @if ($folder && $source->folder)
+        @if ($folder && $source->folder !== null)
             <flux:badge size="sm" color="zinc" icon="folder">{{ $source->folder }}</flux:badge>
         @endif
         <span class="min-w-0 flex-1 truncate text-xs text-zinc-500" title="{{ $meta }}">{{ $meta }}</span>

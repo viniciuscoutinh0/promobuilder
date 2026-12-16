@@ -36,8 +36,8 @@
                 {{-- Dropping a card on the path moves it out of the folder, to the root. --}}
                 <x-admin.folder-drop folder="" class="inline-block">
                     <flux:breadcrumbs>
-                        <flux:breadcrumbs.item :href="$route" wire:navigate icon="home">{{ $title }}</flux:breadcrumbs.item>
-                        <flux:breadcrumbs.item icon="folder-open">{{ $heading }}</flux:breadcrumbs.item>
+                        <flux:breadcrumbs.item :href="$route" wire:navigate>{{ $title }}</flux:breadcrumbs.item>
+                        <flux:breadcrumbs.item>{{ $heading }}</flux:breadcrumbs.item>
                     </flux:breadcrumbs>
                 </x-admin.folder-drop>
             @else

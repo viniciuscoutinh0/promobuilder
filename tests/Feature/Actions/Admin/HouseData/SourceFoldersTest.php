@@ -47,3 +47,19 @@ it('deletes a folder and leaves its sources at the root', function (): void {
         ->and(SourceFolder::query()->where('kind', GrantableKind::NamedQuery)->count())->toBe(1)
         ->and(SourceFolder::query()->where('kind', GrantableKind::Dataset)->count())->toBe(0);
 });
+
+it('reuses a folder whose name differs only in case or spaces', function (): void {
+    $folder = app(CreateSourceFolder::class)->handle(GrantableKind::Dataset, 'Vendas');
+
+    expect(app(CreateSourceFolder::class)->handle(GrantableKind::Dataset, ' vendas '))->id->toBe($folder->id)
+        ->and(SourceFolder::query()->count())->toBe(1);
+});
+
+it('files a moved source under the existing spelling of its folder', function (): void {
+    SourceFolder::factory()->create(['name' => 'CRM']);
+    $dataset = Dataset::factory()->create();
+
+    app(MoveSourceToFolder::class)->handle($dataset, 'crm');
+
+    expect($dataset->refresh()->folder)->toBe('CRM');
+});

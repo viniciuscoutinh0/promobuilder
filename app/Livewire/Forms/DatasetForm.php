@@ -67,7 +67,7 @@ final class DatasetForm extends Form
             columns: array_values(array_map(strval(...), $data['columns'])),
             isActive: (bool) $data['is_active'],
             access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
-            folder: trim((string) $data['folder']) === '' ? null : trim((string) $data['folder']),
+            folder: $data['folder'],
         );
     }
 

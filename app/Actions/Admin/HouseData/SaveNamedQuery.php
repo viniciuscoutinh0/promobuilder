@@ -45,14 +45,12 @@ final readonly class SaveNamedQuery
             'parameters' => $parameters,
             'columns' => null,
             'is_active' => $data->isActive,
-            'folder' => $data->folder,
             ...$data->access->flags(),
         ]);
 
         DB::transaction(function () use ($query, $data): void {
-            if ($data->folder !== null) {
-                $this->createFolder->handle(GrantableKind::NamedQuery, $data->folder);
-            }
+            $folder = trim((string) $data->folder);
+            $query->folder = $folder === '' ? null : $this->createFolder->handle(GrantableKind::NamedQuery, $folder)->name;
 
             $query->save();
             $this->approveProjectUses->handle($query);

@@ -73,7 +73,7 @@ final class NamedQueryForm extends Form
             ], $data['parameters'] ?? [])),
             isActive: (bool) $data['is_active'],
             access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
-            folder: trim((string) $data['folder']) === '' ? null : trim((string) $data['folder']),
+            folder: $data['folder'],
         );
     }
 

@@ -44,14 +44,12 @@ final readonly class SaveDataset
                 array_values(array_unique($data->columns)),
             ),
             'is_active' => $data->isActive,
-            'folder' => $data->folder,
             ...$data->access->flags(),
         ]);
 
         DB::transaction(function () use ($dataset, $data): void {
-            if ($data->folder !== null) {
-                $this->createFolder->handle(GrantableKind::Dataset, $data->folder);
-            }
+            $folder = trim((string) $data->folder);
+            $dataset->folder = $folder === '' ? null : $this->createFolder->handle(GrantableKind::Dataset, $folder)->name;
 
             $dataset->save();
             $this->approveProjectUses->handle($dataset);

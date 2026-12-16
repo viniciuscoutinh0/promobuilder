@@ -17,7 +17,7 @@ use App\Queries\HouseData\AdminSourcesQuery;
 use App\Queries\HouseData\SourceFoldersQuery;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -29,11 +29,15 @@ use Livewire\Attributes\Url;
  */
 trait BrowsesSources
 {
-    private const array DEFAULT_FILTERS = ['search' => '', 'folder' => '', 'connection' => '', 'status' => '', 'access' => ''];
+    private const array DEFAULT_FILTERS = ['search' => '', 'connection' => '', 'status' => '', 'access' => ''];
 
-    /** @var array{search: string, folder: string, connection: string, status: string, access: string} */
-    #[Url(history: true, except: self::DEFAULT_FILTERS)]
+    /** @var array{search: string, connection: string, status: string, access: string} */
+    #[Url(except: self::DEFAULT_FILTERS)]
     public array $filters = self::DEFAULT_FILTERS;
+
+    /** The open folder, '' at the root. Its own URL key with history, so Back leaves a folder but not a search. */
+    #[Url(history: true, except: '')]
+    public string $folder = '';
 
     public string $newFolder = '';
 
@@ -46,12 +50,6 @@ trait BrowsesSources
     public function folders(): array
     {
         return app(SourceFoldersQuery::class)->handle($this->sourceKind());
-    }
-
-    #[Computed]
-    public function folder(): string
-    {
-        return $this->filter('folder');
     }
 
     /** Nothing typed or picked: the page shows one folder as it is, not results. */
@@ -69,14 +67,15 @@ trait BrowsesSources
 
     public function openFolder(string $folder): void
     {
-        $this->filters = [...self::DEFAULT_FILTERS, 'folder' => $folder];
-        unset($this->folder, $this->browsing, $this->filtersInUse);
+        $this->folder = $folder;
+        $this->filters = self::DEFAULT_FILTERS;
+        unset($this->browsing, $this->filtersInUse);
         $this->forgetListed();
     }
 
     public function clearFilters(): void
     {
-        $this->filters = [...self::DEFAULT_FILTERS, 'folder' => $this->folder];
+        $this->filters = self::DEFAULT_FILTERS;
         unset($this->browsing, $this->filtersInUse);
         $this->forgetListed();
     }
@@ -84,10 +83,13 @@ trait BrowsesSources
     public function createFolder(CreateSourceFolder $create): void
     {
         $this->newFolder = trim($this->newFolder);
-        $this->validate(['newFolder' => [
-            'required', 'string', 'max:80',
-            Rule::unique('source_folders', 'name')->where('kind', $this->sourceKind()->value),
-        ]], attributes: ['newFolder' => 'nome da pasta']);
+        $this->validate(['newFolder' => ['required', 'string', 'max:80']], attributes: ['newFolder' => 'nome da pasta']);
+
+        if (in_array(Str::lower($this->newFolder), array_map(Str::lower(...), array_column($this->folders, 'name')), true)) {
+            $this->addError('newFolder', 'Já existe uma pasta com esse nome.');
+
+            return;
+        }
 
         $create->handle($this->sourceKind(), $this->newFolder);
 
@@ -103,6 +105,10 @@ trait BrowsesSources
         $source = $this->sourceKind()->modelClass()::query()->findOrFail($id);
 
         if ($folder !== '' && ! in_array($folder, array_column($this->folders, 'name'), true)) {
+            // Deleted by another admin since this page loaded.
+            unset($this->folders);
+            Flux::toast('Essa pasta não existe mais.', variant: 'warning');
+
             return;
         }
 

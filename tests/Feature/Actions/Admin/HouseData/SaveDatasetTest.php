@@ -86,3 +86,15 @@ it('creates the folder row when the folder is new', function (): void {
 
     expect(SourceFolder::query()->sole()->name)->toBe('Vendas');
 });
+
+it('files the dataset under the existing spelling of its folder, and at the root when the folder is blank', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+    SourceFolder::factory()->create(['name' => 'Vendas']);
+
+    $filed = app(SaveDataset::class)->handle(null, datasetData($connection, ['folder' => ' vendas ']));
+    $root = app(SaveDataset::class)->handle(null, datasetData($connection, ['name' => 'outro', 'folder' => '  ']));
+
+    expect($filed->refresh()->folder)->toBe('Vendas')
+        ->and($root->refresh()->folder)->toBeNull()
+        ->and(SourceFolder::query()->count())->toBe(1);
+});

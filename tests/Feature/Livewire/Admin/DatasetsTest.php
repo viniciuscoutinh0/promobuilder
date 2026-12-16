@@ -94,8 +94,8 @@ it('shows the folders at the root and only the datasets outside them', function 
         ->assertSee(['Na raiz', 'CRM', '2 datasets'])
         ->assertDontSee('Pedidos do CRM')
         ->call('openFolder', 'CRM')
-        ->assertSet('filters.folder', 'CRM')
-        ->assertSee('Pedidos do CRM')
+        ->assertSet('folder', 'CRM')
+        ->assertSeeInOrder(['Datasets', 'CRM', 'Pedidos do CRM'])
         ->assertDontSee('Na raiz');
 });
 
@@ -154,7 +154,7 @@ it('refuses a folder name that is blank or already taken', function (string $nam
         ->set('newFolder', $name)
         ->call('createFolder')
         ->assertHasErrors(['newFolder']);
-})->with(['blank' => [' '], 'taken' => ['Vendas']]);
+})->with(['blank' => [' '], 'taken' => ['Vendas'], 'taken in other case' => ['vendas']]);
 
 it('moves a dropped dataset into a folder and back to the root', function (): void {
     $dataset = Dataset::factory()->create(['label' => 'Pedidos']);
@@ -171,11 +171,12 @@ it('moves a dropped dataset into a folder and back to the root', function (): vo
     expect($dataset->refresh()->folder)->toBeNull();
 });
 
-it('only moves into a folder that exists', function (): void {
+it('only moves into a folder that exists, and says so', function (): void {
     $dataset = Dataset::factory()->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
-        ->call('moveToFolder', $dataset->id, 'Inventada');
+        ->call('moveToFolder', $dataset->id, 'Inventada')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['slots']['text'] === 'Essa pasta não existe mais.');
 
     expect($dataset->refresh()->folder)->toBeNull();
 });
@@ -186,8 +187,18 @@ it('deletes the open folder and goes back to the root with its datasets', functi
     Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
         ->call('openFolder', 'CRM')
         ->call('deleteFolder')
-        ->assertSet('filters.folder', '')
+        ->assertSet('folder', '')
         ->assertSee('Pedidos do CRM');
 
     expect(SourceFolder::query()->count())->toBe(0);
+});
+
+it('keeps the search out of the folder, so typing never resets the open folder', function (): void {
+    Dataset::factory()->inFolder('CRM')->create(['label' => 'Pedidos do CRM']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('openFolder', 'CRM')
+        ->set('filters.search', 'pedidos')
+        ->assertSet('folder', 'CRM')
+        ->assertSee('Resultados para “pedidos” em CRM');
 });
