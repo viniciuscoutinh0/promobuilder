@@ -318,6 +318,12 @@ Objetivo: o mesmo fluxo dos apps (chat, roteiro, preview, versões, publicação
 - Mais → Rotinas lista as rotinas da última versão com o horário. O dono liga e desliga as que a versão publicada tem. Elas rodam no app publicado com o acesso do dono. O dono e os editores rodam qualquer uma no preview, com o próprio acesso, e os e-mails vão só para quem rodou. As últimas 20 execuções aparecem com o resultado e o motivo da falha.
 - Horário: todo dia, toda semana ou todo mês, em Brasília. As execuções rodam na fila `routines` do worker das exportações e ficam 90 dias. Uma falha agendada avisa o dono por e-mail, no máximo uma vez por dia por rotina.
 
+### Instalar no Chrome (ADR 0023)
+
+- Todo app publicado pode ser instalado pelo ícone de instalar na barra de endereço do Chrome: abre em janela própria, com o nome do projeto e o ícone Promofarma. A aba de publicar avisa disso.
+- Só o app publicado, nunca a prévia nem as apresentações. Não há cache nem uso sem rede: o app instalado é o mesmo site, com o mesmo login.
+- A plataforma serve o manifest, um service worker vazio e os ícones em `/__pb/`, sem login. O builder põe as tags no `index.html` do build publicado.
+
 ### Autenticação e autorização
 
 - **Identidade:** Entra ID (OIDC) só para login. O Entra não decide permissões: grupos e claims do Entra não são usados.

@@ -13,6 +13,7 @@ import { cssRefusal } from "./css-directives.mjs";
 import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
 import { readEmailFiles, readRoutineFiles } from "./app-files.mjs";
+import { withInstallTags } from "./install-tags.mjs";
 import { applyField as applyDeckField, inspectField as inspectDeckField } from "./visual/deck-fields.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
@@ -117,11 +118,12 @@ async function injectPreviewScripts(outDir, version) {
   await writeFile(file, html.replace(/<head([^>]*)>/i, (match) => match + scripts));
 }
 
-// Injected into published builds only: counts the routes people open, for Mais → Análises.
-async function injectLiveScripts(outDir) {
+// Injected into published builds only: counts the routes people open, for Mais → Análises, and
+// makes an app installable in Chrome.
+async function injectLiveScripts(outDir, kind) {
   const file = path.join(outDir, "index.html");
   const html = await readFile(file, "utf8");
-  await writeFile(file, html.replace(/<\/head>/i, (match) => `<script>${TRACKER}</script>` + match));
+  await writeFile(file, withInstallTags(html.replace(/<\/head>/i, (match) => `<script>${TRACKER}</script>` + match), kind));
 }
 
 // Both builds of a version share one BUILD_TIMEOUT_MS budget, so the platform's timeout still holds.
@@ -293,7 +295,7 @@ async function build({ project, sha, kind, version, checks }) {
       const log = `${preview.output}\nPublished build failed:\n${live.output}`;
       return buildFailure(runFailure(live, "code"), log.slice(-MAX_LOG_CHARS), files);
     }
-    await injectLiveScripts(liveDir);
+    await injectLiveScripts(liveDir, kind);
 
     return { ok: true, failure: null, log: preview.output.slice(-MAX_LOG_CHARS), ...files };
   } finally {

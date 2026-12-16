@@ -168,3 +168,18 @@ it('asks before publishing migrations that remove production data', function ():
 
     expect($project->refresh()->published_version_id)->toBe($dropping->id);
 });
+
+it('tells that a published app can be installed from Chrome, but not a presentation', function (Closure $make, bool $installable): void {
+    $project = $make();
+    $version = Version::factory()->for($project)->create();
+    app(PublishVersion::class)->handle($version, $project->owner);
+
+    $page = Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project->refresh()]);
+
+    $installable
+        ? $page->assertSee('Dá para instalar como app no Chrome')
+        : $page->assertDontSee('Dá para instalar como app no Chrome');
+})->with([
+    'app' => [fn () => Project::factory()->create(), true],
+    'presentation' => [fn () => Project::factory()->deck()->create(), false],
+]);

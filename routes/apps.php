@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\HostKind;
 use App\Http\Controllers\Apps\AnalyticsController;
+use App\Http\Controllers\Apps\AppInstallController;
 use App\Http\Controllers\Apps\DeckExportController;
 use App\Http\Controllers\Auth\HostAuthController;
 use App\Http\Controllers\Publishing\PublishedAppController;
@@ -18,6 +19,11 @@ Route::domain('{'.HostKind::App->routeParameter().'}.'.config('promobuilder.apps
         Route::get('/__pb/auth', HostAuthController::class)->defaults('host', HostKind::App->value)->name('apps.auth');
         Route::get('/__pb/check', [PublishedAppController::class, 'check'])->name('apps.check');
         Route::get('/__pb/login', [PublishedAppController::class, 'login'])->name('apps.login');
+
+        // "Instalar" in Chrome (ADR 0023): nginx sends /__pb/ here with no session check.
+        Route::get('/__pb/manifest.webmanifest', [AppInstallController::class, 'manifest'])->name('apps.manifest');
+        Route::get('/__pb/sw.js', [AppInstallController::class, 'serviceWorker'])->name('apps.service-worker');
+        Route::get('/__pb/icon-{size}.png', [AppInstallController::class, 'icon'])->whereIn('size', ['192', '512'])->name('apps.icon');
 
         Route::prefix('_api')
             ->middleware(['throttle:app-api', RefuseExportToken::class, AuthenticateAppRequest::class.':'.HostKind::App->value])

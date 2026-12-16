@@ -17,6 +17,9 @@
                         <flux:callout.text>
                             <flux:link :href="$this->appUrl" target="_blank" rel="noopener" class="wrap-anywhere">{{ $this->appUrl }}</flux:link>
                         </flux:callout.text>
+                        @if ($project->kind === \App\Enums\ProjectKind::App)
+                            <flux:callout.text>Dá para instalar como app no Chrome: use o ícone de instalar na barra de endereço.</flux:callout.text>
+                        @endif
                     </flux:callout>
                 @else
                     <flux:callout icon="cloud" color="zinc" heading="O app não está publicado." />
