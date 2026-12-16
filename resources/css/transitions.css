@@ -186,16 +186,22 @@
 }
 
 /* Empty state (x-empty-state): on mount the rows settle into their stack, the front one first and
-   the ones behind sliding out from under it. Plays once: Livewire morphs keep the element. */
+   the ones behind sliding out from under it; then the stack breathes in a slow loop, the front row
+   lifting while the others close in. Livewire morphs keep the element, so the entrance plays once. */
 .t-empty-row {
-    animation: t-empty-row var(--duration-fast) var(--ease-out) both;
-    animation-delay: calc(var(--t-empty-i, 0) * var(--duration-stagger));
+    --t-empty-in: calc(var(--t-empty-i, 0) * var(--duration-stagger));
+    animation:
+        t-empty-row var(--duration-fast) var(--ease-out) var(--t-empty-in) both,
+        t-empty-float 3s var(--ease-in-out) calc(var(--t-empty-in) + var(--duration-fast)) infinite alternate;
 }
 @keyframes t-empty-row {
     from {
         opacity: 0;
         transform: translateY(var(--t-empty-from, 0)) scale(0.96);
     }
+}
+@keyframes t-empty-float {
+    to { transform: translateY(var(--t-empty-float, 0)); }
 }
 
 /* Border beam (libraries-dev, rebuilt in CSS): a light runs around the border
@@ -239,7 +245,7 @@
     /* Reduced motion keeps the fade, drops the rise and the blur. */
     .t-enter { animation: t-fade var(--duration-fast) var(--ease-out) both !important; }
     .t-beam::before { display: none !important; }
-    /* The rows fade in where they rest. */
+    /* The rows fade in where they rest, and stay still. */
     .t-empty-row { animation-name: t-fade !important; }
     /* Alpine's x-collapse animates height through inline styles; reduced motion opens and closes at once. */
     [x-collapse] { transition: none !important; }
