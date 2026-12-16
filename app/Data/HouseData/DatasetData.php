@@ -20,5 +20,6 @@ final readonly class DatasetData
         public array $columns,
         public bool $isActive,
         public SourceAccess $access,
+        public ?string $folder = null,
     ) {}
 }

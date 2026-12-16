@@ -43,6 +43,7 @@ final readonly class SaveDataset
                 array_values(array_unique($data->columns)),
             ),
             'is_active' => $data->isActive,
+            'folder' => $data->folder,
             ...$data->access->flags(),
         ]);
 

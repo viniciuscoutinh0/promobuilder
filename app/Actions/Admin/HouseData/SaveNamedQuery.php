@@ -44,6 +44,7 @@ final readonly class SaveNamedQuery
             'parameters' => $parameters,
             'columns' => null,
             'is_active' => $data->isActive,
+            'folder' => $data->folder,
             ...$data->access->flags(),
         ]);
 

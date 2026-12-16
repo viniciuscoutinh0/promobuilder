@@ -1,0 +1,75 @@
+{{--
+    The body of the datasets and queries pages (BrowsesSources): the filters, then one card with the
+    open folder's subfolders as tiles and its sources as cards (the slot, each an <x-admin.source-card>).
+    `count` is what the page counts (BrowsesSources::shownCount). `active` / `inactive`
+    name the status filter's options, so each page keeps its own gender. `empty` shows when nothing exists yet.
+--}}
+@props([
+    'route', 'title', 'heading', 'count', 'one', 'many', 'icon',
+    'connections', 'folders', 'folder', 'browsing', 'filtersInUse', 'active', 'inactive',
+])
+
+<div class="flex flex-wrap gap-2">
+    <flux:select variant="listbox" size="sm" searchable wire:model.live="filters.connection" placeholder="Todas as conexões" aria-label="Conexão" class="sm:max-w-56">
+        <flux:select.option value="">Todas as conexões</flux:select.option>
+        @foreach ($connections as $connection)
+            <flux:select.option :value="$connection->id">{{ $connection->name }}</flux:select.option>
+        @endforeach
+    </flux:select>
+    <flux:select variant="listbox" size="sm" wire:model.live="filters.status" placeholder="Qualquer status" aria-label="Status" class="sm:max-w-44">
+        <flux:select.option value="">Qualquer status</flux:select.option>
+        <flux:select.option :value="\App\Enums\SourceStatus::Active->value">{{ $active }}</flux:select.option>
+        <flux:select.option :value="\App\Enums\SourceStatus::Inactive->value">{{ $inactive }}</flux:select.option>
+    </flux:select>
+    <flux:select variant="listbox" size="sm" wire:model.live="filters.access" placeholder="Qualquer acesso" aria-label="Acesso" class="sm:max-w-44">
+        <flux:select.option value="">Qualquer acesso</flux:select.option>
+        @foreach (\App\Enums\SourceAccess::cases() as $access)
+            <flux:select.option :value="$access->value">{{ $access->label() }}</flux:select.option>
+        @endforeach
+    </flux:select>
+</div>
+
+<flux:card body="inset" variant="soft">
+    <flux:card.header>
+        <flux:card.heading>
+            @if ($folder !== '')
+                <flux:breadcrumbs>
+                    <flux:breadcrumbs.item :href="$route" wire:navigate>{{ $title }}</flux:breadcrumbs.item>
+                    <flux:breadcrumbs.item icon="folder-open">{{ $heading }}</flux:breadcrumbs.item>
+                </flux:breadcrumbs>
+            @else
+                {{ $heading }}
+            @endif
+        </flux:card.heading>
+        <flux:card.subheading><x-count :n="$count" :one="$one" :many="$many" /></flux:card.subheading>
+        @if ($filtersInUse > 0)
+            <flux:card.actions>
+                <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
+            </flux:card.actions>
+        @endif
+    </flux:card.header>
+    <flux:card.body>
+        @if ($browsing && $folder === '' && $folders !== [])
+            <x-tile.grid class="@4xl:grid-cols-3">
+                @foreach ($folders as ['name' => $name, 'total' => $total])
+                    <button type="button" wire:key="folder-{{ $name }}" wire:click="openFolder(@js($name))"
+                        class="rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                        <x-tile icon="folder" :heading="$name" class="transition-shadow hover:shadow-sm hover:ring-zinc-950/10 dark:hover:ring-white/20">
+                            <x-slot:badges><span class="ms-auto shrink-0 text-xs tabular-nums text-zinc-500">{{ $total }}</span></x-slot:badges>
+                        </x-tile>
+                    </button>
+                @endforeach
+            </x-tile.grid>
+        @endif
+
+        @if ($slot->hasActualContent())
+            <x-tile.grid class="@4xl:grid-cols-3">{{ $slot }}</x-tile.grid>
+        @elseif (! $browsing)
+            <x-empty-state :icon="$icon" heading="Nada encontrado" text="Nenhum resultado com essa busca e esses filtros.">
+                <flux:button size="sm" wire:click="clearFilters">Limpar busca e filtros</flux:button>
+            </x-empty-state>
+        @elseif ($folders === [] || $folder !== '')
+            {{ $empty }}
+        @endif
+    </flux:card.body>
+</flux:card>

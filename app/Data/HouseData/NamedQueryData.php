@@ -20,5 +20,6 @@ final readonly class NamedQueryData
         public array $parameters,
         public bool $isActive,
         public SourceAccess $access,
+        public ?string $folder = null,
     ) {}
 }

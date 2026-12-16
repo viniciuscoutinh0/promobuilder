@@ -21,6 +21,7 @@ function namedQueryData(DbConnection $connection, array $overrides = []): NamedQ
         'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true]],
         'isActive' => true,
         'access' => SourceAccess::Approval,
+        'folder' => null,
         ...$overrides,
     ]);
 }
@@ -105,4 +106,12 @@ it('keeps the query in the projects that had added it when the admin restricts i
     app(SaveNamedQuery::class)->handle($query, namedQueryData($connection, ['access' => SourceAccess::Approval]));
 
     expect(NamedQuery::query()->usableBy($use->project)->pluck('id')->all())->toBe([$query->id]);
+});
+
+it('stores the folder it goes in', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    $source = app(SaveNamedQuery::class)->handle(null, namedQueryData($connection, ['folder' => 'Vendas']));
+
+    expect($source->refresh()->folder)->toBe('Vendas');
 });

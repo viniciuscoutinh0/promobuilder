@@ -21,6 +21,7 @@ function datasetData(DbConnection $connection, array $overrides = []): DatasetDa
         'columns' => ['id', 'nome', 'preco'],
         'isActive' => true,
         'access' => SourceAccess::Approval,
+        'folder' => null,
         ...$overrides,
     ]);
 }
@@ -67,4 +68,12 @@ it('keeps the source in the projects that had added it when the admin restricts 
     app(SaveDataset::class)->handle($dataset, datasetData($connection, ['access' => SourceAccess::Approval]));
 
     expect(Dataset::query()->usableBy($use->project)->pluck('id')->all())->toBe([$dataset->id]);
+});
+
+it('stores the folder it goes in', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    $source = app(SaveDataset::class)->handle(null, datasetData($connection, ['folder' => 'Vendas']));
+
+    expect($source->refresh()->folder)->toBe('Vendas');
 });

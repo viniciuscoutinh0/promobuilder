@@ -53,3 +53,27 @@ it('shows why the SQL was refused', function (): void {
 it('is only reachable by admins', function (): void {
     $this->actingAs(User::factory()->create())->get(route('admin.queries'))->assertForbidden();
 });
+
+it('moves a query out of its folder when the folder is cleared', function (): void {
+    $query = NamedQuery::factory()->create(['folder' => 'Vendas']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(NamedQueries::class)
+        ->call('edit', $query->id)
+        ->assertSet('form.folder', 'Vendas')
+        ->set('form.folder', '  ')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($query->refresh()->folder)->toBeNull();
+});
+
+it('lists the queries as cards in folders', function (): void {
+    NamedQuery::factory()->create(['label' => 'Faturamento por loja', 'folder' => 'Vendas']);
+    NamedQuery::factory()->create(['label' => 'Clientes novos', 'is_active' => false]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(NamedQueries::class)
+        ->assertSee(['Vendas', 'Clientes novos', 'Inativa'])
+        ->assertDontSee('Faturamento por loja')
+        ->set('filters.search', 'loja')
+        ->assertSee('Faturamento por loja');
+});

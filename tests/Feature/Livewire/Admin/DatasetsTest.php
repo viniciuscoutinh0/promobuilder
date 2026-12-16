@@ -83,3 +83,54 @@ it('marks the sources that need no approval in the list', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
         ->assertSee(['Livre', 'Global']);
 });
+
+it('shows the folders at the root and only the datasets outside them', function (): void {
+    Dataset::factory()->create(['label' => 'Na raiz']);
+    Dataset::factory()->create(['label' => 'Pedidos do CRM', 'folder' => 'CRM']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->assertSee(['Na raiz', 'CRM', '2 datasets'])
+        ->assertDontSee('Pedidos do CRM')
+        ->call('openFolder', 'CRM')
+        ->assertSet('filters.folder', 'CRM')
+        ->assertSee('Pedidos do CRM')
+        ->assertDontSee('Na raiz');
+});
+
+it('searches across every folder from the root', function (): void {
+    Dataset::factory()->create(['label' => 'Pedidos do CRM', 'folder' => 'CRM']);
+    Dataset::factory()->create(['label' => 'Estoque']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->set('filters.search', 'pedidos')
+        ->assertSee(['Resultados para “pedidos”', 'Pedidos do CRM'])
+        ->assertDontSee('Estoque');
+});
+
+it('filters by status and clears the filters', function (): void {
+    Dataset::factory()->create(['label' => 'Ligado']);
+    Dataset::factory()->create(['label' => 'Desligado', 'is_active' => false]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->set('filters.status', 'inactive')
+        ->assertSee(['Desligado', 'Limpar filtros'])
+        ->assertDontSee('Ligado')
+        ->call('clearFilters')
+        ->assertSee(['Ligado', 'Desligado']);
+});
+
+it('creates a dataset in the open folder', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('openFolder', 'Vendas')
+        ->call('create')
+        ->assertSet('form.folder', 'Vendas')
+        ->set('form.db_connection_id', $connection->id)
+        ->set('form.source', 'produtos')
+        ->set('form.name', 'produtos')
+        ->set('form.label', 'Produtos')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('Produtos');
+});

@@ -8,6 +8,7 @@ use App\Actions\Admin\HouseData\SaveNamedQuery;
 use App\Enums\ColumnType;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\BrowsesSources;
 use App\Livewire\Forms\NamedQueryForm;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
@@ -23,6 +24,7 @@ use Livewire\Component;
 final class NamedQueries extends Component
 {
     use AuthorizesAdmin;
+    use BrowsesSources;
 
     public NamedQueryForm $form;
 
@@ -32,7 +34,7 @@ final class NamedQueries extends Component
     #[Computed]
     public function queries(): Collection
     {
-        return NamedQuery::query()->with('connection:id,name')->orderBy('name')->get();
+        return $this->listedSources();
     }
 
     /**
@@ -47,6 +49,7 @@ final class NamedQueries extends Component
     public function create(): void
     {
         $this->form->reset();
+        $this->form->folder = $this->folder;
         $this->resetValidation();
         Flux::modal('query-form')->show();
     }
@@ -83,13 +86,23 @@ final class NamedQueries extends Component
 
         $this->form->reset();
         unset($this->queries);
+        unset($this->folders);
         Flux::modal('query-form')->close();
         Flux::toast('Query salva.');
     }
 
     public function render(): View
     {
-        return view('livewire.admin.named-queries', ['types' => ColumnType::cases()]);
+        return view('livewire.admin.named-queries', [
+            'types' => ColumnType::cases(),
+            'listHeading' => $this->listHeading('Todas as queries'),
+            'count' => $this->shownCount($this->queries->count()),
+        ]);
+    }
+
+    protected function sourceModel(): string
+    {
+        return NamedQuery::class;
     }
 
     private function problem(InvalidNamedQuery $exception): string

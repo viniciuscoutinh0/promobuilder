@@ -1,58 +1,33 @@
 <x-admin.page title="Datasets">
     <x-slot:subtitle>Tabelas e views liberadas para os apps, só com as colunas escolhidas. No app: <code>api.dataset("nome")</code>.</x-slot:subtitle>
     <x-slot:actions>
+        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar datasets" clearable aria-label="Buscar datasets" class="sm:w-64" />
         <flux:button variant="primary" icon="plus" wire:click="create">Novo dataset</flux:button>
     </x-slot:actions>
 
-    <flux:card body="inset" variant="soft">
-        <flux:card.header>
-            <flux:card.heading>Datasets liberados</flux:card.heading>
-            <flux:card.subheading><x-count :n="$this->datasets->count()" one="dataset" many="datasets" /></flux:card.subheading>
-        </flux:card.header>
-        <flux:card.body>
-            <flux:table bleed>
-                <flux:table.columns>
-                    <flux:table.column>Nome</flux:table.column>
-                    <flux:table.column>Origem</flux:table.column>
-                    <flux:table.column>Colunas</flux:table.column>
-                    <flux:table.column />
-                </flux:table.columns>
+    <x-admin.source-browser :route="route('admin.datasets')" title="Datasets" :heading="$listHeading"
+        :count="$count" one="dataset" many="datasets" icon="table-cells"
+        :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
+        :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativos" inactive="Inativos">
+        @foreach ($this->datasets as $dataset)
+            <x-admin.source-card :source="$dataset" icon="table-cells" :folder="$this->folder === ''" wire:key="dataset-{{ $dataset->id }}"
+                :meta="$dataset->connection->name.' · '.$dataset->source.' · '.count($dataset->columns).' '.(count($dataset->columns) === 1 ? 'coluna' : 'colunas')">
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $dataset->label }}" />
+                    <flux:menu>
+                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:menu.item>
+                    </flux:menu>
+                </flux:dropdown>
+            </x-admin.source-card>
+        @endforeach
 
-                <flux:table.rows>
-                    @forelse ($this->datasets as $dataset)
-                        <flux:table.row :key="$dataset->id">
-                            <flux:table.cell>
-                                <div class="flex items-center gap-1.5 font-medium">
-                                    {{ $dataset->label }}
-                                    @if ($dataset->access() !== \App\Enums\SourceAccess::Approval)
-                                        <flux:badge size="sm" :color="$dataset->access()->color()">{{ $dataset->access()->label() }}</flux:badge>
-                                    @endif
-                                </div>
-                                <div class="font-mono text-xs text-zinc-500">{{ $dataset->name }}</div>
-                            </flux:table.cell>
-                            <flux:table.cell>{{ $dataset->connection->name }} · {{ $dataset->source }}</flux:table.cell>
-                            <flux:table.cell class="max-w-xs truncate">
-                                {{ implode(', ', array_column($dataset->columns, 'name')) }}
-                                @unless ($dataset->is_active)
-                                    <flux:badge size="sm" color="zinc" class="ms-1">Inativo</flux:badge>
-                                @endunless
-                            </flux:table.cell>
-                            <flux:table.cell align="end">
-                                <flux:dropdown position="bottom" align="end">
-                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $dataset->label }}" />
-                                    <flux:menu>
-                                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:menu.item>
-                                    </flux:menu>
-                                </flux:dropdown>
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @empty
-                        <x-table-empty colspan="4" icon="table-cells">Nenhum dataset ainda.</x-table-empty>
-                    @endforelse
-                </flux:table.rows>
-            </flux:table>
-        </flux:card.body>
-    </flux:card>
+        <x-slot:empty>
+            <x-empty-state icon="table-cells" :heading="$this->folder === '' ? 'Nenhum dataset ainda' : 'Pasta vazia'"
+                text="Libere uma tabela ou view com as colunas que os apps podem ler.">
+                <flux:button size="sm" icon="plus" wire:click="create">Novo dataset</flux:button>
+            </x-empty-state>
+        </x-slot:empty>
+    </x-admin.source-browser>
 
     <flux:modal name="dataset-form" class="w-full max-w-xl">
         <form wire:submit="save" class="space-y-5">
@@ -89,6 +64,12 @@
             </div>
             <flux:textarea wire:model="form.description" label="Descrição" rows="2"
                 description="Mostrada a quem pede acesso e enviada à IA junto com as colunas." />
+            <flux:autocomplete wire:model="form.folder" label="Pasta" placeholder="Sem pasta" icon="folder"
+                description="Escolha uma pasta ou digite o nome de uma nova. Vazio deixa na raiz.">
+                @foreach ($this->folders as $folder)
+                    <flux:autocomplete.item>{{ $folder['name'] }}</flux:autocomplete.item>
+                @endforeach
+            </flux:autocomplete>
             <x-admin.source-access />
             <flux:switch wire:model="form.is_active" label="Ativo" />
 
