@@ -1,58 +1,34 @@
 <x-admin.page title="Queries">
     <x-slot:subtitle>SQL de leitura escrito pelo admin, com parâmetros. No app: <code>api.query("nome", { ... })</code>.</x-slot:subtitle>
     <x-slot:actions>
+        <flux:modal.trigger name="folder-form">
+            <flux:button icon="folder-plus">Nova pasta</flux:button>
+        </flux:modal.trigger>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova query</flux:button>
     </x-slot:actions>
 
-    <flux:card body="inset" variant="soft">
-        <flux:card.header>
-            <flux:card.heading>Queries cadastradas</flux:card.heading>
-            <flux:card.subheading><x-count :n="$this->queries->count()" one="query" many="queries" /></flux:card.subheading>
-        </flux:card.header>
-        <flux:card.body>
-            <flux:table bleed>
-                <flux:table.columns>
-                    <flux:table.column>Nome</flux:table.column>
-                    <flux:table.column>Conexão</flux:table.column>
-                    <flux:table.column>Parâmetros</flux:table.column>
-                    <flux:table.column />
-                </flux:table.columns>
+    <x-admin.source-browser :route="route('admin.queries')" title="Queries" :heading="$listHeading"
+        :count="$count" one="query" many="queries" icon="command-line"
+        :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
+        folder-hint="Na raiz, arraste queries até esta pasta, ou crie uma aqui." :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativas" inactive="Inativas">
+        @foreach ($this->queries as $query)
+            <x-admin.source-card :source="$query" :folders="$this->folders" icon="command-line" inactive="Inativa" :folder="$this->folder === ''" wire:key="query-{{ $query->id }}"
+                :meta="$query->connection->name.' · '.(implode(', ', array_column($query->parameters, 'name')) ?: 'sem parâmetros')">
+                <flux:menu.item icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:menu.item>
+            </x-admin.source-card>
+        @endforeach
 
-                <flux:table.rows>
-                    @forelse ($this->queries as $query)
-                        <flux:table.row :key="$query->id">
-                            <flux:table.cell>
-                                <div class="flex items-center gap-1.5 font-medium">
-                                    {{ $query->label }}
-                                    @if ($query->access() !== \App\Enums\SourceAccess::Approval)
-                                        <flux:badge size="sm" :color="$query->access()->color()">{{ $query->access()->label() }}</flux:badge>
-                                    @endif
-                                </div>
-                                <div class="font-mono text-xs text-zinc-500">{{ $query->name }}</div>
-                            </flux:table.cell>
-                            <flux:table.cell>{{ $query->connection->name }}</flux:table.cell>
-                            <flux:table.cell class="font-mono text-xs">
-                                {{ implode(', ', array_map(fn (array $p): string => $p['name'].': '.$p['type'], $query->parameters)) ?: '—' }}
-                                @unless ($query->is_active)
-                                    <flux:badge size="sm" color="zinc" class="ms-1">Inativa</flux:badge>
-                                @endunless
-                            </flux:table.cell>
-                            <flux:table.cell align="end">
-                                <flux:dropdown position="bottom" align="end">
-                                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $query->label }}" />
-                                    <flux:menu>
-                                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:menu.item>
-                                    </flux:menu>
-                                </flux:dropdown>
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @empty
-                        <x-table-empty colspan="4" icon="command-line">Nenhuma query ainda.</x-table-empty>
-                    @endforelse
-                </flux:table.rows>
-            </flux:table>
-        </flux:card.body>
-    </flux:card>
+        <x-slot:empty>
+            <x-empty-state icon="command-line" heading="Nenhuma query ainda"
+                text="Escreva um SQL de leitura, com parâmetros, para os apps chamarem pelo nome.">
+                <flux:button size="sm" icon="plus" wire:click="create">Nova query</flux:button>
+            </x-empty-state>
+        </x-slot:empty>
+
+        <x-slot:create>
+            <flux:button size="sm" icon="plus" wire:click="create">Nova query nesta pasta</flux:button>
+        </x-slot:create>
+    </x-admin.source-browser>
 
     <flux:modal name="query-form" flyout class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-5">
@@ -69,6 +45,12 @@
                 <flux:input wire:model="form.label" label="Título" placeholder="Vendas por loja" />
             </div>
             <flux:textarea wire:model="form.description" label="Descrição" rows="2" />
+            <flux:autocomplete wire:model="form.folder" label="Pasta" placeholder="Sem pasta" icon="folder"
+                description="Escolha uma pasta ou digite o nome de uma nova. Vazio deixa na raiz.">
+                @foreach ($this->folders as $folder)
+                    <flux:autocomplete.item>{{ $folder['name'] }}</flux:autocomplete.item>
+                @endforeach
+            </flux:autocomplete>
 
             <flux:field>
                 <flux:label>SQL</flux:label>

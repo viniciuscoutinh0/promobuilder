@@ -20,5 +20,7 @@ final readonly class NamedQueryData
         public array $parameters,
         public bool $isActive,
         public SourceAccess $access,
+        /** As typed: blank is the root; the Action trims it and matches an existing folder. */
+        public ?string $folder = null,
     ) {}
 }

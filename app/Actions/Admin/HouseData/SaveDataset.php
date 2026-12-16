@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Admin\HouseData;
 
 use App\Data\HouseData\DatasetData;
+use App\Enums\GrantableKind;
 use App\Exceptions\HouseData\InvalidDataset;
 use App\Models\Dataset;
 use App\Models\DbConnection;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class SaveDataset
 {
-    public function __construct(private HouseDatabase $database, private ApproveProjectUses $approveProjectUses) {}
+    public function __construct(private HouseDatabase $database, private ApproveProjectUses $approveProjectUses, private CreateSourceFolder $createFolder) {}
 
     public function handle(?Dataset $dataset, DatasetData $data): Dataset
     {
@@ -46,7 +47,10 @@ final readonly class SaveDataset
             ...$data->access->flags(),
         ]);
 
-        DB::transaction(function () use ($dataset): void {
+        DB::transaction(function () use ($dataset, $data): void {
+            $folder = trim((string) $data->folder);
+            $dataset->folder = $folder === '' ? null : $this->createFolder->handle(GrantableKind::Dataset, $folder)->name;
+
             $dataset->save();
             $this->approveProjectUses->handle($dataset);
         });

@@ -32,6 +32,8 @@ final class NamedQueryForm extends Form
     /** @var list<array{name: string, type: string, required: bool}> */
     public array $parameters = [];
 
+    public string $folder = '';
+
     public bool $is_active = true;
 
     /** "Requer permissão": a restricted source is also global (ADR 0020). */
@@ -48,6 +50,7 @@ final class NamedQueryForm extends Form
         $this->description = (string) $query->description;
         $this->sql = $query->sql;
         $this->parameters = $query->parameters;
+        $this->folder = (string) $query->folder;
         $this->is_active = $query->is_active;
         $this->is_restricted = $query->is_restricted;
         $this->is_global = $query->is_global;
@@ -70,6 +73,7 @@ final class NamedQueryForm extends Form
             ], $data['parameters'] ?? [])),
             isActive: (bool) $data['is_active'],
             access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
+            folder: $data['folder'],
         );
     }
 
@@ -89,6 +93,7 @@ final class NamedQueryForm extends Form
             'parameters.*.name' => ['required', 'string', 'regex:/^'.ReadOnlySql::PARAMETER.'\z/', 'distinct'],
             'parameters.*.type' => ['required', Rule::enum(ColumnType::class)],
             'parameters.*.required' => ['boolean'],
+            'folder' => ['nullable', 'string', 'max:80'],
             'is_active' => ['boolean'],
             'is_restricted' => ['boolean'],
             'is_global' => ['boolean'],

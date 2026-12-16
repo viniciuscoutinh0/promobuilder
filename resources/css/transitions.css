@@ -185,6 +185,28 @@
     from { opacity: 0; }
 }
 
+/* The copy of a source card that follows the pointer while it is dragged (resources/js/source-drag.js):
+   lifted off the page by a shadow, a slight tilt and scale. Reduced motion keeps it flat. */
+.t-drag-ghost {
+    box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.25), 0 4px 10px -4px rgb(0 0 0 / 0.15);
+    rotate: 1.5deg;
+    scale: 1.02;
+    animation: t-drag-lift var(--duration-quick) var(--ease-out) both;
+}
+@keyframes t-drag-lift {
+    from {
+        rotate: 0deg;
+        scale: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .t-drag-ghost {
+        rotate: none;
+        scale: none;
+        animation: none;
+    }
+}
+
 /* Empty state (x-empty-state): on mount the rows settle into their stack, the front one first and
    the ones behind sliding out from under it; then the stack breathes in a slow loop, the front row
    lifting while the others close in. Livewire morphs keep the element, so the entrance plays once. */

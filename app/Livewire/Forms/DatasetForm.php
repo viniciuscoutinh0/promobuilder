@@ -30,6 +30,8 @@ final class DatasetForm extends Form
 
     public string $description = '';
 
+    public string $folder = '';
+
     public bool $is_active = true;
 
     /** "Requer permissão": a restricted source is also global (ADR 0020). */
@@ -46,6 +48,7 @@ final class DatasetForm extends Form
         $this->name = $dataset->name;
         $this->label = $dataset->label;
         $this->description = (string) $dataset->description;
+        $this->folder = (string) $dataset->folder;
         $this->is_active = $dataset->is_active;
         $this->is_restricted = $dataset->is_restricted;
         $this->is_global = $dataset->is_global;
@@ -64,6 +67,7 @@ final class DatasetForm extends Form
             columns: array_values(array_map(strval(...), $data['columns'])),
             isActive: (bool) $data['is_active'],
             access: SourceAccess::fromFlags((bool) $data['is_restricted'], (bool) $data['is_global']),
+            folder: $data['folder'],
         );
     }
 
@@ -81,6 +85,7 @@ final class DatasetForm extends Form
             'name' => ['required', 'string', 'regex:/^'.GrantableKind::NAME.'\z/', Rule::unique('datasets', 'name')->ignore($this->datasetId)],
             'label' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'folder' => ['nullable', 'string', 'max:80'],
             'is_active' => ['boolean'],
             'is_restricted' => ['boolean'],
             'is_global' => ['boolean'],

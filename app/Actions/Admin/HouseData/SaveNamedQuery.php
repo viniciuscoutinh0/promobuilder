@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Admin\HouseData;
 
 use App\Data\HouseData\NamedQueryData;
+use App\Enums\GrantableKind;
 use App\Exceptions\HouseData\HouseDataException;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Models\NamedQuery;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class SaveNamedQuery
 {
-    public function __construct(private ReadOnlySql $sql, private DescribeNamedQuery $describe, private ApproveProjectUses $approveProjectUses) {}
+    public function __construct(private ReadOnlySql $sql, private DescribeNamedQuery $describe, private ApproveProjectUses $approveProjectUses, private CreateSourceFolder $createFolder) {}
 
     public function handle(?NamedQuery $query, NamedQueryData $data): NamedQuery
     {
@@ -47,7 +48,10 @@ final readonly class SaveNamedQuery
             ...$data->access->flags(),
         ]);
 
-        DB::transaction(function () use ($query): void {
+        DB::transaction(function () use ($query, $data): void {
+            $folder = trim((string) $data->folder);
+            $query->folder = $folder === '' ? null : $this->createFolder->handle(GrantableKind::NamedQuery, $folder)->name;
+
             $query->save();
             $this->approveProjectUses->handle($query);
         });

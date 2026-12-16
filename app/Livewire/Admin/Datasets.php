@@ -6,10 +6,12 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\HouseData\SaveDataset;
 use App\Enums\ColumnType;
+use App\Enums\GrantableKind;
 use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
 use App\Exceptions\HouseData\InvalidDataset;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\BrowsesSources;
 use App\Livewire\Forms\DatasetForm;
 use App\Models\Dataset;
 use App\Models\DbConnection;
@@ -25,6 +27,7 @@ use Livewire\Component;
 final class Datasets extends Component
 {
     use AuthorizesAdmin;
+    use BrowsesSources;
 
     public DatasetForm $form;
 
@@ -34,7 +37,7 @@ final class Datasets extends Component
     #[Computed]
     public function datasets(): Collection
     {
-        return Dataset::query()->with('connection:id,name')->orderBy('name')->get();
+        return $this->listedSources();
     }
 
     /**
@@ -89,6 +92,7 @@ final class Datasets extends Component
     public function create(): void
     {
         $this->form->reset();
+        $this->form->folder = $this->folder;
         $this->resetValidation();
         Flux::modal('dataset-form')->show();
     }
@@ -122,13 +126,27 @@ final class Datasets extends Component
 
         $this->form->reset();
         unset($this->datasets);
+        unset($this->folders);
         Flux::modal('dataset-form')->close();
         Flux::toast('Dataset salvo.');
     }
 
     public function render(): View
     {
-        return view('livewire.admin.datasets');
+        return view('livewire.admin.datasets', [
+            'listHeading' => $this->listHeading('Todos os datasets'),
+            'count' => $this->shownCount($this->datasets->count()),
+        ]);
+    }
+
+    protected function sourceKind(): GrantableKind
+    {
+        return GrantableKind::Dataset;
+    }
+
+    protected function forgetListed(): void
+    {
+        unset($this->datasets);
     }
 
     private function selectedConnection(): ?DbConnection
