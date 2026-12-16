@@ -29,7 +29,7 @@
                             </x-slot:badges>
                             @if ($this->canRun)
                                 <flux:button size="sm" variant="ghost" icon="play" tooltip="Executar no preview" aria-label="Executar {{ $name }} no preview"
-                                    wire:click="runNow('{{ $name }}')" wire:loading.attr="disabled" wire:target="runNow('{{ $name }}')" />
+                                    wire:click="runNow('{{ $name }}')" :disabled="$waitingForRun" />
                             @endif
                             @if ($this->canManage)
                                 @if ($on)
@@ -48,8 +48,13 @@
             </flux:card.body>
         </flux:card>
 
+        {{-- Polls only while a preview run this person queued has not ended. --}}
+        <div @if ($waitingForRun) wire:poll.3s="checkRun" @endif>
         <flux:card body="inset" variant="soft">
             <flux:card.header>
+                @if ($waitingForRun)
+                    <flux:card.actions><flux:badge size="sm" color="zinc" icon="arrow-path">Executando no preview…</flux:badge></flux:card.actions>
+                @endif
                 <flux:card.heading>Execuções <span class="font-normal text-zinc-500">· {{ $this->runs->count() }}</span></flux:card.heading>
                 <flux:card.subheading>As últimas, agendadas no app publicado ou feitas no preview.</flux:card.subheading>
             </flux:card.header>
@@ -84,5 +89,6 @@
                 </flux:table>
             </flux:card.body>
         </flux:card>
+        </div>
     </div>
 </div>

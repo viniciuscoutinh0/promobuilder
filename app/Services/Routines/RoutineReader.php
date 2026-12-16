@@ -19,6 +19,7 @@ use App\Queries\HouseData\GrantedSourceQuery;
 use App\Rules\WhereFilter;
 use App\Services\AppData\AppTableStore;
 use App\Services\HouseData\HouseDatabase;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Reads the rows of a routine with the access of the context's person, through the same store and
@@ -27,6 +28,9 @@ use App\Services\HouseData\HouseDatabase;
 final readonly class RoutineReader
 {
     public const int MAX_ROWS = 500;
+
+    /** MAX_ROWS, lowered by tests only. */
+    public static int $maxRows = self::MAX_ROWS;
 
     public function __construct(
         private AppTableStore $store,
@@ -47,13 +51,27 @@ final readonly class RoutineReader
 
         $rows = match ($routine->source()) {
             RoutineSource::Table => $this->table($context, $name, $where),
-            RoutineSource::Query => $this->store->query($context, $context->manifest->query($name) ?? throw RoutineFailed::because("Query \"{$name}\" is not in the served version."),
-                array_intersect_key($params, array_flip($context->manifest->query($name)->params))),
+            RoutineSource::Query => $this->appQuery($context, $name, $params),
             RoutineSource::Dataset => $this->dataset($context, $name, $where),
             RoutineSource::CompanyQuery => $this->companyQuery($context, $name, $params),
         };
 
-        return array_slice(array_values($rows), 0, self::MAX_ROWS);
+        return $this->notCut($name, array_values($rows), count($rows) > self::$maxRows);
+    }
+
+    /**
+     * Cut rows would make a wrong count, a short CSV and half-done writes: fail instead.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function notCut(string $name, array $rows, bool $more): array
+    {
+        if ($more) {
+            throw RoutineFailed::because('The read found more than '.self::$maxRows." rows; narrow read.where or the query of \"{$name}\".");
+        }
+
+        return $rows;
     }
 
     /**
@@ -65,7 +83,20 @@ final readonly class RoutineReader
         $table = $this->store->appTable($context, $name);
         $this->checkWhere(WhereFilter::forAppTable($table->schema->columnNames()), $name, $where);
 
-        return $this->store->list($table, new AppRowFilterData($where, perPage: self::MAX_ROWS))->rows;
+        $page = $this->store->list($table, new AppRowFilterData($where, perPage: self::$maxRows));
+
+        return $this->notCut($name, $page->rows, $page->hasMore);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return list<array<string, mixed>>
+     */
+    private function appQuery(AppContextData $context, string $name, array $params): array
+    {
+        $query = $context->manifest->query($name) ?? throw RoutineFailed::because("Query \"{$name}\" is not in the served version.");
+
+        return $this->store->query($context, $query, array_intersect_key($params, array_flip($query->params)));
     }
 
     /**
@@ -81,7 +112,9 @@ final readonly class RoutineReader
 
         $this->checkWhere(WhereFilter::forDataset(array_column($dataset->columns ?? [], 'name')), $name, $where);
 
-        return $this->house->selectDataset($dataset, new DatasetFilterData($where, perPage: self::MAX_ROWS))->rows;
+        $page = $this->house->selectDataset($dataset, new DatasetFilterData($where, perPage: self::$maxRows));
+
+        return $this->notCut($name, $page->rows, $page->hasMore);
     }
 
     /**
@@ -98,10 +131,15 @@ final readonly class RoutineReader
         $values = [];
         foreach ($query->parameters ?? [] as $parameter) {
             $value = $params[$parameter['name']] ?? null;
+            $type = ColumnType::from($parameter['type']);
             if ($value === null && $parameter['required']) {
                 throw RoutineFailed::because("Query \"{$name}\" needs the parameter \"{$parameter['name']}\" in read.params.");
             }
-            $values[$parameter['name']] = ColumnType::from($parameter['type'])->fromInput($value);
+            // As the gateway checks it (RunNamedQueryRequest): a cast would turn "doze" into 0.
+            if ($value !== null && Validator::make(['value' => $value], ['value' => $type->validationRules()])->fails()) {
+                throw RoutineFailed::because("Query \"{$name}\": read.params \"{$parameter['name']}\" must be {$parameter['type']}.");
+            }
+            $values[$parameter['name']] = $type->fromInput($value);
         }
 
         return $this->house->runQuery($query, $values);

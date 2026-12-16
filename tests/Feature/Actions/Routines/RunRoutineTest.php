@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
+use App\Services\Routines\RoutineReader;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -177,6 +178,43 @@ it('fails the run with the reason when it cannot finish', function (array $routi
     'row column the read does not have' => [lowStockRoutine([['insert' => ['table' => 'alertas', 'values' => ['produto' => '{{row.marca}}']]]]), 'marca'],
     'recipient outside the company' => [lowStockRoutine([['email' => ['template' => 'estoque-baixo', 'to' => ['fulano@gmail.com'], 'vars' => ['total' => 0, 'dia' => 'x']]]]), 'fulano@gmail.com'],
 ]);
+
+it('fails instead of cutting the rows when the read finds more than it may', function (): void {
+    $project = appWithRoutine(lowStockRoutine([['update' => ['table' => 'produtos', 'values' => ['alertado' => 1]]]]));
+    RoutineReader::$maxRows = 1;
+
+    $run = runRoutine($project);
+
+    expect($run->status)->toBe(RoutineRunStatus::Failed)
+        ->and($run->error)->toContain('more than 1 rows')
+        ->and(app(AppDatabase::class)->connect($project, AppEnvironment::Production)->query('SELECT count(*) FROM produtos WHERE alertado = 1')->fetchColumn())->toBe(0);
+})->after(fn () => RoutineReader::$maxRows = RoutineReader::MAX_ROWS);
+
+it('refuses a company query parameter of the wrong type with its name', function (): void {
+    $project = appWithRoutine(['read' => ['companyQuery' => 'vendas_por_loja', 'params' => ['loja' => 'doze']], 'actions' => [
+        ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => 0, 'dia' => 'x']]],
+    ]]);
+    $query = NamedQuery::factory()->for(DbConnection::factory()->sqlite(houseSqlite())->create(), 'connection')->create([
+        'name' => 'vendas_por_loja',
+        'sql' => 'select dia, total from vendas where loja = :loja',
+        'parameters' => [['name' => 'loja', 'type' => 'integer', 'required' => true]],
+    ]);
+    DataGrant::factory()->approved()->for($project->owner)->for($query, 'grantable')->create();
+
+    $run = runRoutine($project);
+
+    expect($run->status)->toBe(RoutineRunStatus::Failed)->and($run->error)->toContain('"loja"');
+});
+
+it('sends past the per-minute limit of a person, which is for clicks, not for routines', function (): void {
+    $project = appWithRoutine(lowStockRoutine([
+        ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => '{{count}}', 'dia' => '{{today}}']]],
+    ]));
+    MailSettings::current()->update(['per_minute_limit' => 1]);
+
+    expect(runRoutine($project)->status)->toBe(RoutineRunStatus::Succeeded)
+        ->and(runRoutine($project)->status)->toBe(RoutineRunStatus::Succeeded);
+});
 
 it('runs on the latest build of the preview as whoever runs it, sending only to them', function (): void {
     $project = appWithRoutine(lowStockRoutine([

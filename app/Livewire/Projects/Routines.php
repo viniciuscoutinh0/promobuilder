@@ -6,12 +6,12 @@ namespace App\Livewire\Projects;
 
 use App\Actions\Routines\DisableRoutine;
 use App\Actions\Routines\EnableRoutine;
-use App\Actions\Routines\RunRoutine;
 use App\Data\Routines\RoutineData;
 use App\Enums\AppEnvironment;
 use App\Enums\RoutineRunStatus;
 use App\Enums\RoutineTrigger;
 use App\Exceptions\Routines\RoutineNotFound;
+use App\Jobs\RunRoutineJob;
 use App\Livewire\Concerns\AuthorizesProject;
 use App\Models\AppRoutine;
 use App\Models\Project;
@@ -125,22 +125,49 @@ final class Routines extends Component
         Flux::toast('Rotina desligada.');
     }
 
-    public function runNow(string $name, RunRoutine $run): void
+    /** A preview run this person queued and has not seen end yet. */
+    #[Locked]
+    public bool $waitingForRun = false;
+
+    /** The newest run when that one was queued: a newer one of theirs is its result. */
+    #[Locked]
+    public int $runsBefore = 0;
+
+    public function runNow(string $name): void
     {
         if (! $this->allowed('runRoutines')) {
             return;
         }
 
-        try {
-            $result = $run->handle($this->project, $name, AppEnvironment::Preview, $this->user(), RoutineTrigger::Manual);
-        } catch (RoutineNotFound) {
+        if (! isset($this->routines[$name])) {
             Flux::toast('Esta rotina não está na última versão.', variant: 'warning');
 
             return;
         }
 
+        $this->runsBefore = (int) $this->project->routineRuns()->max('id');
+        $this->waitingForRun = true;
+        RunRoutineJob::dispatch($this->project->id, $name, AppEnvironment::Preview, $this->user()->id);
+    }
+
+    /**
+     * Polled while waiting: tells how the run ended once it is in the history.
+     */
+    public function checkRun(): void
+    {
+        if (! $this->waitingForRun) {
+            return;
+        }
+
+        $run = $this->project->routineRuns()->where('id', '>', $this->runsBefore)->where('user_id', $this->user()->id)
+            ->where('trigger', RoutineTrigger::Manual)->latest('id')->first();
+        if ($run === null) {
+            return;
+        }
+
+        $this->waitingForRun = false;
         unset($this->runs);
-        match ($result->status) {
+        match ($run->status) {
             RoutineRunStatus::Succeeded => Flux::toast('Rotina executada no preview. E-mails vão só para você.', variant: 'success'),
             RoutineRunStatus::Skipped => Flux::toast('A leitura não encontrou linhas, então nada foi feito.'),
             RoutineRunStatus::Failed => Flux::toast('A rotina falhou. Veja o motivo no histórico.', variant: 'danger'),

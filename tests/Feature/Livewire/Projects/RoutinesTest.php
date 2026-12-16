@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Enums\AppEnvironment;
 use App\Enums\RoutineTrigger;
+use App\Jobs\RunRoutineJob;
 use App\Livewire\Projects\Routines;
 use App\Models\AppRoutine;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\RoutineRun;
 use App\Models\Version;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 usesTemporaryAppDatabases();
@@ -65,19 +67,21 @@ it('refuses editors turning routines on', function (): void {
     expect(AppRoutine::query()->count())->toBe(0);
 });
 
-it('runs a routine on the preview for an editor, and shows the run', function (): void {
+it('queues a routine on the preview for an editor and shows the run once it ends', function (): void {
+    Queue::fake([RunRoutineJob::class]);
     $project = Project::factory()->create();
     routineVersion($project);
     $editor = ProjectMember::factory()->for($project)->create()->user;
 
-    Livewire::actingAs($editor)->test(Routines::class, ['project' => $project])
+    $component = Livewire::actingAs($editor)->test(Routines::class, ['project' => $project])
         ->call('runNow', 'estoque-baixo')
-        ->assertSee('Falhou');
+        ->assertSet('waitingForRun', true)
+        ->assertSee('Executando');
 
-    expect(RoutineRun::query()->sole())
-        ->environment->toBe(AppEnvironment::Preview)
-        ->trigger->toBe(RoutineTrigger::Manual)
-        ->user_id->toBe($editor->id);
+    Queue::assertPushed(RunRoutineJob::class, fn (RunRoutineJob $job): bool => $job->environment === AppEnvironment::Preview && $job->userId === $editor->id);
+
+    RoutineRun::factory()->for($project)->failed()->create(['environment' => AppEnvironment::Preview, 'trigger' => RoutineTrigger::Manual, 'user_id' => $editor->id]);
+    $component->call('checkRun')->assertSet('waitingForRun', false)->assertSee('Falhou');
 });
 
 it('refuses viewers running routines', function (): void {
@@ -87,6 +91,6 @@ it('refuses viewers running routines', function (): void {
 
     Livewire::actingAs($viewer)->test(Routines::class, ['project' => $project])
         ->assertDontSee('Executar no preview')
-        ->call('runNow', 'estoque-baixo');
-    expect(RoutineRun::query()->count())->toBe(0);
+        ->call('runNow', 'estoque-baixo')
+        ->assertSet('waitingForRun', false);
 });

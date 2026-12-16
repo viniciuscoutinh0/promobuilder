@@ -12,8 +12,10 @@ use App\Mail\RoutineFailed as RoutineFailedMail;
 use App\Models\AppRoutine;
 use App\Models\Project;
 use App\Models\RoutineRun;
+use App\Models\User;
 use App\Models\Version;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 usesTemporaryAppDatabases();
 
@@ -64,3 +66,24 @@ it('does nothing for a project or routine that is gone or turned off', function 
     expect(RoutineRun::query()->count())->toBe(0);
     Mail::assertNothingQueued();
 });
+
+it('runs a routine on the preview as whoever asked, without telling the owner when it fails', function (): void {
+    Mail::fake();
+    $project = publishedFailingRoutine();
+    $project->appRoutines()->delete();
+    $editor = User::factory()->create();
+
+    (new RunRoutineJob($project->id, 'estoque-baixo', AppEnvironment::Preview, $editor->id))->handle(app(RunRoutine::class), app(NotifyRoutineFailure::class));
+
+    expect(RoutineRun::query()->sole())->environment->toBe(AppEnvironment::Preview)->trigger->toBe(RoutineTrigger::Manual)->user_id->toBe($editor->id);
+    Mail::assertNothingQueued();
+});
+
+it('runs on the routines queue of the export worker, within its time', function (string $file): void {
+    $job = new RunRoutineJob(1, 'estoque-baixo');
+    $worker = Str::match('/\n  builder_export_worker:\n(?:    [^\n]*\n)*?    command: ([^\n]*)/', (string) file_get_contents(base_path($file)));
+
+    expect($job->queue)->toBe(RunRoutineJob::QUEUE)
+        ->and(explode(',', Str::match('/--queue=([\w,]+)/', $worker)))->toContain(RunRoutineJob::QUEUE)
+        ->and($job->timeout)->toBeLessThan((int) Str::match('/--timeout=(\d+)/', $worker));
+})->with(['compose.yaml', 'compose.override.yaml']);

@@ -7,6 +7,7 @@ namespace App\Services\Routines;
 use App\Data\Emails\EmailTemplateData;
 use App\Data\Routines\RoutineData;
 use App\Data\Schedules\ScheduleData;
+use App\Enums\EmailVariableType;
 use App\Enums\Frequency;
 use App\Enums\RoutineAction;
 use App\Enums\RoutineSource;
@@ -175,6 +176,19 @@ final readonly class RoutineCompiler
             throw InvalidRoutine::in($path, "read.{$extra} must be an object.");
         }
 
+        // The read runs before any row exists: a placeholder here would be compared as plain text.
+        if (str_contains((string) json_encode($value), '{{')) {
+            throw InvalidRoutine::in($path, "read.{$extra} takes no placeholders: it is compared as written. For a date relative to today, read a db/queries query with date('now').");
+        }
+
+        if (! $source->takesWhere()) {
+            foreach ($value as $param => $given) {
+                if ($given !== null && ! is_scalar($given)) {
+                    throw InvalidRoutine::in($path, "read.params.{$param} must be one value: text, a number, true/false or null.");
+                }
+            }
+        }
+
         return [$source->value => $name, $extra => $value];
     }
 
@@ -244,6 +258,7 @@ final readonly class RoutineCompiler
                 throw InvalidRoutine::in($path, "{$where}: variable \"{$variable}\" is not declared in emails/{$template->name}.json.");
             }
             $this->checkValue($path, $where, $value, perRow: false);
+            $this->checkVariable($path, $where, (string) $variable, $template->variables[$variable], $value);
         }
 
         $missing = array_diff(array_keys($template->variables), array_keys($vars));
@@ -301,6 +316,26 @@ final readonly class RoutineCompiler
         }
 
         return $this->write($path, $where, $update, [(string) $update['table']]);
+    }
+
+    /**
+     * A literal must fit the variable's type, {{count}} alone a number or a text, any other
+     * placeholder a text: the email would be refused on every run otherwise.
+     */
+    private function checkVariable(string $path, string $where, string $variable, EmailVariableType $type, mixed $value): void
+    {
+        $placeholder = is_string($value) && preg_match(self::PLACEHOLDER_PATTERN, $value) === 1;
+        $alone = $placeholder && preg_match('/^'.trim(self::PLACEHOLDER_PATTERN, '/').'$/', $value, $match) === 1;
+
+        $fits = match (true) {
+            $alone && $match[1] === 'count' => $type !== EmailVariableType::Url,
+            $placeholder => $type === EmailVariableType::String,
+            default => $type->accepts($value),
+        };
+
+        if (! $fits) {
+            throw InvalidRoutine::in($path, "{$where}: variable \"{$variable}\" takes {$type->description()}.");
+        }
     }
 
     private function checkValue(string $path, string $where, mixed $value, bool $perRow): void

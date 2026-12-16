@@ -11,7 +11,7 @@ use App\Services\Routines\RoutineCompiler;
 
 function compileRoutine(array $routine, string $name = 'estoque-baixo'): array
 {
-    $templates = ['estoque-baixo' => new EmailTemplateData('estoque-baixo', 'Estoque baixo', ['total' => EmailVariableType::Number, 'dia' => EmailVariableType::String], '<p>{{total}}</p>')];
+    $templates = ['estoque-baixo' => new EmailTemplateData('estoque-baixo', 'Estoque baixo', ['total' => EmailVariableType::Number, 'dia' => EmailVariableType::String, 'link' => EmailVariableType::Url], '<p>{{total}}</p>')];
 
     return app(RoutineCompiler::class)->compile(["{$name}.json" => json_encode($routine)], $templates, ['produtos', 'alertas'], ['vendas_do_dia']);
 }
@@ -23,7 +23,7 @@ function validRoutine(array $overrides = []): array
         'schedule' => ['frequency' => 'weekly', 'weekday' => 1, 'time' => '08:00'],
         'read' => ['table' => 'produtos', 'where' => ['estoque' => ['lt' => 10]]],
         'actions' => [
-            ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => '{{count}}', 'dia' => 'Hoje é {{today}}'], 'attachRows' => 'produtos.csv']],
+            ['email' => ['template' => 'estoque-baixo', 'to' => ['compras@promofarma.com.br'], 'vars' => ['total' => '{{count}}', 'dia' => 'Hoje é {{today}}', 'link' => 'https://x.promofarma.com.br'], 'attachRows' => 'produtos.csv']],
             ['insert' => ['table' => 'alertas', 'values' => ['produto' => '{{row.nome}}', 'dia' => '{{today}}']]],
             ['update' => ['table' => 'produtos', 'values' => ['alertado' => true]]],
         ],
@@ -76,15 +76,20 @@ it('refuses a routine the platform could not run', function (array $routine, str
     'unknown app query' => [validRoutine(['read' => ['query' => 'nada']]), 'query "nada"'],
     'params on a table' => [validRoutine(['read' => ['table' => 'produtos', 'params' => ['a' => 1]]]), 'takes where, not "params"'],
     'extra key on an action' => [validRoutine(['actions' => [['insert' => ['table' => 'alertas', 'values' => ['x' => 1]], 'where' => []]]]), 'exactly one'],
+    'placeholder in where' => [validRoutine(['read' => ['table' => 'produtos', 'where' => ['dia' => ['gte' => '{{today}}']]]]), 'no placeholders'],
+    'placeholder in params' => [validRoutine(['read' => ['companyQuery' => 'x', 'params' => ['dia' => '{{today}}']]]), 'no placeholders'],
+    'param not a value' => [validRoutine(['read' => ['companyQuery' => 'x', 'params' => ['lojas' => [1, 2]]]]), 'read.params.lojas'],
+    'number variable given text' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => '5', 'dia' => 'x']]]]]), '"total" takes a number'],
+    'count in a url variable' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1, 'dia' => 'x', 'link' => '{{count}}']]]]]), '"link" takes an http or https address'],
     'where not an object' => [validRoutine(['read' => ['table' => 'produtos', 'where' => ['a']]]), 'where'],
     'no actions' => [validRoutine(['actions' => []]), 'actions'],
     'two kinds in one action' => [validRoutine(['actions' => [['email' => [], 'insert' => []]]]), 'exactly one'],
     'unknown template' => [validRoutine(['actions' => [['email' => ['template' => 'nada', 'to' => ['a@promofarma.com.br']]]]]), 'template "nada"'],
-    'missing variable' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1]]]]]), 'needs the variables: dia'],
-    'undeclared variable' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['x' => 1, 'total' => 1, 'dia' => 'x']]]]]), 'variable "x"'],
-    'row in an email' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1, 'dia' => '{{row.nome}}']]]]]), '{{row.nome}}'],
-    'bad recipient' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['ninguem'], 'vars' => ['total' => 1, 'dia' => 'x']]]]]), 'ninguem'],
-    'csv name' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1, 'dia' => 'x'], 'attachRows' => 'x.exe']]]]), 'attachRows'],
+    'missing variable' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1]]]]]), 'needs the variables: dia, link'],
+    'undeclared variable' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['x' => 1, 'total' => 1, 'dia' => 'x', 'link' => 'https://x.br']]]]]), 'variable "x"'],
+    'row in an email' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1, 'dia' => '{{row.nome}}', 'link' => 'https://x.br']]]]]), '{{row.nome}}'],
+    'bad recipient' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['ninguem'], 'vars' => ['total' => 1, 'dia' => 'x', 'link' => 'https://x.br']]]]]), 'ninguem'],
+    'csv name' => [validRoutine(['actions' => [['email' => ['template' => 'estoque-baixo', 'to' => ['a@promofarma.com.br'], 'vars' => ['total' => 1, 'dia' => 'x', 'link' => 'https://x.br'], 'attachRows' => 'x.exe']]]]), 'attachRows'],
     'unknown placeholder' => [validRoutine(['actions' => [['insert' => ['table' => 'alertas', 'values' => ['dia' => '{{ontem}}']]]]]), '{{ontem}}'],
     'insert without values' => [validRoutine(['actions' => [['insert' => ['table' => 'alertas', 'values' => []]]]]), 'values'],
     'update of another table' => [validRoutine(['actions' => [['update' => ['table' => 'alertas', 'values' => ['x' => 1]]]]]), 'only the table the routine reads'],

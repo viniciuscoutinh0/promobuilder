@@ -20,6 +20,9 @@ final class RoutineRun extends Model
     /** @use HasFactory<RoutineRunFactory> */
     use HasFactory;
 
+    /** The screen shows the last 20; older runs go after this many days (PruneRoutineRuns). */
+    public const int KEEP_DAYS = 90;
+
     /**
      * @return BelongsTo<Project, $this>
      */

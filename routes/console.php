@@ -46,6 +46,12 @@ Schedule::command('promobuilder:prune-builds')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Routine runs keep 90 days (RoutineRun::KEEP_DAYS).
+Schedule::command('promobuilder:prune-routine-runs')
+    ->dailyAt('03:25')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // App routines (ADR 0022).
 Schedule::command('promobuilder:run-routines')
     ->everyMinute()

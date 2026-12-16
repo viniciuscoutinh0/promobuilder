@@ -163,6 +163,6 @@ final readonly class RunRoutine
             to: $to,
             vars: array_map(fn (mixed $value): mixed => $this->placeholders->fill($value, $rows), $vars),
             attachments: $files,
-        ));
+        ), fromRoutine: true);
     }
 }
