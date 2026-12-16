@@ -69,7 +69,7 @@
                                     <flux:table.cell align="end"><x-nakanos.amount :amount="$transaction->amount" /></flux:table.cell>
                                 </flux:table.row>
                             @empty
-                                <x-table-empty colspan="4">Nenhum lançamento.</x-table-empty>
+                                <x-table-empty colspan="4" icon="banknotes">Nenhum lançamento.</x-table-empty>
                             @endforelse
                         </flux:table.rows>
                     </flux:table>

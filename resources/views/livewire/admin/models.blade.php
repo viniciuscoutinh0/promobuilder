@@ -75,7 +75,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="5">Nenhum provedor ainda.</x-table-empty>
+                        <x-table-empty colspan="5" icon="cpu-chip">Nenhum provedor ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
@@ -127,7 +127,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="7">Nenhum modelo ainda.</x-table-empty>
+                        <x-table-empty colspan="7" icon="cpu-chip">Nenhum modelo ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

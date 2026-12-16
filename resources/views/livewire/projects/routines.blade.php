@@ -83,7 +83,7 @@
                                 </flux:table.cell>
                             </flux:table.row>
                         @empty
-                            <x-table-empty colspan="4">Nenhuma execução ainda.</x-table-empty>
+                            <x-table-empty colspan="4" icon="clock">Nenhuma execução ainda.</x-table-empty>
                         @endforelse
                     </flux:table.rows>
                 </flux:table>

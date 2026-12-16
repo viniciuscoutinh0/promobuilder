@@ -72,9 +72,7 @@
                                     </flux:table.cell>
                                 </flux:table.row>
                             @empty
-                                <flux:table.row>
-                                    <flux:table.cell colspan="3" class="text-center text-zinc-500">Nenhuma entrega ainda. A primeira sai na próxima data.</flux:table.cell>
-                                </flux:table.row>
+                                <x-table-empty colspan="3" icon="paper-airplane">Nenhuma entrega ainda. A primeira sai na próxima data.</x-table-empty>
                             @endforelse
                         </flux:table.rows>
                     </flux:table>

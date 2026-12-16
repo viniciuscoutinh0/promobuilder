@@ -63,7 +63,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="5">Nenhum pedido.</x-table-empty>
+                        <x-table-empty colspan="5" icon="key">Nenhum pedido.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
