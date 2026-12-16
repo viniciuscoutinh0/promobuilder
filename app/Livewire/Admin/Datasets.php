@@ -6,6 +6,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\HouseData\SaveDataset;
 use App\Enums\ColumnType;
+use App\Enums\GrantableKind;
 use App\Exceptions\HouseData\HouseDatabaseBusy;
 use App\Exceptions\HouseData\HouseDatabaseUnavailable;
 use App\Exceptions\HouseData\InvalidDataset;
@@ -138,9 +139,14 @@ final class Datasets extends Component
         ]);
     }
 
-    protected function sourceModel(): string
+    protected function sourceKind(): GrantableKind
     {
-        return Dataset::class;
+        return GrantableKind::Dataset;
+    }
+
+    protected function forgetListed(): void
+    {
+        unset($this->datasets);
     }
 
     private function selectedConnection(): ?DbConnection

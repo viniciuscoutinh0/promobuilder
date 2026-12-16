@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\GrantableKind;
 use App\Enums\SourceAccess;
 use App\Livewire\Admin\Datasets;
 use App\Models\Dataset;
 use App\Models\DbConnection;
+use App\Models\SourceFolder;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -86,7 +88,7 @@ it('marks the sources that need no approval in the list', function (): void {
 
 it('shows the folders at the root and only the datasets outside them', function (): void {
     Dataset::factory()->create(['label' => 'Na raiz']);
-    Dataset::factory()->create(['label' => 'Pedidos do CRM', 'folder' => 'CRM']);
+    Dataset::factory()->inFolder('CRM')->create(['label' => 'Pedidos do CRM']);
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
         ->assertSee(['Na raiz', 'CRM', '2 datasets'])
@@ -98,7 +100,7 @@ it('shows the folders at the root and only the datasets outside them', function 
 });
 
 it('searches across every folder from the root', function (): void {
-    Dataset::factory()->create(['label' => 'Pedidos do CRM', 'folder' => 'CRM']);
+    Dataset::factory()->inFolder('CRM')->create(['label' => 'Pedidos do CRM']);
     Dataset::factory()->create(['label' => 'Estoque']);
 
     Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
@@ -133,4 +135,59 @@ it('creates a dataset in the open folder', function (): void {
         ->call('save')
         ->assertHasNoErrors()
         ->assertSee('Produtos');
+});
+
+it('creates an empty folder and shows it at the root', function (): void {
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->set('newFolder', '  Vendas ')
+        ->call('createFolder')
+        ->assertHasNoErrors()
+        ->assertSee('Vendas');
+
+    expect(SourceFolder::query()->sole())->name->toBe('Vendas')->kind->toBe(GrantableKind::Dataset);
+});
+
+it('refuses a folder name that is blank or already taken', function (string $name): void {
+    SourceFolder::factory()->create(['name' => 'Vendas']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->set('newFolder', $name)
+        ->call('createFolder')
+        ->assertHasErrors(['newFolder']);
+})->with(['blank' => [' '], 'taken' => ['Vendas']]);
+
+it('moves a dropped dataset into a folder and back to the root', function (): void {
+    $dataset = Dataset::factory()->create(['label' => 'Pedidos']);
+    SourceFolder::factory()->create(['name' => 'CRM']);
+
+    $page = Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('moveToFolder', $dataset->id, 'CRM')
+        ->assertDontSee('Pedidos');
+
+    expect($dataset->refresh()->folder)->toBe('CRM');
+
+    $page->call('moveToFolder', $dataset->id, '')->assertSee('Pedidos');
+
+    expect($dataset->refresh()->folder)->toBeNull();
+});
+
+it('only moves into a folder that exists', function (): void {
+    $dataset = Dataset::factory()->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('moveToFolder', $dataset->id, 'Inventada');
+
+    expect($dataset->refresh()->folder)->toBeNull();
+});
+
+it('deletes the open folder and goes back to the root with its datasets', function (): void {
+    Dataset::factory()->inFolder('CRM')->create(['label' => 'Pedidos do CRM']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('openFolder', 'CRM')
+        ->call('deleteFolder')
+        ->assertSet('filters.folder', '')
+        ->assertSee('Pedidos do CRM');
+
+    expect(SourceFolder::query()->count())->toBe(0);
 });

@@ -2,6 +2,9 @@
     <x-slot:subtitle>Tabelas e views liberadas para os apps, só com as colunas escolhidas. No app: <code>api.dataset("nome")</code>.</x-slot:subtitle>
     <x-slot:actions>
         <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar datasets" clearable aria-label="Buscar datasets" class="sm:w-64" />
+        <flux:modal.trigger name="folder-form">
+            <flux:button icon="folder-plus">Nova pasta</flux:button>
+        </flux:modal.trigger>
         <flux:button variant="primary" icon="plus" wire:click="create">Novo dataset</flux:button>
     </x-slot:actions>
 
@@ -10,14 +13,9 @@
         :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
         :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativos" inactive="Inativos">
         @foreach ($this->datasets as $dataset)
-            <x-admin.source-card :source="$dataset" icon="table-cells" :folder="$this->folder === ''" wire:key="dataset-{{ $dataset->id }}"
+            <x-admin.source-card :source="$dataset" :folders="$this->folders" icon="table-cells" :folder="$this->folder === ''" wire:key="dataset-{{ $dataset->id }}"
                 :meta="$dataset->connection->name.' · '.$dataset->source.' · '.count($dataset->columns).' '.(count($dataset->columns) === 1 ? 'coluna' : 'colunas')">
-                <flux:dropdown position="bottom" align="end">
-                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $dataset->label }}" />
-                    <flux:menu>
-                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:menu.item>
-                    </flux:menu>
-                </flux:dropdown>
+                <flux:menu.item icon="pencil-square" wire:click="edit({{ $dataset->id }})">Editar</flux:menu.item>
             </x-admin.source-card>
         @endforeach
 

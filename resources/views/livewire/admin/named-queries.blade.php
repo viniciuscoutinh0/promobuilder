@@ -2,6 +2,9 @@
     <x-slot:subtitle>SQL de leitura escrito pelo admin, com parâmetros. No app: <code>api.query("nome", { ... })</code>.</x-slot:subtitle>
     <x-slot:actions>
         <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar queries" clearable aria-label="Buscar queries" class="sm:w-64" />
+        <flux:modal.trigger name="folder-form">
+            <flux:button icon="folder-plus">Nova pasta</flux:button>
+        </flux:modal.trigger>
         <flux:button variant="primary" icon="plus" wire:click="create">Nova query</flux:button>
     </x-slot:actions>
 
@@ -10,14 +13,9 @@
         :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
         :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativas" inactive="Inativas">
         @foreach ($this->queries as $query)
-            <x-admin.source-card :source="$query" icon="command-line" inactive="Inativa" :folder="$this->folder === ''" wire:key="query-{{ $query->id }}"
+            <x-admin.source-card :source="$query" :folders="$this->folders" icon="command-line" inactive="Inativa" :folder="$this->folder === ''" wire:key="query-{{ $query->id }}"
                 :meta="$query->connection->name.' · '.(implode(', ', array_column($query->parameters, 'name')) ?: 'sem parâmetros')">
-                <flux:dropdown position="bottom" align="end">
-                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações de {{ $query->label }}" />
-                    <flux:menu>
-                        <flux:menu.item icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:menu.item>
-                    </flux:menu>
-                </flux:dropdown>
+                <flux:menu.item icon="pencil-square" wire:click="edit({{ $query->id }})">Editar</flux:menu.item>
             </x-admin.source-card>
         @endforeach
 

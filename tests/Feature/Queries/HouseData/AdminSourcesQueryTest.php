@@ -22,13 +22,13 @@ function adminSources(string $model, array $filters = []): array
 
 it('lists every source by label when nothing narrows it', function (): void {
     Dataset::factory()->create(['name' => 'b', 'label' => 'Vendas']);
-    Dataset::factory()->create(['name' => 'a', 'label' => 'Clientes', 'folder' => 'CRM']);
+    Dataset::factory()->inFolder('CRM')->create(['name' => 'a', 'label' => 'Clientes']);
 
     expect(adminSources(Dataset::class))->toBe(['a', 'b']);
 });
 
 it('searches the label, the SDK name, the description and the folder, ignoring case', function (): void {
-    NamedQuery::factory()->create(['name' => 'by_folder', 'label' => 'Zeta', 'description' => null, 'folder' => 'Lojas']);
+    NamedQuery::factory()->inFolder('Lojas')->create(['name' => 'by_folder', 'label' => 'Zeta', 'description' => null]);
     NamedQuery::factory()->create(['name' => 'by_label', 'label' => 'Vendas por LOJA', 'description' => null]);
     NamedQuery::factory()->create(['name' => 'loja_total', 'label' => 'Total', 'description' => null]);
     NamedQuery::factory()->create(['name' => 'by_text', 'label' => 'Outra', 'description' => 'Soma por loja']);
@@ -47,8 +47,8 @@ it('takes % and _ in the search as plain text', function (): void {
 
 it('keeps one folder, or the root when the folder is empty', function (): void {
     Dataset::factory()->create(['name' => 'root', 'folder' => null]);
-    Dataset::factory()->create(['name' => 'crm', 'folder' => 'CRM']);
-    Dataset::factory()->create(['name' => 'sales', 'folder' => 'Vendas']);
+    Dataset::factory()->inFolder('CRM')->create(['name' => 'crm']);
+    Dataset::factory()->inFolder('Vendas')->create(['name' => 'sales']);
 
     expect(adminSources(Dataset::class, ['folder' => 'CRM']))->toBe(['crm'])
         ->and(adminSources(Dataset::class, ['folder' => '']))->toBe(['root']);

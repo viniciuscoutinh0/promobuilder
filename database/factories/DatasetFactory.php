@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\GrantableKind;
 use App\Enums\SourceAccess;
 use App\Models\Dataset;
 use App\Models\DbConnection;
+use App\Models\SourceFolder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -39,5 +41,13 @@ final class DatasetFactory extends Factory
     public function access(SourceAccess $access): static
     {
         return $this->state(fn (array $attributes): array => $access->flags());
+    }
+
+    /** Filed in `$folder`, with the folder's own row. */
+    public function inFolder(string $folder): static
+    {
+        return $this->state(['folder' => $folder])->afterCreating(
+            fn (): SourceFolder => SourceFolder::query()->firstOrCreate(['kind' => GrantableKind::Dataset, 'name' => $folder]),
+        );
     }
 }

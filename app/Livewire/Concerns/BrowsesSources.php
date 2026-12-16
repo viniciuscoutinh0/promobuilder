@@ -4,21 +4,28 @@ declare(strict_types=1);
 
 namespace App\Livewire\Concerns;
 
+use App\Actions\Admin\HouseData\CreateSourceFolder;
+use App\Actions\Admin\HouseData\DeleteSourceFolder;
+use App\Actions\Admin\HouseData\MoveSourceToFolder;
 use App\Data\HouseData\SourceFilterData;
+use App\Enums\GrantableKind;
 use App\Enums\SourceAccess;
 use App\Enums\SourceStatus;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Queries\HouseData\AdminSourcesQuery;
 use App\Queries\HouseData\SourceFoldersQuery;
+use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
 /**
  * The admin pages of datasets and named queries: sources laid out as cards in folders, with a search
  * and three filters. The root shows the folders and the sources outside any; a search or filter at the
- * root covers every folder, inside a folder only that folder.
+ * root covers every folder, inside a folder only that folder. Folders exist on their own (SourceFolder):
+ * the admin creates one empty and drops cards on it.
  */
 trait BrowsesSources
 {
@@ -28,10 +35,9 @@ trait BrowsesSources
     #[Url(history: true, except: self::DEFAULT_FILTERS)]
     public array $filters = self::DEFAULT_FILTERS;
 
-    /**
-     * @return class-string<Dataset|NamedQuery>
-     */
-    abstract protected function sourceModel(): string;
+    public string $newFolder = '';
+
+    abstract protected function sourceKind(): GrantableKind;
 
     /**
      * @return list<array{name: string, total: int}>
@@ -39,7 +45,7 @@ trait BrowsesSources
     #[Computed]
     public function folders(): array
     {
-        return app(SourceFoldersQuery::class)->handle($this->sourceModel());
+        return app(SourceFoldersQuery::class)->handle($this->sourceKind());
     }
 
     #[Computed]
@@ -64,11 +70,62 @@ trait BrowsesSources
     public function openFolder(string $folder): void
     {
         $this->filters = [...self::DEFAULT_FILTERS, 'folder' => $folder];
+        unset($this->folder, $this->browsing, $this->filtersInUse);
+        $this->forgetListed();
     }
 
     public function clearFilters(): void
     {
         $this->filters = [...self::DEFAULT_FILTERS, 'folder' => $this->folder];
+        unset($this->browsing, $this->filtersInUse);
+        $this->forgetListed();
+    }
+
+    public function createFolder(CreateSourceFolder $create): void
+    {
+        $this->newFolder = trim($this->newFolder);
+        $this->validate(['newFolder' => [
+            'required', 'string', 'max:80',
+            Rule::unique('source_folders', 'name')->where('kind', $this->sourceKind()->value),
+        ]], attributes: ['newFolder' => 'nome da pasta']);
+
+        $create->handle($this->sourceKind(), $this->newFolder);
+
+        $this->reset('newFolder');
+        unset($this->folders);
+        Flux::modal('folder-form')->close();
+        Flux::toast('Pasta criada.');
+    }
+
+    /** A card dropped on a folder, or on the root ('') from inside one; also the card's "Mover para" menu. */
+    public function moveToFolder(int $id, string $folder, MoveSourceToFolder $move): void
+    {
+        $source = $this->sourceKind()->modelClass()::query()->findOrFail($id);
+
+        if ($folder !== '' && ! in_array($folder, array_column($this->folders, 'name'), true)) {
+            return;
+        }
+
+        $move->handle($source, $folder === '' ? null : $folder);
+
+        unset($this->folders);
+        $this->forgetListed();
+        Flux::toast($folder === '' ? 'Movido para a raiz.' : 'Movido para '.$folder.'.');
+    }
+
+    /** Deletes the open folder; its sources go back to the root. */
+    public function deleteFolder(DeleteSourceFolder $delete): void
+    {
+        if ($this->folder === '') {
+            return;
+        }
+
+        $delete->handle($this->sourceKind(), $this->folder);
+
+        $this->openFolder('');
+        unset($this->folders);
+        $this->forgetListed();
+        Flux::toast('Pasta excluída.');
     }
 
     /** What the list shows right now: the search, the open folder, or `$all`. */
@@ -97,7 +154,7 @@ trait BrowsesSources
     {
         $connection = $this->filter('connection');
 
-        return app(AdminSourcesQuery::class)->handle($this->sourceModel(), new SourceFilterData(
+        return app(AdminSourcesQuery::class)->handle($this->sourceKind()->modelClass(), new SourceFilterData(
             search: $this->filter('search'),
             // The root while browsing holds only the sources outside any folder; a search covers them all.
             folder: $this->folder === '' && ! $this->browsing ? null : $this->folder,
@@ -106,6 +163,9 @@ trait BrowsesSources
             access: SourceAccess::tryFrom($this->filter('access')),
         ));
     }
+
+    /** Drops the page's memoized list of sources after a write. */
+    abstract protected function forgetListed(): void;
 
     private function filter(string $key): string
     {

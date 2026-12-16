@@ -6,6 +6,7 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Admin\HouseData\SaveNamedQuery;
 use App\Enums\ColumnType;
+use App\Enums\GrantableKind;
 use App\Exceptions\HouseData\InvalidNamedQuery;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\BrowsesSources;
@@ -100,9 +101,14 @@ final class NamedQueries extends Component
         ]);
     }
 
-    protected function sourceModel(): string
+    protected function sourceKind(): GrantableKind
     {
-        return NamedQuery::class;
+        return GrantableKind::NamedQuery;
+    }
+
+    protected function forgetListed(): void
+    {
+        unset($this->queries);
     }
 
     private function problem(InvalidNamedQuery $exception): string

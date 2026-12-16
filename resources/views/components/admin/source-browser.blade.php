@@ -33,31 +33,45 @@
     <flux:card.header>
         <flux:card.heading>
             @if ($folder !== '')
-                <flux:breadcrumbs>
-                    <flux:breadcrumbs.item :href="$route" wire:navigate>{{ $title }}</flux:breadcrumbs.item>
-                    <flux:breadcrumbs.item icon="folder-open">{{ $heading }}</flux:breadcrumbs.item>
-                </flux:breadcrumbs>
+                {{-- Dropping a card on the path moves it out of the folder, to the root. --}}
+                <x-admin.folder-drop folder="" class="inline-block">
+                    <flux:breadcrumbs>
+                        <flux:breadcrumbs.item :href="$route" wire:navigate icon="home">{{ $title }}</flux:breadcrumbs.item>
+                        <flux:breadcrumbs.item icon="folder-open">{{ $heading }}</flux:breadcrumbs.item>
+                    </flux:breadcrumbs>
+                </x-admin.folder-drop>
             @else
                 {{ $heading }}
             @endif
         </flux:card.heading>
         <flux:card.subheading><x-count :n="$count" :one="$one" :many="$many" /></flux:card.subheading>
-        @if ($filtersInUse > 0)
-            <flux:card.actions>
+        <flux:card.actions>
+            @if ($filtersInUse > 0)
                 <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="clearFilters">Limpar filtros</flux:button>
-            </flux:card.actions>
-        @endif
+            @endif
+            @if ($folder !== '')
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Ações da pasta {{ $folder }}" />
+                    <flux:menu>
+                        <flux:menu.item icon="trash" variant="danger" wire:click="deleteFolder"
+                            wire:confirm="Excluir a pasta “{{ $folder }}”? O que está nela volta para a raiz; nada é apagado.">Excluir pasta</flux:menu.item>
+                    </flux:menu>
+                </flux:dropdown>
+            @endif
+        </flux:card.actions>
     </flux:card.header>
     <flux:card.body>
         @if ($browsing && $folder === '' && $folders !== [])
             <x-tile.grid class="@4xl:grid-cols-3">
                 @foreach ($folders as ['name' => $name, 'total' => $total])
-                    <button type="button" wire:key="folder-{{ $name }}" wire:click="openFolder(@js($name))"
-                        class="rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                        <x-tile icon="folder" :heading="$name" class="transition-shadow hover:shadow-sm hover:ring-zinc-950/10 dark:hover:ring-white/20">
-                            <x-slot:badges><span class="ms-auto shrink-0 text-xs tabular-nums text-zinc-500">{{ $total }}</span></x-slot:badges>
-                        </x-tile>
-                    </button>
+                    <x-admin.folder-drop :folder="$name" wire:key="folder-{{ $name }}">
+                        <button type="button" wire:click="openFolder(@js($name))"
+                            class="w-full rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                            <x-tile icon="folder" :heading="$name" class="transition-shadow hover:shadow-sm hover:ring-zinc-950/10 dark:hover:ring-white/20">
+                                <x-slot:badges><span class="ms-auto shrink-0 text-xs tabular-nums text-zinc-500">{{ $total }}</span></x-slot:badges>
+                            </x-tile>
+                        </button>
+                    </x-admin.folder-drop>
                 @endforeach
             </x-tile.grid>
         @endif
@@ -73,3 +87,19 @@
         @endif
     </flux:card.body>
 </flux:card>
+
+<flux:modal name="folder-form" class="w-full max-w-sm">
+    <form wire:submit="createFolder" class="space-y-5">
+        <div>
+            <flux:heading size="lg">Nova pasta</flux:heading>
+            <flux:text class="mt-1">Depois, arraste os cartões para dentro dela.</flux:text>
+        </div>
+        <flux:input wire:model="newFolder" label="Nome" placeholder="Vendas" icon="folder" maxlength="80" />
+        <div class="flex justify-end gap-2">
+            <flux:modal.close>
+                <flux:button variant="ghost">Cancelar</flux:button>
+            </flux:modal.close>
+            <flux:button type="submit" variant="primary">Criar pasta</flux:button>
+        </div>
+    </form>
+</flux:modal>

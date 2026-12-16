@@ -9,6 +9,7 @@ use App\Exceptions\HouseData\InvalidDataset;
 use App\Models\Dataset;
 use App\Models\DbConnection;
 use App\Models\ProjectDataSource;
+use App\Models\SourceFolder;
 
 function datasetData(DbConnection $connection, array $overrides = []): DatasetData
 {
@@ -76,4 +77,12 @@ it('stores the folder it goes in', function (): void {
     $source = app(SaveDataset::class)->handle(null, datasetData($connection, ['folder' => 'Vendas']));
 
     expect($source->refresh()->folder)->toBe('Vendas');
+});
+
+it('creates the folder row when the folder is new', function (): void {
+    $connection = DbConnection::factory()->sqlite(houseSqlite())->create();
+
+    app(SaveDataset::class)->handle(null, datasetData($connection, ['folder' => 'Vendas']));
+
+    expect(SourceFolder::query()->sole()->name)->toBe('Vendas');
 });

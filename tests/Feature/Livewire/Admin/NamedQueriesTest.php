@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\GrantableKind;
 use App\Livewire\Admin\NamedQueries;
 use App\Models\DbConnection;
 use App\Models\NamedQuery;
+use App\Models\SourceFolder;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -55,7 +57,7 @@ it('is only reachable by admins', function (): void {
 });
 
 it('moves a query out of its folder when the folder is cleared', function (): void {
-    $query = NamedQuery::factory()->create(['folder' => 'Vendas']);
+    $query = NamedQuery::factory()->inFolder('Vendas')->create();
 
     Livewire::actingAs(User::factory()->admin()->create())->test(NamedQueries::class)
         ->call('edit', $query->id)
@@ -68,7 +70,7 @@ it('moves a query out of its folder when the folder is cleared', function (): vo
 });
 
 it('lists the queries as cards in folders', function (): void {
-    NamedQuery::factory()->create(['label' => 'Faturamento por loja', 'folder' => 'Vendas']);
+    NamedQuery::factory()->inFolder('Vendas')->create(['label' => 'Faturamento por loja']);
     NamedQuery::factory()->create(['label' => 'Clientes novos', 'is_active' => false]);
 
     Livewire::actingAs(User::factory()->admin()->create())->test(NamedQueries::class)
@@ -76,4 +78,14 @@ it('lists the queries as cards in folders', function (): void {
         ->assertDontSee('Faturamento por loja')
         ->set('filters.search', 'loja')
         ->assertSee('Faturamento por loja');
+});
+
+it('moves a dropped query into a query folder', function (): void {
+    $query = NamedQuery::factory()->create();
+    SourceFolder::factory()->create(['kind' => GrantableKind::NamedQuery, 'name' => 'Vendas']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(NamedQueries::class)
+        ->call('moveToFolder', $query->id, 'Vendas');
+
+    expect($query->refresh()->folder)->toBe('Vendas');
 });
