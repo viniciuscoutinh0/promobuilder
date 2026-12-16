@@ -30,7 +30,7 @@
         </x-slot:create>
     </x-admin.source-browser>
 
-    <flux:modal name="dataset-form" class="w-full max-w-xl">
+    <flux:modal name="dataset-form" flyout class="w-full max-w-xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $form->datasetId ? 'Editar dataset' : 'Novo dataset' }}</flux:heading>
 
