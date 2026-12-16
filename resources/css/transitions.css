@@ -185,6 +185,19 @@
     from { opacity: 0; }
 }
 
+/* Empty state (x-empty-state): on mount the rows settle into their stack, the front one first and
+   the ones behind sliding out from under it. Plays once: Livewire morphs keep the element. */
+.t-empty-row {
+    animation: t-empty-row var(--duration-fast) var(--ease-out) both;
+    animation-delay: calc(var(--t-empty-i, 0) * var(--duration-stagger));
+}
+@keyframes t-empty-row {
+    from {
+        opacity: 0;
+        transform: translateY(var(--t-empty-from, 0)) scale(0.96);
+    }
+}
+
 /* Border beam (libraries-dev, rebuilt in CSS): a light runs around the border
    while the agent works, from --wait-beam on. */
 @property --t-beam-angle {
@@ -226,6 +239,8 @@
     /* Reduced motion keeps the fade, drops the rise and the blur. */
     .t-enter { animation: t-fade var(--duration-fast) var(--ease-out) both !important; }
     .t-beam::before { display: none !important; }
+    /* The rows fade in where they rest. */
+    .t-empty-row { animation-name: t-fade !important; }
     /* Alpine's x-collapse animates height through inline styles; reduced motion opens and closes at once. */
     [x-collapse] { transition: none !important; }
 }

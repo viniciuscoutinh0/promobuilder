@@ -9,9 +9,14 @@
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--color-zinc-200)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-zinc-200)_1px,transparent_1px)] bg-size-[24px_24px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)] dark:bg-[linear-gradient(to_right,rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.06)_1px,transparent_1px)]"></div>
 
     <div aria-hidden="true" class="pointer-events-none relative mx-auto h-28 w-56">
-        @foreach (['inset-x-5 top-0 opacity-50', 'inset-x-0 top-8 z-10 shadow-lg shadow-zinc-950/5', 'inset-x-5 top-16 opacity-50'] as $row)
-            <div @class([
-                'absolute flex items-center gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-zinc-950/5 dark:bg-zinc-700 dark:ring-white/10',
+        {{-- Each row: its place, its stagger step, and where it slides from (under the front row). --}}
+        @foreach ([
+            ['inset-x-5 top-0 opacity-50', 1, '2rem'],
+            ['inset-x-0 top-8 z-10 shadow-lg shadow-zinc-950/5', 0, '0.5rem'],
+            ['inset-x-5 top-16 opacity-50', 1, '-2rem'],
+        ] as [$row, $step, $from])
+            <div style="--t-empty-i: {{ $step }}; --t-empty-from: {{ $from }}" @class([
+                't-empty-row absolute flex items-center gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-zinc-950/5 dark:bg-zinc-700 dark:ring-white/10',
                 $row,
             ])>
                 <div class="flex size-7 shrink-0 items-center justify-center rounded-md bg-zinc-50 ring-1 ring-zinc-950/5 dark:bg-zinc-800 dark:ring-white/10">
