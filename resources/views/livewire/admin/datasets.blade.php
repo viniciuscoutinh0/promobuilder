@@ -1,7 +1,6 @@
 <x-admin.page title="Datasets">
     <x-slot:subtitle>Tabelas e views liberadas para os apps, só com as colunas escolhidas. No app: <code>api.dataset("nome")</code>.</x-slot:subtitle>
     <x-slot:actions>
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar datasets" clearable aria-label="Buscar datasets" class="sm:w-64" />
         <flux:modal.trigger name="folder-form">
             <flux:button icon="folder-plus">Nova pasta</flux:button>
         </flux:modal.trigger>
@@ -11,7 +10,7 @@
     <x-admin.source-browser :route="route('admin.datasets')" title="Datasets" :heading="$listHeading"
         :count="$count" one="dataset" many="datasets" icon="table-cells"
         :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
-        :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativos" inactive="Inativos">
+        folder-hint="Na raiz, arraste datasets até esta pasta, ou crie um aqui." :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativos" inactive="Inativos">
         @foreach ($this->datasets as $dataset)
             <x-admin.source-card :source="$dataset" :folders="$this->folders" icon="table-cells" :folder="$this->folder === ''" wire:key="dataset-{{ $dataset->id }}"
                 :meta="$dataset->connection->name.' · '.$dataset->source.' · '.count($dataset->columns).' '.(count($dataset->columns) === 1 ? 'coluna' : 'colunas')">
@@ -20,11 +19,15 @@
         @endforeach
 
         <x-slot:empty>
-            <x-empty-state icon="table-cells" :heading="$this->folder === '' ? 'Nenhum dataset ainda' : 'Pasta vazia'"
+            <x-empty-state icon="table-cells" heading="Nenhum dataset ainda"
                 text="Libere uma tabela ou view com as colunas que os apps podem ler.">
                 <flux:button size="sm" icon="plus" wire:click="create">Novo dataset</flux:button>
             </x-empty-state>
         </x-slot:empty>
+
+        <x-slot:create>
+            <flux:button size="sm" icon="plus" wire:click="create">Novo dataset nesta pasta</flux:button>
+        </x-slot:create>
     </x-admin.source-browser>
 
     <flux:modal name="dataset-form" class="w-full max-w-xl">

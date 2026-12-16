@@ -162,6 +162,7 @@ it('moves a dropped dataset into a folder and back to the root', function (): vo
 
     $page = Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
         ->call('moveToFolder', $dataset->id, 'CRM')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['slots']['text'] === '“Pedidos” foi para CRM.')
         ->assertDontSee('Pedidos');
 
     expect($dataset->refresh()->folder)->toBe('CRM');
@@ -201,4 +202,21 @@ it('keeps the search out of the folder, so typing never resets the open folder',
         ->set('filters.search', 'pedidos')
         ->assertSet('folder', 'CRM')
         ->assertSee('Resultados para “pedidos” em CRM');
+});
+
+it('labels the folders and the loose datasets as two groups at the root', function (): void {
+    Dataset::factory()->create(['label' => 'Solto']);
+    Dataset::factory()->inFolder('CRM')->create();
+    SourceFolder::factory()->create(['name' => 'Arquivo']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->assertSeeInOrder(['Pastas', 'Arquivo', 'Vazia', 'CRM', '1 dataset', 'Sem pasta', 'Solto']);
+});
+
+it('offers to create a dataset inside an empty folder', function (): void {
+    SourceFolder::factory()->create(['name' => 'Arquivo']);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Datasets::class)
+        ->call('openFolder', 'Arquivo')
+        ->assertSee(['Pasta vazia', 'Novo dataset nesta pasta']);
 });

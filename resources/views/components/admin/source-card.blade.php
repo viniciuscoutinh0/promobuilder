@@ -1,14 +1,17 @@
 {{--
     One dataset or named query on its admin page: name, SDK name, description, badges, and a footer
-    `meta` line (where it reads from). Drag it onto a folder (x-admin.folder-drop) to move it; its menu
+    `meta` line (where it reads from). Drag it onto a folder (x-admin.folder-drop) to move it: it fades
+    while dragged, so the hand shows what it holds. Its menu
     holds the slot's items and "Mover para", the same move by keyboard. `folder` shows the folder it
     sits in, for results that span folders.
 --}}
 @props(['source', 'icon', 'meta', 'folders', 'folder' => false, 'inactive' => 'Inativo'])
 
-<div draggable="true" x-data
-    x-on:dragstart="$event.dataTransfer.setData('application/x-source', '{{ $source->id }}'); $event.dataTransfer.effectAllowed = 'move'"
-    {{ $attributes->class('t-enter flex min-w-0 cursor-grab flex-col gap-3 rounded-lg bg-white p-3.5 shadow-xs ring-1 ring-zinc-950/5 active:cursor-grabbing dark:bg-zinc-800 dark:ring-white/10') }}>
+<div draggable="true" x-data="{ dragging: false }"
+    x-on:dragstart="$event.dataTransfer.setData('application/x-source', '{{ $source->id }}'); $event.dataTransfer.effectAllowed = 'move'; dragging = true"
+    x-on:dragend="dragging = false"
+    x-bind:class="dragging && 'opacity-40'"
+    {{ $attributes->class('t-enter flex min-w-0 cursor-grab flex-col gap-3 rounded-lg bg-white p-3.5 shadow-xs ring-1 ring-zinc-950/5 transition-[box-shadow,opacity] duration-(--duration-quick) ease-(--ease-out) hover:shadow-sm hover:ring-zinc-950/10 active:cursor-grabbing dark:bg-zinc-800 dark:ring-white/10 dark:hover:ring-white/20') }}>
     <div class="flex items-start gap-3">
         <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300">
             <flux:icon :icon="$icon" variant="mini" />

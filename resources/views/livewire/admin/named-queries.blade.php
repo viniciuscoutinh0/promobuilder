@@ -1,7 +1,6 @@
 <x-admin.page title="Queries">
     <x-slot:subtitle>SQL de leitura escrito pelo admin, com parâmetros. No app: <code>api.query("nome", { ... })</code>.</x-slot:subtitle>
     <x-slot:actions>
-        <flux:input wire:model.live.debounce.300ms="filters.search" icon="magnifying-glass" placeholder="Buscar queries" clearable aria-label="Buscar queries" class="sm:w-64" />
         <flux:modal.trigger name="folder-form">
             <flux:button icon="folder-plus">Nova pasta</flux:button>
         </flux:modal.trigger>
@@ -11,7 +10,7 @@
     <x-admin.source-browser :route="route('admin.queries')" title="Queries" :heading="$listHeading"
         :count="$count" one="query" many="queries" icon="command-line"
         :connections="$this->connections" :folders="$this->folders" :folder="$this->folder"
-        :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativas" inactive="Inativas">
+        folder-hint="Na raiz, arraste queries até esta pasta, ou crie uma aqui." :browsing="$this->browsing" :filters-in-use="$this->filtersInUse" active="Ativas" inactive="Inativas">
         @foreach ($this->queries as $query)
             <x-admin.source-card :source="$query" :folders="$this->folders" icon="command-line" inactive="Inativa" :folder="$this->folder === ''" wire:key="query-{{ $query->id }}"
                 :meta="$query->connection->name.' · '.(implode(', ', array_column($query->parameters, 'name')) ?: 'sem parâmetros')">
@@ -20,11 +19,15 @@
         @endforeach
 
         <x-slot:empty>
-            <x-empty-state icon="command-line" :heading="$this->folder === '' ? 'Nenhuma query ainda' : 'Pasta vazia'"
+            <x-empty-state icon="command-line" heading="Nenhuma query ainda"
                 text="Escreva um SQL de leitura, com parâmetros, para os apps chamarem pelo nome.">
                 <flux:button size="sm" icon="plus" wire:click="create">Nova query</flux:button>
             </x-empty-state>
         </x-slot:empty>
+
+        <x-slot:create>
+            <flux:button size="sm" icon="plus" wire:click="create">Nova query nesta pasta</flux:button>
+        </x-slot:create>
     </x-admin.source-browser>
 
     <flux:modal name="query-form" flyout class="w-full max-w-2xl">

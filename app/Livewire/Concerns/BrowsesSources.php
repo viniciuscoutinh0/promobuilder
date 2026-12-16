@@ -116,7 +116,8 @@ trait BrowsesSources
 
         unset($this->folders);
         $this->forgetListed();
-        Flux::toast($folder === '' ? 'Movido para a raiz.' : 'Movido para '.$folder.'.');
+        // Names the item and where it went: the card leaves the screen, so the toast is the only trace.
+        Flux::toast('“'.$source->label.'” '.($folder === '' ? 'voltou para a raiz.' : 'foi para '.$folder.'.'));
     }
 
     /** Deletes the open folder; its sources go back to the root. */
