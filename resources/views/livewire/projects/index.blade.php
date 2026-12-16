@@ -22,22 +22,18 @@
     </div>
 
     @if ($this->projects->isEmpty())
-        <div class="py-16 text-center">
-            @if ($this->filtered)
-                <flux:heading>Nenhum projeto encontrado</flux:heading>
-                <flux:text class="mt-1">Tente outro nome ou mostre todos os projetos.</flux:text>
-                <flux:button size="sm" variant="ghost" icon="x-mark" class="mt-3" wire:click="clearFilters">Mostrar todos</flux:button>
-            @else
-                <flux:heading>Nenhum projeto ainda</flux:heading>
-                <flux:text class="mt-1">
-                    @if ($this->canCreate)
-                        Clique em "Novo projeto" e descreva o que você quer construir.
-                    @else
-                        Peça ao administrador do Builder acesso para criar projetos.
-                    @endif
-                </flux:text>
-            @endif
-        </div>
+        @if ($this->filtered)
+            <x-empty-state class="py-16" icon="magnifying-glass" heading="Nenhum projeto encontrado" text="Tente outro nome ou mostre todos os projetos.">
+                <flux:button size="sm" icon="x-mark" wire:click="clearFilters">Mostrar todos</flux:button>
+            </x-empty-state>
+        @else
+            <x-empty-state class="py-16" icon="squares-2x2" heading="Nenhum projeto ainda"
+                :text="$this->canCreate ? 'Descreva o que você quer construir e o agente monta para você.' : 'Peça ao administrador do Builder acesso para criar projetos.'">
+                @if ($this->canCreate)
+                    <flux:button variant="primary" size="sm" icon="plus" :href="route('projects.create')" wire:navigate>Novo projeto</flux:button>
+                @endif
+            </x-empty-state>
+        @endif
     @else
         <div class="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($this->projects as $project)

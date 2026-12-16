@@ -59,7 +59,7 @@
                         </flux:table.cell>
                     </flux:table.row>
                 @empty
-                    <x-table-empty :colspan="$everyProject ? 5 : 4">Nenhum envio.</x-table-empty>
+                    <x-table-empty :colspan="$everyProject ? 5 : 4" icon="paper-airplane">Nenhum envio.</x-table-empty>
                 @endforelse
             </flux:table.rows>
         </flux:table>

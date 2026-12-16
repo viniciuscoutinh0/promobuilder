@@ -47,7 +47,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="4">Nenhum dataset ainda.</x-table-empty>
+                        <x-table-empty colspan="4" icon="table-cells">Nenhum dataset ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

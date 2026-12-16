@@ -191,7 +191,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ max(1, count($this->visibleColumns) + ($this->canEditData ? 1 : 0)) }}" class="px-3 py-8 text-center text-zinc-500">Nenhuma linha.</td>
+                                <td colspan="{{ max(1, count($this->visibleColumns) + ($this->canEditData ? 1 : 0)) }}"><x-empty-state class="py-8" icon="table-cells" text="Nenhuma linha." /></td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -256,7 +256,7 @@
                     @endif
                 </div>
             @empty
-                <flux:text>Ainda não há backups. O primeiro sai na próxima madrugada.</flux:text>
+                <x-empty-state icon="archive-box" heading="Ainda não há backups" text="O primeiro sai na próxima madrugada." />
             @endforelse
         </div>
     </flux:modal>

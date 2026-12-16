@@ -74,7 +74,7 @@
                                     <flux:table.cell class="font-mono text-xs">{{ implode(', ', array_keys($template->variables)) ?: '—' }}</flux:table.cell>
                                 </flux:table.row>
                             @empty
-                                <x-table-empty colspan="3">Nenhum modelo ainda. Peça ao agente o e-mail que o app deve enviar.</x-table-empty>
+                                <x-table-empty colspan="3" icon="envelope" heading="Nenhum modelo ainda">Peça ao agente o e-mail que o app deve enviar.</x-table-empty>
                             @endforelse
                         </flux:table.rows>
                     </flux:table>

@@ -26,7 +26,7 @@
             @if ($this->canPublish)
                 <div class="space-y-3">
                     @if ($this->publishableVersions->isEmpty())
-                        <flux:text>Nenhuma versão tem build concluído ainda.</flux:text>
+                        <x-empty-state icon="rocket-launch" heading="Nada para publicar ainda" text="Nenhuma versão tem build concluído ainda." />
                     @else
                         <div class="flex items-end gap-2">
                             <div class="min-w-0 flex-1">

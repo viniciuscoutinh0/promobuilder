@@ -48,7 +48,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="5">Nenhum usuário encontrado.</x-table-empty>
+                        <x-table-empty colspan="5" icon="users">Nenhum usuário encontrado.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

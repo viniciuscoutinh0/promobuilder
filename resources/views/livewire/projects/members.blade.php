@@ -100,7 +100,7 @@
             </ul>
 
             @if ($this->members->isEmpty() && $this->invitations->isEmpty())
-                <flux:text class="text-sm">Ainda não compartilhado com ninguém.</flux:text>
+                <x-empty-state icon="users" heading="Ainda não compartilhado" text="Convide pessoas para ver ou editar este projeto." />
             @endif
 
             @unless ($this->canManage)

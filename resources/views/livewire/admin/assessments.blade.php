@@ -48,7 +48,7 @@
                             <flux:table.cell><x-datetime :value="$assessment->finished_at" /></flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="5">Ninguém concluiu a avaliação ainda.</x-table-empty>
+                        <x-table-empty colspan="5" icon="academic-cap">Ninguém concluiu a avaliação ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

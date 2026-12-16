@@ -189,7 +189,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="6">Nenhum turno com esses filtros.</x-table-empty>
+                        <x-table-empty colspan="6" icon="chat-bubble-left-right">Nenhum turno com esses filtros.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>

@@ -43,7 +43,7 @@
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
-                        <x-table-empty colspan="6">Nenhuma conexão ainda.</x-table-empty>
+                        <x-table-empty colspan="6" icon="server-stack">Nenhuma conexão ainda.</x-table-empty>
                     @endforelse
                 </flux:table.rows>
             </flux:table>
