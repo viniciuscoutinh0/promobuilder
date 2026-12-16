@@ -143,6 +143,66 @@ it('fails the build as a code failure when an email template is invalid, before 
         ->and($version->app_migrations)->toBeNull();
 });
 
+it('freezes the routines of a successful build in the version', function (): void {
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => '',
+        'appConfig' => '{"tables": {}}',
+        'db' => ['migrations' => [], 'queries' => ['vendas_do_dia.sql' => 'SELECT 1 AS total']],
+        'emails' => ['aviso.html' => '<p>{{total}}</p>', 'aviso.json' => '{"subject": "Aviso", "variables": {"total": "number"}}'],
+        'routines' => ['resumo-diario.json' => json_encode([
+            'schedule' => ['frequency' => 'daily', 'time' => '07:30'],
+            'read' => ['query' => 'vendas_do_dia'],
+            'actions' => [['email' => ['template' => 'aviso', 'to' => ['time@promofarma.com.br'], 'vars' => ['total' => '{{count}}']]]],
+        ])],
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Succeeded)
+        ->and(array_keys($version->routines()))->toBe(['resumo-diario'])
+        ->and($version->routine('resumo-diario')?->schedule->summary())->toBe('Todo dia às 07:30')
+        ->and($version->routine('outra'))->toBeNull();
+});
+
+it('fails the build as a code failure when a routine is invalid', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => '',
+        'routines' => ['resumo.json' => '{"schedule": {"frequency": "daily", "time": "07:30"}, "read": {"table": "pedidos"}, "actions": []}'],
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_failure)->toBe(BuildFailure::Code)
+        ->and($version->build_log)->toContain('Invalid routine routines/resumo.json: table "pedidos" is not in app.config.json')
+        ->and($version->routines)->toBeNull();
+});
+
+it('fails the build when a routine reads company data the project has not got', function (): void {
+    Queue::fake([GenerateChangeJob::class]);
+    Http::fake(['builder.test/build' => Http::response([
+        'ok' => true,
+        'log' => '',
+        'emails' => ['aviso.html' => '<p>Oi</p>', 'aviso.json' => '{"subject": "Aviso"}'],
+        'routines' => ['estoque.json' => json_encode([
+            'schedule' => ['frequency' => 'daily', 'time' => '07:30'],
+            'read' => ['companyQuery' => 'estoque_por_loja'],
+            'actions' => [['email' => ['template' => 'aviso', 'to' => ['time@promofarma.com.br']]]],
+        ])],
+    ])]);
+    $version = Version::factory()->pendingBuild()->create();
+
+    app(BuildVersion::class)->handle($version);
+
+    expect($version->refresh()->build_status)->toBe(BuildStatus::Failed)
+        ->and($version->build_log)->toContain('estoque_por_loja');
+});
+
 describe('app database', function (): void {
     usesTemporaryAppDatabases();
 

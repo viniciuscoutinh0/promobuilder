@@ -34,9 +34,12 @@ final readonly class SendAppEmail
     ) {}
 
     /**
+     * @param  bool  $fromRoutine  a routine's send (ADR 0022): the per-minute limit is for people
+     *                             clicking, the daily one still counts
+     *
      * @throws AppEmailsUnavailable|AppEmailNotFound|AppEmailLimitReached|InvalidEmailVariables
      */
-    public function handle(AppContextData $context, AppEmailRequestData $data): EmailSend
+    public function handle(AppContextData $context, AppEmailRequestData $data, bool $fromRoutine = false): EmailSend
     {
         $project = $context->project;
         $settings = MailSettings::current();
@@ -55,7 +58,7 @@ final readonly class SendAppEmail
         $preview = $context->environment === AppEnvironment::Preview;
         $email = $this->renderer->render($template, $data->vars, $project->name, $preview ? $this->previewNotice($data) : null);
 
-        $this->checkLimits($context, $settings);
+        $this->checkLimits($context, $settings, $fromRoutine);
 
         $send = EmailSend::query()->create([
             'project_id' => $project->id,
@@ -78,10 +81,14 @@ final readonly class SendAppEmail
         return $send;
     }
 
-    private function checkLimits(AppContextData $context, MailSettings $settings): void
+    private function checkLimits(AppContextData $context, MailSettings $settings, bool $fromRoutine): void
     {
         if ($this->sends->countToday($context->project->id) >= $settings->daily_limit) {
             throw AppEmailLimitReached::daily($settings->daily_limit);
+        }
+
+        if ($fromRoutine) {
+            return;
         }
 
         $key = "app-email:{$context->project->id}:{$context->environment->value}:{$context->user->id}";

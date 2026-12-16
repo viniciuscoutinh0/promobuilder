@@ -6,7 +6,7 @@ use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppAccess;
 use App\Enums\DeckDeliveryStatus;
 use App\Enums\DeckExportFormat;
-use App\Enums\DeckFrequency;
+use App\Enums\Frequency;
 use App\Enums\ProjectRole;
 use App\Jobs\DeliverDeckJob;
 use App\Livewire\Projects\Schedules;
@@ -68,7 +68,7 @@ it('schedules a weekly delivery to people and groups who open the deck, run with
 
     $schedule = DeckSchedule::query()->sole();
     expect($schedule->owner_id)->toBe($editor->id)
-        ->and($schedule->frequency)->toBe(DeckFrequency::Weekly)
+        ->and($schedule->frequency)->toBe(Frequency::Weekly)
         ->and($schedule->formats->all())->toBe([DeckExportFormat::Pdf])
         ->and($schedule->users->pluck('id')->all())->toBe([$ana->id])
         ->and($schedule->groups->pluck('id')->all())->toBe([$group->id])
@@ -112,7 +112,7 @@ it('edits a schedule, which then runs with the access of who saved it last', fun
     Livewire::actingAs($editor)->test(Schedules::class, ['project' => $project])
         ->call('edit', $schedule->id)
         ->assertSet('editingId', $schedule->id)
-        ->assertSet('frequency', DeckFrequency::Weekly->value)
+        ->assertSet('frequency', Frequency::Weekly->value)
         ->assertSet('userIds', [$ana->id])
         ->assertSet('formats', ['pdf'])
         ->set('frequency', 'monthly')
@@ -124,7 +124,7 @@ it('edits a schedule, which then runs with the access of who saved it last', fun
     $schedule->refresh();
     expect(DeckSchedule::query()->count())->toBe(1)
         ->and($schedule->owner_id)->toBe($editor->id)
-        ->and($schedule->frequency)->toBe(DeckFrequency::Monthly)
+        ->and($schedule->frequency)->toBe(Frequency::Monthly)
         ->and($schedule->weekday)->toBeNull()
         ->and($schedule->month_day)->toBe(10)
         ->and($schedule->users->modelKeys())->toBe([$bia->id])

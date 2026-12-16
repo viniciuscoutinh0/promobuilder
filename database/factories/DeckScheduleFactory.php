@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories;
 
 use App\Enums\DeckExportFormat;
-use App\Enums\DeckFrequency;
+use App\Enums\Frequency;
 use App\Models\DeckSchedule;
 use App\Models\Project;
 use App\Models\Version;
@@ -21,7 +21,7 @@ final class DeckScheduleFactory extends Factory
         return [
             'project_id' => Project::factory()->deck(),
             'owner_id' => fn (array $attributes) => Project::query()->find($attributes['project_id'])?->owner_id,
-            'frequency' => DeckFrequency::Weekly,
+            'frequency' => Frequency::Weekly,
             'weekday' => 1,
             'month_day' => null,
             'time' => '08:00',

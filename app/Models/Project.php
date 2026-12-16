@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Data\Routines\RoutineData;
 use App\Enums\AppAccess;
 use App\Enums\DeckExportFormat;
 use App\Enums\ProjectKind;
@@ -158,6 +159,30 @@ final class Project extends Model
     public function appGroups(): BelongsToMany
     {
         return $this->belongsToMany(Group::class, 'project_app_groups')->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<AppRoutine, $this>
+     */
+    public function appRoutines(): HasMany
+    {
+        return $this->hasMany(AppRoutine::class);
+    }
+
+    /**
+     * A routine of the published version, the one the scheduler runs (ADR 0022).
+     */
+    public function publishedRoutine(string $name): ?RoutineData
+    {
+        return $this->publishedVersion()->first(['versions.id', 'versions.routines'])?->routine($name);
+    }
+
+    /**
+     * @return HasMany<RoutineRun, $this>
+     */
+    public function routineRuns(): HasMany
+    {
+        return $this->hasMany(RoutineRun::class);
     }
 
     /**

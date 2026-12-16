@@ -12,6 +12,7 @@ use App\Models\AiSettings;
 use App\Models\MailProvider;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
 use App\Services\Mail\ProviderMailer;
@@ -213,4 +214,22 @@ function usesConfiguredAi(): void
     beforeEach(function (): void {
         $this->aiSettings = AiSettings::factory()->create();
     });
+}
+
+/**
+ * A project whose published version has a routine "estoque-baixo" every day at 08:00 in Brasília.
+ */
+function publishedWithRoutine(string $time = '08:00'): Project
+{
+    $project = Project::factory()->create();
+    $version = Version::factory()->for($project)->create(['routines' => ['estoque-baixo' => [
+        'description' => '',
+        'schedule' => ['frequency' => 'daily', 'time' => $time, 'weekday' => null, 'monthDay' => null],
+        'read' => ['table' => 'produtos', 'where' => []],
+        'onlyWithRows' => true,
+        'actions' => [],
+    ]]]);
+    $project->update(['published_version_id' => $version->id]);
+
+    return $project->refresh();
 }

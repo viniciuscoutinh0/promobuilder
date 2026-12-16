@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Data\Apps\AppManifestData;
 use App\Data\Emails\EmailTemplateData;
+use App\Data\Routines\RoutineData;
 use App\Enums\BuildFailure;
 use App\Enums\BuildStatus;
 use App\Enums\VersionSource;
@@ -72,6 +73,26 @@ final class Version extends Model
         return is_array($stored) ? EmailTemplateData::fromStored($name, $stored) : null;
     }
 
+    public function routine(string $name): ?RoutineData
+    {
+        $stored = $this->routines[$name] ?? null;
+
+        return is_array($stored) ? RoutineData::fromStored($name, $stored) : null;
+    }
+
+    /**
+     * @return array<string, RoutineData> by name
+     */
+    public function routines(): array
+    {
+        $routines = [];
+        foreach ($this->routines ?? [] as $name => $stored) {
+            $routines[(string) $name] = RoutineData::fromStored((string) $name, $stored);
+        }
+
+        return $routines;
+    }
+
     /**
      * The app.config.json the build froze in this version.
      */
@@ -113,6 +134,7 @@ final class Version extends Model
             'app_config' => 'array',
             'app_migrations' => 'array',
             'email_templates' => 'array',
+            'routines' => 'array',
         ];
     }
 }

@@ -190,6 +190,14 @@ final class BuilderContract
     }
 
     /**
+     * Folder of the app's routines, read by the builder with every build (ADR 0022).
+     */
+    public static function routinesDirectory(): string
+    {
+        return self::contract()['routines']['dir'];
+    }
+
+    /**
      * Top-level folders the builder leaves out of what the checker gets: the checks never read
      * them, and they can be far larger than the checker accepts (uploads, seeds).
      *

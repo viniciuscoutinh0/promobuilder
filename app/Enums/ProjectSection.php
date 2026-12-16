@@ -16,6 +16,7 @@ enum ProjectSection: string
     case Emails = 'emails';
     case Roles = 'papeis';
     case Schedules = 'agendamento';
+    case Routines = 'rotinas';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum ProjectSection: string
             self::Emails => 'E-mails',
             self::Roles => 'Papéis',
             self::Schedules => 'Agendamento',
+            self::Routines => 'Rotinas',
         };
     }
 
@@ -40,6 +42,7 @@ enum ProjectSection: string
             self::Emails => 'envelope',
             self::Roles => 'key',
             self::Schedules => 'calendar-days',
+            self::Routines => 'clock',
         };
     }
 }

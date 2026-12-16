@@ -1,4 +1,4 @@
-@use('App\Enums\DeckFrequency')
+@use('App\Enums\Frequency')
 @use('App\Models\DeckSchedule')
 
 <div class="h-full overflow-y-auto p-4">
@@ -96,13 +96,13 @@
             </flux:radio.group>
 
             <div class="grid grid-cols-2 gap-4">
-                @if ($frequency === DeckFrequency::Weekly->value)
+                @if ($frequency === Frequency::Weekly->value)
                     <flux:select variant="listbox" wire:model="weekday" label="Dia da semana">
                         @foreach (DeckSchedule::WEEKDAYS as $value => $label)
                             <flux:select.option :value="$value">{{ $label }}</flux:select.option>
                         @endforeach
                     </flux:select>
-                @elseif ($frequency === DeckFrequency::Monthly->value)
+                @elseif ($frequency === Frequency::Monthly->value)
                     <flux:select variant="listbox" wire:model="monthDay" label="Dia do mês" description="Até o dia {{ DeckSchedule::LAST_MONTH_DAY }}, que todo mês tem.">
                         @foreach (range(1, DeckSchedule::LAST_MONTH_DAY) as $day)
                             <flux:select.option :value="$day">{{ $day }}</flux:select.option>

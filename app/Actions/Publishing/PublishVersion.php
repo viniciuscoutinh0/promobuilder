@@ -6,6 +6,7 @@ namespace App\Actions\Publishing;
 
 use App\Actions\AppData\MigrateProductionDatabase;
 use App\Actions\Projects\LockProject;
+use App\Actions\Routines\SyncRoutineSchedules;
 use App\Enums\BuildStatus;
 use App\Exceptions\Publishing\BuildNotPublishable;
 use App\Exceptions\Publishing\ProductionMigrationFailed;
@@ -24,6 +25,7 @@ final readonly class PublishVersion
     public function __construct(
         private LockProject $lockProject,
         private MigrateProductionDatabase $migrateDatabase,
+        private SyncRoutineSchedules $syncRoutines,
     ) {}
 
     /**
@@ -48,6 +50,7 @@ final readonly class PublishVersion
             $this->migrateDatabase->handle($version, $confirmedDrops);
 
             $project->update(['published_version_id' => $version->id]);
+            $this->syncRoutines->handle($project);
 
             return $project->deployments()->create([
                 'version_id' => $version->id,

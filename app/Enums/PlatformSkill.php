@@ -18,6 +18,7 @@ enum PlatformSkill: string
     case Permissions = 'permissions';
     case DeckLayouts = 'deck-layouts';
     case DeckData = 'deck-data';
+    case Routines = 'routines';
 
     /** Listed only while the project's emails are on (ADR 0012). */
     case Email = 'email';

@@ -52,6 +52,22 @@ final class ProjectPolicy
     }
 
     /**
+     * Turning the published app's routines on and off: they run as the owner (ADR 0022).
+     */
+    public function manageRoutines(User $user, Project $project): bool
+    {
+        return $project->kind->serves(ProjectSection::Routines) && $this->isOwner($user, $project);
+    }
+
+    /**
+     * "Executar no preview": a routine on the preview, as whoever runs it, like testing the app.
+     */
+    public function runRoutines(User $user, Project $project): bool
+    {
+        return $project->kind->serves(ProjectSection::Routines) && ($this->roleOf($user, $project)?->canEdit() ?? false);
+    }
+
+    /**
      * Publishing a version, rolling back and taking the app offline.
      */
     public function publish(User $user, Project $project): bool

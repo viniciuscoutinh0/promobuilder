@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum DeckFrequency: string
+enum Frequency: string
 {
     case Daily = 'daily';
     case Weekly = 'weekly';

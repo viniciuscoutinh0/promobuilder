@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Decks\RunDueDeckSchedules;
 use App\Enums\DeckDeliveryStatus;
-use App\Enums\DeckFrequency;
+use App\Enums\Frequency;
 use App\Jobs\DeliverDeckJob;
 use App\Models\DeckDelivery;
 use App\Models\DeckSchedule;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Queue;
 it('starts the deliveries that are due and moves their schedules to the next run', function (): void {
     Queue::fake([DeliverDeckJob::class]);
     $this->travelTo('2026-12-14 11:00:00');
-    $due = DeckSchedule::factory()->create(['frequency' => DeckFrequency::Weekly, 'weekday' => 1, 'time' => '08:00', 'next_run_at' => now()->subMinute()]);
+    $due = DeckSchedule::factory()->create(['frequency' => Frequency::Weekly, 'weekday' => 1, 'time' => '08:00', 'next_run_at' => now()->subMinute()]);
     $later = DeckSchedule::factory()->create(['next_run_at' => now()->addHour()]);
 
     $started = app(RunDueDeckSchedules::class)->handle();
@@ -28,7 +28,7 @@ it('starts the deliveries that are due and moves their schedules to the next run
 it('skips the run of a schedule whose delivery is still on its way, and moves it on', function (): void {
     Queue::fake([DeliverDeckJob::class]);
     $this->travelTo('2026-12-14 11:00:00');
-    $schedule = DeckSchedule::factory()->create(['frequency' => DeckFrequency::Daily, 'time' => '08:00', 'next_run_at' => now()->subMinute()]);
+    $schedule = DeckSchedule::factory()->create(['frequency' => Frequency::Daily, 'time' => '08:00', 'next_run_at' => now()->subMinute()]);
     DeckDelivery::factory()->for($schedule, 'schedule')->create(['status' => DeckDeliveryStatus::Retrying]);
 
     $started = app(RunDueDeckSchedules::class)->handle();

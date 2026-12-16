@@ -12,7 +12,7 @@ import { APP_CONFIG, BUILD_CONFIG_PATTERN, buildDir, buildFailure, DECK, ID_PATT
 import { cssRefusal } from "./css-directives.mjs";
 import { readDataSources } from "./data-sources.mjs";
 import { readDbFiles } from "./db-files.mjs";
-import { readEmailFiles } from "./email-files.mjs";
+import { readEmailFiles, readRoutineFiles } from "./app-files.mjs";
 import { applyField as applyDeckField, inspectField as inspectDeckField } from "./visual/deck-fields.mjs";
 import { apply as applyVisualEdit, inspect as inspectElement } from "./visual/edit.mjs";
 
@@ -251,10 +251,16 @@ async function build({ project, sha, kind, version, checks }) {
       return buildFailure("code", emails.error);
     }
 
+    const routines = await readRoutineFiles(workdir);
+    if (routines.error) {
+      return buildFailure("code", routines.error);
+    }
+
     const files = {
       appConfig: appConfig.contents,
       db: db.files,
       emails: emails.files,
+      routines: routines.files,
       dataSources: await readDataSources(workdir, (file) => isPlatformPath(file, kind)),
     };
 

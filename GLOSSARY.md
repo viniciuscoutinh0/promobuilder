@@ -57,3 +57,5 @@ Termos do domínio do Builder. Use estes nomes em código, issues, testes e docs
 - **Nível de IA**: conclusão de uma avaliação: Iniciante, Intermediário ou Avançado. Uma avaliação que chega à 10ª mensagem sem conclusão termina sem nível.
 - **Recomendação de vídeo**: vídeo do YouTube que uma busca da própria avaliação encontrou, guardado como estava na busca (id, título, canal, miniatura), com o tema da trilha a que pertence e uma dica do que tentar depois no Builder.
 - **Trilha**: os vídeos recomendados por uma avaliação, de 10 a 15, agrupados por tema e na ordem para assistir.
+- **Rotina**: arquivo `routines/<nome>.json` de um app que a plataforma roda no horário, no app publicado e com o acesso do dono: lê linhas e manda um e-mail ou grava nas tabelas do app (ADR 0022). Não confundir com **Agendamento**, que é só dos decks.
+- **Execução** (de rotina): cada vez que uma rotina roda, agendada ou pelo botão "Executar no preview", com as linhas lidas e o resultado.

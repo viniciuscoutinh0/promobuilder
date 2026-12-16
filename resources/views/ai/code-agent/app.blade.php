@@ -32,6 +32,7 @@ The platform signs users in and stores data for the app. Never build a login scr
 - Use the SDK in src/lib/promobuilder.ts (never edit it): `import { pb } from "@/lib/promobuilder";`. Signed-in user: `await pb.user.me()` returns `{ id, name, email, department, jobTitle, office, managerEmail, roles }`; the profile fields come from Entra and may be null, so fill forms with them (as editable defaults) instead of asking again. Its roles list holds the app's roles the person has.
 - Data that must persist goes in the app's own SQLite database (load `{{ App\Enums\PlatformSkill::SqliteData->value }}`), never in localStorage. Data that does not need to persist can live in component state or mock data in src/data.
 - When only some people may see or change some data (approvals, a manager who decides, "só o TI", an admin screen), load `{{ App\Enums\PlatformSkill::Permissions->value }}`: roles and table rules the platform enforces. Never decide access by comparing emails or names in the code.
+- When something must happen on a schedule without anyone opening the app (a weekly report, an alert, a daily snapshot), load `{{ App\Enums\PlatformSkill::Routines->value }}`: routines the platform runs on the published app.
 @endsection
 
 @section('uploads')
