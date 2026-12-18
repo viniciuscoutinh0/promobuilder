@@ -186,6 +186,24 @@ it('protects the rules of a presentation and their test from writes and deletes'
         ->and(fn () => $workspace->deleteFile($project, $path))->toThrow(InvalidWorkspacePath::class);
 })->with(['src/deck/validate.ts', 'src/deck/validate.test.ts']);
 
+// The builder replaces the platform's files on every build; the copy in the project is only as new
+// as the project. The model must read what the build will use.
+it('gives the model the platform files the build uses, not the copy the project was born with', function (): void {
+    $app = Project::factory()->create();
+    $deck = Project::factory()->deck()->create();
+    $workspace = app(ProjectWorkspace::class);
+    $workspace->initialize($app);
+    $workspace->initialize($deck);
+    File::put($workspace->path($app).'/src/lib/promobuilder.ts', '// SDK of last year');
+    File::delete($workspace->path($deck).'/src/deck/contract.json');
+
+    expect($workspace->readExcerpt($app, 'src/lib/promobuilder.ts'))->toBe(File::get(resource_path('project-template/src/lib/promobuilder.ts')))
+        ->and($workspace->readExcerpt($deck, 'src/lib/promobuilder.ts'))->toBe(File::get(resource_path('project-template/src/lib/promobuilder.ts')))
+        ->and($workspace->readExcerpt($deck, 'src/deck/contract.json'))->toBe(File::get(resource_path('deck-template/src/deck/contract.json')))
+        ->and($workspace->readExcerpt($app, 'src/App.tsx'))->toBe(File::get($workspace->path($app).'/src/App.tsx'))
+        ->and(fn () => $workspace->readExcerpt($deck, 'src/deck/../../.env'))->toThrow(InvalidWorkspacePath::class);
+});
+
 it('truncates long files read for the model', function (): void {
     $project = Project::factory()->create();
     $workspace = app(ProjectWorkspace::class);
