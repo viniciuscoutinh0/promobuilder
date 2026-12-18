@@ -27,6 +27,15 @@
                 { "id": 4, "nome": "Dorflex", "preco": 14.5 },
                 { "id": 2, "nome": "Vitamina C", "preco": 25.5 }
             ]
+        },
+        "sourceTables": {
+            "products": [
+                { "id": 1, "owner_id": null, "name": "Dipirona" },
+                { "id": 2, "owner_id": null, "name": "Vitamina C" }
+            ]
+        },
+        "sourceQueries": {
+            "nomes": [{ "name": "Dipirona" }, { "name": "Vitamina C" }]
         }
     },
     "scenarios": [
@@ -245,6 +254,36 @@
             "request": { "method": "POST", "path": "/roles/assign", "body": { "role": "gerente", "email": "ana@promofarma.com.br", "scope": { "setor": " " } } },
             "status": 422,
             "code": "invalid"
+        },
+        {
+            "name": "lists rows of the app a deck was made from",
+            "request": { "method": "GET", "path": "/source-app/tables/products", "query": { "select": "id,name", "orderBy": "name", "order": "desc" } },
+            "status": 200,
+            "body": { "data": [{ "id": 2, "name": "Vitamina C" }, { "id": 1, "name": "Dipirona" }], "page": 1, "perPage": 50, "hasMore": false }
+        },
+        {
+            "name": "reads one row of the app a deck was made from",
+            "request": { "method": "GET", "path": "/source-app/tables/products/2" },
+            "status": 200,
+            "body": { "id": 2, "owner_id": null, "name": "Vitamina C" }
+        },
+        {
+            "name": "runs a query of the app a deck was made from",
+            "request": { "method": "POST", "path": "/source-app/queries/nomes", "body": { "params": {} } },
+            "status": 200,
+            "body": { "data": [{ "name": "Dipirona" }, { "name": "Vitamina C" }] }
+        },
+        {
+            "name": "does not find a table the app a deck was made from does not declare",
+            "request": { "method": "GET", "path": "/source-app/tables/missing" },
+            "status": 404,
+            "code": "table_not_declared"
+        },
+        {
+            "name": "does not find a query the app a deck was made from does not have",
+            "request": { "method": "POST", "path": "/source-app/queries/missing", "body": { "params": {} } },
+            "status": 404,
+            "code": "query_not_found"
         }
     ]
 }

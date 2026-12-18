@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 it('links to the new project screen for people who create projects', function (): void {
@@ -113,4 +114,21 @@ it('offers no presentation to a person who does not create projects', function (
     Project::factory()->for($user, 'owner')->create();
 
     Livewire::actingAs($user)->test(Index::class)->assertDontSee('Criar apresentação a partir deste app');
+});
+
+it('decides the presentation menu of every card without a query per card', function (): void {
+    $user = User::factory()->creator()->create();
+    $queries = function () use ($user): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::actingAs($user)->test(Index::class);
+
+        return count(DB::getQueryLog());
+    };
+    ProjectMember::factory()->for(Project::factory())->for($user)->create();
+    $one = $queries();
+
+    ProjectMember::factory()->count(4)->for($user)->create();
+
+    expect($queries())->toBe($one);
 });

@@ -92,7 +92,8 @@ final readonly class GenerateChange
         $requestSkills = $this->messageSkills->handle($prompt->skills ?? []);
         // What the agent really gets, for the feedback page: a skill turned off since the request was sent is not.
         $answer->skillsUsed()->sync($requestSkills->modelKeys());
-        $agent = new CodeAgent($project, $this->workspace, $this->requestPrompt->history($prompt), $interview, $requestSkills);
+        $requester = $prompt->user()->first() ?? $project->owner()->firstOrFail();
+        $agent = new CodeAgent($project, $this->workspace, $this->requestPrompt->history($prompt), $interview, $requestSkills, $requester);
         $run = new AgentRun($answer, $agent, $agentModel);
 
         // The person may stop the answer at any stream event (docs/design.md, "Cancelar respostas e

@@ -13,7 +13,7 @@ Um deck só lia dados da empresa, valores fixos ou uma planilha importada para a
 - **Com o acesso de quem vê o deck.** A cada chamada o gateway confere se a pessoa abre o app publicado (`openApp`) e troca o contexto do deck pelo do app: a versão publicada, o banco de produção, as regras das tabelas e os papéis e escopos que essa pessoa tem no app. Cada pessoa vê no deck o que veria abrindo o app; uma tabela `per-user` dá só as linhas dela. Quem não abre o app recebe 403 no slide. O preview do deck também lê a produção do app, porque o app de origem é a fonte real.
 - **Exportação e agendamento.** O exportador lê com o token de quem pediu (ADR 0016), e a entrega agendada com o do dono do agendamento (ADR 0017), pelas mesmas regras.
 - **Visitante anônimo de um deck público** recebe 403 `sign_in_required`: o app de origem não é dele.
-- **Agente.** O brief do deck lista as tabelas (colunas e regra) e as consultas da versão publicada do app, sem linhas nem contagens. Se o app não está publicado, diz isso e pede valores de exemplo.
+- **Agente.** O brief do deck lista as tabelas (colunas e regra) e as consultas da versão publicada do app, sem linhas nem contagens, só quando quem mandou o pedido abre o app. Um editor do deck sem acesso ao app recebe só o nome dele: a estrutura também diz algo dos dados (uma coluna `motivo_demissao`). Se o app não está publicado, o brief diz isso e pede valores de exemplo.
 
 ## Consequências
 

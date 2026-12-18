@@ -38,7 +38,8 @@ final readonly class AppSchemaSummaryQuery
             return ['tables' => [], 'queries' => $queries];
         }
 
-        $counts = $this->schema->rowCounts($db);
+        // The app a deck reads never shows its counts (ADR 0025): no full scan of production on every turn.
+        $counts = $environment === AppEnvironment::Preview ? $this->schema->rowCounts($db) : [];
         $tables = [];
 
         foreach ($this->schema->tables($db) as $table) {

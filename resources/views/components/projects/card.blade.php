@@ -57,16 +57,15 @@
         </div>
     </a>
     {{-- Beside the link, never inside it: a menu in a link would open the project on every click. --}}
-    @if ($canCreate && $project->kind === App\Enums\ProjectKind::App)
-        @can('update', $project)
-            <div class="absolute top-4 right-4">
-                <flux:dropdown position="bottom" align="end">
-                    <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Ações de {{ $project->name }}" />
-                    <flux:menu>
-                        <flux:menu.item :icon="App\Enums\ProjectKind::Deck->icon()" :href="route('projects.create', ['from' => $project->public_id])" wire:navigate>Criar apresentação a partir deste app</flux:menu.item>
-                    </flux:menu>
-                </flux:dropdown>
-            </div>
-        @endcan
+    {{-- Owner or editor, from the members the list already loaded: @can would query each card. --}}
+    @if ($canCreate && $project->kind === App\Enums\ProjectKind::App && ($project->owner_id === auth()->id() || $project->members->firstWhere('user_id', auth()->id())?->role->canEdit()))
+        <div class="absolute top-4 right-4">
+            <flux:dropdown position="bottom" align="end">
+                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Ações de {{ $project->name }}" />
+                <flux:menu>
+                    <flux:menu.item :icon="App\Enums\ProjectKind::Deck->icon()" :href="route('projects.create', ['from' => $project->public_id])" wire:navigate>Criar apresentação a partir deste app</flux:menu.item>
+                </flux:menu>
+            </flux:dropdown>
+        </div>
     @endif
 </div>

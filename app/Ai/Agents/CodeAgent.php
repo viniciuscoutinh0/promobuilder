@@ -21,9 +21,11 @@ use App\Data\Chat\InterviewData;
 use App\Data\Skills\SkillMarkdownData;
 use App\Enums\AppAccess;
 use App\Enums\AppEnvironment;
+use App\Enums\HostKind;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
+use App\Models\User;
 use App\Queries\AppData\AppSchemaSummaryQuery;
 use App\Queries\Feedback\RecentDownvotesQuery;
 use App\Queries\Files\ProjectFilesQuery;
@@ -65,6 +67,8 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         private readonly array $history,
         private readonly Interview $interview,
         private readonly Collection $requestSkills,
+        /** Who sent the request: the source app's schema is shown only to someone who opens the app. */
+        private readonly User $requester,
     ) {}
 
     /** @var Collection<int, AgentSkill>|null */
@@ -134,8 +138,9 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 
     /**
      * The app a deck was made from, with its published schema (ADR 0025); null for any other project.
+     * Someone on the deck who may not open the app gets only its name: never its tables.
      *
-     * @return array{name: string, published: bool, schema: array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}}|null
+     * @return array{name: string, published: bool, readable: bool, schema: array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}}|null
      */
     private function sourceApp(): ?array
     {
@@ -146,12 +151,14 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         }
 
         $published = $app->published_version_id !== null;
+        $readable = $this->requester->can(HostKind::App->ability(), $app);
 
         return [
             'name' => $app->name,
             'published' => $published,
+            'readable' => $readable,
             // An app taken down keeps its production tables: never list what the deck cannot read.
-            'schema' => $published ? app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production) : ['tables' => [], 'queries' => []],
+            'schema' => $published && $readable ? app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production) : ['tables' => [], 'queries' => []],
         ];
     }
 

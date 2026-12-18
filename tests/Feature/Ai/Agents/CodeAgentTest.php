@@ -25,6 +25,8 @@ use App\Models\MessageFeedback;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\ProjectFile;
+use App\Models\ProjectMember;
+use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppMigrator;
@@ -36,9 +38,9 @@ use Livewire\Livewire;
 usesTemporaryWorkspaces();
 usesTemporaryAppDatabases();
 
-function codeAgent(Project $project, Interview $interview = new Interview(new InterviewData(allowed: false))): CodeAgent
+function codeAgent(Project $project, Interview $interview = new Interview(new InterviewData(allowed: false)), ?User $requester = null): CodeAgent
 {
-    return new CodeAgent($project, app(ProjectWorkspace::class), [], $interview, new Collection);
+    return new CodeAgent($project, app(ProjectWorkspace::class), [], $interview, new Collection, $requester ?? $project->owner()->firstOrFail());
 }
 
 it('tells the agent which company data the project may use', function (): void {
@@ -170,7 +172,7 @@ it('gives a deck made from an app the published schema of the app, never its row
     ]);
     app(PublishVersion::class)->handle($version, $app->owner);
     app(AppDatabase::class)->connect($app, AppEnvironment::Production)->exec("INSERT INTO pedidos (status) VALUES ('Cancelado pelo fornecedor')");
-    $deck = Project::factory()->deck()->create(['source_app_id' => $app->id]);
+    $deck = Project::factory()->deck()->create(['owner_id' => $app->owner_id, 'source_app_id' => $app->id]);
     app(ProjectWorkspace::class)->initialize($deck);
 
     expect((codeAgent($deck))->instructions())
@@ -182,9 +184,27 @@ it('gives a deck made from an app the published schema of the app, never its row
         ->not->toContain('Cancelado pelo fornecedor');
 });
 
+it('shows the app\'s schema only to someone on the deck who opens the app', function (): void {
+    $app = Project::factory()->create(['name' => 'Pedidos de compra']);
+    $version = Version::factory()->for($app)->create([
+        'app_config' => ['tables' => ['pedidos' => ['access' => 'per-user']], 'queries' => ['por_status' => ['sql' => 'SELECT 1', 'params' => []]]],
+        'app_migrations' => [['name' => '001_pedidos.sql', 'sql' => 'CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, motivo TEXT, created_at TEXT, updated_at TEXT) STRICT;']],
+    ]);
+    app(PublishVersion::class)->handle($version, $app->owner);
+    $deck = Project::factory()->deck()->create(['owner_id' => $app->owner_id, 'source_app_id' => $app->id]);
+    app(ProjectWorkspace::class)->initialize($deck);
+    $editor = ProjectMember::factory()->for($deck)->create()->user;
+
+    expect((codeAgent($deck, requester: $editor))->instructions())
+        ->toContain('Data of the app "Pedidos de compra"')
+        ->toContain('may not open "Pedidos de compra"')
+        ->not->toContain('motivo TEXT')
+        ->not->toContain('Query "por_status"');
+});
+
 it('tells the agent of a deck when its app is not published yet', function (): void {
     $app = Project::factory()->create(['name' => 'Pedidos de compra']);
-    $deck = Project::factory()->deck()->create(['source_app_id' => $app->id]);
+    $deck = Project::factory()->deck()->create(['owner_id' => $app->owner_id, 'source_app_id' => $app->id]);
     app(ProjectWorkspace::class)->initialize($deck);
 
     expect((codeAgent($deck))->instructions())->toContain('"Pedidos de compra" is not published yet');
