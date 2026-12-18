@@ -4,27 +4,27 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\Auth\EndHostSession;
 use App\Enums\HostKind;
+use App\Http\Middleware\AuthenticateAppRequest;
 use App\Services\Auth\HostCookie;
-use App\Services\Auth\HostSessionStore;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * POST /__pb/logout on a preview or app host (pb.auth.signOut()): ends this browser's session on
- * the host. The platform login stays, so "Entrar" signs the person back in at once. POST, so a
- * link on another site cannot sign anyone out: the lax cookie only rides along same-site.
+ * POST /__pb/logout on a preview or app host. Only the app's own code may call it (the gateway's
+ * header rule): a sibling app is the same site, so the lax cookie alone does not keep it out.
  */
 final class HostLogoutController
 {
-    public function __invoke(Request $request, HostSessionStore $sessions): Response
+    public function __invoke(Request $request, EndHostSession $end): Response
     {
         $host = HostKind::from((string) $request->route('host'));
-        $token = (string) $request->cookie(HostCookie::name($host));
+        $project = $host->findProject((string) $request->route($host->routeParameter())) ?? abort(404);
 
-        if ($token !== '') {
-            $sessions->end($host, $token);
-        }
+        abort_unless(AuthenticateAppRequest::fromApp($request), 403);
+
+        $end->handle($host, $project, (string) $request->cookie(HostCookie::name($host)));
 
         return response()->noContent()->withCookie(HostCookie::forget($host, $request->isSecure()));
     }

@@ -81,12 +81,16 @@ final class HostSessionStore
     }
 
     /**
-     * Signs one person out of one host: their token no longer opens anything.
+     * Signs one person out of one host: their token no longer opens anything, not even a file
+     * whose check was remembered a moment ago.
      */
-    public function end(HostKind $host, string $token): void
+    public function end(HostKind $host, string $token, int $projectId): void
     {
-        Cache::forget($this->sessionKey($host, $token));
-        unset($this->found[$this->sessionKey($host, $token)]);
+        $key = $this->sessionKey($host, $token);
+
+        Cache::forget($key);
+        Cache::forget("{$key}:check:{$projectId}");
+        unset($this->found[$key]);
     }
 
     private function read(HostKind $host, string $token): ?HostGrantData
@@ -129,7 +133,7 @@ final class HostSessionStore
      */
     public function rememberCheck(HostKind $host, string $token, int $projectId, Closure $check): mixed
     {
-        $key = $this->sessionKey($host, $token).":check:{$projectId}";
+        $key = $this->sessionKey($host, $token).":check:{$projectId}"; // end() forgets it too
         $cached = Cache::get($key);
 
         if (is_array($cached) && array_key_exists('result', $cached)) {

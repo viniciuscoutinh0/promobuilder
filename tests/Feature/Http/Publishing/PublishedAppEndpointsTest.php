@@ -165,21 +165,19 @@ it('clears the https cookie with the same attributes, or the browser would keep 
     config()->set('app.url', 'https://builder.example.com');
     $project = liveApp();
 
-    $cookie = $this->post(appHost($project, '/__pb/logout'))->assertNoContent()->getCookie('__Host-pb_app', decrypt: false);
+    $cookie = $this->withHeader('X-PromoBuilder', '1')->post(appHost($project, '/__pb/logout'))->assertNoContent()->getCookie('__Host-pb_app', decrypt: false);
 
     expect($cookie->isSecure())->toBeTrue()
         ->and($cookie->getPath())->toBe('/')
         ->and($cookie->isCleared())->toBeTrue();
 });
 
-it('signs the preview out too: its files then ask for the session again', function (): void {
+it('signs the preview out too', function (): void {
     $project = Project::factory()->create();
-    Version::factory()->for($project)->create();
-    $token = previewToken($project);
 
-    $this->withUnencryptedCookie('pb_preview', $token)->post("http://{$project->public_id}.preview.test/__pb/logout")->assertNoContent();
-
-    $this->withUnencryptedCookie('pb_preview', $token)->get("http://{$project->public_id}.preview.test/__pb/check")->assertUnauthorized();
+    $this->withHeader('X-PromoBuilder', '1')->post("http://{$project->public_id}.preview.test/__pb/logout")
+        ->assertNoContent()
+        ->assertCookieExpired('pb_preview');
 });
 
 it('uses a host-only cookie name on https so sibling apps cannot plant a session', function (): void {

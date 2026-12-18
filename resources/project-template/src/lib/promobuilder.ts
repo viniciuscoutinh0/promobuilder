@@ -260,7 +260,7 @@ export const pb = {
     },
     /** Ends this browser's session on the app: pb.user.current() is then null on a public app. Show "Sair" when it is not. */
     signOut: async (): Promise<void> => {
-      const response = await fetch("/__pb/logout", { method: "POST", credentials: "same-origin" });
+      const response = await fetch("/__pb/logout", { method: "POST", credentials: "same-origin", headers: { "X-PromoBuilder": "1" } });
       if (!response.ok) throw new PromoBuilderError(response.status, "sign_out_failed", "Could not sign out.");
     },
   },

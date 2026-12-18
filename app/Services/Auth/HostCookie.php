@@ -30,7 +30,7 @@ final readonly class HostCookie
      */
     public static function forget(HostKind $host, bool $secureRequest): Cookie
     {
-        return self::build(self::name($host), '', -60 * 24 * 365, $secureRequest);
+        return self::build(self::name($host), '', -60 * 24 * 365, $secureRequest); // expired a year ago
     }
 
     /**
