@@ -461,11 +461,18 @@
 
 /* ── Nakano coin ──────────────────────────────────────────────── */
 /* The coin lands in the nakanos modal on each open: a closed <dialog> is display none, so the animation
-   plays again. Rare view, a little delight: from a near size and a slight tilt, never from nothing. */
+   plays again. Rare view, a little delight: from a near size and a slight tilt, never from nothing. Then it
+   floats and sways while the modal stays open, like the empty-state art (t-empty-float). */
 @media (prefers-reduced-motion: no-preference) {
     .t-coin-in {
-        animation: t-coin-in var(--duration-very-slow) var(--ease-out) both;
+        animation:
+            t-coin-in var(--duration-very-slow) var(--ease-out) both,
+            t-coin-float 3s var(--ease-in-out) var(--duration-very-slow) infinite alternate;
     }
+}
+@keyframes t-coin-float {
+    from { transform: translateY(0) rotate(0deg); }
+    to { transform: translateY(calc(var(--distance-small) * -1)) rotate(3deg); }
 }
 @keyframes t-coin-in {
     from {
