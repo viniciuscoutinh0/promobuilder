@@ -21,6 +21,7 @@ export function toneOf(slide: Slide, theme: Theme = "claro"): Tone {
 const READER_REASONS: Record<string, string> = {
   source_app_no_access: "Você não tem acesso ao app de onde vêm estes dados: peça acesso ao dono do app.",
   source_app_not_published: "O app de onde vêm estes dados ainda não foi publicado.",
+  sign_in_required: "Entre para ver estes dados: eles vêm de um app que pede login.",
 }
 
 function failure(slide: { title: string; notes?: string }, error: unknown): Unplaced {

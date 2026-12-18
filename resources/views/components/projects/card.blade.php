@@ -59,8 +59,8 @@
     {{-- Beside the link, never inside it: a menu in a link would open the project on every click. --}}
     {{-- Owner or editor, from the members the list already loaded: @can would query each card. --}}
     @if ($canCreate && $project->kind === App\Enums\ProjectKind::App && ($project->owner_id === auth()->id() || $project->members->firstWhere('user_id', auth()->id())?->role->canEdit()))
-        {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; on touch it always shows. --}}
-        <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100">
+        {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; with any touch screen (a touch laptop too) it always shows. --}}
+        <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 any-pointer-coarse:opacity-100">
             <flux:dropdown position="bottom" align="end">
                 <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Ações de {{ $project->name }}" />
                 <flux:menu>
