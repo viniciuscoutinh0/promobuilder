@@ -29,11 +29,22 @@ final readonly class ResolveServedBuild
      */
     public function handle(HostKind $host, Project $project, string $token): ?int
     {
+        // A public app (ADR 0024) serves its files to anyone: a session only matters to the gateway.
+        if ($host->opensAnonymously($project)) {
+            return $this->servedNumber($host, $project);
+        }
+
         return $this->sessions->rememberCheck($host, $token, $project->id, function () use ($host, $project, $token): ?int {
             $this->resolveUser->handle($host, $project, $token);
-            $number = $host->servedVersion($project)->value('number');
 
-            return $number === null ? null : (int) $number;
+            return $this->servedNumber($host, $project);
         });
+    }
+
+    private function servedNumber(HostKind $host, Project $project): ?int
+    {
+        $number = $host->servedVersion($project)->value('number');
+
+        return $number === null ? null : (int) $number;
     }
 }

@@ -104,11 +104,11 @@ it('opens a restricted app only to owner, editors, admins and the chosen users a
         ->and(User::factory()->create()->can('openApp', $project))->toBeFalse();
 });
 
-it('opens a company-wide app to every signed in user', function (): void {
-    $project = Project::factory()->create(['app_access' => AppAccess::Company]);
+it('opens a company-wide or public app to every signed in user', function (AppAccess $access): void {
+    $project = Project::factory()->create(['app_access' => $access]);
 
     expect(User::factory()->create()->can('openApp', $project))->toBeTrue();
-});
+})->with([AppAccess::Company, AppAccess::Public]);
 
 it('shows preview data to owners and editors, production data to owners and admins', function (): void {
     $project = Project::factory()->create();

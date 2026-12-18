@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Queries\Apps;
 
 use App\Data\Apps\AppManifestData;
-use App\Enums\AppAccess;
 use App\Enums\AppEnvironment;
 use App\Models\AppRoleAssignment;
 use App\Models\Project;
@@ -124,7 +123,7 @@ final class AppRolesQuery
     private function openers(Project $project, AppEnvironment $environment, Collection $assignments): \Closure
     {
         $production = $environment === AppEnvironment::Production;
-        $everyone = $production && $project->app_access === AppAccess::Company;
+        $everyone = $production && $project->app_access->opensToEveryone();
         $appGroups = $production ? $project->appGroups()->pluck('groups.id')->map(fn (mixed $id): int => (int) $id)->all() : [];
         $users = User::query()->whereIn('email', $assignments->pluck('email')->filter()->all())->get()
             ->keyBy(fn (User $user): string => mb_strtolower($user->email));

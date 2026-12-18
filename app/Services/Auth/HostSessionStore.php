@@ -55,14 +55,41 @@ final readonly class HostSessionStore
     {
         $token = Str::random(64);
 
-        Cache::put($this->sessionKey($host, $token), $grant->toArray(), now()->addMinutes(self::SESSION_MINUTES));
+        $stored = [...$grant->toArray(), 'generation' => $this->generation($host, $grant->projectId)];
+        Cache::put($this->sessionKey($host, $token), $stored, now()->addMinutes(self::SESSION_MINUTES));
 
         return $token;
     }
 
     public function find(HostKind $host, string $token): ?HostGrantData
     {
-        return HostGrantData::fromStored(Cache::get($this->sessionKey($host, $token)));
+        $stored = Cache::get($this->sessionKey($host, $token));
+        $grant = HostGrantData::fromStored($stored);
+
+        if ($grant === null || ($stored['generation'] ?? 0) !== $this->generation($host, $grant->projectId)) {
+            return null;
+        }
+
+        return $grant;
+    }
+
+    /**
+     * Ends every session of one project on one kind of host: sessions are keyed by token, so a
+     * counter per project marks the older ones as gone.
+     */
+    public function endSessions(HostKind $host, int $projectId): void
+    {
+        Cache::forever($this->generationKey($host, $projectId), $this->generation($host, $projectId) + 1);
+    }
+
+    private function generation(HostKind $host, int $projectId): int
+    {
+        return (int) Cache::get($this->generationKey($host, $projectId), 0);
+    }
+
+    private function generationKey(HostKind $host, int $projectId): string
+    {
+        return "{$host->value}:sessions:{$projectId}:generation";
     }
 
     /**
