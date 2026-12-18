@@ -41,7 +41,10 @@ This presentation was made from that app: it reads the app's published tables an
 - Table "{!! $table['name'] !!}" ({!! $table['access'] ?? 'not declared, not readable' !!}): {!! implode(', ', $table['columns']) !!}
 @endforeach
 @foreach ($sourceApp['schema']['queries'] as $name => $params)
-- Query "{!! $name !!}"({!! implode(', ', $params) !!})
+- Query "{!! $name !!}"({!! implode(', ', $params) !!}), as published (its SELECT names the columns it returns; :current_user is the person viewing):
+```sql
+{!! $sourceApp['querySql'][$name] ?? '' !!}
+```
 @endforeach
 @endif
 @endsection

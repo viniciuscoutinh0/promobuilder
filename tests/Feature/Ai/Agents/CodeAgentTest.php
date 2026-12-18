@@ -167,7 +167,7 @@ it('gives a deck made from an app the published schema of the app, never its row
     $app = Project::factory()->create(['name' => 'Pedidos de compra']);
     $pedidos = 'CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT NOT NULL, created_at TEXT, updated_at TEXT) STRICT;';
     $version = Version::factory()->for($app)->create([
-        'app_config' => ['tables' => ['pedidos' => ['access' => 'per-user']], 'queries' => ['por_status' => ['sql' => 'SELECT 1', 'params' => ['mes']]]],
+        'app_config' => ['tables' => ['pedidos' => ['access' => 'per-user']], 'queries' => ['por_status' => ['sql' => "SELECT status, COUNT(*) AS total FROM pedidos WHERE created_at LIKE :mes || '%' GROUP BY status", 'params' => ['mes']]]],
         'app_migrations' => [['name' => '001_pedidos.sql', 'sql' => $pedidos]],
     ]);
     app(PublishVersion::class)->handle($version, $app->owner);
@@ -180,6 +180,8 @@ it('gives a deck made from an app the published schema of the app, never its row
         ->toContain('Table "pedidos" (per-user): ')
         ->toContain('status TEXT NOT NULL')
         ->toContain('Query "por_status"(mes)')
+        // The columns, units and scope of a query are in its SQL: without it the agent cannot tell what it returns.
+        ->toContain("SELECT status, COUNT(*) AS total FROM pedidos WHERE created_at LIKE :mes || '%' GROUP BY status")
         ->toContain('pb.sourceApp')
         ->not->toContain('Cancelado pelo fornecedor');
 });
