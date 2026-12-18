@@ -51,6 +51,10 @@ export type FakeSeed = {
   datasets?: Record<string, Data[]>;
   /** Results of approved company queries (pb.api.query), or a function of the parameters. */
   companyQueries?: Record<string, QueryHandler>;
+  /** Rows of the tables of the app a deck was made from (pb.sourceApp), as the signed-in person sees them. */
+  sourceTables?: Record<string, Data[]>;
+  /** Results of the queries of the app a deck was made from (pb.sourceApp.query), or a function of the parameters. */
+  sourceQueries?: Record<string, QueryHandler>;
 };
 
 export type SentEmail = SendEmailOptions & { id: string; template: string };
@@ -238,7 +242,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         userRoles = [];
         return new Response(null, { status: 204 });
       }
-      if (user === null && (path.startsWith("/roles") || path.startsWith("/emails"))) {
+      if (user === null && (path.startsWith("/roles") || path.startsWith("/emails") || path.startsWith("/source-app"))) {
         return error(403, "sign_in_required", "Sign in to use this: anonymous visitors of a public app cannot. Offer pb.auth.signIn().");
       }
       if (method === "GET" && path === "/roles") return json(200, { data: roles });
@@ -266,7 +270,24 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
         return json(201, { role: role.name, email, groupId, scope });
       }
 
-      let match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
+      // The app a deck was made from: read-only, with the rows the seed says the person sees.
+      let match = path.match(/^\/source-app\/tables\/([^/]+)(?:\/(\d+))?$/);
+      if (match) {
+        const name = decodeURIComponent(match[1]);
+        const rows = seed.sourceTables?.[name];
+        if (method !== "GET") return error(405, "error", "The app a deck was made from is read-only.");
+        if (!rows) return error(404, "table_not_declared", `Table ${name} is not declared by the app.`);
+        if (!match[2]) return json(200, list(rows, url, { operators: TABLE_OPERATORS, columns: rows.length > 0 ? Object.keys(rows[0]) : null, key: "id", table: true }));
+        const row = rows.find((candidate) => candidate.id === Number(match![2]));
+        return row ? json(200, row) : error(404, "not_found", `Registro ${match[2]} não encontrado em ${name}.`);
+      }
+
+      match = path.match(/^\/source-app\/queries\/([^/]+)$/);
+      if (match && method === "POST") {
+        return runQuery(seed.sourceQueries, decodeURIComponent(match[1]), body) ?? error(404, "query_not_found", `Query ${match[1]} não existe no fake.`);
+      }
+
+      match = path.match(/^\/db\/tables\/([^/]+)(?:\/(\d+))?$/);
       if (match) {
         const name = decodeURIComponent(match[1]);
         const id = match[2] ? Number(match[2]) : null;

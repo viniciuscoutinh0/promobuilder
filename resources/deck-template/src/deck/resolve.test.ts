@@ -27,6 +27,23 @@ describe("resolveSlides", () => {
     expect(pages[2].layout === "table" && pages[2].data).toEqual([{ loja: `Loja ${MAX_TABLE_ROWS * 2 + 1}` }])
   })
 
+  it("tells the viewer in Portuguese why the app the deck was made from refused", async () => {
+    const refused = Object.assign(new Error("This person may not open the app the deck was made from."), { code: "source_app_no_access" })
+    const anonymous = Object.assign(new Error("Sign in to use source-app: anonymous visitors of a public app cannot."), { code: "sign_in_required" })
+    const other = Object.assign(new Error("Table x is not declared by the app."), { code: "table_not_declared" })
+    const slides: Slide[] = [
+      { layout: "table", title: "Pedidos", columns: [{ key: "status", label: "Status" }], data: async () => Promise.reject(refused) },
+      { layout: "table", title: "Outros", columns: [{ key: "status", label: "Status" }], data: async () => Promise.reject(other) },
+      { layout: "table", title: "Público", columns: [{ key: "status", label: "Status" }], data: async () => Promise.reject(anonymous) },
+    ]
+
+    const [first, second, third] = await resolveSlides(slides)
+
+    expect(first).toMatchObject({ layout: "error", message: "Não foi possível carregar os dados deste slide. Você não tem acesso ao app de onde vêm estes dados: peça acesso ao dono do app." })
+    expect(second).toMatchObject({ layout: "error", message: "Não foi possível carregar os dados deste slide. Table x is not declared by the app." })
+    expect(third).toMatchObject({ layout: "error", message: "Não foi possível carregar os dados deste slide. Entre para ver estes dados: eles vêm de um app que pede login." })
+  })
+
   it("keeps the position of each slide in deck.slides, also across table pages", async () => {
     const slides = await resolveSlides([
       { layout: "cover", title: "Capa" },

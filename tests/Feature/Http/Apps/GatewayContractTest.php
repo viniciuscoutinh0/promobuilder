@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Publishing\PublishVersion;
 use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Models\DataGrant;
@@ -119,7 +120,31 @@ function contractProject(array $seed): Project
     ]);
     DataGrant::factory()->approved()->for($project->owner)->for($dataset, 'grantable')->create();
 
+    $project->update(['source_app_id' => contractSourceApp($project, $seed)->id]);
+
     return $project;
+}
+
+/**
+ * The app a deck reads through /source-app (ADR 0025), published by the contract project's owner with the
+ * seeded source rows and queries. The source routes only check the deck's source_app_id, not its kind.
+ */
+function contractSourceApp(Project $project, array $seed): Project
+{
+    $app = Project::factory()->create(['owner_id' => $project->owner_id]);
+    $queries = array_map(fn (array $rows): array => ['sql' => 'SELECT name FROM products ORDER BY id', 'params' => []], $seed['sourceQueries']);
+    $version = Version::factory()->for($app)->create([
+        'app_config' => ['tables' => ['products' => ['access' => 'shared']], 'queries' => $queries],
+        'app_migrations' => [['name' => '001_products.sql', 'sql' => 'CREATE TABLE products (id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, created_at TEXT, updated_at TEXT) STRICT;']],
+    ]);
+    app(PublishVersion::class)->handle($version, $project->owner);
+    $db = app(AppDatabase::class)->connect($app, AppEnvironment::Production);
+
+    foreach ($seed['sourceTables']['products'] as $row) {
+        $db->prepare('INSERT INTO products (id, name) VALUES (?, ?)')->execute([$row['id'], $row['name']]);
+    }
+
+    return $app;
 }
 
 usesTemporaryAppDatabases();

@@ -48,6 +48,7 @@ Termos do domínio do Builder. Use estes nomes em código, issues, testes e docs
 - **Visitante anônimo**: quem abre um app público sem clicar "Entrar". O gateway não sabe quem é: `pb.user.current()` devolve `null` e as linhas que ele cria ficam sem dono.
 - **Escopo**: valores presos a uma atribuição (como `{ setor: "Compras" }`) que limitam as linhas que o papel alcança.
 - **Apresentação** (no código, **deck**): projeto do tipo apresentação: uma lista de slides vista ao vivo no navegador e exportável. _Evitar_: slides, PowerPoint (para o projeto).
+- **App de origem**: o app de que uma apresentação foi feita ("Criar apresentação a partir deste app"). O deck lê as tabelas e as consultas publicadas dele, só leitura, com o acesso de quem vê o deck (ADR 0025).
 - **Slide**: uma página do deck, com um layout, campos, dados e notas do apresentador.
 - **Layout de slide**: forma fixa de um slide (capa, gráfico, tabela, destaque de números…) que a plataforma oferece; o agente escolhe entre eles (ADR 0015).
 - **Roteiro**: o `SPEC.md` de uma apresentação: a lista de slides com título, layout e fonte de dados, aprovada antes de o deck ser gerado.

@@ -27,6 +27,14 @@
                 <flux:error name="pendingUploads.*" class="mb-2" />
                 <x-chat.skill-tags :skills="$this->taggedSkills" />
                 <x-chat.data-tags :sources="$this->taggedDataSources" />
+                @if ($this->sourceApp && $kind === App\Enums\ProjectKind::Deck->value)
+                    <div class="mb-2 flex flex-wrap gap-1.5" data-source-app>
+                        <flux:badge size="sm" color="green" :icon="App\Enums\ProjectKind::App->icon()" icon:variant="micro">
+                            <span class="max-w-60 truncate" title="Lê as tabelas e consultas publicadas do app, com o acesso de quem vê a apresentação">Dados do app {{ $this->sourceApp->name }}</span>
+                            <flux:badge.close wire:click="forgetSourceApp" aria-label="Não usar os dados de {{ $this->sourceApp->name }}" />
+                        </flux:badge>
+                    </div>
+                @endif
                 <x-chat.composer attachable :skills="$this->skillPicker" :tagged-skill-ids="$skillIds" class="shadow-lg" :placeholder="$placeholder" :rows="3" send-label="Criar projeto">
                     <x-slot name="menu">
                         <x-chat.data-submenu :options="$this->companyData" :pending="$dataSourceKeys" />

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 it('links to the new project screen for people who create projects', function (): void {
@@ -89,4 +90,45 @@ it('shows who works on each project: the owner first, three people at most and t
         ->html();
 
     expect(substr_count($html, 'data-slot="avatar"'))->toBe(4);
+});
+
+it('offers a presentation made from an app to the people who edit it', function (): void {
+    $user = User::factory()->creator()->create();
+    $mine = Project::factory()->for($user, 'owner')->create();
+    $edited = Project::factory()->create();
+    ProjectMember::factory()->for($edited)->for($user)->create();
+    $viewed = Project::factory()->create();
+    ProjectMember::factory()->viewer()->for($viewed)->for($user)->create();
+    $deck = Project::factory()->deck()->for($user, 'owner')->create();
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->assertSee('Criar apresentação a partir deste app')
+        ->assertSeeHtml(e(route('projects.create', ['from' => $mine->public_id])))
+        ->assertSeeHtml(e(route('projects.create', ['from' => $edited->public_id])))
+        ->assertDontSeeHtml(e(route('projects.create', ['from' => $viewed->public_id])))
+        ->assertDontSeeHtml(e(route('projects.create', ['from' => $deck->public_id])));
+});
+
+it('offers no presentation to a person who does not create projects', function (): void {
+    $user = User::factory()->create();
+    Project::factory()->for($user, 'owner')->create();
+
+    Livewire::actingAs($user)->test(Index::class)->assertDontSee('Criar apresentação a partir deste app');
+});
+
+it('decides the presentation menu of every card without a query per card', function (): void {
+    $user = User::factory()->creator()->create();
+    $queries = function () use ($user): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::actingAs($user)->test(Index::class);
+
+        return count(DB::getQueryLog());
+    };
+    ProjectMember::factory()->for(Project::factory())->for($user)->create();
+    $one = $queries();
+
+    ProjectMember::factory()->count(4)->for($user)->create();
+
+    expect($queries())->toBe($one);
 });
