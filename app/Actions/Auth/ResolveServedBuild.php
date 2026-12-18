@@ -32,9 +32,9 @@ final readonly class ResolveServedBuild
     {
         // A public app (ADR 0024) serves its files to anyone: a session only matters to the gateway. The
         // answer is remembered per project, as a session's check is per session. Wrapped in an array:
-        // Redis gives a bare number back as a string.
+        // Redis gives a bare number back as a string. The key differs from the bare-number one of before.
         if ($host->opensAnonymously($project)) {
-            return Cache::remember("{$host->value}:served:{$project->id}", HostSessionStore::CHECK_CACHE_SECONDS, fn (): array => ['number' => $this->servedNumber($host, $project)])['number'];
+            return Cache::remember("{$host->value}:served-build:{$project->id}", HostSessionStore::CHECK_CACHE_SECONDS, fn (): array => ['number' => $this->servedNumber($host, $project)])['number'];
         }
 
         return $this->sessions->rememberCheck($host, $token, $project->id, function () use ($host, $project, $token): ?int {
