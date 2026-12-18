@@ -94,6 +94,10 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
 
     private const int MAX_SPEC_CHARS = 12000;
 
+    private const int MAX_QUERY_SQL_CHARS = 2000;
+
+    private const int MAX_QUERIES_SQL_CHARS = 12000;
+
     public function instructions(): string
     {
         $paths = $this->workspace->listFiles($this->project);
@@ -140,7 +144,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
      * The app a deck was made from, with its published schema (ADR 0025); null for any other project.
      * Someone on the deck who may not open the app gets only its name: never its tables.
      *
-     * @return array{name: string, published: bool, readable: bool, schema: array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}}|null
+     * @return array{name: string, published: bool, readable: bool, querySql: array<string, string|null>, schema: array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>, sql: array<string, string>}}|null
      */
     private function sourceApp(): ?array
     {
@@ -153,13 +157,36 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
         $published = $app->published_version_id !== null;
         $readable = $this->requester->can(HostKind::App->ability(), $app);
 
+        // An app taken down keeps its production tables: never list what the deck cannot read.
+        $schema = $published && $readable ? app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production) : ['tables' => [], 'queries' => [], 'sql' => []];
+
         return [
             'name' => $app->name,
             'published' => $published,
             'readable' => $readable,
-            // An app taken down keeps its production tables: never list what the deck cannot read.
-            'schema' => $published && $readable ? app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production) : ['tables' => [], 'queries' => []],
+            'schema' => $schema,
+            // The SQL tells the columns a query returns, their units and which rows it counts.
+            'querySql' => $this->withinBudget($schema['sql']),
         ];
+    }
+
+    /**
+     * Each query's SQL, cut at MAX_QUERY_SQL_CHARS, until MAX_QUERIES_SQL_CHARS in all: the brief goes
+     * with every step of the agent, so an app with many queries names the rest without their SQL (null).
+     *
+     * @param  array<string, string>  $sql
+     * @return array<string, string|null>
+     */
+    private function withinBudget(array $sql): array
+    {
+        $left = self::MAX_QUERIES_SQL_CHARS;
+
+        return array_map(function (string $text) use (&$left): ?string {
+            $text = Str::limit($text, self::MAX_QUERY_SQL_CHARS);
+            $left -= mb_strlen($text);
+
+            return $left >= 0 ? $text : null;
+        }, $sql);
     }
 
     /**
