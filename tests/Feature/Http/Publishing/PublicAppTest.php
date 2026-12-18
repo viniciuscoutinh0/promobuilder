@@ -71,6 +71,16 @@ it('lets nginx serve a public app to visitors without a session', function (): v
     $this->withUnencryptedCookie('pb_app', 'forged')->get('http://pesquisa.apps.test/__pb/check')->assertNoContent();
 });
 
+// Redis gives a bare number back as a string: the array cache of the other tests would hide that.
+it('serves a public app again from the Redis cache, as in production', function (): void {
+    config()->set('cache.default', 'redis');
+    publicApp();
+
+    foreach ([1, 2] as $request) {
+        $this->get('http://pesquisa.apps.test/__pb/check')->assertNoContent()->assertHeader('X-App-Version', '1');
+    }
+});
+
 it('keeps the preview of a public app behind the members login', function (): void {
     $project = publicApp();
 
