@@ -6,7 +6,7 @@
     </flux:modal.trigger>
 
     <flux:modal name="nakanos" :closable="false" class="w-full max-w-sm">
-        <div class="relative grid place-items-center overflow-hidden rounded-lg bg-zinc-50 px-6 pt-10 pb-8 dark:bg-zinc-900">
+        <div class="relative grid place-items-center overflow-hidden px-6 pt-10 pb-8">
             {{-- A gold glow, the coin's own color; none once the coin turns gray. --}}
             @if ($this->person->hasNakanos())
                 <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_50%_at_50%_45%,color-mix(in_oklab,var(--color-amber-400)_28%,transparent),transparent)] dark:bg-[radial-gradient(55%_50%_at_50%_45%,color-mix(in_oklab,var(--color-amber-500)_18%,transparent),transparent)]"></div>
