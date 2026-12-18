@@ -97,6 +97,16 @@
     }
 }
 
+/* The opaque look of a soft card's inset body, for a sticky table cell that scrolls over its neighbours:
+   white in light; in dark the page with the card's white/5 and the body's white/4 laid over it. */
+@utility bg-card-body {
+    background-color: var(--color-white);
+    &:where(.dark, .dark *) {
+        background-color: var(--color-zinc-800);
+        background-image: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04)), linear-gradient(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
+    }
+}
+
 /* Flux cards already draw the light inner line in dark; the outer dark line of panel-edge completes
    them, on every page at once. Filled cards have no edge. */
 @layer components {

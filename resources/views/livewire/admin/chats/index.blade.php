@@ -158,7 +158,7 @@
                     <flux:table.column>Modelo</flux:table.column>
                     <flux:table.column align="end">Passos</flux:table.column>
                     <flux:table.column align="end">Tokens</flux:table.column>
-                    <flux:table.column align="end">Custo</flux:table.column>
+                    <flux:table.column align="end" sticky class="bg-card-body">Custo</flux:table.column>
                 </flux:table.columns>
 
                 <flux:table.rows>
@@ -198,7 +198,7 @@
                                     <div class="text-xs text-zinc-500"><x-tokens :n="$turn->cacheReadTokens" /> em cache</div>
                                 @endif
                             </flux:table.cell>
-                            <flux:table.cell align="end" class="align-top font-medium">
+                            <flux:table.cell align="end" sticky class="bg-card-body align-top font-medium">
                                 <x-usd :value="$turn->cost" />
                                 @if ($turn->nakanos !== null)
                                     <div class="text-xs font-normal text-zinc-500"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></div>
