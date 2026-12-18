@@ -6,7 +6,7 @@ namespace App\Actions\Apps;
 
 use App\Data\Apps\AppContextData;
 use App\Enums\HostKind;
-use App\Exceptions\Apps\AppForbidden;
+use App\Exceptions\Apps\AppSourceAppRefused;
 use App\Models\Project;
 use App\Models\User;
 
@@ -21,7 +21,7 @@ final readonly class ResolveSourceAppContext
     /**
      * @return AppContextData|null null when the deck was made from no app
      *
-     * @throws AppForbidden when the app is not published or the reader may not open it
+     * @throws AppSourceAppRefused when the app is not published or the reader may not open it
      */
     public function handle(Project $deck, User $reader): ?AppContextData
     {
@@ -33,10 +33,10 @@ final readonly class ResolveSourceAppContext
 
         // Checked on every call, like the session: reading stops as soon as the app's access does.
         if (! $reader->can(HostKind::App->ability(), $app)) {
-            throw AppForbidden::noAccess();
+            throw AppSourceAppRefused::noAccess();
         }
 
-        $version = HostKind::App->servedVersion($app)->first(['versions.id', 'versions.app_config']) ?? throw AppForbidden::notPublished();
+        $version = HostKind::App->servedVersion($app)->first(['versions.id', 'versions.app_config']) ?? throw AppSourceAppRefused::notPublished();
 
         return $this->resolveSession->forUser(HostKind::App, $app, $reader, $version);
     }

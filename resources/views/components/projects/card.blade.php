@@ -20,7 +20,7 @@
     $people = $project->members->pluck('user')->prepend($project->owner);
 @endphp
 
-<div {{ $attributes->class('relative') }}>
+<div {{ $attributes->class('group/card relative') }}>
     <a href="{{ route('projects.show', $project) }}" wire:navigate class="t-press group flex h-full flex-col rounded-xl panel-edge bg-white p-2 shadow-xs transition-[border-color,box-shadow] duration-(--duration-quick) ease-[ease] hover:border-zinc-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:bg-zinc-900/40 dark:hover:border-zinc-600">
         <div data-project-thumbnail @class(['relative flex aspect-[16/10] items-center justify-center overflow-hidden rounded-lg', $tone])>
             <span class="text-5xl font-semibold tracking-tight opacity-80" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($project->name), 0, 1)) }}</span>
@@ -59,7 +59,8 @@
     {{-- Beside the link, never inside it: a menu in a link would open the project on every click. --}}
     {{-- Owner or editor, from the members the list already loaded: @can would query each card. --}}
     @if ($canCreate && $project->kind === App\Enums\ProjectKind::App && ($project->owner_id === auth()->id() || $project->members->firstWhere('user_id', auth()->id())?->role->canEdit()))
-        <div class="absolute top-4 right-4">
+        {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; on touch it always shows. --}}
+        <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100">
             <flux:dropdown position="bottom" align="end">
                 <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Ações de {{ $project->name }}" />
                 <flux:menu>

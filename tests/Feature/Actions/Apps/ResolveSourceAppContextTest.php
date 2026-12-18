@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Actions\Apps\ResolveSourceAppContext;
 use App\Actions\Publishing\PublishVersion;
 use App\Enums\AppEnvironment;
-use App\Exceptions\Apps\AppForbidden;
+use App\Exceptions\Apps\AppSourceAppRefused;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Version;
@@ -35,6 +35,6 @@ it('refuses a reader who may not open the app, and an app not published', functi
     $app = Project::factory()->create();
     $deck = Project::factory()->deck()->create(['source_app_id' => $app->id]);
 
-    expect(fn () => app(ResolveSourceAppContext::class)->handle($deck, User::factory()->create()))->toThrow(AppForbidden::class, 'no longer has access')
-        ->and(fn () => app(ResolveSourceAppContext::class)->handle($deck, $app->owner))->toThrow(AppForbidden::class, 'not published');
+    expect(fn () => app(ResolveSourceAppContext::class)->handle($deck, User::factory()->create()))->toThrow(AppSourceAppRefused::class, 'may not open')
+        ->and(fn () => app(ResolveSourceAppContext::class)->handle($deck, $app->owner))->toThrow(AppSourceAppRefused::class, 'not published');
 });

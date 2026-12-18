@@ -259,7 +259,10 @@ final class Create extends Component
         return view('livewire.projects.create', [
             'kinds' => ProjectKind::cases(),
             'suggestions' => $kind->suggestions(),
-            'placeholder' => $kind->promptPlaceholder(),
+            // Starts from the app the person came from, so they do not restate it (Tesler's Law).
+            'placeholder' => $this->sourceApp instanceof Project && $kind === ProjectKind::Deck
+                ? "Que apresentação fazer com os dados de {$this->sourceApp->name}? Ex.: resultado do mês para a diretoria"
+                : $kind->promptPlaceholder(),
         ]);
     }
 }

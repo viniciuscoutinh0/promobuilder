@@ -17,8 +17,15 @@ export function toneOf(slide: Slide, theme: Theme = "claro"): Tone {
   return theme
 }
 
+/** Gateway refusals a viewer can act on (ADR 0025), by error code; the others keep the gateway's message. */
+const READER_REASONS: Record<string, string> = {
+  source_app_no_access: "Você não tem acesso ao app de onde vêm estes dados: peça acesso ao dono do app.",
+  source_app_not_published: "O app de onde vêm estes dados ainda não foi publicado.",
+}
+
 function failure(slide: { title: string; notes?: string }, error: unknown): Unplaced {
-  const detail = error instanceof Error ? error.message : String(error)
+  const code = error instanceof Error && "code" in error ? String(error.code) : ""
+  const detail = READER_REASONS[code] ?? (error instanceof Error ? error.message : String(error))
   return { layout: "error", title: slide.title, message: `Não foi possível carregar os dados deste slide. ${detail}`.trim(), notes: slide.notes }
 }
 

@@ -93,14 +93,14 @@ it('refuses a reader of the deck who may not open the app', function (): void {
     $deck = deckFrom($app);
     $viewer = ProjectMember::factory()->for($deck)->create()->user;
 
-    sourceApi($deck, 'GET', '/tables/pedidos', $viewer)->assertForbidden();
-    sourceApi($deck, 'POST', '/queries/total_pedidos', $viewer)->assertForbidden();
+    sourceApi($deck, 'GET', '/tables/pedidos', $viewer)->assertForbidden()->assertJsonPath('error.code', 'source_app_no_access');
+    sourceApi($deck, 'POST', '/queries/total_pedidos', $viewer)->assertForbidden()->assertJsonPath('error.code', 'source_app_no_access');
 });
 
 it('refuses while the app is not published', function (): void {
     $app = Project::factory()->create();
 
-    sourceApi(deckFrom($app), 'GET', '/tables/pedidos')->assertForbidden();
+    sourceApi(deckFrom($app), 'GET', '/tables/pedidos')->assertForbidden()->assertJsonPath('error.code', 'source_app_not_published');
 });
 
 it('answers 404 to a deck made from no app', function (): void {
