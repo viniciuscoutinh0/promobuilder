@@ -9,9 +9,8 @@
         <div class="relative grid place-items-center overflow-hidden rounded-lg bg-zinc-50 px-6 pt-10 pb-8 dark:bg-zinc-900">
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,color-mix(in_oklab,var(--color-accent)_14%,transparent),transparent)]"></div>
 
-            <div class="relative grid size-16 place-items-center rounded-full border border-zinc-200 bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-800">
-                <flux:icon.wallet variant="solid" class="size-7 text-accent" />
-            </div>
+            <img src="{{ asset('nakano.webp') }}" alt="" width="128" height="128" class="relative size-28 drop-shadow-lg" />
+
         </div>
 
         <div class="pt-5 text-center">
