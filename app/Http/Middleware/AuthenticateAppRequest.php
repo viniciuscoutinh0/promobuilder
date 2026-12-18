@@ -31,13 +31,22 @@ final readonly class AuthenticateAppRequest
         private ResolveExportGrant $resolveExport,
     ) {}
 
+    /**
+     * The app's own code sent it: a page of another site, or of a sibling app (same site, so its
+     * lax cookie rides along), cannot add the header without the browser asking first.
+     */
+    public static function fromApp(Request $request): bool
+    {
+        $site = $request->headers->get('Sec-Fetch-Site');
+
+        return $request->headers->get(self::CLIENT_HEADER) === self::CLIENT_HEADER_VALUE && ($site === null || $site === 'same-origin');
+    }
+
     public function handle(Request $request, Closure $next, string $host): Response
     {
         // Other apps live on sibling subdomains of the same site, so the cookie alone proves nothing.
         // The custom header forces a CORS preflight that the gateway never grants to another origin.
-        $site = $request->headers->get('Sec-Fetch-Site');
-
-        if ($request->headers->get(self::CLIENT_HEADER) !== self::CLIENT_HEADER_VALUE || ($site !== null && $site !== 'same-origin')) {
+        if (! self::fromApp($request)) {
             throw AppForbidden::notFromApp();
         }
 
