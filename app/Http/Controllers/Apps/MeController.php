@@ -15,6 +15,11 @@ final class MeController
         /** @var AppContextData $context */
         $context = $request->attributes->get(AppContextData::class);
 
+        if ($context->user === null) {
+            // A JSON null, which response()->json(null) would turn into {}.
+            return new JsonResponse('null', json: true);
+        }
+
         return response()->json([
             'id' => $context->user->id,
             'name' => $context->user->name,

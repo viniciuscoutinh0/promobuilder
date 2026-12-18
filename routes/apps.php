@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\HostAuthController;
 use App\Http\Controllers\Publishing\PublishedAppController;
 use App\Http\Middleware\AuthenticateAppRequest;
 use App\Http\Middleware\RefuseExportToken;
+use App\Http\Middleware\RequireAppUser;
 use Illuminate\Support\Facades\Route;
 
 // Published apps: {slug}.{apps_domain}. Like the preview host: no "web" middleware, no platform session.
@@ -35,7 +36,7 @@ Route::domain('{'.HostKind::App->routeParameter().'}.'.config('promobuilder.apps
                 Route::post('/analytics/view', [AnalyticsController::class, 'view'])->name('analytics.view');
 
                 // Downloads of a published deck (ADR 0016): only on the published host, never the preview.
-                Route::prefix('exports')->name('exports.')->group(function (): void {
+                Route::prefix('exports')->name('exports.')->middleware(RequireAppUser::class.':deck downloads')->group(function (): void {
                     Route::get('/', [DeckExportController::class, 'index'])->name('index');
                     Route::post('/', [DeckExportController::class, 'store'])->name('store');
                     Route::get('/{export}', [DeckExportController::class, 'show'])->where('export', '[0-9A-Za-z]{26}')->name('show');

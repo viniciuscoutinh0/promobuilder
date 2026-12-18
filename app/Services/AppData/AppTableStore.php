@@ -83,6 +83,17 @@ final class AppTableStore
     public function find(AppTableData $table, int $id, bool $forWrite = false): ?array
     {
         [$conditions, $bindings] = $this->conditions($table, [], $forWrite ? $table->policy->writeFilter() : $table->policy->readFilter());
+
+        return $this->fetch($table, $conditions, $bindings, $id);
+    }
+
+    /**
+     * @param  list<string>  $conditions
+     * @param  list<mixed>  $bindings
+     * @return array<string, mixed>|null
+     */
+    private function fetch(AppTableData $table, array $conditions, array $bindings, int $id): ?array
+    {
         $conditions[] = '"id" = ?';
 
         $row = $this->run($table, function (PDO $db) use ($table, $conditions, $bindings, $id): mixed {
@@ -112,7 +123,8 @@ final class AppTableStore
             return (int) $db->lastInsertId();
         });
 
-        return $this->find($table, $id) ?? [];
+        // The row just written, even when the caller cannot read it back: an anonymous visitor's answer.
+        return $this->fetch($table, [], [], $id) ?? [];
     }
 
     /**
@@ -161,7 +173,7 @@ final class AppTableStore
     {
         $limit = (int) config('promobuilder.app_databases.max_query_rows');
         $maxBytes = (int) config('promobuilder.app_databases.max_query_bytes');
-        $userId = $context->user->id;
+        $userId = $context->user?->id;
         $db = $this->databases->connect($context->project, $context->environment);
 
         try {
@@ -179,7 +191,11 @@ final class AppTableStore
                 $sql = preg_replace_callback('/\?/', function () use (&$bindings, $db): string {
                     $value = array_shift($bindings);
 
-                    return is_int($value) ? (string) $value : $db->quote((string) $value);
+                    return match (true) {
+                        is_int($value) => (string) $value,
+                        $value === null => 'NULL',
+                        default => $db->quote((string) $value),
+                    };
                 }, $reach);
 
                 $db->exec("CREATE TEMP VIEW {$this->quote($table)} AS SELECT * FROM main.{$this->quote($table)} WHERE {$sql}");
@@ -218,17 +234,17 @@ final class AppTableStore
      * Declared in the manifest but gone from the database (dropped by a later migration) is not
      * declared either.
      */
-    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, User $user, Closure $grants): AppTableData
+    private function table(Project $project, AppEnvironment $environment, string $name, AppTableRulesData $rules, ?User $user, Closure $grants): AppTableData
     {
         $key = $this->key($project, $environment);
         $this->schemas[$key] ??= $this->schema->tables($this->db($project, $environment));
         $schema = $this->schemas[$key][$name] ?? throw AppTableNotDeclared::named($name);
 
-        return new AppTableData($project, $environment, $name, $rules, $user->id, $schema, new AppTablePolicy($rules, $user, $grants));
+        return new AppTableData($project, $environment, $name, $rules, $user?->id, $schema, new AppTablePolicy($rules, $user, $grants));
     }
 
     /**
-     * @return array<string, int>
+     * @return array<string, int|null>
      */
     private function changedBy(AppTableData $table): array
     {

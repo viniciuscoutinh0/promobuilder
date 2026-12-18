@@ -33,7 +33,8 @@ final readonly class ResolveAppSession
         try {
             $user = $this->resolveUser->handle($host, $project, $token);
         } catch (HostSessionInvalid) {
-            throw AppUnauthenticated::sessionMissing();
+            // A public app (ADR 0024) serves visitors without a session as anonymous.
+            $user = $host->opensAnonymously($project) ? null : throw AppUnauthenticated::sessionMissing();
         } catch (HostAccessDenied) {
             throw AppForbidden::noAccess();
         }
@@ -50,14 +51,14 @@ final readonly class ResolveAppSession
 
     /**
      * The context of a person already known to the host: the session above, or an export token's
-     * person on the published version (AuthenticateAppRequest).
+     * person on the published version (AuthenticateAppRequest). Null: an anonymous visitor.
      */
-    public function forUser(HostKind $host, Project $project, User $user, ?Version $version): AppContextData
+    public function forUser(HostKind $host, Project $project, ?User $user, ?Version $version): AppContextData
     {
         $manifest = $version?->manifest() ?? AppManifestData::fromArray(null);
         $environment = $host->environment();
 
         return new AppContextData($project, $user, $environment, $manifest, $version?->id,
-            fn (): array => $this->roles->grants($project, $environment, $manifest, $user));
+            fn (): array => $user === null ? [] : $this->roles->grants($project, $environment, $manifest, $user));
     }
 }

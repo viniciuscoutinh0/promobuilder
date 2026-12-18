@@ -20,7 +20,8 @@ final readonly class AppTableData
         public AppEnvironment $environment,
         public string $name,
         public AppTableRulesData $rules,
-        public int $userId,
+        /** Null for an anonymous visitor: rows they create have no owner. */
+        public ?int $userId,
         public AppTableSchemaData $schema,
         public AppTablePolicy $policy,
     ) {}
