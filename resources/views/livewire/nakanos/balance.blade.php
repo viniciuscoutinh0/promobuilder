@@ -9,8 +9,7 @@
         <div class="relative grid place-items-center overflow-hidden rounded-lg bg-zinc-50 px-6 pt-10 pb-8 dark:bg-zinc-900">
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_45%,color-mix(in_oklab,var(--color-accent)_14%,transparent),transparent)]"></div>
 
-            <img src="{{ asset('nakano.webp') }}" alt="" width="128" height="128" class="relative size-28 drop-shadow-lg" />
-
+            <img src="{{ asset('nakano.webp') }}" alt="" width="112" height="112" decoding="async" @class(['t-coin-in relative size-28 drop-shadow-lg', 'opacity-60 grayscale' => ! $this->person->hasNakanos()]) />
         </div>
 
         <div class="pt-5 text-center">
