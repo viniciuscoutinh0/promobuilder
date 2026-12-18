@@ -458,3 +458,51 @@
     .t-preview-frame { transition: none !important; }
     .t-build-bar { animation: t-wait-in 1ms steps(1, end) var(--wait-indicator) forwards !important; }
 }
+
+/* ── Nakano coin ──────────────────────────────────────────────── */
+/* The coin lands in the nakanos modal on each open: a closed <dialog> is display none, so the animation
+   plays again. Rare view, a little delight: from a near size and a slight tilt, never from nothing. Then it
+   floats and sways while the modal stays open, like the empty-state art (t-empty-float). */
+@media (prefers-reduced-motion: no-preference) {
+    .t-coin-in {
+        animation:
+            t-coin-in var(--duration-very-slow) var(--ease-out) both,
+            t-coin-float 3s var(--ease-in-out) var(--duration-very-slow) infinite alternate;
+    }
+}
+@keyframes t-coin-float {
+    from { transform: translateY(0) rotate(0deg); }
+    to { transform: translateY(calc(var(--distance-small) * -1)) rotate(3deg); }
+}
+@keyframes t-coin-in {
+    from {
+        opacity: 0;
+        transform: scale(0.9) rotate(-12deg);
+    }
+}
+
+/* Confetti falling in a loop behind the coin (nakanos modal). Constant motion, so linear. Decoration only:
+   none with reduced motion. It stops with the closed <dialog> (display none). */
+.t-confetti { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .t-confetti {
+        display: block;
+        position: absolute;
+        top: -12px;
+        left: var(--x);
+        width: 6px;
+        height: 10px;
+        border-radius: 1px;
+        background: var(--c);
+        opacity: 0;
+        animation: t-confetti-fall var(--t) var(--ease-linear) var(--d) infinite;
+    }
+}
+@keyframes t-confetti-fall {
+    10% { opacity: 1; }
+    80% { opacity: 1; }
+    to {
+        opacity: 0;
+        transform: translate(12px, 210px) rotate(var(--r));
+    }
+}
