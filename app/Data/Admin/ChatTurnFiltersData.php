@@ -16,8 +16,8 @@ final readonly class ChatTurnFiltersData
     /** The filters as the page keeps them in its URL, before anything is chosen. */
     public const array DEFAULTS = ['days' => '30', 'user' => '', 'project' => '', 'model' => '', 'skill' => '', 'kind' => '', 'problems' => false, 'sort' => TurnSort::Recent->value];
 
-    /** Kept when the filters are cleared: they frame the list instead of narrowing it. */
-    private const array FRAMING = ['days', 'sort'];
+    /** Kept when the filters are cleared: they frame the list instead of narrowing it, and the project is picked beside it. */
+    private const array FRAMING = ['days', 'sort', 'project'];
 
     public function __construct(
         public ?int $days = null,

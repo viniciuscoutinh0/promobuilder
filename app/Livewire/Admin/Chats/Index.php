@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin\Chats;
 
+use App\Data\Admin\ChatProjectData;
 use App\Data\Admin\ChatTurnData;
 use App\Data\Admin\ChatTurnFiltersData;
 use App\Data\Admin\ChatTurnTotalsData;
@@ -15,6 +16,7 @@ use App\Models\AgentSkill;
 use App\Models\Message;
 use App\Models\Project;
 use App\Models\User;
+use App\Queries\Admin\Chats\ChatProjectsQuery;
 use App\Queries\Admin\Chats\ChatTurns;
 use App\Queries\Admin\Chats\ChatTurnTotalsQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -59,6 +61,35 @@ final class Index extends Component
     }
 
     /**
+     * Opens the chats of a project in the list beside it; null opens every project's.
+     */
+    public function selectProject(?int $projectId): void
+    {
+        $this->filters['project'] = $projectId === null ? '' : (string) $projectId;
+        $this->resetPage();
+    }
+
+    /**
+     * @return BaseCollection<int, ChatProjectData>
+     */
+    #[Computed]
+    public function chatProjects(): BaseCollection
+    {
+        return app(ChatProjectsQuery::class)->handle($this->filterData());
+    }
+
+    /**
+     * The name of the open project, also when it has no turn the other filters keep.
+     */
+    #[Computed]
+    public function projectName(): ?string
+    {
+        $projectId = $this->filterData()->projectId;
+
+        return $projectId === null ? null : Project::query()->whereKey($projectId)->value('name');
+    }
+
+    /**
      * @return LengthAwarePaginator<int, ChatTurnData>
      */
     #[Computed]
@@ -80,15 +111,6 @@ final class Index extends Component
     public function users(): Collection
     {
         return User::query()->orderBy('name')->get(['id', 'name']);
-    }
-
-    /**
-     * @return Collection<int, Project>
-     */
-    #[Computed]
-    public function projects(): Collection
-    {
-        return Project::query()->orderBy('name')->get(['id', 'name']);
     }
 
     /**
@@ -127,7 +149,7 @@ final class Index extends Component
     }
 
     /**
-     * What each narrowing filter in use keeps, in the order of the menu, so the list can name them.
+     * What each filter of the menu in use keeps, in its order, so the list can name them.
      *
      * @return list<string>
      */
@@ -137,7 +159,6 @@ final class Index extends Component
 
         return array_values(array_filter([
             $filters->userId === null ? null : $this->users->firstWhere('id', $filters->userId)?->name,
-            $filters->projectId === null ? null : $this->projects->firstWhere('id', $filters->projectId)?->name,
             $filters->model,
             $filters->skillId === null ? null : $this->skills->firstWhere('id', $filters->skillId)?->title,
             $filters->kind?->label(),
