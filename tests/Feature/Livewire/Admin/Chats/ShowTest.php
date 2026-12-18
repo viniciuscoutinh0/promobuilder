@@ -93,3 +93,10 @@ it('shows the nakanos the answer charged', function (): void {
     Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSee('9 nakanos');
 });
+
+it('goes back to the analysis with the project of the turn open', function (): void {
+    $answer = Message::factory()->assistant()->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSeeHtml(e(route('admin.chats.index', ['filters' => ['project' => $answer->project_id]])));
+});

@@ -82,9 +82,30 @@
         </flux:callout>
     @endif
 
-    <flux:card body="inset" variant="soft">
+    <div class="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <flux:card body="inset" variant="soft" class="lg:sticky lg:top-4">
         <flux:card.header>
-            <flux:card.heading class="truncate" :title="$activeFilters === [] ? null : implode(' · ', $activeFilters)">{{ $activeFilters === [] ? 'Todos os turnos' : implode(' · ', $activeFilters) }}</flux:card.heading>
+            <flux:card.heading>Projetos</flux:card.heading>
+            <flux:card.subheading><x-count :n="$this->chatProjects->count()" one="projeto com chat" many="projetos com chat" /></flux:card.subheading>
+        </flux:card.header>
+        <flux:card.body>
+            <nav aria-label="Projetos" class="max-h-96 overflow-y-auto p-2 lg:max-h-[calc(100dvh-10rem)]">
+                <ul class="space-y-0.5">
+                    <x-admin.chat-project name="Todos os projetos" :turns="$this->allProjects['turns']" :failed="$this->allProjects['failed']" :cost="$this->allProjects['cost']" :current="$openProjectId === null" />
+                    @if ($openProjectUnlisted)
+                        <x-admin.chat-project :id="$openProjectId" :name="$this->openProjectName" :turns="0" :failed="0" :cost="null" current />
+                    @endif
+                    @foreach ($this->chatProjects as $project)
+                        <x-admin.chat-project :id="$project->projectId" :name="$project->name" :turns="$project->turns" :failed="$project->failed" :cost="$project->cost" :last-turn-at="$project->lastTurnAt" :current="$openProjectId === $project->projectId" />
+                    @endforeach
+                </ul>
+            </nav>
+        </flux:card.body>
+    </flux:card>
+
+    <flux:card body="inset" variant="soft" id="chat-turns" class="scroll-mt-4">
+        <flux:card.header>
+            <flux:card.heading class="truncate" :title="$heading">{{ $heading }}</flux:card.heading>
             <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
             <flux:card.actions>
                 @if ($activeFilters !== [])
@@ -102,12 +123,6 @@
                             <flux:select.option value="">Todos os usuários</flux:select.option>
                             @foreach ($this->users as $user)
                                 <flux:select.option :value="(string) $user->id" wire:key="user-{{ $user->id }}"><x-slot:icon><flux:avatar size="xs" circle :name="$user->name" :initials="$user->initials" class="me-2" /></x-slot:icon>{{ $user->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                        <flux:select variant="listbox" searchable wire:model.live="filters.project" label="Projeto">
-                            <flux:select.option value="">Todos os projetos</flux:select.option>
-                            @foreach ($this->projects as $project)
-                                <flux:select.option :value="(string) $project->id" wire:key="project-{{ $project->id }}">{{ $project->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
                         <flux:select variant="listbox" wire:model.live="filters.model" label="Modelo">
@@ -143,7 +158,7 @@
                     <flux:table.column>Modelo</flux:table.column>
                     <flux:table.column align="end">Passos</flux:table.column>
                     <flux:table.column align="end">Tokens</flux:table.column>
-                    <flux:table.column align="end">Custo</flux:table.column>
+                    <flux:table.column align="end" sticky class="bg-card-body">Custo</flux:table.column>
                 </flux:table.columns>
 
                 <flux:table.rows>
@@ -159,7 +174,9 @@
                                     @if ($turn->status !== \App\Enums\MessageStatus::Completed)
                                         <flux:badge size="sm" :color="$turn->status->color()" class="shrink-0">{{ $turn->status->label() }}</flux:badge>
                                     @endif
-                                    <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->projectName }}">{{ $turn->projectName }}</span>
+                                    @if ($openProjectId === null)
+                                        <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->projectName }}">{{ $turn->projectName }}</span>
+                                    @endif
                                 </div>
                                 <a href="{{ route('admin.chats.show', $turn->id) }}" wire:navigate class="mt-1 line-clamp-2 wrap-anywhere text-zinc-800 hover:underline dark:text-white">{{ filled($turn->request) ? \Illuminate\Support\Str::limit((string) $turn->request, 200) : 'Ver o turno' }}</a>
                             </flux:table.cell>
@@ -181,7 +198,7 @@
                                     <div class="text-xs text-zinc-500"><x-tokens :n="$turn->cacheReadTokens" /> em cache</div>
                                 @endif
                             </flux:table.cell>
-                            <flux:table.cell align="end" class="align-top font-medium">
+                            <flux:table.cell align="end" sticky class="bg-card-body align-top font-medium">
                                 <x-usd :value="$turn->cost" />
                                 @if ($turn->nakanos !== null)
                                     <div class="text-xs font-normal text-zinc-500"><x-count :n="$turn->nakanos" one="nakano" many="nakanos" /></div>
@@ -195,5 +212,6 @@
             </flux:table>
         </flux:card.body>
     </flux:card>
+    </div>
     </div>
 </x-admin.page>

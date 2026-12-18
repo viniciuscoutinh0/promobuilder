@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Queries\Admin\Chats;
+
+use App\Data\Admin\ChatProjectData;
+use App\Data\Admin\ChatTurnFiltersData;
+use App\Enums\MessageStatus;
+use App\Enums\TurnSort;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * The projects with turns the filters keep, each with their sums: the list the admin picks a chat
+ * from. The project filter is left out, so every project stays in the list while one is open.
+ */
+final readonly class ChatProjectsQuery
+{
+    public function __construct(private ChatTurns $turns) {}
+
+    /**
+     * @return Collection<int, ChatProjectData>
+     */
+    public function handle(ChatTurnFiltersData $filters): Collection
+    {
+        $cost = ChatTurns::COST_SQL;
+        $query = $this->turns->filtered($filters->withoutProject())->toBase()
+            ->groupBy('answers.project_id', 'projects.name')
+            ->select('answers.project_id', 'projects.name')
+            ->selectRaw('count(*) as turns')
+            ->selectRaw('sum(CASE WHEN answers.status = ? THEN 1 ELSE 0 END) as failed', [MessageStatus::Failed->value])
+            ->selectRaw("sum({$cost}) as cost")
+            ->selectRaw('max(answers.created_at) as last_turn_at');
+
+        if ($filters->sort === TurnSort::Cost) {
+            ChatTurns::orderByCostDesc($query, "sum({$cost})");
+        }
+
+        return $query->orderByRaw('max(answers.id) DESC')->get()->map(fn (object $row): ChatProjectData => new ChatProjectData(
+            projectId: (int) $row->project_id,
+            name: (string) $row->name,
+            turns: (int) $row->turns,
+            failed: (int) $row->failed,
+            cost: $row->cost === null ? null : (float) $row->cost,
+            lastTurnAt: Carbon::parse($row->last_turn_at),
+        ));
+    }
+}

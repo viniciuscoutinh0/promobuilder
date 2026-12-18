@@ -78,3 +78,38 @@ it('names the filters in use in the heading of the list, so they show without op
         ->assertSee('Ana Souza · Correção · Só com erro ou correção')
         ->assertDontSee('Todos os turnos');
 });
+
+it('lists the projects with their totals and opens the chats of the one picked', function (): void {
+    $estoque = Project::factory()->create(['name' => 'Estoque Nordeste']);
+    $vendas = Project::factory()->create(['name' => 'Painel de Vendas']);
+    Message::factory()->for($estoque)->create(['user_id' => $estoque->owner_id, 'content' => 'Crie a tela de reposição']);
+    Message::factory()->for($estoque)->assistant()->create();
+    Message::factory()->for($vendas)->create(['user_id' => $vendas->owner_id, 'content' => 'Mostre as vendas por loja']);
+    Message::factory()->for($vendas)->assistant()->create();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->assertSeeInOrder(['Todos os projetos', '2 turnos', 'Painel de Vendas', '1 turno', 'Estoque Nordeste', '1 turno'])
+        ->assertSee('Mostre as vendas por loja')
+        ->set('paginators.page', 2)
+        ->call('selectProject', $estoque->id)
+        ->assertSet('filters.project', (string) $estoque->id)
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Crie a tela de reposição')
+        ->assertDontSee('Mostre as vendas por loja')
+        ->assertSee('Painel de Vendas')
+        ->set('filters.kind', 'fix')
+        ->call('clearFilters')
+        ->assertSet('filters.project', (string) $estoque->id)
+        ->call('selectProject', null)
+        ->assertSet('filters.project', '');
+});
+
+it('keeps the open project in the list when the period leaves it without turns', function (): void {
+    $project = Project::factory()->create(['name' => 'Estoque Nordeste']);
+    Message::factory()->for($project)->assistant()->create(['created_at' => now()->subDays(10)]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->call('selectProject', $project->id)
+        ->set('filters.days', '1')
+        ->assertSeeHtmlInOrder(['chat-project-all', 'chat-project-'.$project->id, 'aria-current="true"', 'Estoque Nordeste', '0 turnos']);
+});
