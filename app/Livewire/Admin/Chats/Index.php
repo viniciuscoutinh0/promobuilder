@@ -163,7 +163,9 @@ final class Index extends Component
             'sorts' => TurnSort::cases(),
             'activeFilters' => $activeFilters = $this->activeFilterLabels(),
             'heading' => implode(' · ', array_filter([$this->openProjectName, ...$activeFilters])) ?: 'Todos os turnos',
-            'openProjectId' => $this->filterData()->projectId,
+            'openProjectId' => $openProjectId = $this->filterData()->projectId,
+            // The open project stays in the list, picked, when the other filters leave it without turns.
+            'openProjectUnlisted' => $openProjectId !== null && ! $this->chatProjects->contains('projectId', $openProjectId),
         ]);
     }
 

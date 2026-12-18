@@ -122,8 +122,7 @@ final readonly class ChatTurns
     }
 
     /**
-     * The page of turns the filters select, newest or most expensive first. Unpriced answers sort
-     * last on both drivers: SQL Server sorts nulls first.
+     * The page of turns the filters select, newest or most expensive first.
      *
      * @return LengthAwarePaginator<int, ChatTurnData>
      */
@@ -132,13 +131,22 @@ final readonly class ChatTurns
         $query = $this->filtered($filters);
 
         if ($filters->sort === TurnSort::Cost) {
-            $query->orderByRaw('CASE WHEN ('.self::COST_SQL.') IS NULL THEN 1 ELSE 0 END')
-                ->orderByRaw('('.self::COST_SQL.') DESC');
+            self::orderByCostDesc($query, '('.self::COST_SQL.')');
         }
 
         return $this->selectRow($query->orderByDesc('answers.id'))
             ->paginate(self::PER_PAGE)
             ->through(fn (Message $row): ChatTurnData => $this->toData($row));
+    }
+
+    /**
+     * The most expensive first and the unpriced last on both drivers: SQL Server sorts nulls first.
+     *
+     * @param  Builder<Message>|QueryBuilder  $query
+     */
+    public static function orderByCostDesc(Builder|QueryBuilder $query, string $costSql): void
+    {
+        $query->orderByRaw("CASE WHEN {$costSql} IS NULL THEN 1 ELSE 0 END")->orderByRaw("{$costSql} DESC");
     }
 
     /**

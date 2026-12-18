@@ -8,7 +8,7 @@
 <div class="mx-auto max-w-7xl space-y-6 p-6">
     <div class="space-y-2">
         <flux:breadcrumbs>
-            <flux:breadcrumbs.item :href="route('admin.chats.index')" wire:navigate>Análise dos chats</flux:breadcrumbs.item>
+            <flux:breadcrumbs.item :href="route('admin.chats.index', ['filters' => ['project' => $turn->projectId]])" wire:navigate>Análise dos chats</flux:breadcrumbs.item>
             <flux:breadcrumbs.item>Turno #{{ $turn->id }}</flux:breadcrumbs.item>
         </flux:breadcrumbs>
         <div class="flex flex-wrap items-center gap-2">

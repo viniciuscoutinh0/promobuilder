@@ -1,8 +1,9 @@
 @props(['id' => null, 'name', 'turns', 'failed', 'cost', 'lastTurnAt' => null, 'current' => false])
 
-{{-- A project in the list of the chat analysis: picking it opens its turns beside the list. --}}
+{{-- A project in the list of the chat analysis: picking it opens its turns beside the list, or below it on a narrow screen, where it scrolls them into view. --}}
 <li wire:key="chat-project-{{ $id ?? 'all' }}">
     <button type="button" wire:click="selectProject({{ $id ?? 'null' }})" @if ($current) aria-current="true" @endif
+        x-on:click="matchMedia('(min-width: 64rem)').matches || document.getElementById('chat-turns')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })"
         @class([
             'w-full rounded-lg px-3 py-2 text-start transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-700/50',
             'bg-zinc-100 dark:bg-zinc-700' => $current,

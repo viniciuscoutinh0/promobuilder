@@ -103,3 +103,13 @@ it('lists the projects with their totals and opens the chats of the one picked',
         ->call('selectProject', null)
         ->assertSet('filters.project', '');
 });
+
+it('keeps the open project in the list when the period leaves it without turns', function (): void {
+    $project = Project::factory()->create(['name' => 'Estoque Nordeste']);
+    Message::factory()->for($project)->assistant()->create(['created_at' => now()->subDays(10)]);
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->call('selectProject', $project->id)
+        ->set('filters.days', '1')
+        ->assertSeeHtmlInOrder(['chat-project-all', 'chat-project-'.$project->id, 'aria-current="true"', 'Estoque Nordeste', '0 turnos']);
+});

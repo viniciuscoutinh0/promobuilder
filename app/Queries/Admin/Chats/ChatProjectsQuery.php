@@ -34,8 +34,7 @@ final readonly class ChatProjectsQuery
             ->selectRaw('max(answers.created_at) as last_turn_at');
 
         if ($filters->sort === TurnSort::Cost) {
-            // Unpriced projects last on both drivers: SQL Server sorts nulls first.
-            $query->orderByRaw("CASE WHEN sum({$cost}) IS NULL THEN 1 ELSE 0 END")->orderByRaw("sum({$cost}) DESC");
+            ChatTurns::orderByCostDesc($query, "sum({$cost})");
         }
 
         return $query->orderByRaw('max(answers.id) DESC')->get()->map(fn (object $row): ChatProjectData => new ChatProjectData(

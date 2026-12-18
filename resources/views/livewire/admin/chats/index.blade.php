@@ -92,6 +92,9 @@
             <nav aria-label="Projetos" class="max-h-96 overflow-y-auto p-2 lg:max-h-[calc(100dvh-10rem)]">
                 <ul class="space-y-0.5">
                     <x-admin.chat-project name="Todos os projetos" :turns="$this->allProjects['turns']" :failed="$this->allProjects['failed']" :cost="$this->allProjects['cost']" :current="$openProjectId === null" />
+                    @if ($openProjectUnlisted)
+                        <x-admin.chat-project :id="$openProjectId" :name="$this->openProjectName" :turns="0" :failed="0" :cost="null" current />
+                    @endif
                     @foreach ($this->chatProjects as $project)
                         <x-admin.chat-project :id="$project->projectId" :name="$project->name" :turns="$project->turns" :failed="$project->failed" :cost="$project->cost" :last-turn-at="$project->lastTurnAt" :current="$openProjectId === $project->projectId" />
                     @endforeach
@@ -100,7 +103,7 @@
         </flux:card.body>
     </flux:card>
 
-    <flux:card body="inset" variant="soft">
+    <flux:card body="inset" variant="soft" id="chat-turns" class="scroll-mt-4">
         <flux:card.header>
             <flux:card.heading class="truncate" :title="$heading">{{ $heading }}</flux:card.heading>
             <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
