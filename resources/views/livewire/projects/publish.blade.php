@@ -88,9 +88,9 @@
                     <flux:text>O dono e os editores sempre abrem.</flux:text>
                 </div>
 
-                <flux:radio.group wire:model.live="form.access" :disabled="! $this->canManageAccess">
+                <flux:radio.group wire:model.live="form.access" variant="cards" class="flex-col" :disabled="! $this->canManageAccess">
                     @foreach (\App\Enums\AppAccess::cases() as $access)
-                        <flux:radio :value="$access->value" :label="$access->label()" />
+                        <flux:radio :value="$access->value" :icon="$access->icon()" :label="$access->label()" :description="$access->description()" />
                     @endforeach
                 </flux:radio.group>
                 <flux:error name="form.access" />

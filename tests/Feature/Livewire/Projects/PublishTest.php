@@ -112,6 +112,7 @@ it('lets the owner open the app to anyone without login', function (): void {
     Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
         ->call('open')
         ->assertSee('Qualquer pessoa, sem login')
+        ->assertSee('Quem não entra fica anônimo.')
         ->set('form.access', AppAccess::Public->value)
         ->call('saveAccess')
         ->assertHasNoErrors();
