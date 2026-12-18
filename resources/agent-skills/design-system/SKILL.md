@@ -61,11 +61,11 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
   <InsetSection className="items-center justify-between py-3 text-xs text-muted-foreground sm:flex-row">3 produtos <Pagination /></InsetSection>
 </InsetPanel></Inset>
 ```
-- Sign-in screen (an app that asks for "Entrar" before showing anything, or its admin area): never a lone wide card. Center one `Inset` (`max-w-4xl`, `min-h-svh grid place-items-center p-4`) split in two on `md`: on the left an `InsetPanel` with the app's square mark (`/brand/icone.png` in a small framed tile), "Entrar no <app>", one line on who may enter, the primary Button with the `LogIn` icon calling `pb.auth.signIn()`, and a small footnote ("Sem acesso? Fale com o time de TI."); on the right, straight on the bezel, a heading and one line on what the app does above a small preview of its main screen made of the real components with sample rows (`aria-hidden`, hidden below `md`).
+- Sign-in screen (only a public app, while `pb.user.current()` is null: a private app never has one, the platform signs people in first): never a lone wide card. Center one `Inset` (`max-w-4xl`, `min-h-svh grid place-items-center p-4`) split in two on `md`: on the left an `InsetPanel` with the app's square mark (`/brand/icone.png` in a small framed tile), "Entrar no <app>", one line on who may enter, the primary Button with the `LogIn` icon calling `pb.auth.signIn()`, and a small footnote on who to ask for access (the owner's team); on the right, straight on the bezel, a heading and one line on what the app does above a small preview of its main screen made of the real components with sample rows (`inert`, hidden below `md`).
 ```tsx
 <main className="grid min-h-svh place-items-center p-4"><Inset className="grid w-full max-w-4xl gap-1 md:grid-cols-2">
   <InsetPanel><InsetSection className="items-center gap-4 px-8 py-12 text-center">...<Button className="w-full" onClick={() => pb.auth.signIn()}><LogIn /> Entrar</Button>...</InsetSection></InsetPanel>
-  <div aria-hidden className="hidden flex-col justify-center gap-6 p-8 md:flex">...</div>
+  <div inert className="hidden flex-col justify-center gap-6 p-8 md:flex">...</div>
 </Inset></main>
 ```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.

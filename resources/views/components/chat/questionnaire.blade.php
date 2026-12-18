@@ -135,10 +135,13 @@
         <div class="mt-4 flex items-center justify-between gap-3">
             <div class="flex flex-1 items-center gap-1" x-show="questions.length > 1">
                 <template x-for="(q, index) in questions" :key="'step-' + q.id">
-                    <button type="button" class="h-5.5 max-w-10 flex-1 rounded-full bg-clip-content py-2 motion-safe:transition-colors"
+                    {{-- The padding keeps a 22px hit area; the bar is the span, so its ends stay round. --}}
+                    <button type="button" class="max-w-10 flex-1 py-2"
                         x-on:click="if (index <= step || questions.slice(0, index).every((p) => answered(p))) step = index"
-                        :class="index <= step ? 'bg-zinc-800 dark:bg-zinc-200' : 'bg-zinc-200 dark:bg-zinc-600'"
-                        :aria-label="'Ir para a pergunta ' + (index + 1)" :aria-current="step === index ? 'step' : null"></button>
+                        :aria-label="'Ir para a pergunta ' + (index + 1)" :aria-current="step === index ? 'step' : null">
+                        <span class="block h-1.5 rounded-full motion-safe:transition-colors"
+                            :class="index <= step ? 'bg-zinc-800 dark:bg-zinc-200' : 'bg-zinc-200 dark:bg-zinc-600'"></span>
+                    </button>
                 </template>
             </div>
             <div class="ms-auto flex gap-2">
