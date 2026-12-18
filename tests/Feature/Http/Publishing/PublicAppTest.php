@@ -164,3 +164,14 @@ it('sends a visitor who clicks Entrar to the platform login and back to the same
     $this->get('http://pesquisa.apps.test/__pb/login?return='.urlencode('/resultado?grupo=Lojas'))
         ->assertRedirect('http://builder.test/open/pesquisa?path=%2Fresultado%3Fgrupo%3DLojas');
 });
+
+it('throttles anonymous visitors by address even when they make up a new cookie each time', function (): void {
+    config()->set('promobuilder.apps.requests_per_minute', 2);
+    publicApp();
+
+    foreach (['a', 'b'] as $cookie) {
+        anonymous()->withCredentials()->withUnencryptedCookie('pb_app', $cookie)->getJson(publicApi('/me'))->assertOk();
+    }
+
+    anonymous()->withCredentials()->withUnencryptedCookie('pb_app', 'c')->getJson(publicApi('/me'))->assertTooManyRequests();
+});
