@@ -16,6 +16,6 @@ Structure of the page:
 3. Create and edit open the same form in a Dialog (Sheet on mobile is fine).
 4. Delete asks for confirmation in an AlertDialog that names the record ("Excluir o produto Dipirona 1G?"), then shows a toast.
 
-States: Skeleton rows while loading, an empty state with the "Novo" button when there are no records, a different empty text when the search finds nothing, and an error message with "Tentar novamente".
+States, all inside the same panel in place of the table rows (never a separate `Card`): Skeleton rows while loading, an empty state with the "Novo" button when there are no records, a different empty text when the search finds nothing, and an error message with "Tentar novamente".
 
 Data: one `useQuery` per list keyed by its filters and page; mutations invalidate that key. Keep the types of a row in one place (src/types or next to the page) and reuse them in the table and the form.
