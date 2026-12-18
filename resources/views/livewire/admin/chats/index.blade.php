@@ -1,11 +1,5 @@
 @php
     $totals = $this->totals;
-    $openProject = $this->filters['project'] === '' ? null : (int) $this->filters['project'];
-    $heading = implode(' · ', array_filter([$this->projectName, ...$activeFilters]));
-    $projectRows = [
-        ['id' => null, 'name' => 'Todos os projetos', 'turns' => $this->chatProjects->sum('turns'), 'failed' => $this->chatProjects->sum('failed'), 'cost' => $this->chatProjects->whereNotNull('cost')->isEmpty() ? null : $this->chatProjects->sum('cost'), 'lastTurnAt' => null],
-        ...$this->chatProjects->map(fn ($project) => (array) $project + ['id' => $project->projectId]),
-    ];
 @endphp
 
 <x-admin.page title="Análise dos chats" subtitle="Cada pedido e a resposta do agente: o que ele fez, quantos tokens gastou e quanto custou, pelo preço atual de cada modelo.">
@@ -97,27 +91,9 @@
         <flux:card.body>
             <nav aria-label="Projetos" class="max-h-96 overflow-y-auto p-2 lg:max-h-[calc(100dvh-10rem)]">
                 <ul class="space-y-0.5">
-                    @foreach ($projectRows as $row)
-                        <li wire:key="chat-project-{{ $row['id'] ?? 'all' }}">
-                            <button type="button" wire:click="selectProject({{ $row['id'] ?? 'null' }})" @if ($row['id'] === $openProject) aria-current="true" @endif
-                                @class([
-                                    'w-full rounded-lg px-3 py-2 text-start transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-700/50',
-                                    'bg-zinc-100 dark:bg-zinc-700' => $row['id'] === $openProject,
-                                ])>
-                                <span class="flex items-baseline justify-between gap-3">
-                                    <span class="min-w-0 truncate text-sm font-medium text-zinc-800 dark:text-white" title="{{ $row['name'] }}">{{ $row['name'] }}</span>
-                                    <span class="shrink-0 text-sm tabular-nums text-zinc-800 dark:text-white"><x-usd :value="$row['cost']" /></span>
-                                </span>
-                                <span class="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-zinc-500">
-                                    <span class="tabular-nums">
-                                        <x-count :n="$row['turns']" one="turno" many="turnos" />@if ($row['failed'] > 0) · <span class="text-red-600 dark:text-red-400"><x-count :n="$row['failed']" one="com erro" many="com erro" /></span>@endif
-                                    </span>
-                                    @if ($row['lastTurnAt'])
-                                        <span class="shrink-0" title="{{ $row['lastTurnAt']->format('d/m/Y H:i') }}">{{ $row['lastTurnAt']->diffForHumans(short: true) }}</span>
-                                    @endif
-                                </span>
-                            </button>
-                        </li>
+                    <x-admin.chat-project name="Todos os projetos" :turns="$this->allProjects['turns']" :failed="$this->allProjects['failed']" :cost="$this->allProjects['cost']" :current="$openProjectId === null" />
+                    @foreach ($this->chatProjects as $project)
+                        <x-admin.chat-project :id="$project->projectId" :name="$project->name" :turns="$project->turns" :failed="$project->failed" :cost="$project->cost" :last-turn-at="$project->lastTurnAt" :current="$openProjectId === $project->projectId" />
                     @endforeach
                 </ul>
             </nav>
@@ -126,7 +102,7 @@
 
     <flux:card body="inset" variant="soft">
         <flux:card.header>
-            <flux:card.heading class="truncate" :title="$heading === '' ? null : $heading">{{ $heading === '' ? 'Todos os turnos' : $heading }}</flux:card.heading>
+            <flux:card.heading class="truncate" :title="$heading">{{ $heading }}</flux:card.heading>
             <flux:card.subheading><x-count :n="$this->turns->total()" one="turno" many="turnos" /></flux:card.subheading>
             <flux:card.actions>
                 @if ($activeFilters !== [])
@@ -195,7 +171,7 @@
                                     @if ($turn->status !== \App\Enums\MessageStatus::Completed)
                                         <flux:badge size="sm" :color="$turn->status->color()" class="shrink-0">{{ $turn->status->label() }}</flux:badge>
                                     @endif
-                                    @if ($openProject === null)
+                                    @if ($openProjectId === null)
                                         <span class="min-w-0 truncate text-xs text-zinc-500" title="{{ $turn->projectName }}">{{ $turn->projectName }}</span>
                                     @endif
                                 </div>

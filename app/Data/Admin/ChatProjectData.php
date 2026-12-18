@@ -17,9 +17,7 @@ final readonly class ChatProjectData
         public string $name,
         public int $turns,
         public int $failed,
-        public int $tokens,
         public ?float $cost,
-        public int $nakanos,
         public CarbonInterface $lastTurnAt,
     ) {}
 }

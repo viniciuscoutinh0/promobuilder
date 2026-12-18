@@ -25,15 +25,12 @@ final readonly class ChatProjectsQuery
     public function handle(ChatTurnFiltersData $filters): Collection
     {
         $cost = ChatTurns::COST_SQL;
-        $query = $this->turns->filtered(new ChatTurnFiltersData(...[...get_object_vars($filters), 'projectId' => null]))->toBase()
+        $query = $this->turns->filtered($filters->withoutProject())->toBase()
             ->groupBy('answers.project_id', 'projects.name')
             ->select('answers.project_id', 'projects.name')
             ->selectRaw('count(*) as turns')
             ->selectRaw('sum(CASE WHEN answers.status = ? THEN 1 ELSE 0 END) as failed', [MessageStatus::Failed->value])
-            // Token sums go past an int over months of answers on SQL Server.
-            ->selectRaw('sum(CAST(answers.input_tokens AS BIGINT) + CAST(answers.output_tokens AS BIGINT)) as tokens')
             ->selectRaw("sum({$cost}) as cost")
-            ->selectRaw('sum(COALESCE('.ChatTurns::NAKANOS_SQL.', 0)) as nakanos')
             ->selectRaw('max(answers.created_at) as last_turn_at');
 
         if ($filters->sort === TurnSort::Cost) {
@@ -46,9 +43,7 @@ final readonly class ChatProjectsQuery
             name: (string) $row->name,
             turns: (int) $row->turns,
             failed: (int) $row->failed,
-            tokens: (int) $row->tokens,
             cost: $row->cost === null ? null : (float) $row->cost,
-            nakanos: (int) $row->nakanos,
             lastTurnAt: Carbon::parse($row->last_turn_at),
         ));
     }

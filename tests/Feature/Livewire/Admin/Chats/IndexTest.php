@@ -97,6 +97,9 @@ it('lists the projects with their totals and opens the chats of the one picked',
         ->assertSee('Crie a tela de reposição')
         ->assertDontSee('Mostre as vendas por loja')
         ->assertSee('Painel de Vendas')
+        ->set('filters.kind', 'fix')
+        ->call('clearFilters')
+        ->assertSet('filters.project', (string) $estoque->id)
         ->call('selectProject', null)
         ->assertSet('filters.project', '');
 });

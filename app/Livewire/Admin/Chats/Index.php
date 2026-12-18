@@ -79,14 +79,31 @@ final class Index extends Component
     }
 
     /**
+     * The sums of the "every project" row, over the projects the list shows.
+     *
+     * @return array{turns: int, failed: int, cost: ?float}
+     */
+    #[Computed]
+    public function allProjects(): array
+    {
+        $priced = $this->chatProjects->whereNotNull('cost');
+
+        return [
+            'turns' => (int) $this->chatProjects->sum('turns'),
+            'failed' => (int) $this->chatProjects->sum('failed'),
+            'cost' => $priced->isEmpty() ? null : (float) $priced->sum('cost'),
+        ];
+    }
+
+    /**
      * The name of the open project, also when it has no turn the other filters keep.
      */
     #[Computed]
-    public function projectName(): ?string
+    public function openProjectName(): ?string
     {
         $projectId = $this->filterData()->projectId;
 
-        return $projectId === null ? null : Project::query()->whereKey($projectId)->value('name');
+        return $projectId === null ? null : (Project::query()->whereKey($projectId)->value('name') ?? 'Projeto removido');
     }
 
     /**
@@ -144,7 +161,9 @@ final class Index extends Component
             'periods' => self::PERIODS,
             'kinds' => TurnKind::cases(),
             'sorts' => TurnSort::cases(),
-            'activeFilters' => $this->activeFilterLabels(),
+            'activeFilters' => $activeFilters = $this->activeFilterLabels(),
+            'heading' => implode(' · ', array_filter([$this->openProjectName, ...$activeFilters])) ?: 'Todos os turnos',
+            'openProjectId' => $this->filterData()->projectId,
         ]);
     }
 

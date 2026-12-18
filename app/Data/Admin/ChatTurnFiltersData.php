@@ -40,6 +40,14 @@ final readonly class ChatTurnFiltersData
     }
 
     /**
+     * The same filters over every project.
+     */
+    public function withoutProject(): self
+    {
+        return new self(...[...get_object_vars($this), 'projectId' => null]);
+    }
+
+    /**
      * @param  array<string, mixed>  $filters  The URL filters, as strings (see DEFAULTS).
      */
     public static function fromFilters(array $filters): self

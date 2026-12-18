@@ -27,7 +27,6 @@ it('sums the turns of each project, the latest first', function (): void {
         ->projectId->toBe($old->id)
         ->turns->toBe(2)
         ->failed->toBe(1)
-        ->tokens->toBe(3_000_000)
         ->and($projects->last()->cost)->toEqualWithDelta(3.0, 0.000001)
         ->and($projects->first()->cost)->toBeNull();
 });
