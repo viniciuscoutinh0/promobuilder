@@ -109,6 +109,15 @@ it('answers 404 to a deck made from no app', function (): void {
     sourceApi($deck, 'GET', '/tables/pedidos')->assertNotFound();
 });
 
+it('answers 404 once the app is deleted', function (): void {
+    $app = sourceApp();
+    $deck = deckFrom($app);
+
+    $app->delete();
+
+    sourceApi($deck, 'GET', '/tables/pedidos')->assertNotFound();
+});
+
 it('only reads: the app\'s rows cannot be changed through the deck', function (): void {
     $app = sourceApp();
 

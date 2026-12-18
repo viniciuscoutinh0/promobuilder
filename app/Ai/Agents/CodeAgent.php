@@ -145,10 +145,13 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             return null;
         }
 
+        $published = $app->published_version_id !== null;
+
         return [
             'name' => $app->name,
-            'published' => $app->published_version_id !== null,
-            'schema' => app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production),
+            'published' => $published,
+            // An app taken down keeps its production tables: never list what the deck cannot read.
+            'schema' => $published ? app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production) : ['tables' => [], 'queries' => []],
         ];
     }
 

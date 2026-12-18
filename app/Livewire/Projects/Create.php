@@ -10,6 +10,7 @@ use App\Data\HouseData\DataSourceOptionData;
 use App\Enums\GrantableKind;
 use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
+use App\Exceptions\Projects\InvalidSourceApp;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Exceptions\Skills\TooManyMessageSkills;
 use App\Livewire\Concerns\TagsSkills;
@@ -184,9 +185,14 @@ final class Create extends Component
         $this->prompt = trim($this->prompt);
         $this->validate();
 
+        $kind = ProjectKind::from($this->kind);
+        $sourceApp = $kind === ProjectKind::Deck ? $this->sourceApp : null;
+
         try {
-            $kind = ProjectKind::from($this->kind);
-            $sourceApp = $kind === ProjectKind::Deck ? $this->sourceApp : null;
+            if ($sourceApp instanceof Project) {
+                $this->authorize('update', $sourceApp);
+            }
+
             $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $kind, $this->prompt, $this->planMode, $this->attachments, $this->skillIds, $this->taggedSources(), $sourceApp);
         } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
@@ -194,6 +200,11 @@ final class Create extends Component
             return;
         } catch (SkillNotAvailable|TooManyMessageSkills) {
             $this->forgetUnavailableSkills();
+
+            return;
+        } catch (AuthorizationException|InvalidSourceApp) {
+            $this->forgetSourceApp();
+            Flux::toast('Você não pode mais usar os dados desse app.', variant: 'danger');
 
             return;
         }

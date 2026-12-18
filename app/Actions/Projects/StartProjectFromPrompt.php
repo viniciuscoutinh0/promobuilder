@@ -15,13 +15,12 @@ use App\Data\Projects\StartedProjectData;
 use App\Enums\ProjectKind;
 use App\Exceptions\Chat\NakanosExhausted;
 use App\Exceptions\HouseData\HouseDataException;
+use App\Exceptions\Projects\InvalidSourceApp;
 use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * The new project screen: one request creates the project, names it after the request and sends
@@ -47,16 +46,16 @@ final readonly class StartProjectFromPrompt
      * @param  Project|null  $sourceApp  the app a new deck reads its data from (ADR 0025)
      *
      * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
-     * @throws AuthorizationException when the source is no app the person edits, or the new project no deck
+     * @throws InvalidSourceApp when the new project is no deck, or the source no app
      */
     public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = [], array $dataSources = [], ?Project $sourceApp = null): StartedProjectData
     {
-        if ($sourceApp !== null && ($kind !== ProjectKind::Deck || $sourceApp->kind !== ProjectKind::App)) {
-            throw new AuthorizationException('Only a deck is made from an app.');
-        }
-
         if ($sourceApp !== null) {
-            Gate::forUser($owner)->authorize('update', $sourceApp);
+            match (true) {
+                $kind !== ProjectKind::Deck => throw InvalidSourceApp::notDeck(),
+                $sourceApp->kind !== ProjectKind::App => throw InvalidSourceApp::notApp(),
+                default => null,
+            };
         }
 
         $this->ensureNakanos->handle($owner);

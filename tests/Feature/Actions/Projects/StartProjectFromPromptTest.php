@@ -8,6 +8,7 @@ use App\Enums\ProjectFileStatus;
 use App\Enums\ProjectKind;
 use App\Enums\SourceAccess;
 use App\Exceptions\Chat\NakanosExhausted;
+use App\Exceptions\Projects\InvalidSourceApp;
 use App\Exceptions\Skills\SkillNotAvailable;
 use App\Jobs\BuildVersionJob;
 use App\Jobs\GenerateChangeJob;
@@ -15,7 +16,6 @@ use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -117,15 +117,14 @@ it('makes a deck from an app the person edits, reading the app\'s data', functio
         ->and($started->project->source_app_id)->toBe($app->id);
 });
 
-it('creates nothing from an app the person does not edit, or from a deck, or as an app', function (Closure $sourceApp, ProjectKind $kind): void {
+it('makes nothing from a deck, or an app from an app', function (Closure $sourceApp, ProjectKind $kind): void {
     $user = User::factory()->creator()->create();
     $source = $sourceApp($user);
 
     expect(fn () => app(StartProjectFromPrompt::class)->handle($user, $kind, 'Resultado', planMode: false, sourceApp: $source))
-        ->toThrow(AuthorizationException::class);
+        ->toThrow(InvalidSourceApp::class);
     expect(Project::query()->count())->toBe(1);
 })->with([
-    'another person\'s app' => [fn (User $user): Project => Project::factory()->create(), ProjectKind::Deck],
     'a deck' => [fn (User $user): Project => Project::factory()->deck()->create(['owner_id' => $user->id]), ProjectKind::Deck],
     'an app from an app' => [fn (User $user): Project => Project::factory()->create(['owner_id' => $user->id]), ProjectKind::App],
 ]);
