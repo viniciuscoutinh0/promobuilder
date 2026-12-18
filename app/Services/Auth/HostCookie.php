@@ -21,15 +21,7 @@ final readonly class HostCookie
 
     public static function make(HostKind $host, string $token, bool $secureRequest): Cookie
     {
-        return cookie(
-            name: self::name($host),
-            value: $token,
-            minutes: HostSessionStore::SESSION_MINUTES,
-            path: '/',
-            secure: self::secure() || $secureRequest,
-            httpOnly: true,
-            sameSite: 'lax',
-        );
+        return self::build(self::name($host), $token, HostSessionStore::SESSION_MINUTES, $secureRequest);
     }
 
     /**
@@ -43,10 +35,15 @@ final readonly class HostCookie
 
     public static function visitor(string $id, bool $secureRequest): Cookie
     {
+        return self::build(self::visitorName(), $id, 60 * 24 * 365, $secureRequest);
+    }
+
+    private static function build(string $name, string $value, int $minutes, bool $secureRequest): Cookie
+    {
         return cookie(
-            name: self::visitorName(),
-            value: $id,
-            minutes: 60 * 24 * 365,
+            name: $name,
+            value: $value,
+            minutes: $minutes,
             path: '/',
             secure: self::secure() || $secureRequest,
             httpOnly: true,

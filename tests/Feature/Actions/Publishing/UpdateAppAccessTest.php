@@ -29,6 +29,7 @@ it('signs everyone out of the app when it opens to anyone, so nobody stays ident
     $app = hostSession(HostKind::App, $project);
     $preview = hostSession(HostKind::Preview, $project);
     $sessions = app(HostSessionStore::class);
+    expect($sessions->find(HostKind::App, $app))->not->toBeNull();
 
     app(UpdateAppAccess::class)->handle($project, AppAccess::Public, [], []);
 

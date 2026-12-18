@@ -15,8 +15,16 @@ use Illuminate\Support\Str;
  * by the platform becomes a session token in a cookie of that host. Only hashes reach the cache,
  * and codes and sessions of one kind of host never open the other.
  */
-final readonly class HostSessionStore
+final class HostSessionStore
 {
+    /**
+     * Sessions already read in this request: the gateway's throttle and its authentication both
+     * ask. Bound as scoped (AppServiceProvider), so nothing outlives the request.
+     *
+     * @var array<string, HostGrantData|null>
+     */
+    private array $found = [];
+
     public const int CODE_TTL_SECONDS = 60;
 
     public const int SESSION_MINUTES = 720;
@@ -63,6 +71,17 @@ final readonly class HostSessionStore
 
     public function find(HostKind $host, string $token): ?HostGrantData
     {
+        $key = $this->sessionKey($host, $token);
+
+        if (! array_key_exists($key, $this->found)) {
+            $this->found[$key] = $this->read($host, $token);
+        }
+
+        return $this->found[$key];
+    }
+
+    private function read(HostKind $host, string $token): ?HostGrantData
+    {
         $stored = Cache::get($this->sessionKey($host, $token));
         $grant = HostGrantData::fromStored($stored);
 
@@ -80,6 +99,7 @@ final readonly class HostSessionStore
     public function endSessions(HostKind $host, int $projectId): void
     {
         Cache::forever($this->generationKey($host, $projectId), $this->generation($host, $projectId) + 1);
+        $this->found = [];
     }
 
     private function generation(HostKind $host, int $projectId): int

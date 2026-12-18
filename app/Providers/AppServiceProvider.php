@@ -24,6 +24,8 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped(HostSessionStore::class);
+
         // One SQLite connection per app database within a request (form request and controller share it).
         $this->app->scoped(AppTableStore::class);
     }
