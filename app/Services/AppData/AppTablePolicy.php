@@ -27,7 +27,8 @@ final class AppTablePolicy
      */
     public function __construct(
         private readonly AppTableRulesData $rules,
-        private readonly User $user,
+        /** Null: an anonymous visitor, who owns no row and matches no condition. */
+        private readonly ?User $user,
         private readonly Closure $grants,
     ) {}
 
@@ -55,7 +56,7 @@ final class AppTablePolicy
      */
     public function deleteFilter(): ?array
     {
-        $own = ['"owner_id" = ?', [$this->user->id]];
+        $own = ['"owner_id" = ?', [$this->user?->id]];
 
         if ($this->perUser()) {
             return $own;
@@ -92,7 +93,7 @@ final class AppTablePolicy
             array_push($bindings, ...array_values($condition));
         }
 
-        return ['(('.implode(' OR ', $clauses).') AND "owner_id" IS NOT ?)', [...$bindings, $this->user->id]];
+        return ['(('.implode(' OR ', $clauses).') AND "owner_id" IS NOT ?)', [...$bindings, $this->user?->id]];
     }
 
     /**
@@ -134,9 +135,10 @@ final class AppTablePolicy
      */
     private function ownOr(AppRowReachData $reach): array
     {
+        // "owner_id" = NULL matches nothing: an anonymous visitor owns no row, not even the ones they filed.
         $others = $this->conditionsFilter($reach);
 
-        return $others === null ? ['"owner_id" = ?', [$this->user->id]] : ["(\"owner_id\" = ? OR {$others[0]})", [$this->user->id, ...$others[1]]];
+        return $others === null ? ['"owner_id" = ?', [$this->user?->id]] : ["(\"owner_id\" = ? OR {$others[0]})", [$this->user?->id, ...$others[1]]];
     }
 
     private function managed(): AppRowReachData
@@ -174,7 +176,7 @@ final class AppTablePolicy
             }
 
             foreach ($entry->role === null ? [null] : $grants[$entry->role] as $scope) {
-                $condition = $entry->conditionFor($this->user, $scope);
+                $condition = $this->user === null ? null : $entry->conditionFor($this->user, $scope);
 
                 if ($condition !== null) {
                     $conditions[] = $condition;

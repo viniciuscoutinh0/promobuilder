@@ -33,6 +33,14 @@ The platform signs users in and stores data for the app. Never build a login scr
 - Data that must persist goes in the app's own SQLite database (load `{{ App\Enums\PlatformSkill::SqliteData->value }}`), never in localStorage. Data that does not need to persist can live in component state or mock data in src/data.
 - When only some people may see or change some data (approvals, a manager who decides, "só o TI", an admin screen), load `{{ App\Enums\PlatformSkill::Permissions->value }}`: roles and table rules the platform enforces. Never decide access by comparing emails or names in the code.
 - When something must happen on a schedule without anyone opening the app (a weekly report, an alert, a daily snapshot), load `{{ App\Enums\PlatformSkill::Routines->value }}`: routines the platform runs on the published app.
+@if ($publicApp)
+
+## Public app
+The owner opened the published app to anyone on the company network without login (the preview still signs people in). Visitors stay anonymous until they click a button that calls `pb.auth.signIn()`.
+- Read the visitor with `await pb.user.current()`, which returns null for an anonymous visitor (`pb.user.me()` throws for them): handle null on every screen, and never assume a name or email.
+- Anonymous visitors create rows without an owner and never read them back in per-user tables. To collect answers that only some people read (a survey, a suggestion box), load `{{ App\Enums\PlatformSkill::Permissions->value }}` and use a per-user table with managedBy.
+- They cannot use roles, emails, deck downloads or company data that needs approval (403 "sign_in_required" or "not_granted"). Put those behind a sign-in button.
+@endif
 @endsection
 
 @section('uploads')

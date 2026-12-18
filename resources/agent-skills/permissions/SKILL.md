@@ -108,6 +108,25 @@ await pb.roles.revoke({ email: "ana@promofarma.com.br" }, "aprovador");
 - Roles are apart in the preview and in the published app; the owner can also manage them in the project, in Mais → Papéis.
 - `pb.roles.assign` and `revoke` answer 403 for anyone without `admin`, and 422 for a role the app does not declare or an outside email: show the message in a toast.
 
+## Public apps: anyone opens, some people read
+
+When the owner opens the published app to anyone ("Qualquer pessoa, sem login"), visitors stay anonymous until they click "Entrar". The platform never knows who an anonymous visitor is, so a survey or a suggestion box can promise that answers are not linked to anyone.
+
+```ts
+const visitor = await pb.user.current(); // null: anonymous (pb.user.me() throws for them)
+if (visitor === null) {
+  // show the form; a "Entrar" button for the people who read the results
+}
+<Button onClick={() => pb.auth.signIn()}>Entrar</Button> // company login, then back to this page
+```
+
+- Anonymous answers go in a `per-user` table with `managedBy` (`["admin"]` or a role such as `"rh"`): the visitor creates the row, which has no owner, and never reads it back; holders of the role read every answer. Do not show the visitor anything that needs a list call on that table.
+- The results screen asks for "Entrar", then shows only to holders of the role (`visitor.roles`). The table rule is what protects the answers, not the hidden screen.
+- In a `shared` table anonymous visitors read and write like anyone; `managerColumns` stay with the role.
+- Anonymous visitors get 403 `sign_in_required` from roles and emails, and `not_granted` from company data that needs approval.
+- Never ask for a name, email or anything that identifies the person in an anonymous form, and do not show the result of a group with fewer than 3 answers (or the minimum the person asked for): a small group points at someone.
+- Tests: `installFakePb({ user: null, ... })` is an anonymous visitor.
+
 ## 4. Tests
 
 The fake takes the roles, the person's roles and the table rules:

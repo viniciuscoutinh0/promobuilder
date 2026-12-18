@@ -13,7 +13,8 @@ final readonly class AppContextData
 {
     public function __construct(
         public Project $project,
-        public User $user,
+        /** Null for an anonymous visitor of a public app (ADR 0024). */
+        public ?User $user,
         public AppEnvironment $environment,
         public AppManifestData $manifest,
         /** The version the host serves; null for a preview not built yet. */
@@ -21,6 +22,11 @@ final readonly class AppContextData
         /** @var (Closure(): array<string, list<array<string, string>|null>>)|null */
         private ?Closure $resolveGrants = null,
     ) {}
+
+    public function signedIn(): bool
+    {
+        return $this->user !== null;
+    }
 
     /**
      * @return list<string>

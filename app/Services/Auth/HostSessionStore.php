@@ -15,8 +15,16 @@ use Illuminate\Support\Str;
  * by the platform becomes a session token in a cookie of that host. Only hashes reach the cache,
  * and codes and sessions of one kind of host never open the other.
  */
-final readonly class HostSessionStore
+final class HostSessionStore
 {
+    /**
+     * Sessions already read in this request: the gateway's throttle and its authentication both
+     * ask. Bound as scoped (AppServiceProvider), so nothing outlives the request.
+     *
+     * @var array<string, HostGrantData|null>
+     */
+    private array $found = [];
+
     public const int CODE_TTL_SECONDS = 60;
 
     public const int SESSION_MINUTES = 720;
@@ -55,14 +63,53 @@ final readonly class HostSessionStore
     {
         $token = Str::random(64);
 
-        Cache::put($this->sessionKey($host, $token), $grant->toArray(), now()->addMinutes(self::SESSION_MINUTES));
+        $stored = [...$grant->toArray(), 'generation' => $this->generation($host, $grant->projectId)];
+        Cache::put($this->sessionKey($host, $token), $stored, now()->addMinutes(self::SESSION_MINUTES));
 
         return $token;
     }
 
     public function find(HostKind $host, string $token): ?HostGrantData
     {
-        return HostGrantData::fromStored(Cache::get($this->sessionKey($host, $token)));
+        $key = $this->sessionKey($host, $token);
+
+        if (! array_key_exists($key, $this->found)) {
+            $this->found[$key] = $this->read($host, $token);
+        }
+
+        return $this->found[$key];
+    }
+
+    private function read(HostKind $host, string $token): ?HostGrantData
+    {
+        $stored = Cache::get($this->sessionKey($host, $token));
+        $grant = HostGrantData::fromStored($stored);
+
+        if ($grant === null || ($stored['generation'] ?? 0) !== $this->generation($host, $grant->projectId)) {
+            return null;
+        }
+
+        return $grant;
+    }
+
+    /**
+     * Ends every session of one project on one kind of host: sessions are keyed by token, so a
+     * counter per project marks the older ones as gone.
+     */
+    public function endSessions(HostKind $host, int $projectId): void
+    {
+        Cache::forever($this->generationKey($host, $projectId), $this->generation($host, $projectId) + 1);
+        $this->found = [];
+    }
+
+    private function generation(HostKind $host, int $projectId): int
+    {
+        return (int) Cache::get($this->generationKey($host, $projectId), 0);
+    }
+
+    private function generationKey(HostKind $host, int $projectId): string
+    {
+        return "{$host->value}:sessions:{$projectId}:generation";
     }
 
     /**

@@ -106,6 +106,19 @@ it('lets the owner choose who opens the app', function (): void {
         ->and($project->appGroups()->pluck('groups.id')->all())->toBe([$group->id]);
 });
 
+it('lets the owner open the app to anyone without login', function (): void {
+    $project = Project::factory()->create();
+
+    Livewire::actingAs($project->owner)->test(Publish::class, ['project' => $project])
+        ->call('open')
+        ->assertSee('Qualquer pessoa, sem login')
+        ->set('form.access', AppAccess::Public->value)
+        ->call('saveAccess')
+        ->assertHasNoErrors();
+
+    expect($project->refresh()->app_access)->toBe(AppAccess::Public);
+});
+
 it('validates the access choice', function (): void {
     $project = Project::factory()->create();
 

@@ -6,6 +6,7 @@ use App\Data\AppData\AppMigrationData;
 use App\Enums\AppEnvironment;
 use App\Enums\ProjectRole;
 use App\Models\Project;
+use App\Models\ProjectMember;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\AppData\AppDatabase;
@@ -254,6 +255,18 @@ it('grants no cross-origin access to the gateway', function (): void {
     ]);
 
     expect($response->headers->has('Access-Control-Allow-Origin'))->toBeFalse();
+});
+
+it('gives each live session its own limit, even from the same address', function (): void {
+    config()->set('promobuilder.apps.requests_per_minute', 2);
+    $project = appWithTables();
+    $people = [$project->owner, ProjectMember::factory()->for($project)->create()->user];
+
+    foreach ($people as $person) {
+        foreach (range(1, 2) as $attempt) {
+            asApp($project, $person)->getJson(apiUrl($project, '/me'))->assertOk();
+        }
+    }
 });
 
 it('throttles before checking the session', function (): void {

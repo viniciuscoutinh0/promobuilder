@@ -53,6 +53,15 @@ enum HostKind: string
         return Project::query()->where($this->projectColumn(), $subdomain)->first();
     }
 
+    /**
+     * Whether the host lets in visitors without a session: only a published app open to anyone
+     * (ADR 0024), never a preview.
+     */
+    public function opensAnonymously(Project $project): bool
+    {
+        return $this === self::App && $project->app_access === AppAccess::Public;
+    }
+
     public function ability(): string
     {
         return match ($this) {

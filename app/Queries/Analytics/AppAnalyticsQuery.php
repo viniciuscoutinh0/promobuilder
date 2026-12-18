@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Visits, people and page views of a published app over the last days (docs/design.md, "Análises").
  * A department is a tab only with 3 people or more in the period, so a tab never points at someone;
- * the rest goes into Outros, under the same rule.
+ * the rest goes into Outros, under the same rule. Anonymous visitors of a public app (ADR 0024) count
+ * only in Todos, apart from people.
  */
 final readonly class AppAnalyticsQuery
 {
@@ -46,7 +47,8 @@ final readonly class AppAnalyticsQuery
             ->all();
 
         $named = array_column($tabs, 'name');
-        $others = fn (Builder $query): Builder => $query->where(fn (Builder $query) => $query->whereNull('department')->orWhereNotIn('department', $named));
+        $others = fn (Builder $query): Builder => $query->whereNotNull('user_id')
+            ->where(fn (Builder $query) => $query->whereNull('department')->orWhereNotIn('department', $named));
 
         if ($others($period())->distinct()->count('user_id') >= self::MIN_PEOPLE) {
             $tabs[] = ['name' => self::OTHERS, 'visits' => $others($period())->where('starts_visit', true)->count()];
@@ -60,7 +62,7 @@ final readonly class AppAnalyticsQuery
             default => $period()->where('department', $department),
         };
 
-        $totals = $scoped()->selectRaw('count(*) as page_views, coalesce(sum(starts_visit), 0) as visits, count(distinct user_id) as people')->toBase()->first();
+        $totals = $scoped()->selectRaw('count(*) as page_views, coalesce(sum(starts_visit), 0) as visits, count(distinct user_id) as people, count(distinct visitor) as anonymous')->toBase()->first();
         $perDay = $scoped()
             ->groupBy('day')
             ->selectRaw('day, count(*) as page_views, sum(starts_visit) as visits, count(distinct user_id) as people')
@@ -71,6 +73,7 @@ final readonly class AppAnalyticsQuery
         return new AppAnalyticsData(
             visits: (int) $totals->visits,
             people: (int) $totals->people,
+            anonymous: (int) $totals->anonymous,
             pageViews: (int) $totals->page_views,
             days: array_map(function (int $offset) use ($first, $perDay): array {
                 $date = $first->addDays($offset)->toDateString();

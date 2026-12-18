@@ -24,13 +24,13 @@ final readonly class PruneAppPageViews
             $totals = AppPageView::query()
                 ->where('day', '<', $before)
                 ->groupBy('project_id', 'day')
-                ->selectRaw('project_id, day, sum(starts_visit) as visits, count(distinct user_id) as people, count(*) as page_views')
+                ->selectRaw('project_id, day, sum(starts_visit) as visits, count(distinct user_id) as people, count(distinct visitor) as anonymous, count(*) as page_views')
                 ->toBase()
                 ->get()
                 ->map(fn (object $row): array => (array) $row)
                 ->all();
 
-            DB::table('app_daily_analytics')->upsert($totals, ['project_id', 'day'], ['visits', 'people', 'page_views']);
+            DB::table('app_daily_analytics')->upsert($totals, ['project_id', 'day'], ['visits', 'people', 'anonymous', 'page_views']);
 
             return AppPageView::query()->where('day', '<', $before)->delete();
         });

@@ -73,7 +73,10 @@ final class PublishedAppController
     public function login(Request $request, string $slug): RedirectResponse
     {
         $project = HostKind::App->findProject($slug) ?? abort(404);
-        $path = (string) $request->headers->get(self::RETURN_HEADER, '/');
+        // nginx names the page in a header; pb.auth.signIn() on a public app (ADR 0024) in the query.
+        // IssueHostCode keeps only a local path either way.
+        $return = $request->query('return');
+        $path = is_string($return) ? $return : (string) $request->headers->get(self::RETURN_HEADER, '/');
 
         // The platform's own address: route() here would build it on the app's host.
         return redirect()->away(rtrim((string) config('app.url'), '/').route('apps.open', ['project' => $project->slug, 'path' => $path], absolute: false));

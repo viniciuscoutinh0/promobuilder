@@ -9,6 +9,7 @@ use App\Http\Controllers\Apps\HouseDataController;
 use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
 use App\Http\Middleware\RefuseExportToken;
+use App\Http\Middleware\RequireAppUser;
 use App\Services\AppData\AppSchemaRules;
 use Illuminate\Support\Facades\Route;
 
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/me', MeController::class)->withoutMiddleware(RefuseExportToken::class)->name('me');
 
 // The app's roles and who holds them (ADR 0013).
-Route::prefix('roles')->name('roles.')->group(function (): void {
+Route::prefix('roles')->name('roles.')->middleware(RequireAppUser::class.':roles')->group(function (): void {
     Route::get('/', [AppRoleController::class, 'index'])->name('index');
     Route::get('/groups', [AppRoleController::class, 'groups'])->name('groups');
     Route::post('/assign', [AppRoleController::class, 'assign'])->name('assign');
@@ -36,8 +37,10 @@ Route::post('/queries/{query}', [HouseDataController::class, 'query'])
     ->name('queries.run');
 
 // The app's emails, from the templates its version froze (ADR 0012).
-Route::post('/emails', [AppEmailController::class, 'send'])->name('emails.send');
-Route::get('/emails/{email}', [AppEmailController::class, 'status'])->where('email', '[0-9A-Za-z]{26}')->name('emails.status');
+Route::middleware(RequireAppUser::class.':emails')->group(function (): void {
+    Route::post('/emails', [AppEmailController::class, 'send'])->name('emails.send');
+    Route::get('/emails/{email}', [AppEmailController::class, 'status'])->where('email', '[0-9A-Za-z]{26}')->name('emails.status');
+});
 
 // The app's own SQLite database (db/migrations, db/queries, app.config.json "tables").
 Route::prefix('db')->name('db.')->group(function (): void {

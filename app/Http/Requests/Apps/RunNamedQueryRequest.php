@@ -23,7 +23,7 @@ final class RunNamedQueryRequest extends FormRequest
         $context = $this->attributes->get(AppContextData::class);
         $name = (string) $this->route('query');
 
-        $query = $granted->handle($context->project, GrantableKind::NamedQuery, $name);
+        $query = $granted->handle($context->project, GrantableKind::NamedQuery, $name, $context->signedIn());
         $this->namedQuery = $query instanceof NamedQuery ? $query : throw AppDataNotGranted::for(GrantableKind::NamedQuery, $name);
 
         return true;

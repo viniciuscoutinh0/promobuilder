@@ -21,10 +21,29 @@ final readonly class HostCookie
 
     public static function make(HostKind $host, string $token, bool $secureRequest): Cookie
     {
+        return self::build(self::name($host), $token, HostSessionStore::SESSION_MINUTES, $secureRequest);
+    }
+
+    /**
+     * The random id that counts an anonymous visitor of a public app in Análises (ADR 0024). It names
+     * nobody and the gateway never links it to rows.
+     */
+    public static function visitorName(): string
+    {
+        return self::secure() ? '__Host-pb_visitor' : 'pb_visitor';
+    }
+
+    public static function visitor(string $id, bool $secureRequest): Cookie
+    {
+        return self::build(self::visitorName(), $id, 60 * 24 * 365, $secureRequest);
+    }
+
+    private static function build(string $name, string $value, int $minutes, bool $secureRequest): Cookie
+    {
         return cookie(
-            name: self::name($host),
-            value: $token,
-            minutes: HostSessionStore::SESSION_MINUTES,
+            name: $name,
+            value: $value,
+            minutes: $minutes,
             path: '/',
             secure: self::secure() || $secureRequest,
             httpOnly: true,

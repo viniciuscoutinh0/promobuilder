@@ -18,6 +18,8 @@ final readonly class AppAnalyticsData
     public function __construct(
         public int $visits,
         public int $people,
+        /** Anonymous visitors of a public app (ADR 0024), apart from people. */
+        public int $anonymous,
         public int $pageViews,
         public array $days,
         public array $pages,

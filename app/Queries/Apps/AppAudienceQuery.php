@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Queries\Apps;
 
-use App\Enums\AppAccess;
 use App\Enums\ProjectRole;
 use App\Models\DeckSchedule;
 use App\Models\Group;
@@ -21,7 +20,7 @@ final readonly class AppAudienceQuery
 {
     public function opens(User $user, Project $project): bool
     {
-        return $user->is_admin || $project->app_access === AppAccess::Company || $this->users($project)->whereKey($user->id)->exists();
+        return $user->is_admin || $project->app_access->opensToEveryone() || $this->users($project)->whereKey($user->id)->exists();
     }
 
     /**
@@ -32,7 +31,7 @@ final readonly class AppAudienceQuery
      */
     public function users(Project $project): Builder
     {
-        if ($project->app_access === AppAccess::Company) {
+        if ($project->app_access->opensToEveryone()) {
             return User::query();
         }
 
@@ -51,7 +50,7 @@ final readonly class AppAudienceQuery
     {
         $groups = Group::query();
 
-        return $project->app_access === AppAccess::Company ? $groups : $groups->whereIn('id', $project->appGroups()->select('groups.id'));
+        return $project->app_access->opensToEveryone() ? $groups : $groups->whereIn('id', $project->appGroups()->select('groups.id'));
     }
 
     /**

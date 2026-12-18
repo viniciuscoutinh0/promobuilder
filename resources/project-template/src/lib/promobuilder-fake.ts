@@ -22,8 +22,12 @@ type StoredRow = Data & RowMeta;
 type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 
 export type FakeSeed = {
-  /** Signed-in user returned by pb.user.me(); profile fields left out are null, roles default to ["admin"]. */
-  user?: Pick<User, "id" | "name" | "email"> & Partial<User>;
+  /**
+   * Signed-in user returned by pb.user.me(); profile fields left out are null, roles default to ["admin"].
+   * null: an anonymous visitor of a public app. current() is null and me() throws, new rows have no
+   * owner, and roles and emails answer 403 "sign_in_required".
+   */
+  user?: (Pick<User, "id" | "name" | "email"> & Partial<User>) | null;
   /** Roles the app declares (name => description), as in app.config.json. */
   roles?: Record<string, string>;
   /** Groups pb.roles.groups() lists. */
@@ -114,7 +118,9 @@ let active: FakeBackend | null = null;
 export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   active?.restore();
 
-  const user: User = { ...DEFAULT_USER, ...seed.user };
+  const user: User | null = seed.user === null ? null : { ...DEFAULT_USER, ...seed.user };
+  const userId = user?.id ?? null;
+  const userRoles = user?.roles ?? [];
   const tables = new Map<string, StoredRow[]>();
   const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();
@@ -123,7 +129,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const roles: AppRole[] = Object.entries({ admin: "Atribui os papéis do app.", ...seed.roles }).map(([name, description]) => ({
     name,
     description,
-    holders: name === "admin" ? [{ email: user.email, groupId: null, groupName: null, scope: null, owner: true, canOpen: true }] : [],
+    holders: name === "admin" && user !== null ? [{ email: user.email, groupId: null, groupName: null, scope: null, owner: true, canOpen: true }] : [],
   }));
   const originalFetch = globalThis.fetch;
   const now = () => new Date().toISOString();
@@ -142,7 +148,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
   // Kept like the gateway: in the tables a role manages, which have the column.
   const managed = (name: string): boolean => (seed.tableRules?.[name]?.managedBy ?? []).length > 0;
-  const changedBy = (name: string): Data => (managed(name) ? { updated_by: user.id } : {});
+  const changedBy = (name: string): Data => (managed(name) ? { updated_by: userId } : {});
   const platformColumns = (name: string): string[] => (managed(name) ? [...SYSTEM_COLUMNS, "updated_by"] : SYSTEM_COLUMNS);
   // As the gateway: a held role with no condition manages every row; a condition on the profile
   // ("user.<field>", compared case-insensitively) manages the rows that meet it, never the person's
@@ -150,15 +156,15 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   const entries = (name: string) =>
     (seed.tableRules?.[name]?.managedBy ?? []).map((entry) => (typeof entry === "string" ? { role: entry, match: undefined } : entry));
   const managesEveryRow = (name: string): boolean =>
-    entries(name).some(({ role, match }) => match === undefined && (role === undefined || user.roles.includes(role)));
+    entries(name).some(({ role, match }) => match === undefined && (role === undefined || userRoles.includes(role)));
   const managesRow = (name: string, row: StoredRow): boolean =>
     managesEveryRow(name) ||
-    (row.owner_id !== user.id &&
+    (row.owner_id !== userId &&
       entries(name).some(({ role, match }) =>
-        match !== undefined && (role === undefined || user.roles.includes(role)) &&
+        match !== undefined && (role === undefined || userRoles.includes(role)) &&
         Object.entries(match).every(([column, source]) => {
           const [from, key] = source.split(".");
-          const value = from === "user" ? (user as Record<string, unknown>)[key] : null;
+          const value = from === "user" ? (user as Record<string, unknown> | null)?.[key] : null;
           return typeof value === "string" && String(row[column] ?? "").toLowerCase() === value.toLowerCase();
         })));
   // Filing a row: the manager columns are locked. Changing one: the manager columns of rows the person
@@ -175,7 +181,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
   const insert = (name: string, data: Data, id: number): StoredRow => {
     const known = Object.fromEntries((columns.get(name) ?? []).map((column) => [column, null]));
-    const row: StoredRow = { ...known, owner_id: user.id, created_at: now(), updated_at: now(), ...changedBy(name), ...storable(data), id };
+    const row: StoredRow = { ...known, owner_id: userId, created_at: now(), updated_at: now(), ...changedBy(name), ...storable(data), id };
     tableRows(name).push(row);
     return row;
   };
@@ -225,10 +231,13 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
     try {
       if (method === "GET" && path === "/me") return json(200, user);
+      if (user === null && (path.startsWith("/roles") || path.startsWith("/emails"))) {
+        return error(403, "sign_in_required", "Sign in to use this: anonymous visitors of a public app cannot. Offer pb.auth.signIn().");
+      }
       if (method === "GET" && path === "/roles") return json(200, { data: roles });
       if (method === "GET" && path === "/roles/groups") return json(200, { data: seed.groups ?? [] });
       if (method === "POST" && (path === "/roles/assign" || path === "/roles/revoke")) {
-        if (!user.roles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
+        if (!userRoles.includes("admin")) return error(403, "forbidden", "Only the admins of the app assign and take back its roles.");
         const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : null;
         const groupId = typeof body?.groupId === "number" ? body.groupId : null;
         const scope = scopeOf(body?.scope);
@@ -270,7 +279,7 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
           // As the gateway: nobody deletes someone else's row in a per-user table, and in a managed
           // shared table only the creator or a manager of every row does.
           const perUser = seed.tableRules?.[name]?.access === "per-user";
-          if ((perUser || (managed(name) && !managesEveryRow(name))) && rows[index].owner_id !== user.id) {
+          if ((perUser || (managed(name) && !managesEveryRow(name))) && (userId === null || rows[index].owner_id !== userId)) {
             return error(404, "not_found", `Registro ${id} não encontrado em ${name}.`);
           }
           rows.splice(index, 1);

@@ -9,6 +9,7 @@ use App\Ai\Tools\LoadSkill;
 use App\Ai\Tools\WriteFile;
 use App\Data\AppData\AppMigrationData;
 use App\Data\Chat\InterviewData;
+use App\Enums\AppAccess;
 use App\Enums\AppEnvironment;
 use App\Enums\FeedbackReason;
 use App\Enums\PlatformSkill;
@@ -239,6 +240,20 @@ it('tells the agent about the app emails only while they are on', function (): v
         ->toContain('## App emails')
         ->toContain('Load `email` before making the app send one.')
         ->toContain('- email: ');
+});
+
+it('tells the agent when the published app opens to anyone without login', function (): void {
+    $project = Project::factory()->create(['app_access' => AppAccess::Company]);
+    app(ProjectWorkspace::class)->initialize($project);
+
+    expect(codeAgent($project)->instructions())->not->toContain('## Public app');
+
+    $project->update(['app_access' => AppAccess::Public]);
+
+    expect(codeAgent($project)->instructions())
+        ->toContain('## Public app')
+        ->toContain('`await pb.user.current()`, which returns null')
+        ->toContain('load `permissions`');
 });
 
 it('lists the catalog skills turned on in the project, and only those', function (): void {
