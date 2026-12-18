@@ -118,7 +118,7 @@ final readonly class ProjectWorkspace
      */
     public function readExcerpt(Project $project, string $relativePath): string
     {
-        $contents = $this->readFile($project, $relativePath);
+        $contents = $this->platformCopy($project, $relativePath) ?? $this->readFile($project, $relativePath);
         $limit = (int) config('promobuilder.max_file_bytes');
 
         if (strlen($contents) <= $limit) {
@@ -126,6 +126,30 @@ final readonly class ProjectWorkspace
         }
 
         return mb_strcut($contents, 0, $limit)."\n\n[Truncated: the file has ".strlen($contents).' bytes.]';
+    }
+
+    /**
+     * The builder replaces the platform's files (the SDK and its fake, a presentation's engine) on
+     * every build, but the project keeps the copy it was born with: the model reads what the build
+     * will use, so a newer SDK method is not missing to it.
+     */
+    private function platformCopy(Project $project, string $relativePath): ?string
+    {
+        $this->resolve($project, $relativePath, forWriting: false);
+        $normalized = $this->normalize($relativePath);
+
+        if (! BuilderContract::isPlatformPath($normalized, $project->kind)) {
+            return null;
+        }
+
+        // The kind's own template first, then the files every kind shares with the app template.
+        foreach ([$project->kind->templatePath(), ProjectKind::sharedTemplatePath()] as $template) {
+            if (File::isFile("{$template}/{$normalized}")) {
+                return File::get("{$template}/{$normalized}");
+            }
+        }
+
+        return null;
     }
 
     /**
