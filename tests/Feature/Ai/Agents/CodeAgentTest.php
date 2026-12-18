@@ -186,6 +186,25 @@ it('gives a deck made from an app the published schema of the app, never its row
         ->not->toContain('Cancelado pelo fornecedor');
 });
 
+it('keeps the SQL of an app with many long queries within a budget, naming the rest', function (): void {
+    $app = Project::factory()->create();
+    $long = 'SELECT status, COUNT(*) AS total FROM pedidos WHERE status <> '.str_repeat("'x' AND status <> ", 100)."'y' GROUP BY status";
+    $queries = collect(range(1, 40))->mapWithKeys(fn (int $n): array => ["consulta_{$n}" => ['sql' => $long, 'params' => []]])->all();
+    $version = Version::factory()->for($app)->create([
+        'app_config' => ['tables' => ['pedidos' => ['access' => 'shared']], 'queries' => $queries],
+        'app_migrations' => [['name' => '001_pedidos.sql', 'sql' => 'CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT, created_at TEXT, updated_at TEXT) STRICT;']],
+    ]);
+    app(PublishVersion::class)->handle($version, $app->owner);
+    $deck = Project::factory()->deck()->create(['owner_id' => $app->owner_id, 'source_app_id' => $app->id]);
+    app(ProjectWorkspace::class)->initialize($deck);
+
+    $instructions = (codeAgent($deck))->instructions();
+
+    expect(substr_count($instructions, 'GROUP BY status'))->toBeLessThan(10)
+        ->and($instructions)->toContain('Query "consulta_40"()')
+        ->and($instructions)->toContain('SQL left out');
+});
+
 it('shows the app\'s schema only to someone on the deck who opens the app', function (): void {
     $app = Project::factory()->create(['name' => 'Pedidos de compra']);
     $version = Version::factory()->for($app)->create([

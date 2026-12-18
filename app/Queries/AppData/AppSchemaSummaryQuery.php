@@ -22,7 +22,7 @@ final readonly class AppSchemaSummaryQuery
     ) {}
 
     /**
-     * @return array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}
+     * @return array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>, sql: array<string, string>}
      */
     public function handle(Project $project, AppEnvironment $environment = AppEnvironment::Preview): array
     {
@@ -31,11 +31,12 @@ final readonly class AppSchemaSummaryQuery
         $config = $version->first(['versions.app_config'])?->app_config;
         $manifest = AppManifestData::fromArray($config);
         $queries = $manifest->queryParameters();
+        $sql = array_map(fn (string $name): string => (string) $manifest->query($name)?->sql, array_combine(array_keys($queries), array_keys($queries)));
 
         $db = $this->databases->connectReadOnly($project, $environment);
 
         if ($db === null) {
-            return ['tables' => [], 'queries' => $queries];
+            return ['tables' => [], 'queries' => $queries, 'sql' => $sql];
         }
 
         // The app a deck reads never shows its counts (ADR 0025): no full scan of production on every turn.
@@ -54,6 +55,6 @@ final readonly class AppSchemaSummaryQuery
             ];
         }
 
-        return ['tables' => $tables, 'queries' => $queries];
+        return ['tables' => $tables, 'queries' => $queries, 'sql' => $sql];
     }
 }

@@ -41,10 +41,14 @@ This presentation was made from that app: it reads the app's published tables an
 - Table "{!! $table['name'] !!}" ({!! $table['access'] ?? 'not declared, not readable' !!}): {!! implode(', ', $table['columns']) !!}
 @endforeach
 @foreach ($sourceApp['schema']['queries'] as $name => $params)
+@if (($sourceApp['querySql'][$name] ?? null) !== null)
 - Query "{!! $name !!}"({!! implode(', ', $params) !!}), as published (its SELECT names the columns it returns; :current_user is the person viewing):
 ```sql
-{!! $sourceApp['querySql'][$name] ?? '' !!}
+{!! $sourceApp['querySql'][$name] !!}
 ```
+@else
+- Query "{!! $name !!}"({!! implode(', ', $params) !!}): SQL left out to keep this brief short. Read its columns from the first rows it returns, or ask the person what it counts.
+@endif
 @endforeach
 @endif
 @endsection
