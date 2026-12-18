@@ -480,3 +480,29 @@
         transform: scale(0.9) rotate(-12deg);
     }
 }
+
+/* Confetti falling in a loop behind the coin (nakanos modal). Constant motion, so linear. Decoration only:
+   none with reduced motion. It stops with the closed <dialog> (display none). */
+.t-confetti { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .t-confetti {
+        display: block;
+        position: absolute;
+        top: -12px;
+        left: var(--x);
+        width: 6px;
+        height: 10px;
+        border-radius: 1px;
+        background: var(--c);
+        opacity: 0;
+        animation: t-confetti-fall var(--t) var(--ease-linear) var(--d) infinite;
+    }
+}
+@keyframes t-confetti-fall {
+    10% { opacity: 1; }
+    80% { opacity: 1; }
+    to {
+        opacity: 0;
+        transform: translate(12px, 210px) rotate(var(--r));
+    }
+}

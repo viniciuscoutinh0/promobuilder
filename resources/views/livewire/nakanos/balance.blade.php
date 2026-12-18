@@ -10,6 +10,11 @@
             {{-- A gold glow, the coin's own color; none once the coin turns gray. --}}
             @if ($this->person->hasNakanos())
                 <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_50%_at_50%_45%,color-mix(in_oklab,var(--color-amber-400)_28%,transparent),transparent)] dark:bg-[radial-gradient(55%_50%_at_50%_45%,color-mix(in_oklab,var(--color-amber-500)_18%,transparent),transparent)]"></div>
+
+                {{-- Confetti falls behind the coin while the modal is open: [left %, delay s, duration s, spin deg, color]. --}}
+                @foreach ([[6, 0, 3.2, 320, 'amber-300'], [14, 1.4, 2.6, -260, 'yellow-300'], [22, 0.6, 3.6, 400, 'orange-300'], [31, 2.1, 2.9, -340, 'amber-400'], [39, 0.2, 3.4, 280, 'yellow-200'], [47, 1.7, 2.7, -300, 'amber-300'], [55, 0.9, 3.1, 360, 'orange-200'], [63, 2.4, 2.8, -280, 'yellow-300'], [71, 0.4, 3.5, 300, 'amber-400'], [79, 1.2, 3, -380, 'yellow-200'], [87, 2.7, 2.6, 260, 'orange-300'], [94, 0.8, 3.3, -320, 'amber-300']] as [$x, $delay, $duration, $spin, $color])
+                    <span aria-hidden="true" class="t-confetti" style="--x: {{ $x }}%; --d: {{ $delay }}s; --t: {{ $duration }}s; --r: {{ $spin }}deg; --c: var(--color-{{ $color }})"></span>
+                @endforeach
             @endif
 
             <img src="{{ asset('nakano.webp') }}" alt="" width="112" height="112" decoding="async" @class(['t-coin-in relative size-28 drop-shadow-lg', 'opacity-60 grayscale' => ! $this->person->hasNakanos()]) />
