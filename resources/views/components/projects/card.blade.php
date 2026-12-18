@@ -62,7 +62,8 @@
         {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; with any touch screen (a touch laptop too) it always shows. --}}
         <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 any-pointer-coarse:opacity-100">
             <flux:dropdown position="bottom" align="end">
-                <flux:button size="sm" variant="filled" icon="ellipsis-horizontal" aria-label="Ações de {{ $project->name }}" />
+                {{-- Solid, never translucent: it sits on the photo, which may be light or dark in either theme. --}}
+                <flux:button size="sm" variant="outline" icon="ellipsis-horizontal" class="shadow-sm" aria-label="Ações de {{ $project->name }}" />
                 <flux:menu>
                     <flux:menu.item :icon="App\Enums\ProjectKind::Deck->icon()" :href="route('projects.create', ['from' => $project->public_id])" wire:navigate>Criar apresentação a partir deste app</flux:menu.item>
                 </flux:menu>
