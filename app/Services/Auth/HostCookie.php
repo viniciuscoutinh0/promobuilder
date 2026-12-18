@@ -33,6 +33,28 @@ final readonly class HostCookie
     }
 
     /**
+     * The random id that counts an anonymous visitor of a public app in Análises (ADR 0024). It names
+     * nobody and the gateway never links it to rows.
+     */
+    public static function visitorName(): string
+    {
+        return self::secure() ? '__Host-pb_visitor' : 'pb_visitor';
+    }
+
+    public static function visitor(string $id, bool $secureRequest): Cookie
+    {
+        return cookie(
+            name: self::visitorName(),
+            value: $id,
+            minutes: 60 * 24 * 365,
+            path: '/',
+            secure: self::secure() || $secureRequest,
+            httpOnly: true,
+            sameSite: 'lax',
+        );
+    }
+
+    /**
      * TLS ends at the proxy: trust APP_URL's scheme, not the request seen by PHP.
      */
     private static function secure(): bool

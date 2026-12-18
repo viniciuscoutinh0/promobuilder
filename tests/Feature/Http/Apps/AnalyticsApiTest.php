@@ -50,3 +50,23 @@ it('lives only on the published app, never on the preview', function (): void {
 
     asApp($project, User::factory()->create())->postJson(apiUrl($project, '/analytics/view'), ['path' => '/'])->assertNotFound();
 });
+
+it('counts anonymous visitors of a public app by a random cookie that names nobody', function (): void {
+    $project = Project::factory()->create(['slug' => 'pesquisa', 'app_access' => AppAccess::Public]);
+    app(PublishVersion::class)->handle(Version::factory()->for($project)->create(['number' => 1]), $project->owner);
+    $anonymous = fn () => test()->withHeaders(['X-PromoBuilder' => '1', 'Accept' => 'application/json']);
+
+    $cookie = $anonymous()->postJson('http://pesquisa.apps.test/_api/analytics/view', ['path' => '/'])
+        ->assertNoContent()
+        ->getCookie('pb_visitor', decrypt: false);
+    $anonymous()->withCredentials()->withUnencryptedCookie('pb_visitor', $cookie->getValue())
+        ->postJson('http://pesquisa.apps.test/_api/analytics/view', ['path' => '/resultado'])
+        ->assertNoContent();
+
+    $views = AppPageView::query()->orderBy('id')->get();
+    expect($views)->toHaveCount(2)
+        ->and($views->pluck('user_id')->all())->toBe([null, null])
+        ->and($views->pluck('visitor')->unique())->toHaveCount(1)
+        ->and($views[0]->visitor)->not->toBe($cookie->getValue())
+        ->and($views->pluck('starts_visit')->all())->toBe([true, false]);
+});

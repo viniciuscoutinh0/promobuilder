@@ -84,3 +84,11 @@ it('draws the chart for page views of a visit that started before the period', f
     Livewire::actingAs($project->owner)->test(Analytics::class, ['project' => $project->refresh()])
         ->assertDontSee('Nenhuma visita');
 });
+
+it('shows the anonymous visitors of a public app next to people', function (): void {
+    $project = viewedApp();
+    Livewire::actingAs($project->owner)->test(Analytics::class, ['project' => $project])->assertDontSee('sem login');
+    AppPageView::query()->create(['project_id' => $project->id, 'user_id' => null, 'visitor' => 'x', 'department' => null, 'path' => '/', 'day' => now('America/Sao_Paulo')->toDateString(), 'starts_visit' => true, 'viewed_at' => now()]);
+
+    Livewire::actingAs($project->owner)->test(Analytics::class, ['project' => $project])->assertSee('+ 1 sem login');
+});

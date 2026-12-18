@@ -116,3 +116,23 @@ it('falls back to every visit for a department that is not a tab', function (): 
 
     expect($data->department)->toBeNull()->and($data->visits)->toBe(2);
 });
+
+it('counts anonymous visitors apart from people and keeps them out of every department tab', function (): void {
+    $project = Project::factory()->create();
+    $people = User::factory()->count(3)->create(['department' => null]);
+    foreach ($people as $user) {
+        pageView($project, $user, '2026-12-15');
+    }
+    foreach (['a', 'a', 'b'] as $i => $visitor) {
+        AppPageView::query()->create([
+            'project_id' => $project->id, 'user_id' => null, 'visitor' => $visitor, 'department' => null,
+            'path' => '/', 'day' => '2026-12-15', 'starts_visit' => $i !== 1, 'viewed_at' => '2026-12-15 12:00:00',
+        ]);
+    }
+
+    $all = analytics($project);
+    $others = analytics($project, department: AppAnalyticsQuery::OTHERS);
+
+    expect($all)->visits->toBe(5)->people->toBe(3)->anonymous->toBe(2)->pageViews->toBe(6)
+        ->and($others)->visits->toBe(3)->people->toBe(3)->anonymous->toBe(0);
+});

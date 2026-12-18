@@ -47,6 +47,9 @@
                                 <dd @class(['tabular-nums font-semibold', 'text-3xl text-zinc-800 dark:text-white' => $field === $metric, 'text-xl text-zinc-500 dark:text-zinc-400 mt-2' => $field !== $metric])>
                                     {{ Number::format($data->total($field), locale: app()->getLocale()) }}
                                 </dd>
+                                @if ($field === 'people' && $data->anonymous > 0)
+                                    <dd class="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">+ {{ Number::format($data->anonymous, locale: app()->getLocale()) }} sem login</dd>
+                                @endif
                             </div>
                         @endforeach
                     </dl>
