@@ -28,5 +28,6 @@ description: Load before building or changing a form, input validation or a crea
 - Optional text fields: `z.string().trim().optional()`; send `null` instead of an empty string.
 - Choices from a fixed list: Select or RadioGroup with a zod enum; never a free text field.
 - Submit through a `useMutation`: disable the submit button and show "Salvando..." while pending, show a sonner toast on success ("Produto salvo.") and on error (the error's message), reset or close the form on success and invalidate the list that shows the data.
-- Long forms are split in sections with a heading each; keep the main button at the end, aligned right on desktop and full width on mobile.
+- A form on the page (not in a Dialog) sits in an `Inset` like every card (see the design-system skill), never a `Card`: one `InsetPanel` with an `InsetSection` for the title and description, one per group of fields, and one for the actions.
+- Long forms are split in sections with a heading each (on the page, one `InsetSection` per section); keep the main button at the end, aligned right on desktop and full width on mobile.
 - Create and edit share one form component that receives the initial values.

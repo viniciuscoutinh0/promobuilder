@@ -124,7 +124,7 @@ if (visitor === null) {
 - Show "Sair" whenever `pb.user.current()` is not null: whoever signed in (an admin on a shared computer, someone who wants to answer anonymously) must be able to leave. Never fake it by hiding screens: only `pb.auth.signOut()` ends the session.
 
 - Anonymous answers go in a `per-user` table with `managedBy` (`["admin"]` or a role such as `"rh"`): the visitor creates the row, which has no owner, and never reads it back; holders of the role read every answer. Do not show the visitor anything that needs a list call on that table.
-- The results screen asks for "Entrar", then shows only to holders of the role (`visitor.roles`). The table rule is what protects the answers, not the hidden screen.
+- The results screen asks for "Entrar", then shows only to holders of the role (`visitor.roles`). Lay out that "Entrar" screen as the sign-in screen of the design-system skill. The table rule is what protects the answers, not the hidden screen.
 - In a `shared` table anonymous visitors read and write like anyone; `managerColumns` stay with the role.
 - Anonymous visitors get 403 `sign_in_required` from roles and emails, and `not_granted` from company data that needs approval.
 - Never ask for a name, email or anything that identifies the person in an anonymous form, and do not show the result of a group with fewer than 3 answers (or the minimum the person asked for): a small group points at someone.

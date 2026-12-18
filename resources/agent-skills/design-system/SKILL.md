@@ -52,14 +52,21 @@ It sets `data-tema` on `<html>` and remembers the choice; the `dark:` variant an
 `/brand/wordmark.png` (red, on light backgrounds) and `/brand/wordmark-branco.png` (white, on dark or `bg-pf-fill-forte`); `/brand/icone.png` is the square mark for small spaces. Pick the file by the background: never apply a CSS filter or invert an image.
 
 ## Screens
-- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in an `Inset` (tables, data) or a `Card` (forms). Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
-- Tables and data cards (a record's details, a price, a summary) sit in an `Inset` from `@/components/ui/inset`: a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card fills the panel with `InsetSection`s only (a section always sits inside an `InsetPanel`), with `tone="muted"` for a summary strip. Keep `Card` for forms and empty states. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
+- Page: a header with the title (`text-2xl font-semibold`), a one-line description in `text-muted-foreground` and the main action on the right; content below in an `Inset`. Max width `max-w-6xl mx-auto`, padding `p-4 md:p-8`.
+- Every card on a screen is an `Inset` from `@/components/ui/inset`: tables, data cards (a record's details, a price, a summary), forms on the page, lists and empty states. Never mix an `Inset` and a plain `Card` on the same screen; `Card` is only the fallback below. The `Inset` is a thin muted bezel around a white `InsetPanel` that plays the card. The panel stacks full-width parts divided by a line: an `InsetSection` with the title, search and actions, the `Table` straight in the panel with no padding of its own (there it lines its first and last columns up with the sections and drops the lines between rows; rows show on hover), then an `InsetSection` with totals and pagination. A data card fills the panel with `InsetSection`s only (a section always sits inside an `InsetPanel`), with `tone="muted"` for a summary strip. A form on the page is a panel too: an `InsetSection` with the title and the description, one with the fields, and one with the actions. Never put an `Inset` inside a `Card` or another `Inset`. If `src/components/ui/inset.tsx` does not exist in the project, use a `Card` instead of creating it.
 ```tsx
 <Inset role="region" aria-label="Produtos"><InsetPanel>
   <InsetSection className="justify-between md:flex-row md:items-center"><h2 className="font-heading text-sm font-semibold">Produtos</h2><Input placeholder="Buscar" className="md:w-64" /></InsetSection>
   <Table>...</Table>
   <InsetSection className="items-center justify-between py-3 text-xs text-muted-foreground sm:flex-row">3 produtos <Pagination /></InsetSection>
 </InsetPanel></Inset>
+```
+- Sign-in screen (only a public app, while `pb.user.current()` is null: a private app never has one, the platform signs people in first): never a lone wide card. Center one `Inset` (`max-w-4xl`, `min-h-svh grid place-items-center p-4`) split in two on `md`: on the left an `InsetPanel` with the app's square mark (`/brand/icone.png` in a small framed tile), "Entrar no <app>", one line on who may enter, the primary Button with the `LogIn` icon calling `pb.auth.signIn()`, and a small footnote on who to ask for access (the owner's team); on the right, straight on the bezel, a heading and one line on what the app does above a small preview of its main screen made of the real components with sample rows (`inert`, hidden below `md`).
+```tsx
+<main className="grid min-h-svh place-items-center p-4"><Inset className="grid w-full max-w-4xl gap-1 md:grid-cols-2">
+  <InsetPanel><InsetSection className="items-center gap-4 px-8 py-12 text-center">...<Button className="w-full" onClick={() => pb.auth.signIn()}><LogIn /> Entrar</Button>...</InsetSection></InsetPanel>
+  <div inert className="hidden flex-col justify-center gap-6 p-8 md:flex">...</div>
+</Inset></main>
 ```
 - Every list or table has loading (Skeleton), empty (short text plus the main action) and error states.
 - Numbers and money in pt-BR: `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`; dates with date-fns `ptBR`.
