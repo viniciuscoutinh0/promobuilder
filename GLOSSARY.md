@@ -45,7 +45,7 @@ Termos do domínio do Builder. Use estes nomes em código, issues, testes e docs
 - **Admin do app**: papel embutido em todo app; quem o tem atribui e revoga os papéis do app. O dono do projeto sempre o tem.
 - **Atribuição**: um papel do app dado a um e-mail da empresa ou a um grupo, num ambiente (preview ou produção), com escopo opcional.
 - **App público**: app publicado com o acesso "Qualquer pessoa, sem login" (`AppAccess::Public`). Abre sem login na rede da empresa; só a produção, nunca a prévia (ADR 0024).
-- **Visitante anônimo**: quem abre um app público sem clicar "Entrar". O gateway não sabe quem é: `pb.user.me()` devolve `null` e as linhas que ele cria ficam sem dono.
+- **Visitante anônimo**: quem abre um app público sem clicar "Entrar". O gateway não sabe quem é: `pb.user.current()` devolve `null` e as linhas que ele cria ficam sem dono.
 - **Escopo**: valores presos a uma atribuição (como `{ setor: "Compras" }`) que limitam as linhas que o papel alcança.
 - **Apresentação** (no código, **deck**): projeto do tipo apresentação: uma lista de slides vista ao vivo no navegador e exportável. _Evitar_: slides, PowerPoint (para o projeto).
 - **Slide**: uma página do deck, com um layout, campos, dados e notas do apresentador.

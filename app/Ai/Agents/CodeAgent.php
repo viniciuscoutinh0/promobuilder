@@ -19,6 +19,7 @@ use App\Ai\Tools\SearchUploads;
 use App\Ai\Tools\WriteFile;
 use App\Data\Chat\InterviewData;
 use App\Data\Skills\SkillMarkdownData;
+use App\Enums\AppAccess;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
@@ -107,6 +108,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => $this->platformSkills(),
             'emails' => $this->project->emailsEnabled(),
+            'publicApp' => $this->project->app_access === AppAccess::Public,
             'catalogSkills' => $this->catalogSkills(),
             'canAsk' => $this->interview->policy->allowed,
             'planning' => $this->interview->policy->planning,

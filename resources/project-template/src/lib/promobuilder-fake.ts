@@ -24,8 +24,8 @@ type QueryHandler = Data[] | ((params: Record<string, Scalar>) => Data[]);
 export type FakeSeed = {
   /**
    * Signed-in user returned by pb.user.me(); profile fields left out are null, roles default to ["admin"].
-   * null: an anonymous visitor of a public app. me() is null, new rows have no owner, and roles and
-   * emails answer 403 "sign_in_required".
+   * null: an anonymous visitor of a public app. current() is null and me() throws, new rows have no
+   * owner, and roles and emails answer 403 "sign_in_required".
    */
   user?: (Pick<User, "id" | "name" | "email"> & Partial<User>) | null;
   /** Roles the app declares (name => description), as in app.config.json. */

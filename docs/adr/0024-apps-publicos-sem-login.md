@@ -14,7 +14,7 @@ Todo app publicado exige login: o nginx pergunta ao Laravel (`/__pb/check`) e qu
 - **Sessões derrubadas ao abrir.** Ao mudar o acesso para `Public`, as sessões do host daquele app caem, para que ninguém continue identificado sem ter clicado "Entrar" depois da mudança.
 - **Para quem pode abrir, `Public` vale como `Company`.** As consultas de público e papéis tratam os dois igual (`canOpen: true` para todos).
 - **O que o anônimo faz no gateway:**
-  - `pb.user.me()` devolve `null`.
+  - `/me` devolve `null`. No SDK, `pb.user.current()` devolve `null` e `pb.user.me()` lança `sign_in_required`: o builder sobrescreve o SDK em todo build, e um `me()` que pudesse ser nulo quebraria o typecheck dos apps que já existem.
   - Dados da casa: só fontes Livres e Globais. Fonte com aprovação dá 403, porque o admin a julgou sensível e o dono a recebeu como pessoa (ADR 0020).
   - Tabela `per-user`: a lista é vazia e ele só cria linhas, com `owner_id` nulo. Não altera nem apaga. Quem gerencia a tabela (`managedBy`) vê essas linhas como as de qualquer outra pessoa.
   - Tabela `shared`: lê e escreve como quem tem login. `managerColumns` dá 403, porque ele não tem papel. Em tabela `shared` gerenciada, não apaga (só o criador da linha ou quem gerencia a tabela inteira apaga).
@@ -24,7 +24,7 @@ Todo app publicado exige login: o nginx pergunta ao Laravel (`/__pb/check`) e qu
 - **Análises.** Visitas anônimas contam por um cookie aleatório do host do app, que não identifica ninguém nem se liga às linhas gravadas, e aparecem à parte das pessoas.
 - **Rotinas não mudam.** Continuam rodando com o acesso do dono (ADR 0022).
 - **Agente.** Recebe o acesso do projeto no contexto. A skill `permissions` ganha uma seção de app público:
-  - tratar `me` nulo;
+  - tratar `pb.user.current()` nulo;
   - guardar respostas anônimas em `per-user` com `managedBy`;
   - mostrar "Entrar" na tela de quem gerencia;
   - não pedir nome nem e-mail num formulário anônimo;
@@ -36,4 +36,4 @@ Todo app publicado exige login: o nginx pergunta ao Laravel (`/__pb/check`) e qu
 - A plataforma garante só que a resposta de quem não entrou não está ligada à pessoa. Não impede reidentificação pelo conteúdo (um grupo de duas pessoas, um campo de texto com o nome): isso é do desenho do app.
 - Um app público com tabela `shared` aceita escrita de qualquer pessoa na rede. O dono escolheu isso ao abrir o app, e o limite por IP é a única barreira.
 - Um app que lê fonte com aprovação quebra para quem não entra, até a pessoa entrar ou o admin tornar a fonte livre.
-- Sem migração: `app_access` já é texto.
+- `app_access` já é texto, então o acesso novo não pede migração. Só as Análises pedem: `app_page_views.user_id` fica opcional e ganha `visitor`, e `app_daily_analytics` ganha `anonymous`.
