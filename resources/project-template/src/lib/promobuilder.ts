@@ -5,7 +5,7 @@
 //   import { pb } from "@/lib/promobuilder";
 //   const me = await pb.user.me();
 //   const visitor = await pb.user.current(); // null for an anonymous visitor of a public app
-//   if (visitor === null) pb.auth.signIn();
+//   if (visitor === null) pb.auth.signIn(); else await pb.auth.signOut();
 //   const tasks = pb.db.table<Task>("tasks");
 //   const { data } = await tasks.list({ where: { done: 0, due: { lte: "2026-12-31" } }, orderBy: "due" });
 //   await tasks.create({ title: "Comprar", done: false });
@@ -257,6 +257,11 @@ export const pb = {
     signIn: (): void => {
       const back = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       window.location.assign(`/__pb/login?return=${encodeURIComponent(back)}`);
+    },
+    /** Ends this browser's session on the app: pb.user.current() is then null on a public app. Show "Sair" when it is not. */
+    signOut: async (): Promise<void> => {
+      const response = await fetch("/__pb/logout", { method: "POST", credentials: "same-origin" });
+      if (!response.ok) throw new PromoBuilderError(response.status, "sign_out_failed", "Could not sign out.");
     },
   },
   /** The app's roles; only holders of "admin" assign and take them back. */

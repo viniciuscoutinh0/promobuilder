@@ -80,6 +80,15 @@ final class HostSessionStore
         return $this->found[$key];
     }
 
+    /**
+     * Signs one person out of one host: their token no longer opens anything.
+     */
+    public function end(HostKind $host, string $token): void
+    {
+        Cache::forget($this->sessionKey($host, $token));
+        unset($this->found[$this->sessionKey($host, $token)]);
+    }
+
     private function read(HostKind $host, string $token): ?HostGrantData
     {
         $stored = Cache::get($this->sessionKey($host, $token));

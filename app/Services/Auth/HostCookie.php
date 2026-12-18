@@ -25,6 +25,15 @@ final readonly class HostCookie
     }
 
     /**
+     * Clears the session cookie with the attributes it was set with: the browser keeps a "__Host-"
+     * cookie unless the clearing one is Secure too.
+     */
+    public static function forget(HostKind $host, bool $secureRequest): Cookie
+    {
+        return self::build(self::name($host), '', -60 * 24 * 365, $secureRequest);
+    }
+
+    /**
      * The random id that counts an anonymous visitor of a public app in Análises (ADR 0024). It names
      * nobody and the gateway never links it to rows.
      */

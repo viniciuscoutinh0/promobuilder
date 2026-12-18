@@ -118,9 +118,10 @@ let active: FakeBackend | null = null;
 export function installFakePb(seed: FakeSeed = {}): FakeBackend {
   active?.restore();
 
-  const user: User | null = seed.user === null ? null : { ...DEFAULT_USER, ...seed.user };
-  const userId = user?.id ?? null;
-  const userRoles = user?.roles ?? [];
+  // let: pb.auth.signOut() turns the person into an anonymous visitor.
+  let user: User | null = seed.user === null ? null : { ...DEFAULT_USER, ...seed.user };
+  let userId = user?.id ?? null;
+  let userRoles = user?.roles ?? [];
   const tables = new Map<string, StoredRow[]>();
   const columns = new Map<string, string[]>();
   const failures = new Map<string, { status: number; message: string }>();
@@ -231,6 +232,12 @@ export function installFakePb(seed: FakeSeed = {}): FakeBackend {
 
     try {
       if (method === "GET" && path === "/me") return json(200, user);
+      if (method === "POST" && path === "/__pb/logout") {
+        user = null;
+        userId = null;
+        userRoles = [];
+        return new Response(null, { status: 204 });
+      }
       if (user === null && (path.startsWith("/roles") || path.startsWith("/emails"))) {
         return error(403, "sign_in_required", "Sign in to use this: anonymous visitors of a public app cannot. Offer pb.auth.signIn().");
       }

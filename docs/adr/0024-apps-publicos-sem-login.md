@@ -11,6 +11,7 @@ Todo app publicado exige login: o nginx pergunta ao Laravel (`/__pb/check`) e qu
 - **Terceiro valor do acesso.** `AppAccess::Public`, "Qualquer pessoa, sem login", ao lado de "Toda a empresa" e "Pessoas e grupos escolhidos", na mesma tela e na mesma ação de "Acesso ao app". Quem já muda o acesso (o dono) liga sozinho, sem aviso nem aprovação do admin.
 - **Só a produção, só a rede interna.** Vale para apps e apresentações, só no host publicado. A prévia continua exigindo login de membro. Os apps continuam em `*.apps.<domínio>` interno: "sem login" é qualquer pessoa na rede da empresa, não a internet.
 - **Anônimo até clicar "Entrar".** `/__pb/check` deixa passar quem não tem sessão. A plataforma nunca identifica ninguém sozinha, nem quem está logado no Builder. `pb.auth.signIn()` leva ao login normal e volta para a mesma rota; quem entra tem tudo o que tem hoje.
+- **"Sair" volta a ser anônimo.** `pb.auth.signOut()` faz `POST /__pb/logout`: a sessão do host acaba e o cookie é apagado; o login na plataforma continua, então "Entrar" é imediato. POST porque o cookie `lax` não vai num POST de outro site, e assim um link de fora não desloga ninguém. Vale também no preview.
 - **Sessões derrubadas ao abrir.** Ao mudar o acesso para `Public`, as sessões do host daquele app caem, para que ninguém continue identificado sem ter clicado "Entrar" depois da mudança.
 - **Para quem pode abrir, `Public` vale como `Company`.** As consultas de público e papéis tratam os dois igual (`canOpen: true` para todos).
 - **O que o anônimo faz no gateway:**

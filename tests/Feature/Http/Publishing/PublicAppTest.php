@@ -99,6 +99,17 @@ it('knows who signed in on a public app', function (): void {
     signedIn($project)->getJson(publicApi('/me'))->assertOk()->assertJsonPath('id', $project->owner_id);
 });
 
+it('signs the visitor out: the cookie is cleared and the old session names nobody', function (): void {
+    $project = publicApp();
+    $token = hostSession(HostKind::App, $project);
+
+    $this->withUnencryptedCookie('pb_app', $token)->post('http://pesquisa.apps.test/__pb/logout')
+        ->assertNoContent()
+        ->assertCookieExpired('pb_app');
+
+    anonymous()->withCredentials()->withUnencryptedCookie('pb_app', $token)->getJson(publicApi('/me'))->assertOk()->assertContent('null');
+});
+
 it('takes anonymous answers that nobody but the app admins reads back', function (): void {
     $project = publicApp();
 

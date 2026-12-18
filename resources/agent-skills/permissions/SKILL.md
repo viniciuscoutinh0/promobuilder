@@ -118,7 +118,10 @@ if (visitor === null) {
   // show the form; a "Entrar" button for the people who read the results
 }
 <Button onClick={() => pb.auth.signIn()}>Entrar</Button> // company login, then back to this page
+<Button onClick={async () => { await pb.auth.signOut(); setVisitor(null); }}>Sair</Button> // anonymous again
 ```
+
+- Show "Sair" whenever `pb.user.current()` is not null: whoever signed in (an admin on a shared computer, someone who wants to answer anonymously) must be able to leave. Never fake it by hiding screens: only `pb.auth.signOut()` ends the session.
 
 - Anonymous answers go in a `per-user` table with `managedBy` (`["admin"]` or a role such as `"rh"`): the visitor creates the row, which has no owner, and never reads it back; holders of the role read every answer. Do not show the visitor anything that needs a list call on that table.
 - The results screen asks for "Entrar", then shows only to holders of the role (`visitor.roles`). The table rule is what protects the answers, not the hidden screen.

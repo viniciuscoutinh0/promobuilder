@@ -161,6 +161,27 @@ it('closes the gateway once the app is unpublished', function (): void {
         ->assertForbidden();
 });
 
+it('clears the https cookie with the same attributes, or the browser would keep it', function (): void {
+    config()->set('app.url', 'https://builder.example.com');
+    $project = liveApp();
+
+    $cookie = $this->post(appHost($project, '/__pb/logout'))->assertNoContent()->getCookie('__Host-pb_app', decrypt: false);
+
+    expect($cookie->isSecure())->toBeTrue()
+        ->and($cookie->getPath())->toBe('/')
+        ->and($cookie->isCleared())->toBeTrue();
+});
+
+it('signs the preview out too: its files then ask for the session again', function (): void {
+    $project = Project::factory()->create();
+    Version::factory()->for($project)->create();
+    $token = previewToken($project);
+
+    $this->withUnencryptedCookie('pb_preview', $token)->post("http://{$project->public_id}.preview.test/__pb/logout")->assertNoContent();
+
+    $this->withUnencryptedCookie('pb_preview', $token)->get("http://{$project->public_id}.preview.test/__pb/check")->assertUnauthorized();
+});
+
 it('uses a host-only cookie name on https so sibling apps cannot plant a session', function (): void {
     config()->set('app.url', 'https://builder.example.com');
     $project = liveApp();

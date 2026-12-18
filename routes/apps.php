@@ -7,6 +7,7 @@ use App\Http\Controllers\Apps\AnalyticsController;
 use App\Http\Controllers\Apps\AppInstallController;
 use App\Http\Controllers\Apps\DeckExportController;
 use App\Http\Controllers\Auth\HostAuthController;
+use App\Http\Controllers\Auth\HostLogoutController;
 use App\Http\Controllers\Publishing\PublishedAppController;
 use App\Http\Middleware\AuthenticateAppRequest;
 use App\Http\Middleware\RefuseExportToken;
@@ -18,6 +19,7 @@ Route::domain('{'.HostKind::App->routeParameter().'}.'.config('promobuilder.apps
     ->where([HostKind::App->routeParameter() => HostKind::App->subdomainPattern()])
     ->group(function (): void {
         Route::get('/__pb/auth', HostAuthController::class)->defaults('host', HostKind::App->value)->name('apps.auth');
+        Route::post('/__pb/logout', HostLogoutController::class)->defaults('host', HostKind::App->value)->name('apps.logout');
         Route::get('/__pb/check', [PublishedAppController::class, 'check'])->name('apps.check');
         Route::get('/__pb/login', [PublishedAppController::class, 'login'])->name('apps.login');
 
