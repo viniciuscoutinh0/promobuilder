@@ -51,3 +51,9 @@ it('names the page to return to in the header the login reads', function (): voi
 
     expect(nginxConfig())->toContain("fastcgi_param {$param} \$request_uri;");
 });
+
+// "always" would put the year-long cache on a 500 too: the browser then keeps the broken asset.
+it('caches build assets for a year only when they were served', function (): void {
+    expect(nginxConfig())->toContain('add_header Cache-Control "private, max-age=31536000, immutable";')
+        ->not->toContain('immutable" always;');
+});
