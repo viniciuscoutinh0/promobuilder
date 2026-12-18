@@ -156,3 +156,11 @@ it('shows anonymous visitors only the company data that needs no approval', func
     'global' => [SourceAccess::Open, 200],
     'approval' => [SourceAccess::Approval, 403],
 ]);
+
+it('sends a visitor who clicks Entrar to the platform login and back to the same page', function (): void {
+    config()->set('app.url', 'http://builder.test');
+    publicApp();
+
+    $this->get('http://pesquisa.apps.test/__pb/login?return='.urlencode('/resultado?grupo=Lojas'))
+        ->assertRedirect('http://builder.test/open/pesquisa?path=%2Fresultado%3Fgrupo%3DLojas');
+});

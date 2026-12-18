@@ -3,7 +3,8 @@
 // app.config.json; queries live in db/queries.
 //
 //   import { pb } from "@/lib/promobuilder";
-//   const me = await pb.user.me();
+//   const me = await pb.user.me(); // null for an anonymous visitor of a public app
+//   if (me === null) pb.auth.signIn();
 //   const tasks = pb.db.table<Task>("tasks");
 //   const { data } = await tasks.list({ where: { done: 0, due: { lte: "2026-12-31" } }, orderBy: "due" });
 //   await tasks.create({ title: "Comprar", done: false });
@@ -241,7 +242,15 @@ async function base64(blob: Blob): Promise<string> {
 
 export const pb = {
   user: {
-    me: (): Promise<User> => request<User>("GET", "/me"),
+    /** The signed-in person; null for an anonymous visitor of a published app open to anyone. */
+    me: (): Promise<User | null> => request<User | null>("GET", "/me"),
+  },
+  auth: {
+    /** Sends the visitor of a public app to the company login, then back to the same page. */
+    signIn: (): void => {
+      const back = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.assign(`/__pb/login?return=${encodeURIComponent(back)}`);
+    },
   },
   /** The app's roles; only holders of "admin" assign and take them back. */
   roles: {
