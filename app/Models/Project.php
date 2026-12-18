@@ -64,6 +64,16 @@ final class Project extends Model
     }
 
     /**
+     * The app a deck reads its data from, with each reader's own access (ADR 0025).
+     *
+     * @return BelongsTo<Project, $this>
+     */
+    public function sourceApp(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'source_app_id');
+    }
+
+    /**
      * Free sources the owner added to this project (ADR 0020).
      *
      * @return HasMany<ProjectDataSource, $this>

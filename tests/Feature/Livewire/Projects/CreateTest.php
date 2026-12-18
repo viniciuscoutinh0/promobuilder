@@ -233,3 +233,58 @@ it('unfolds the rest of a group in place on the new project screen', function ()
         ->assertSeeHtml("tagDataSource('dataset', {$sources[8]->id})")
         ->assertSee('Mostrar todos (9)');
 });
+
+it('makes a presentation from an app the person edits, named on the screen', function (): void {
+    $user = User::factory()->creator()->create();
+    $app = Project::factory()->create(['owner_id' => $user->id, 'name' => 'Pedidos de compra']);
+
+    $component = Livewire::actingAs($user)->withQueryParams(['from' => $app->public_id])->test(Create::class)
+        ->assertSet('kind', ProjectKind::Deck->value)
+        ->assertSee('Dados do app Pedidos de compra')
+        ->set('prompt', 'Resultado dos pedidos do mês')
+        ->call('create');
+
+    $deck = Project::query()->where('kind', ProjectKind::Deck)->sole();
+    expect($deck->source_app_id)->toBe($app->id);
+    $component->assertRedirect(route('projects.show', $deck));
+});
+
+it('ignores an app the person does not edit', function (): void {
+    $user = User::factory()->creator()->create();
+    $app = Project::factory()->create(['name' => 'Pedidos de compra']);
+
+    Livewire::actingAs($user)->withQueryParams(['from' => $app->public_id])->test(Create::class)
+        ->assertDontSee('Pedidos de compra')
+        ->set('kind', ProjectKind::Deck->value)
+        ->set('prompt', 'Resultado')
+        ->call('create');
+
+    expect(Project::query()->where('kind', ProjectKind::Deck)->sole()->source_app_id)->toBeNull();
+});
+
+it('drops the app when the person takes it off', function (): void {
+    $user = User::factory()->creator()->create();
+    $app = Project::factory()->create(['owner_id' => $user->id, 'name' => 'Pedidos de compra']);
+
+    Livewire::actingAs($user)->withQueryParams(['from' => $app->public_id])->test(Create::class)
+        ->call('forgetSourceApp')
+        ->assertSet('from', '')
+        ->assertDontSee('Dados do app Pedidos de compra')
+        ->set('prompt', 'Resultado')
+        ->call('create');
+
+    expect(Project::query()->where('kind', ProjectKind::Deck)->sole()->source_app_id)->toBeNull();
+});
+
+it('makes a plain app when the person switches to an app', function (): void {
+    $user = User::factory()->creator()->create();
+    $app = Project::factory()->create(['owner_id' => $user->id]);
+
+    Livewire::actingAs($user)->withQueryParams(['from' => $app->public_id])->test(Create::class)
+        ->set('kind', ProjectKind::App->value)
+        ->set('prompt', 'Outro app')
+        ->call('create')
+        ->assertHasNoErrors();
+
+    expect(Project::query()->whereNotNull('source_app_id')->exists())->toBeFalse();
+});

@@ -13,6 +13,7 @@
 //   const produtos = await pb.api.dataset<Produto>("produtos").list({ where: { preco: { gte: 10 } } });
 //   const { data } = await pb.api.query<VendaPorLoja>("vendas_por_loja", { loja: 12 });
 //   await pb.email.send("pedido-confirmado", { to: "ana@promofarma.com.br", vars: { numero: 12 } });
+//   const { data: pedidos } = await pb.sourceApp.query<Total>("total_pedidos"); // a deck made from an app
 
 /** The signed-in person. The profile fields come from Entra and are null when Entra has nothing. */
 export type User = {
@@ -165,9 +166,9 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
   return payload as R;
 }
 
-/** A table of the app's own database (created in db/migrations, declared in app.config.json). */
-function table<T extends Record<string, unknown>>(name: string) {
-  const base = `/db/tables/${encodeURIComponent(name)}`;
+/** Reads of a table: the app's own (prefix "/db") or the app a deck was made from ("/source-app"). */
+function readTable<T extends Record<string, unknown>>(prefix: string, name: string) {
+  const base = `${prefix}/tables/${encodeURIComponent(name)}`;
 
   return {
     list(options: ListOptions<T> = {}): Promise<Page<T>> {
@@ -184,6 +185,15 @@ function table<T extends Record<string, unknown>>(name: string) {
     get(id: number): Promise<Row<T>> {
       return request<Row<T>>("GET", `${base}/${id}`);
     },
+  };
+}
+
+/** A table of the app's own database (created in db/migrations, declared in app.config.json). */
+function table<T extends Record<string, unknown>>(name: string) {
+  const base = `/db/tables/${encodeURIComponent(name)}`;
+
+  return {
+    ...readTable<T>("/db", name),
     create(data: Writable<T>): Promise<Row<T>> {
       return request<Row<T>>("POST", base, { data });
     },
@@ -277,6 +287,15 @@ export const pb = {
     },
   },
   db: { table, query: appQuery },
+  /**
+   * The app a presentation was made from: its published tables and db/queries, read-only, as the
+   * person viewing the deck sees them in the app (rows of a per-user table are only theirs).
+   */
+  sourceApp: {
+    table: <T extends Record<string, unknown>>(name: string) => readTable<T>("/source-app", name),
+    query: <T extends Record<string, unknown>>(name: string, params: Record<string, Scalar> = {}): Promise<{ data: T[] }> =>
+      request<{ data: T[] }>("POST", `/source-app/queries/${encodeURIComponent(name)}`, { params }),
+  },
   api: { dataset, query },
   email: {
     send: sendEmail,

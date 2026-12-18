@@ -21,7 +21,7 @@ final readonly class CreateProject
 
     private const int MAX_SLUG_BASE = 50;
 
-    public function handle(User $owner, string $name, ProjectKind $kind): Project
+    public function handle(User $owner, string $name, ProjectKind $kind, ?Project $sourceApp = null): Project
     {
         $project = Project::query()->create([
             'public_id' => Str::lower((string) Str::ulid()),
@@ -29,6 +29,7 @@ final readonly class CreateProject
             'name' => $name,
             'slug' => $this->uniqueSlug($name),
             'kind' => $kind,
+            'source_app_id' => $sourceApp?->id,
             'template_version' => Project::CHECKED_TEMPLATE_VERSION,
         ]);
 

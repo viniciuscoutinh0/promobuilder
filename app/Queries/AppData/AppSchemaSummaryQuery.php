@@ -11,7 +11,8 @@ use App\Services\AppData\AppDatabase;
 use App\Services\AppData\AppSchema;
 
 /**
- * What the agent sees of the app database: never row data.
+ * What the agent sees of the app database: never row data. The preview's, as last built, for the
+ * app being edited; the production's, as published, for the app a deck reads (ADR 0025).
  */
 final readonly class AppSchemaSummaryQuery
 {
@@ -23,14 +24,15 @@ final readonly class AppSchemaSummaryQuery
     /**
      * @return array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}
      */
-    public function handle(Project $project): array
+    public function handle(Project $project, AppEnvironment $environment = AppEnvironment::Preview): array
     {
+        $version = $environment === AppEnvironment::Production ? $project->publishedVersion() : $project->latestBuiltVersion();
         /** @var array<string, mixed>|null $config */
-        $config = $project->latestBuiltVersion()->first(['versions.app_config'])?->app_config;
+        $config = $version->first(['versions.app_config'])?->app_config;
         $manifest = AppManifestData::fromArray($config);
         $queries = $manifest->queryParameters();
 
-        $db = $this->databases->connectReadOnly($project, AppEnvironment::Preview);
+        $db = $this->databases->connectReadOnly($project, $environment);
 
         if ($db === null) {
             return ['tables' => [], 'queries' => $queries];

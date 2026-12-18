@@ -90,3 +90,27 @@ it('shows who works on each project: the owner first, three people at most and t
 
     expect(substr_count($html, 'data-slot="avatar"'))->toBe(4);
 });
+
+it('offers a presentation made from an app to the people who edit it', function (): void {
+    $user = User::factory()->creator()->create();
+    $mine = Project::factory()->for($user, 'owner')->create();
+    $edited = Project::factory()->create();
+    ProjectMember::factory()->for($edited)->for($user)->create();
+    $viewed = Project::factory()->create();
+    ProjectMember::factory()->viewer()->for($viewed)->for($user)->create();
+    $deck = Project::factory()->deck()->for($user, 'owner')->create();
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->assertSee('Criar apresentação a partir deste app')
+        ->assertSeeHtml(e(route('projects.create', ['from' => $mine->public_id])))
+        ->assertSeeHtml(e(route('projects.create', ['from' => $edited->public_id])))
+        ->assertDontSeeHtml(e(route('projects.create', ['from' => $viewed->public_id])))
+        ->assertDontSeeHtml(e(route('projects.create', ['from' => $deck->public_id])));
+});
+
+it('offers no presentation to a person who does not create projects', function (): void {
+    $user = User::factory()->create();
+    Project::factory()->for($user, 'owner')->create();
+
+    Livewire::actingAs($user)->test(Index::class)->assertDontSee('Criar apresentação a partir deste app');
+});

@@ -15,6 +15,7 @@ use App\Models\AgentSkill;
 use App\Models\Dataset;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -105,3 +106,26 @@ it('adds the tagged free company data and reports a source that is no longer fre
     expect(Dataset::query()->usableBy($started->project)->pluck('id')->all())->toBe([$free->id])
         ->and($started->refusals)->toBe(['Vendas não pôde entrar no projeto.']);
 });
+
+it('makes a deck from an app the person edits, reading the app\'s data', function (): void {
+    $user = User::factory()->creator()->create();
+    $app = Project::factory()->create(['owner_id' => $user->id]);
+
+    $started = app(StartProjectFromPrompt::class)->handle($user, ProjectKind::Deck, 'Resultado dos pedidos', planMode: true, sourceApp: $app);
+
+    expect($started->project->kind)->toBe(ProjectKind::Deck)
+        ->and($started->project->source_app_id)->toBe($app->id);
+});
+
+it('creates nothing from an app the person does not edit, or from a deck, or as an app', function (Closure $sourceApp, ProjectKind $kind): void {
+    $user = User::factory()->creator()->create();
+    $source = $sourceApp($user);
+
+    expect(fn () => app(StartProjectFromPrompt::class)->handle($user, $kind, 'Resultado', planMode: false, sourceApp: $source))
+        ->toThrow(AuthorizationException::class);
+    expect(Project::query()->count())->toBe(1);
+})->with([
+    'another person\'s app' => [fn (User $user): Project => Project::factory()->create(), ProjectKind::Deck],
+    'a deck' => [fn (User $user): Project => Project::factory()->deck()->create(['owner_id' => $user->id]), ProjectKind::Deck],
+    'an app from an app' => [fn (User $user): Project => Project::factory()->create(['owner_id' => $user->id]), ProjectKind::App],
+]);

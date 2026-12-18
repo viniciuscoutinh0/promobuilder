@@ -10,6 +10,7 @@ use App\Http\Controllers\Apps\MeController;
 use App\Http\Controllers\Apps\TableController;
 use App\Http\Middleware\RefuseExportToken;
 use App\Http\Middleware\RequireAppUser;
+use App\Http\Middleware\UseSourceAppContext;
 use App\Services\AppData\AppSchemaRules;
 use Illuminate\Support\Facades\Route;
 
@@ -60,3 +61,16 @@ Route::prefix('db')->name('db.')->group(function (): void {
             Route::delete('/{id}', [TableController::class, 'destroy'])->name('destroy');
         });
 });
+
+// A deck reads the app it was made from, read-only, with the reader's own access (ADR 0025).
+Route::prefix('source-app')
+    ->name('source-app.')
+    ->middleware([RequireAppUser::class.':source-app', UseSourceAppContext::class])
+    ->withoutMiddleware(RefuseExportToken::class)
+    ->group(function (): void {
+        Route::post('/queries/{query}', [TableController::class, 'query'])->where('query', AppSchemaRules::NAME)->name('queries.run');
+        Route::get('/tables/{table}', [TableController::class, 'index'])->where('table', AppSchemaRules::NAME)->name('tables.index');
+        Route::get('/tables/{table}/{id}', [TableController::class, 'show'])
+            ->where(['table' => AppSchemaRules::NAME, 'id' => '[1-9][0-9]{0,17}'])
+            ->name('tables.show');
+    });

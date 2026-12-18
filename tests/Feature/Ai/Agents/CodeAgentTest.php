@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Publishing\PublishVersion;
 use App\Ai\Agents\CodeAgent;
 use App\Ai\Interview\Interview;
 use App\Ai\Tools\AgentTool;
@@ -158,6 +159,35 @@ it('describes the app database schema without any row data', function (): void {
         ->toContain('Query "por_cidade"(cidade)')
         ->not->toContain('Maria Silva')
         ->not->toContain('123.456.789-00');
+});
+
+it('gives a deck made from an app the published schema of the app, never its rows', function (): void {
+    $app = Project::factory()->create(['name' => 'Pedidos de compra']);
+    $pedidos = 'CREATE TABLE pedidos (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT NOT NULL, created_at TEXT, updated_at TEXT) STRICT;';
+    $version = Version::factory()->for($app)->create([
+        'app_config' => ['tables' => ['pedidos' => ['access' => 'per-user']], 'queries' => ['por_status' => ['sql' => 'SELECT 1', 'params' => ['mes']]]],
+        'app_migrations' => [['name' => '001_pedidos.sql', 'sql' => $pedidos]],
+    ]);
+    app(PublishVersion::class)->handle($version, $app->owner);
+    app(AppDatabase::class)->connect($app, AppEnvironment::Production)->exec("INSERT INTO pedidos (status) VALUES ('Cancelado pelo fornecedor')");
+    $deck = Project::factory()->deck()->create(['source_app_id' => $app->id]);
+    app(ProjectWorkspace::class)->initialize($deck);
+
+    expect((codeAgent($deck))->instructions())
+        ->toContain('Data of the app "Pedidos de compra"')
+        ->toContain('Table "pedidos" (per-user): ')
+        ->toContain('status TEXT NOT NULL')
+        ->toContain('Query "por_status"(mes)')
+        ->toContain('pb.sourceApp')
+        ->not->toContain('Cancelado pelo fornecedor');
+});
+
+it('tells the agent of a deck when its app is not published yet', function (): void {
+    $app = Project::factory()->create(['name' => 'Pedidos de compra']);
+    $deck = Project::factory()->deck()->create(['source_app_id' => $app->id]);
+    app(ProjectWorkspace::class)->initialize($deck);
+
+    expect((codeAgent($deck))->instructions())->toContain('"Pedidos de compra" is not published yet');
 });
 
 it('says when the app has no database yet', function (): void {

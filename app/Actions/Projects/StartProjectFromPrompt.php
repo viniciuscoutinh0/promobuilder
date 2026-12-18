@@ -19,7 +19,9 @@ use App\Models\Dataset;
 use App\Models\NamedQuery;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The new project screen: one request creates the project, names it after the request and sends
@@ -42,16 +44,26 @@ final readonly class StartProjectFromPrompt
      * @param  list<UploadedFile>  $uploads  files attached on the new project screen
      * @param  list<int>  $skills  catalog skills tagged on the first request (ADR 0008)
      * @param  list<Dataset|NamedQuery>  $dataSources  free company data tagged on the new project screen (ADR 0020)
+     * @param  Project|null  $sourceApp  the app a new deck reads its data from (ADR 0025)
      *
      * @throws NakanosExhausted when the person has no nakanos: checked first, so no empty project is left behind
+     * @throws AuthorizationException when the source is no app the person edits, or the new project no deck
      */
-    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = [], array $dataSources = []): StartedProjectData
+    public function handle(User $owner, ProjectKind $kind, string $prompt, bool $planMode, array $uploads = [], array $skills = [], array $dataSources = [], ?Project $sourceApp = null): StartedProjectData
     {
+        if ($sourceApp !== null && ($kind !== ProjectKind::Deck || $sourceApp->kind !== ProjectKind::App)) {
+            throw new AuthorizationException('Only a deck is made from an app.');
+        }
+
+        if ($sourceApp !== null) {
+            Gate::forUser($owner)->authorize('update', $sourceApp);
+        }
+
         $this->ensureNakanos->handle($owner);
         // Checked before anything is created, so a refused skill leaves no empty project behind.
         $skills = $this->resolveSkills->handle($owner, $skills);
 
-        $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt), $kind);
+        $project = $this->createProject->handle($owner, $this->nameProject->handle($prompt), $kind, $sourceApp);
         $stored = $this->storeUploads->handle($project, $owner, $uploads);
         // Added before the first request, so the agent sees their schema in its first answer.
         $refusals = [...$stored->refusals, ...$this->addDataSources($project, $dataSources)];

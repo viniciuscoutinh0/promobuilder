@@ -26,6 +26,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -73,6 +74,20 @@ final class Create extends Component
     public string $kind = ProjectKind::App->value;
 
     /**
+     * Public id of the app a new presentation reads its data from ("Criar apresentação" on the
+     * app's card, ADR 0025). Only an app the person edits counts.
+     */
+    #[Url]
+    public string $from = '';
+
+    public function mount(): void
+    {
+        if ($this->sourceApp instanceof Project) {
+            $this->kind = ProjectKind::Deck->value;
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function rules(): array
@@ -84,6 +99,20 @@ final class Create extends Component
     public function canCreate(): bool
     {
         return Auth::user()->can('create', Project::class);
+    }
+
+    #[Computed]
+    public function sourceApp(): ?Project
+    {
+        $app = $this->from === '' ? null : Project::query()->where('public_id', $this->from)->where('kind', ProjectKind::App)->first();
+
+        return $app !== null && Auth::user()->can('update', $app) ? $app : null;
+    }
+
+    public function forgetSourceApp(): void
+    {
+        $this->from = '';
+        unset($this->sourceApp);
     }
 
     #[Computed]
@@ -156,7 +185,9 @@ final class Create extends Component
         $this->validate();
 
         try {
-            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), ProjectKind::from($this->kind), $this->prompt, $this->planMode, $this->attachments, $this->skillIds, $this->taggedSources());
+            $kind = ProjectKind::from($this->kind);
+            $sourceApp = $kind === ProjectKind::Deck ? $this->sourceApp : null;
+            $started = app(StartProjectFromPrompt::class)->handle(Auth::user(), $kind, $this->prompt, $this->planMode, $this->attachments, $this->skillIds, $this->taggedSources(), $sourceApp);
         } catch (NakanosExhausted $exception) {
             $this->addError('prompt', $exception->notice());
 

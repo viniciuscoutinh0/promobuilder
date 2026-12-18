@@ -20,6 +20,7 @@ use App\Ai\Tools\WriteFile;
 use App\Data\Chat\InterviewData;
 use App\Data\Skills\SkillMarkdownData;
 use App\Enums\AppAccess;
+use App\Enums\AppEnvironment;
 use App\Enums\PlatformSkill;
 use App\Models\AgentSkill;
 use App\Models\Project;
@@ -104,6 +105,7 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'datasets' => $catalog['datasets'],
             'queries' => $catalog['queries'],
             'appDatabase' => app(AppSchemaSummaryQuery::class)->handle($this->project),
+            'sourceApp' => $this->sourceApp(),
             'uploads' => app(ProjectFilesQuery::class)->handle($this->project),
             'downvotes' => app(RecentDownvotesQuery::class)->handle($this->project),
             'skills' => $this->platformSkills(),
@@ -128,6 +130,26 @@ final class CodeAgent implements Agent, Conversational, HasMiddleware, HasTools
             'spec' => $this->excerpt(app(ProjectSpec::class)->read($this->project), self::MAX_SPEC_CHARS),
             'design' => $this->excerpt($this->workspace->readIfExists($this->project, 'DESIGN.md'), self::MAX_DESIGN_CHARS),
         ])->render();
+    }
+
+    /**
+     * The app a deck was made from, with its published schema (ADR 0025); null for any other project.
+     *
+     * @return array{name: string, published: bool, schema: array{tables: list<array{name: string, access: ?string, rows: int, columns: list<string>, indexes: list<string>}>, queries: array<string, list<string>>}}|null
+     */
+    private function sourceApp(): ?array
+    {
+        $app = $this->project->sourceApp()->first();
+
+        if ($app === null) {
+            return null;
+        }
+
+        return [
+            'name' => $app->name,
+            'published' => $app->published_version_id !== null,
+            'schema' => app(AppSchemaSummaryQuery::class)->handle($app, AppEnvironment::Production),
+        ];
     }
 
     /**
