@@ -36,6 +36,9 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/auth/microsoft/callback', [EntraController::class, 'callback'])->name('auth.microsoft.callback');
 });
 
+// Public landing page of the AI event: open to anyone, signed in or not.
+Route::view('/events/ai', 'events.ai')->name('events.ai');
+
 if (config('promobuilder.dev_login') && app()->environment('local')) {
     Route::get('/dev/login/{user}', DevLoginController::class)->name('dev.login');
 }
