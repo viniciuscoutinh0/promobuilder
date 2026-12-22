@@ -41,6 +41,12 @@ final class Sidebar extends Component
         return app(ProjectLinksForUserQuery::class)->handle(Auth::user());
     }
 
+    #[On('project::changed')]
+    public function refreshProjects(): void
+    {
+        unset($this->projects);
+    }
+
     #[Computed]
     public function assessmentsAvailable(): bool
     {

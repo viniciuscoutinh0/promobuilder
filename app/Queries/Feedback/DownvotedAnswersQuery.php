@@ -17,7 +17,7 @@ final readonly class DownvotedAnswersQuery
     public function handle(?FeedbackReason $reason = null, ?int $days = null, ?int $skillId = null): LengthAwarePaginator
     {
         return MessageFeedback::query()
-            ->with(['message:id,project_id,content', 'message.project:id,name,slug', 'message.version:id,message_id,number', 'message.skillsUsed:id,title', 'user:id,name'])
+            ->with(['message:id,project_id,content', 'message.project:id,name,slug,deleted_at', 'message.version:id,message_id,number', 'message.skillsUsed:id,title', 'user:id,name'])
             ->when($skillId, fn ($query) => $query->whereHas('message.skillsUsed', fn ($skills) => $skills->whereKey($skillId)))
             ->where('rating', FeedbackRating::Down->value)
             ->when($reason, fn ($query) => $query->where('reason', $reason?->value))

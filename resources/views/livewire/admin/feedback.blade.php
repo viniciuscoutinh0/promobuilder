@@ -47,7 +47,12 @@
                     @forelse ($this->downvotes as $vote)
                         <flux:table.row :key="$vote->id">
                             <flux:table.cell>
-                                <flux:link :href="route('projects.show', $vote->message->project)" wire:navigate class="font-medium">{{ $vote->message->project->name }}</flux:link>
+                                @if ($vote->message->project->trashed())
+                                    <div class="font-medium">{{ $vote->message->project->name }}</div>
+                                    <div class="text-xs text-zinc-500">projeto excluído</div>
+                                @else
+                                    <flux:link :href="route('projects.show', $vote->message->project)" wire:navigate class="font-medium">{{ $vote->message->project->name }}</flux:link>
+                                @endif
                                 @if ($vote->message->version)
                                     <div class="text-xs text-zinc-500">versão {{ $vote->message->version->number }}</div>
                                 @endif

@@ -136,3 +136,12 @@ it('lets the person pick the theme in the user menu: light, dark or the system o
         ->assertSeeHtml('x-model="$flux.appearance"')
         ->assertSeeInOrder(['Tema', 'Claro', 'Escuro', 'Sistema', 'Sair']);
 });
+
+it('drops a project deleted on the open page', function (): void {
+    $project = Project::factory()->create(['name' => 'Trocas']);
+    $sidebar = Livewire::actingAs($project->owner)->test(Sidebar::class)->assertSee('Trocas');
+
+    $project->delete();
+
+    $sidebar->dispatch('project::changed')->assertDontSee('Trocas');
+});

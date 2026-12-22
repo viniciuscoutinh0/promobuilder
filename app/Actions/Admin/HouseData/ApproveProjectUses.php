@@ -26,6 +26,7 @@ final readonly class ApproveProjectUses
         }
 
         $owners = $source->projectUses()->join('projects', 'projects.id', '=', 'project_data_sources.project_id')
+            ->whereNull('projects.deleted_at')
             ->distinct()
             ->pluck('projects.owner_id');
 

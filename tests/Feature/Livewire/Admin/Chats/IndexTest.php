@@ -113,3 +113,16 @@ it('keeps the open project in the list when the period leaves it without turns',
         ->set('filters.days', '1')
         ->assertSeeHtmlInOrder(['chat-project-all', 'chat-project-'.$project->id, 'aria-current="true"', 'Estoque Nordeste', '0 turnos']);
 });
+
+it('counts the turns of a deleted project under its name', function (): void {
+    $project = Project::factory()->create(['name' => 'Estoque']);
+    Message::factory()->for($project)->assistant()->create();
+    $project->delete();
+
+    $page = Livewire::actingAs(User::factory()->admin()->create())->test(Index::class)
+        ->call('selectProject', $project->id);
+
+    expect($page->instance()->openProjectName)->toBe('Estoque')
+        ->and($page->instance()->allProjects['turns'])->toBe(1)
+        ->and($page->instance()->totals->answers)->toBe(1);
+});

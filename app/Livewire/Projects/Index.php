@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\DeleteProject;
 use App\Enums\ProjectScope;
+use App\Livewire\Concerns\ToastsChatRefusals;
 use App\Models\Project;
 use App\Queries\Projects\ProjectsForUserQuery;
 use App\Services\Files\ProjectThumbnails;
+use Flux\Flux;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -19,6 +24,8 @@ use Livewire\Component;
 #[Title('Projetos')]
 final class Index extends Component
 {
+    use ToastsChatRefusals;
+
     private const array DEFAULT_FILTERS = ['search' => '', 'scope' => ProjectScope::All->value];
 
     /**
@@ -63,6 +70,35 @@ final class Index extends Component
     public function filtered(): bool
     {
         return $this->filters != self::DEFAULT_FILTERS;
+    }
+
+    public function delete(int $projectId): void
+    {
+        try {
+            $project = Project::query()->visibleTo(Auth::user())->findOrFail($projectId);
+            $this->authorize('delete', $project);
+        } catch (ModelNotFoundException) {
+            // Deleted meanwhile in another tab: the list below comes without it.
+            Flux::toast('Este projeto não existe mais.', variant: 'warning');
+
+            return;
+        } catch (AuthorizationException) {
+            Flux::toast('Só o dono pode excluir o projeto.', variant: 'danger');
+
+            return;
+        }
+
+        $deleted = $this->orToastRefusal(function () use ($project): bool {
+            app(DeleteProject::class)->handle($project, Auth::user());
+
+            return true;
+        });
+
+        if ($deleted) {
+            unset($this->projects, $this->photos);
+            $this->dispatch('project::changed');
+            Flux::toast('Projeto excluído.');
+        }
     }
 
     public function clearFilters(): void

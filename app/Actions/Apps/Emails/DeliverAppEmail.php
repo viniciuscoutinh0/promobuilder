@@ -28,7 +28,7 @@ final readonly class DeliverAppEmail
      */
     public function handle(string $sendId, RenderedEmailData $email): void
     {
-        $send = EmailSend::query()->with(['project:id,name,kind,emails_enabled_at', 'user:id,name,email'])->find($sendId);
+        $send = EmailSend::query()->with(['project:id,name,kind,emails_enabled_at,deleted_at', 'user:id,name,email'])->find($sendId);
 
         // Deleted with its project, or already handled by an earlier run.
         if ($send === null || $send->status->isFinal()) {
@@ -47,6 +47,7 @@ final readonly class DeliverAppEmail
         $settings = MailSettings::current();
         $provider = $settings->provider()->first();
         $reason = match (true) {
+            $send->project->trashed() => 'The project was deleted.',
             ! $send->project->emailsEnabled() => 'The project owner turned the emails off.',
             $provider === null => 'No mail provider is in use.',
             $send->environment === AppEnvironment::Preview && $send->user === null => 'The person who tested the preview no longer exists.',

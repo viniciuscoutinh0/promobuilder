@@ -16,6 +16,9 @@
         'bg-lime-100 text-lime-700 dark:bg-lime-500/20 dark:text-lime-300',
     ];
     $tone = $tones[$project->id % count($tones)];
+    $owned = $project->owner_id === auth()->id();
+    // Owner or editor, from the members the list already loaded: @can would query each card.
+    $offersDeck = $canCreate && $project->kind === App\Enums\ProjectKind::App && ($owned || $project->members->firstWhere('user_id', auth()->id())?->role->canEdit());
     // The owner first, then the members in the order they joined.
     $people = $project->members->pluck('user')->prepend($project->owner);
 @endphp
@@ -57,15 +60,22 @@
         </div>
     </a>
     {{-- Beside the link, never inside it: a menu in a link would open the project on every click. --}}
-    {{-- Owner or editor, from the members the list already loaded: @can would query each card. --}}
-    @if ($canCreate && $project->kind === App\Enums\ProjectKind::App && ($project->owner_id === auth()->id() || $project->members->firstWhere('user_id', auth()->id())?->role->canEdit()))
+    @if ($offersDeck || $owned)
         {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; with any touch screen (a touch laptop too) it always shows. --}}
         <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 any-pointer-coarse:opacity-100">
             <flux:dropdown position="bottom" align="end">
                 {{-- Solid, never translucent: it sits on the photo, which may be light or dark in either theme. --}}
                 <flux:button size="sm" variant="outline" icon="ellipsis-horizontal" class="shadow-sm" aria-label="Ações de {{ $project->name }}" />
                 <flux:menu>
-                    <flux:menu.item :icon="App\Enums\ProjectKind::Deck->icon()" :href="route('projects.create', ['from' => $project->public_id])" wire:navigate>Criar apresentação a partir deste app</flux:menu.item>
+                    @if ($offersDeck)
+                        <flux:menu.item :icon="App\Enums\ProjectKind::Deck->icon()" :href="route('projects.create', ['from' => $project->public_id])" wire:navigate>Criar apresentação a partir deste app</flux:menu.item>
+                    @endif
+                    @if ($owned)
+                        @if ($offersDeck)
+                            <flux:menu.separator />
+                        @endif
+                        <x-projects.delete-item :project="$project" wire:click="delete({{ $project->id }})" />
+                    @endif
                 </flux:menu>
             </flux:dropdown>
         </div>

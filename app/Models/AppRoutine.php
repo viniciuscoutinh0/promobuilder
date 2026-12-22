@@ -19,11 +19,13 @@ final class AppRoutine extends Model
     use HasFactory;
 
     /**
+     * Also a deleted project: its history and the reports still name it.
+     *
      * @return BelongsTo<Project, $this>
      */
     public function project(): BelongsTo
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(Project::class)->withTrashed();
     }
 
     protected function casts(): array

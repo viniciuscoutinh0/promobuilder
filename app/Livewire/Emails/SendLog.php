@@ -60,7 +60,7 @@ final class SendLog extends Component
     #[Computed]
     public function sendingProjects(): Collection
     {
-        return Project::query()
+        return Project::withTrashed()
             ->whereIn('id', EmailSend::query()->select('project_id'))
             ->orderBy('name')
             ->get(['id', 'name']);

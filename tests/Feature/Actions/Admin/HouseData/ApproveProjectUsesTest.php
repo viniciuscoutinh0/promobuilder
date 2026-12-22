@@ -27,6 +27,17 @@ it('turns the uses of a source just restricted into one approval per owner', fun
         ->and(ProjectDataSource::query()->count())->toBe(0);
 });
 
+it('approves nobody for the use of a deleted project', function (): void {
+    $use = ProjectDataSource::factory()->create();
+    $use->project->delete();
+    $source = $use->grantable;
+    $source->update(SourceAccess::Approval->flags());
+
+    app(ApproveProjectUses::class)->handle($source);
+
+    expect(DataGrant::query()->count())->toBe(0);
+});
+
 it('leaves the uses alone when the save did not restrict the source', function (): void {
     $use = ProjectDataSource::factory()->create();
     $source = $use->grantable;

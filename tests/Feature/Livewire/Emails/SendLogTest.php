@@ -52,3 +52,14 @@ it('shows a project log only to its people and every project log only to admins'
     Livewire::actingAs(ProjectMember::factory()->create()->user)->test(SendLog::class, ['project' => $project])->assertForbidden();
     Livewire::actingAs($project->owner)->test(SendLog::class)->assertForbidden();
 });
+
+it('keeps the emails of a deleted project in the admins log and in its filter', function (): void {
+    $project = Project::factory()->create(['name' => 'Trocas']);
+    loggedSend($project, 'ana@promofarma.com.br');
+    $project->delete();
+
+    $log = Livewire::actingAs(User::factory()->admin()->create())->test(SendLog::class);
+
+    expect($log->instance()->sendingProjects->pluck('name')->all())->toBe(['Trocas'])
+        ->and($log->instance()->sends->sole()->project->name)->toBe('Trocas');
+});

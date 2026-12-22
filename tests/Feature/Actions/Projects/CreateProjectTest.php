@@ -79,3 +79,10 @@ it('creates a presentation from the deck template', function (): void {
         ->and(File::exists(app(ProjectWorkspace::class)->path($project).'/src/deck.ts'))->toBeTrue()
         ->and($project->currentVersion->number)->toBe(1);
 });
+
+it('never gives the address of a deleted project to a new one', function (): void {
+    Queue::fake([BuildVersionJob::class]);
+    Project::factory()->create(['slug' => 'painel'])->delete();
+
+    expect(app(CreateProject::class)->handle(User::factory()->create(), 'Painel', ProjectKind::App)->slug)->toBe('painel-2');
+});

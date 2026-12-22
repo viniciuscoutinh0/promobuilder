@@ -103,7 +103,7 @@ final class Index extends Component
     {
         $projectId = $this->filterData()->projectId;
 
-        return $projectId === null ? null : (Project::query()->whereKey($projectId)->value('name') ?? 'Projeto removido');
+        return $projectId === null ? null : (Project::withTrashed()->whereKey($projectId)->value('name') ?? 'Projeto excluído');
     }
 
     /**

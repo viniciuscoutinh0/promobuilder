@@ -24,11 +24,13 @@ final class RoutineRun extends Model
     public const int KEEP_DAYS = 90;
 
     /**
+     * Also a deleted project: its history and the reports still name it.
+     *
      * @return BelongsTo<Project, $this>
      */
     public function project(): BelongsTo
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(Project::class)->withTrashed();
     }
 
     /**

@@ -46,7 +46,7 @@ final readonly class CreateProject
         $base = rtrim(Str::substr(Str::slug($name), 0, self::MAX_SLUG_BASE), '-') ?: 'projeto';
         $slug = $base;
 
-        for ($suffix = 2; Project::query()->where('slug', $slug)->exists(); $suffix++) {
+        for ($suffix = 2; Project::withTrashed()->where('slug', $slug)->exists(); $suffix++) {
             $slug = "{$base}-{$suffix}";
         }
 

@@ -84,3 +84,13 @@ it('keeps the last photo when the exporter fails', function (): void {
     expect(fn () => app(CaptureProjectThumbnail::class)->handle($version))->toThrow(ExportFailed::class)
         ->and(Storage::disk('local')->get(app(ProjectThumbnails::class)->path($project)))->toBe('old');
 });
+
+it('takes no photo of a project deleted while it was building', function (): void {
+    $version = Version::factory()->create();
+    $version->project->delete();
+    Http::fake();
+
+    app(CaptureProjectThumbnail::class)->handle($version);
+
+    Http::assertNothingSent();
+});

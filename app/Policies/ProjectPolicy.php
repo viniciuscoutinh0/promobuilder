@@ -13,6 +13,15 @@ use App\Queries\Apps\AppAudienceQuery;
 
 final class ProjectPolicy
 {
+    /**
+     * A deleted project opens to nobody, not even from a page that was already open. A class name
+     * comes instead of a project for create.
+     */
+    public function before(User $user, string $ability, Project|string $project): ?bool
+    {
+        return $project instanceof Project && $project->trashed() ? false : null;
+    }
+
     public function create(User $user): bool
     {
         if ($user->is_admin || $user->can_create_projects) {
@@ -33,6 +42,11 @@ final class ProjectPolicy
     public function update(User $user, Project $project): bool
     {
         return $this->roleOf($user, $project)?->canEdit() ?? false;
+    }
+
+    public function delete(User $user, Project $project): bool
+    {
+        return $this->isOwner($user, $project);
     }
 
     /**
