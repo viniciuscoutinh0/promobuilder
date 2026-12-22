@@ -20,6 +20,7 @@ final readonly class ChatTurnData
         public int $projectId,
         public string $projectName,
         public string $projectSlug,
+        public bool $projectDeleted,
         public ?int $requestId,
         public ?string $request,
         public ?string $userName,

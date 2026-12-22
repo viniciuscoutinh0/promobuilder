@@ -57,3 +57,13 @@ it('is only for admins', function (): void {
         ->get(route('admin.feedback'))
         ->assertForbidden();
 });
+
+it('keeps the votes of a deleted project, without a link to it', function (): void {
+    $feedback = MessageFeedback::factory()->down(FeedbackReason::NotWorking)->create(['comment' => 'Tela branca']);
+    $project = $feedback->message->project;
+    $project->delete();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Feedback::class)
+        ->assertSee([$project->name, 'Tela branca'])
+        ->assertDontSeeHtml(route('projects.show', $project));
+});

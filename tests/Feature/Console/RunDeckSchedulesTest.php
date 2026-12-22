@@ -24,3 +24,13 @@ it('fails the lost delivery first, so its schedule starts the run that is due', 
         ->and($schedule->deliveries()->inFlight()->count())->toBe(1);
     Queue::assertPushed(DeliverDeckJob::class, 1);
 });
+
+it('starts nothing for a deleted deck', function (): void {
+    Queue::fake([DeliverDeckJob::class]);
+    $schedule = DeckSchedule::factory()->create(['next_run_at' => now()->subMinute()]);
+    $schedule->project->delete();
+
+    $this->artisan('promobuilder:run-deck-schedules')->assertSuccessful();
+
+    expect($schedule->deliveries()->count())->toBe(0);
+});

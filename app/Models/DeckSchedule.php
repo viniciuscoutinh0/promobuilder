@@ -34,11 +34,13 @@ final class DeckSchedule extends Model
     public const array WEEKDAYS = ScheduleData::WEEKDAYS;
 
     /**
+     * Also a deleted project: a run already queued still reads it.
+     *
      * @return BelongsTo<Project, $this>
      */
     public function project(): BelongsTo
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(Project::class)->withTrashed();
     }
 
     /**

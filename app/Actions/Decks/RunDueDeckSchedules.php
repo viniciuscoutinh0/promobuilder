@@ -6,6 +6,7 @@ namespace App\Actions\Decks;
 
 use App\Exceptions\Decks\DeliveryInFlight;
 use App\Models\DeckSchedule;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,7 +24,7 @@ final readonly class RunDueDeckSchedules
     {
         $started = 0;
 
-        foreach (DeckSchedule::query()->where('next_run_at', '<=', now())->pluck('id') as $id) {
+        foreach (DeckSchedule::query()->where('next_run_at', '<=', now())->whereHas('project', fn (Builder $project) => $project->withoutTrashed())->pluck('id') as $id) {
             $started += DB::transaction(function () use ($id): int {
                 $schedule = DeckSchedule::query()->lockForUpdate()->find($id);
 

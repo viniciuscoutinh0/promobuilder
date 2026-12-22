@@ -20,7 +20,8 @@ final readonly class FailDeckDelivery
         $delivery->update(['status' => DeckDeliveryStatus::Failed, 'failure' => $reason->getMessage()]);
         $owner = $delivery->schedule->owner;
 
-        if ($owner !== null) {
+        // Whoever deleted the deck meant the deliveries to stop, and the mail's link would open nothing.
+        if ($owner !== null && ! $delivery->schedule->project->trashed()) {
             Mail::to($owner)->queue(new DeckDeliveryFailed($delivery));
         }
     }

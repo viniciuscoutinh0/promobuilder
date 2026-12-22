@@ -18,7 +18,12 @@
         </div>
         <flux:text>
             {{ $turn->userName ?? 'Plataforma' }} · <x-datetime :value="$turn->createdAt" />
-            · <flux:link :href="route('projects.show', $turn->projectSlug)" wire:navigate>Abrir o projeto</flux:link>
+            ·
+            @if ($turn->projectDeleted)
+                Projeto excluído
+            @else
+                <flux:link :href="route('projects.show', $turn->projectSlug)" wire:navigate>Abrir o projeto</flux:link>
+            @endif
         </flux:text>
     </div>
 

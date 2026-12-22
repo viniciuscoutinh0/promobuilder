@@ -71,6 +71,7 @@ it('cancels instead of sending when the email is no longer allowed', function (C
         ->and($send->refresh())->status->toBe(EmailSendStatus::Canceled)->error->toContain($reason);
 })->with([
     'emails turned off' => [fn (EmailSend $send) => $send->project->update(['emails_enabled_at' => null]), 'turned the emails off'],
+    'project deleted' => [fn (EmailSend $send) => $send->project->delete(), 'project was deleted'],
     'no provider' => [fn () => MailSettings::current()->update(['mail_provider_id' => null]), 'No mail provider'],
     'domain removed' => [fn () => config()->set('promobuilder.invite_domains', ['outra.com.br']), 'no longer in the allowed domains'],
     'reply-to domain removed' => [function (EmailSend $send): void {

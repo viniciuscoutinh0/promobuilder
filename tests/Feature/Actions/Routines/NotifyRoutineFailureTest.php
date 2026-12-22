@@ -24,3 +24,13 @@ it('tells the owner once a day in Brasília per routine', function (): void {
     Mail::assertQueued(RoutineFailed::class, 3);
     Mail::assertQueued(RoutineFailed::class, fn (RoutineFailed $mail): bool => $mail->hasTo($run->project->owner->email));
 });
+
+it('tells nobody when the project was deleted during the run', function (): void {
+    Mail::fake();
+    $run = RoutineRun::factory()->failed('Boom')->create();
+    $run->project->delete();
+
+    app(NotifyRoutineFailure::class)->handle($run);
+
+    Mail::assertNothingOutgoing();
+});

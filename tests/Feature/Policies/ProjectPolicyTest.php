@@ -210,3 +210,20 @@ it('lets the owner and editors of an app run its routines on the preview, and no
         ->and(User::factory()->create()->can('runRoutines', $project))->toBeFalse()
         ->and($deck->owner->can('runRoutines', $deck))->toBeFalse();
 });
+
+it('lets only the owner delete a project', function (): void {
+    $project = Project::factory()->create();
+    $editor = ProjectMember::factory()->for($project)->create()->user;
+
+    expect($project->owner->can('delete', $project))->toBeTrue()
+        ->and($editor->can('delete', $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can('delete', $project))->toBeFalse();
+});
+
+it('denies everything on a deleted project, to its owner and admins too', function (string $ability): void {
+    $project = Project::factory()->create();
+    $project->delete();
+
+    expect($project->owner->can($ability, $project))->toBeFalse()
+        ->and(User::factory()->admin()->create()->can($ability, $project))->toBeFalse();
+})->with(['view', 'update', 'openApp', 'delete']);

@@ -100,3 +100,13 @@ it('goes back to the analysis with the project of the turn open', function (): v
     Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
         ->assertSeeHtml(e(route('admin.chats.index', ['filters' => ['project' => $answer->project_id]])));
 });
+
+it('shows a turn of a deleted project without a link to it', function (): void {
+    $project = Project::factory()->create(['name' => 'Estoque']);
+    $answer = Message::factory()->for($project)->assistant()->create();
+    $project->delete();
+
+    Livewire::actingAs(User::factory()->admin()->create())->test(Show::class, ['answer' => $answer])
+        ->assertSee('Estoque')
+        ->assertDontSee('Abrir o projeto');
+});

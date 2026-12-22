@@ -161,7 +161,7 @@ final readonly class ChatTurns
             'answers.reasoning_tokens', 'answers.steps', 'answers.tool_calls', 'answers.created_at', 'answers.request_id',
             'requests.kind as request_kind', 'requests.content as request_content', 'requests.autofix_attempt as request_autofix_attempt',
             'requests.user_id as request_user_id', 'users.name as user_name', 'projects.name as project_name',
-            'projects.slug as project_slug', 'providers.name as provider_name',
+            'projects.slug as project_slug', 'projects.deleted_at as project_deleted_at', 'providers.name as provider_name',
         ])->selectRaw(self::COST_SQL.' as cost_usd')->selectRaw(self::NAKANOS_SQL.' as nakanos');
     }
 
@@ -172,6 +172,7 @@ final readonly class ChatTurns
             projectId: $row->project_id,
             projectName: (string) $row->getAttribute('project_name'),
             projectSlug: (string) $row->getAttribute('project_slug'),
+            projectDeleted: $row->getAttribute('project_deleted_at') !== null,
             requestId: $row->getAttribute('request_id') === null ? null : (int) $row->getAttribute('request_id'),
             request: $row->getAttribute('request_content'),
             userName: $row->getAttribute('user_name'),

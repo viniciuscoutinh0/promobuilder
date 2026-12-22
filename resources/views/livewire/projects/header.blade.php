@@ -13,6 +13,10 @@
                     </flux:modal.trigger>
                 @endif
                 <flux:menu.item icon="circle-stack" x-on:click="$dispatch('project-section', { section: '{{ App\Enums\ProjectSection::CompanyData->value }}' })">{{ App\Livewire\Projects\DataAccess::TITLE }}</flux:menu.item>
+                @can('delete', $project)
+                    <flux:menu.separator />
+                    <x-projects.delete-item :project="$project" wire:click="delete" />
+                @endcan
             </flux:menu>
         </flux:dropdown>
 

@@ -19,6 +19,12 @@ final readonly class NotifyRoutineFailure
     public function handle(RoutineRun $run): void
     {
         $project = $run->project()->firstOrFail();
+
+        // Deleted during the run: the mail's link would open nothing.
+        if ($project->trashed()) {
+            return;
+        }
+
         $key = "routine-failed:{$project->id}:{$run->name}:".now()->setTimezone(ScheduleData::TIMEZONE)->toDateString();
 
         if (Cache::add($key, true, now()->addDay())) {

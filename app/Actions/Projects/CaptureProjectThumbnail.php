@@ -28,6 +28,11 @@ final readonly class CaptureProjectThumbnail
     {
         $project = $version->project()->firstOrFail();
 
+        // Deleted while it was building: its preview no longer opens.
+        if ($project->trashed()) {
+            return;
+        }
+
         // Only the project's newest version: a newer one takes its own photo, or takes the photo off
         // the card when its build fails (FailBuild).
         if (Version::query()->newerThan($version)->exists()) {

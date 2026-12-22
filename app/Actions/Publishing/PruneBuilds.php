@@ -25,7 +25,7 @@ final readonly class PruneBuilds
         $root = rtrim((string) config('promobuilder.builds_path'), '/');
         $deleted = 0;
 
-        foreach (Project::query()->select(['id', 'public_id'])->lazyById() as $project) {
+        foreach (Project::withTrashed()->select(['id', 'public_id'])->lazyById() as $project) {
             $base = "{$root}/{$project->public_id}";
             $latest = $project->versions()->built()->max('number');
 

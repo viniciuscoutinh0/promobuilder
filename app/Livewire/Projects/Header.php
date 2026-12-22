@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\DeleteProject;
 use App\Actions\Projects\RenameProject;
 use App\Actions\Versions\RestoreVersion;
 use App\Data\Chat\GenerationUpdateData;
@@ -52,6 +53,20 @@ final class Header extends Component
 
         app(RenameProject::class)->handle($this->project, $this->newName);
         Flux::modal('project-rename')->close();
+    }
+
+    public function delete(): void
+    {
+        if (! $this->allowed('delete', 'Só o dono pode excluir o projeto.')) {
+            return;
+        }
+
+        $deleted = $this->orToastRefusal(fn (): Project => app(DeleteProject::class)->handle($this->project, Auth::user()));
+
+        if ($deleted !== null) {
+            Flux::toast('Projeto excluído.');
+            $this->redirectRoute('projects.index', navigate: true);
+        }
     }
 
     /**

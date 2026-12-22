@@ -132,3 +132,29 @@ it('decides the presentation menu of every card without a query per card', funct
 
     expect($queries())->toBe($one);
 });
+
+it('deletes a project from its card and tells the sidebar', function (): void {
+    $user = User::factory()->create();
+    $project = Project::factory()->for($user, 'owner')->create(['name' => 'Trocas']);
+
+    Livewire::actingAs($user)->test(Index::class)
+        ->assertSee('Excluir projeto')
+        ->call('delete', $project->id)
+        ->assertDontSee('Trocas')
+        ->assertDispatched('project::changed');
+
+    $this->assertSoftDeleted($project);
+});
+
+it('keeps people from deleting a project shared with them, or one they do not see', function (): void {
+    $user = User::factory()->create();
+    $shared = Project::factory()->create();
+    ProjectMember::factory()->for($shared)->for($user)->create();
+    $other = Project::factory()->create();
+
+    $page = Livewire::actingAs($user)->test(Index::class)->assertDontSee('Excluir projeto')->call('delete', $shared->id);
+    $page->call('delete', $other->id)->assertOk()->assertNotDispatched('project::changed');
+
+    $this->assertNotSoftDeleted($shared);
+    $this->assertNotSoftDeleted($other);
+});
