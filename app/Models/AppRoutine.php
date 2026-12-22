@@ -19,7 +19,7 @@ final class AppRoutine extends Model
     use HasFactory;
 
     /**
-     * Also a deleted project: its history and the reports still name it.
+     * Also a deleted project: a run already queued still reads it.
      *
      * @return BelongsTo<Project, $this>
      */

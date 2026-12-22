@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Str;
 
@@ -27,6 +28,14 @@ final class AppEmailsFailing extends Mailable implements ShouldQueue
     use EscapesMarkdown, Queueable, SerializesModels;
 
     public function __construct(public Project $project, public CarbonImmutable $since) {}
+
+    /**
+     * Checked when it goes out: the project may be deleted while the mail waits for its summary.
+     */
+    public function send($mailer): ?SentMessage
+    {
+        return $this->project->trashed() ? null : parent::send($mailer);
+    }
 
     public function envelope(): Envelope
     {

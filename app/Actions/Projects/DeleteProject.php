@@ -25,12 +25,14 @@ final readonly class DeleteProject
     /**
      * @throws GenerationInProgress While the agent is answering.
      */
-    public function handle(Project $project, User $user): void
+    public function handle(Project $project, User $user): Project
     {
-        DB::transaction(function () use ($project, $user): void {
+        return DB::transaction(function () use ($project, $user): Project {
             $this->ensureProjectIdle->handle($project);
             $this->unpublish->handle($project, $user);
             $project->delete();
+
+            return $project;
         });
     }
 }

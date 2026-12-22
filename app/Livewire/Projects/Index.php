@@ -88,13 +88,9 @@ final class Index extends Component
             return;
         }
 
-        $deleted = $this->orToastRefusal(function () use ($project): bool {
-            app(DeleteProject::class)->handle($project, Auth::user());
+        $deleted = $this->orToastRefusal(fn (): Project => app(DeleteProject::class)->handle($project, Auth::user()));
 
-            return true;
-        });
-
-        if ($deleted) {
+        if ($deleted !== null) {
             unset($this->projects, $this->photos);
             $this->dispatch('project::changed');
             Flux::toast('Projeto excluído.');

@@ -58,3 +58,17 @@ it('leaves the folders of a project it does not know', function (): void {
 
     expect(File::isDirectory("{$this->buildsPath}/01unknownproject0000000000/3"))->toBeTrue();
 });
+
+it('prunes the old builds of a deleted project too, and keeps its latest', function (): void {
+    $project = Project::factory()->create();
+    foreach ([1, 2] as $number) {
+        Version::factory()->for($project)->create(['number' => $number]);
+        File::ensureDirectoryExists("{$this->buildsPath}/{$project->public_id}/{$number}");
+    }
+    File::ensureDirectoryExists("{$this->buildsPath}/{$project->public_id}/live/2");
+    $project->delete();
+
+    $this->artisan('promobuilder:prune-builds')->assertSuccessful();
+
+    expect(buildFolders($this->buildsPath, $project))->toBe(['2', 'live/2']);
+});

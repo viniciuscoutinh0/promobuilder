@@ -61,13 +61,9 @@ final class Header extends Component
             return;
         }
 
-        $deleted = $this->orToastRefusal(function (): bool {
-            app(DeleteProject::class)->handle($this->project, Auth::user());
+        $deleted = $this->orToastRefusal(fn (): Project => app(DeleteProject::class)->handle($this->project, Auth::user()));
 
-            return true;
-        });
-
-        if ($deleted) {
+        if ($deleted !== null) {
             Flux::toast('Projeto excluído.');
             $this->redirectRoute('projects.index', navigate: true);
         }
