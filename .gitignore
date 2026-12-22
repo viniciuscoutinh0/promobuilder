@@ -6,7 +6,6 @@
 .phpactor.json
 .phpunit.result.cache
 .mcp.json
-CLAUDE.md
 AGENTS.md
 boost.json
 /.codex
