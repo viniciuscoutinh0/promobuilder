@@ -61,8 +61,8 @@
     </a>
     {{-- Beside the link, never inside it: a menu in a link would open the project on every click. --}}
     @if ($offersDeck || $owned)
-        {{-- With a mouse it shows on hover or focus, so twenty cards do not carry twenty buttons; with any touch screen (a touch laptop too) it always shows. --}}
-        <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 any-pointer-coarse:opacity-100">
+        {{-- With a mouse it shows on hover, on focus or while its menu is open, so twenty cards do not carry twenty buttons; with any touch screen (a touch laptop too) it always shows. --}}
+        <div class="absolute top-4 right-4 transition-opacity duration-(--duration-quick) ease-[ease] pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:has-data-open:opacity-100 any-pointer-coarse:opacity-100">
             <flux:dropdown position="bottom" align="end">
                 {{-- Solid, never translucent: it sits on the photo, which may be light or dark in either theme. --}}
                 <flux:button size="sm" variant="outline" icon="ellipsis-horizontal" class="shadow-sm" aria-label="Ações de {{ $project->name }}" />
